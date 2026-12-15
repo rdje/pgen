@@ -190,7 +190,7 @@ repairs of `REGEX-0147`, `REGEX-0149` and `REGEX-0155` were put on the candidate
 
 Each pattern was asked of the pinned `pcre2test` 10.47, of the kept probe of release `1.1.116` under both profiles, and
 of the candidate grammar alone on the interpreter (`rust/target/routed_in_5/g5/bin/ast_pipeline_r116`, built 2026-12-07
-16:09 UTC). The candidate is a scratch grammar; nothing is built. "As PCRE2" counts the patterns accepted where PCRE2
+16:09 UTC, not kept since 2026-12-15). The candidate is a scratch grammar; nothing is built. "As PCRE2" counts the patterns accepted where PCRE2
 compiles and refused where it does not.
 
 | List | Patterns | PCRE2 compiles | `1.1.116` as PCRE2, default | candidate as PCRE2, default | `1.1.116` accepts, `relaxed` | candidate accepts, `relaxed` |

@@ -287,6 +287,25 @@ property of the entry:
 | `stray` | none of the above, and nothing in it touched for 7 days | removed by `apply --stray` |
 | `young` | the same, but touched within 7 days | kept until it ages |
 
+Two more steps act inside entries, because most of the space is there and not in forgotten directories. On 2026-12-15
+`rust/` held 149.6 GB, and 67 GB of it was one thing: what the Rust compiler leaves behind after a build.
+
+- `caches` removes the compiler's incremental state and the loose object files of `debug/` and `release/`. The finished
+  libraries and programs stay, with the records Cargo keeps about them. `caches --whole` also removes the libraries, and the
+  next build then starts from nothing.
+- `prune` removes the heavy files of entries that no run has written to for three days: a nested build cache, a binary of
+  1 MB or more, a copy of a generated parser or a log of 20 MB or more. In an entry older than 14 days the limit for logs and
+  parser copies is 1 MB. Scripts and result tables stay.
+
+Both ask one more question of each path: *does a tracked file write this path out?* If a record says "the probe
+`rust/target/some_run/bin/probe`", that file stays, and so does every directory that holds it. `apply` asks the same and
+refuses the path, even when it was told that the entry as a whole may go (`--allow-cited`). The rule was first only written
+down, and a pass that did not read it to the end removed nine such files.
+
+`census` prints `due=yes` when the last pass is more than a day old, or when `rust/target/debug` is above 60 GB;
+`why=` says which. The sizes the tool prints count a hard-linked file once. Cargo links its outputs under two names, and
+the first version counted both: it reported 70,172 MB freed where the disk gave back 31,308.
+
 The sweep, `cargo sweep --time 1`, run after the day's chain, does not follow these classes. It removes the build artifacts
 that Cargo's own fingerprints show unused for a day, in every Cargo profile directory below `rust/target`: on 2026-11-19 that
 was 42 directories in 21 top-level entries, the deepest eight levels down, including inside `cited` and `cache` entries. It

@@ -8,7 +8,9 @@ inputs, nothing here is a tool's output.
 regex parser (`rust/target/routed_in_5/g5/bin/ast_pipeline_r116`, built 2026-12-07 16:09 UTC, after the last change to
 `rust/src`) and the pinned build of 2026-11-22. Not run on a generated parser yet: that needs a compile, and it is the
 leaf's first step. The leaf that put the stamp in (`.2`) wrote the same logic in the code generator's template, so a
-generated parser is expected to answer alike; that is a reading of the source, not a measurement.
+generated parser is expected to answer alike; that is a reading of the source, not a measurement. The kept build of
+`1.1.116` was removed on 2026-12-15 (`PGEN-OPS-MEMSAFE-0059`); the six readings below were the same that day on the
+generator kept at release `1.1.118`.
 
 ## What the grammars show
 
@@ -62,7 +64,7 @@ mkdir -p rust/target/hit_taint
 printf 'a' > rust/target/hit_taint/a.txt
 printf 'ab' > rust/target/hit_taint/ab.txt
 D=docs/tasks/artifacts/memo_store_soundness/hit_taint
-I=rust/target/routed_in_5/g5/bin/ast_pipeline_r116   # or a build of the tree: cargo build --bin ast_pipeline
+I=$(ls -t rust/target/routed_in_5/g5/bin/ast_pipeline_r* | head -n 1)   # the newest kept generator, or a build of the tree: cargo build --bin ast_pipeline
 $I $D/value.ebnf --interpret-parse rust/target/hit_taint/a.txt \
     --interpret-parse-ast-json rust/target/hit_taint/value.json          # the tree holds ON
 $I $D/value_control.ebnf --interpret-parse rust/target/hit_taint/a.txt \

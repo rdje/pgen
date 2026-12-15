@@ -1,5 +1,12 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-12-15 — the artifact cleanup (`PGEN-OPS-MEMSAFE-0059`): a prohibition in prose is read by whoever reads that far
+
+- **A permission flag answers one question, and I used it as if it answered two.** `--allow-cited` says "I have read what cites this entry". I had read it for the caches, and the same command carried files that records name one by one. The tool now asks about each path.
+- **"Not blocking" was true of the work and false of the person waiting.** The leaf that would have kept the disk small stayed two weeks in the queue, and the director had to ask for the third time.
+- **A size summed over names is not a size.** Cargo hard-links its outputs: 70,172 MB by names, 31,308 MB on the disk. Count inodes, then compare with the volume once.
+- **A test case can assert the right sentence about the wrong object.** "A written path that does not exist holds nothing" was tested on a directory about which nothing was written. The mutant that drops the existence test passed, and that is what showed it.
+
 ## 2026-12-15 — regex `1.1.118` (`PGEN-REGEX-PCRE2-0096`): six items in one release, each read on a candidate before the one build
 
 - **A gate that accepts both sides of a mistake sees neither.** The sample generator of `1.1.117` wrote numeric references to groups that did not exist, and the parser accepted them. 2,000 samples a seed, no refusal, and not one valid numeric back reference among them. The check that refuses a missing group is what showed it.

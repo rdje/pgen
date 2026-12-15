@@ -13,6 +13,11 @@ latest pass is docs/ARTIFACT_CLEANUP.md, which `record` writes and `census` read
                                                     its reach is every Cargo profile directory below rust/target that
                                                     its own verbose dry run names, at any depth and in any class: it
                                                     removes only what Cargo's fingerprints show untouched for a day
+  artifact_cleanup.py caches [--whole] [--dry-run]  what rustc leaves in debug/ and release/ and no later build reads: the
+                                                    incremental state and the loose object files of deps/; with --whole
+                                                    the five cache directories, at the price of one build from nothing
+  artifact_cleanup.py prune [--days N] [--dry-run]  the heavy regenerable files inside old entries of any class but
+                                                    `cargo` and `keep` (below); the entries stay
   artifact_cleanup.py record --summary "ONE LINE"   overwrite docs/ARTIFACT_CLEANUP.md with the date and that line
   artifact_cleanup.py --self-test                   every gate and class on a scratch repository under rust/target
 
@@ -26,12 +31,22 @@ The classes of a top-level entry of rust/target, decided by a property of the en
   stray      none of the above, and nothing in it touched for --stray-days (default 7): the class `apply --stray` removes
   young      none of the above, touched within --stray-days: kept until it ages
 
+What `prune` takes, in an entry whose newest file is older than --days (default 3): a nested Cargo target, a Mach-O binary,
+an archive or an object of 1 MB or more, a .rs file of 20 MB or more (a copy of a generated parser), a .log or .bin file
+of 20 MB or more; in an entry older than 14 days the .rs, .log and .bin files of 1 MB or more (the logs of finished
+builds). Scripts, facts files and result tables stay. A path that a tracked file writes out stays, and so does a directory
+that holds one.
+
+`census` prints due=yes when the record is older than a day OR rust/target/debug is above 60 GB, and says which.
+
 The gates, each read and never assumed; every one is evaluated for every path before anything is removed, and one
 refusal removes nothing:
   repository  no tracked file under rust/target; `git status` empty; scripts/check_no_background_jobs.sh exits 0 AND
               prints `handoff: OK`; no push-mirror run directory (rust/target/ci_workflow_local_gate/*)
   path        repository-relative under rust/target and below it; no symlinked ancestor; it exists; not a cargo-owned
-              entry; not a KEEP path, inside one or holding one; not cited unless --allow-cited; no git worktree in it
+              entry; not a KEEP path, inside one or holding one; not cited unless --allow-cited; no git worktree in it;
+              no path at or below it that a tracked file writes out and that exists, unless --allow-named (2026-12-15: a
+              pass took nine files that records name one by one, and --allow-cited had let it)
   handles     no open file or working directory under it (for `sweep`: under any directory of its reach), from ONE
               system-wide `lsof` listing whose reading is valid only if it lists this process itself (a failed lsof
               never reads as "no handles": the 2026-11-12 pass)
@@ -56,10 +71,21 @@ CARGO_OWNED = frozenset({"debug", "release", "doc", "package", "tmp", "build", "
                          ".package-cache", ".cargo-lock", "flycheck0"})
 DEFAULT_STRAY_DAYS = 7
 RECORD_DUE_HOURS = 24
+DEBUG_DUE_MB = 60 * 1024
+DEFAULT_PRUNE_DAYS = 3
+PROFILES = ("debug", "release")
+CACHE_DIRS = ("deps", "incremental", ".fingerprint", "build", "examples")
+BULK_BYTES = 20 * 2**20
+AGED_DAYS = 14
+AGED_BULK_BYTES = 2**20
+BINARY_BYTES = 2**20
+BINARY_SUFFIXES = frozenset({".rlib", ".a", ".rmeta", ".o", ".dylib"})
+BINARY_MAGIC = frozenset({b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xfe\xed\xfa\xcf", b"!<ar"})
 WORD = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")
 TOKEN = re.compile(rb"[A-Za-z0-9_]+")
 BRACE = re.compile(rb"\{([^{}\s]*,[^{}\s]*)\}")
 NAME_CHARS = frozenset(WORD | set(b".+-"))
+PATH_TAIL = re.compile(rb"[A-Za-z0-9_.+/-]*")
 BRACE_REACH = 256
 TARGET_GLOB = re.compile(rb"target/([A-Za-z0-9_.+-]+)\*")
 SWEEP_LINE = re.compile(r'cleaning: "(?P<path>[^"]+)" with (?P<how>\w+)')
@@ -69,8 +95,9 @@ RECORD_HEADER = (
 )
 RECORD_FOOTER = (
     "How to read this file: a fresh session runs `python3 scripts/artifact_cleanup.py census`, which reads the date above "
-    "and prints `due=yes` when it is older than 24 hours; the pass is then `apply --stray`, `sweep` after the day's chain, "
-    "and `record --summary`, which rewrites this file (TOOLBOX.md, quick chooser; leaf OPS-MEMSAFE.11). The classes and the "
+    "and prints `due=yes` when it is older than 24 hours or `rust/target/debug` is above 60 GB; the pass is then "
+    "`apply --stray`, `caches`, `prune`, `sweep` after the day's chain, and `record --summary`, which rewrites this file "
+    "(TOOLBOX.md, quick chooser; leaves OPS-MEMSAFE.11 and .13). The classes and the "
     "KEEP rules are in docs/decisions/feedback_disk_hygiene_proactive.md.\n"
 )
 
@@ -165,6 +192,33 @@ class Citations:
             at = self.text.find(raw, at + 1)
         return False
 
+    def named_path(self, ctx, rel):
+        """The first existing path at or below `rel` that a tracked file writes out, or None.
+
+        Two spellings count: the path below rust/target (`eus1/bin/probe`), and, when two components remain, the path
+        below its entry (`bin/probe`), which is how a record that has introduced the entry goes on. The bare name of a
+        top-level entry is the class `cited`, not a named path.
+        """
+        inner = rel.parts[2:]
+        for skip in (0, 1):
+            if skip and len(inner) < 3:
+                continue
+            raw = os.fsencode("/".join(inner[skip:]))
+            if not all(token in self.words for token in TOKEN.findall(raw)):
+                continue
+            base = ctx.path(TARGET).joinpath(*inner[:skip])
+            at = self.text.find(raw)
+            while at != -1:
+                before = self.text[at - 1] if at else None
+                if before is None or (before not in NAME_CHARS and not (skip and before == ord("/"))):
+                    tail = PATH_TAIL.match(self.text, at + len(raw)).group().rstrip(b"./")
+                    whole = raw + tail
+                    exact = not tail and len(inner) > 1
+                    if (exact or tail.startswith(b"/")) and os.path.lexists(base / os.fsdecode(whole)):
+                        return str((base / os.fsdecode(whole)).relative_to(ctx.path(TARGET)))
+                at = self.text.find(raw, at + 1)
+        return None
+
 
 def brace_expansions(data):
     """Each `head{a,b}tail` of the text written out as `headatail`, `headbtail` (one level, no nesting).
@@ -214,10 +268,16 @@ def holders_under(paths, held):
     return found
 
 
-def tree_reading(path):
-    """(bytes on disk, newest mtime) of a file or a whole tree, symlinks not followed."""
+def tree_reading(path, seen=None):
+    """(bytes on disk, newest mtime) of a file or a whole tree, symlinks not followed, each inode counted once.
+
+    Cargo hard-links its outputs, so a sum over names counts them twice or more (2026-12-15: 70,172 MB by names where the
+    disk gave back 31,308). `seen` carries the inodes already counted over the paths of one removal.
+    """
+    seen = set() if seen is None else seen
     st = os.lstat(path)
-    size, newest = st.st_blocks * 512, st.st_mtime
+    size, newest = 0 if (st.st_dev, st.st_ino) in seen else st.st_blocks * 512, st.st_mtime
+    seen.add((st.st_dev, st.st_ino))
     if os.path.isdir(path) and not os.path.islink(path):
         for base, dirs, files in os.walk(path):
             for entry in dirs + files:
@@ -225,9 +285,23 @@ def tree_reading(path):
                     est = os.lstat(os.path.join(base, entry))
                 except FileNotFoundError:
                     continue
-                size += est.st_blocks * 512
+                if (est.st_dev, est.st_ino) not in seen:
+                    seen.add((est.st_dev, est.st_ino))
+                    size += est.st_blocks * 512
                 newest = max(newest, est.st_mtime)
     return size, newest
+
+
+def newest_file(top):
+    """The newest mtime of a file below `top`, 0 when it holds none: a directory's own date moves when a pass removes."""
+    newest = 0.0
+    for base, _, files in os.walk(top):
+        for f in files:
+            try:
+                newest = max(newest, os.lstat(os.path.join(base, f)).st_mtime)
+            except FileNotFoundError:
+                continue
+    return newest
 
 
 def du_mb(path):
@@ -329,7 +403,7 @@ def repository_gates(ctx):
     return reasons
 
 
-def path_gates(ctx, rels, allow_cited, keep, citations, worktrees):
+def path_gates(ctx, rels, allow_cited, keep, citations, worktrees, allow_named=False):
     """The per-path gates; returns {rel: [reasons]} for each refused path."""
     refused = {}
     target_real = os.path.realpath(ctx.path(TARGET))
@@ -363,6 +437,9 @@ def path_gates(ctx, rels, allow_cited, keep, citations, worktrees):
                 reasons.append(f"keep: {kept} ({reason})")
         if not allow_cited and citations.cites(top):
             reasons.append(f"cited: a tracked file names `{top}`; pass --allow-cited after reading what it cites")
+        named = None if allow_named else citations.named_path(ctx, rel)
+        if named:
+            reasons.append(f"named: a tracked file writes out {TARGET / named}; pass --allow-named after repairing the text")
         real = os.path.realpath(full)
         for tree in worktrees:
             if tree == real or tree.startswith(real + os.sep):
@@ -381,12 +458,17 @@ def worktree_paths(ctx):
 
 def cmd_census(ctx, stray_days, out=print):
     stamp, age = record_age_hours(ctx)
-    due = age is None or age > RECORD_DUE_HOURS
+    debug = ctx.path(TARGET / "debug")
+    debug_mb = du_mb(debug) if debug.is_dir() else 0
+    why = (["record"] if age is None or age > RECORD_DUE_HOURS else []) + (["debug-size"] if debug_mb > DEBUG_DUE_MB else [])
+    due = bool(why)
     usage = shutil.disk_usage(ctx.path(TARGET))
     rows = classify(ctx, stray_days)
     keep = read_keep(ctx)
     out(f"record: {RECORD_FILE} last census {stamp or 'unreadable'}"
-        + (f", {age:.1f} h ago" if age is not None else "") + (" (DUE)" if due else ""))
+        + (f", {age:.1f} h ago" if age is not None else "") + (" (DUE)" if "record" in why else ""))
+    if "debug-size" in why:
+        out(f"size: {TARGET / 'debug'} holds {debug_mb} MB, above {DEBUG_DUE_MB} (DUE): run `caches`")
     out(f"disk: {usage.used * 100 // usage.total} % used, {usage.free // 2**30} GiB free")
     for path, reason in keep.items():
         out(f"keep: {path} {'present' if ctx.path(path).exists() else 'ABSENT'} ({reason})")
@@ -412,14 +494,14 @@ def cmd_census(ctx, stray_days, out=print):
     if len(stray) > 20:
         out(f"stray: ... and {len(stray) - 20} more")
     stray_mb = sum(r[2] for r in stray) // 2**20
-    out(f"ARTIFACT-CLEANUP-CENSUS: due={'yes' if due else 'no'} record_age_h={'-' if age is None else f'{age:.1f}'} "
+    out(f"ARTIFACT-CLEANUP-CENSUS: due={'yes' if due else 'no'} why={'+'.join(why) or '-'} debug_mb={debug_mb} record_age_h={'-' if age is None else f'{age:.1f}'} "
         f"disk_used_pct={usage.used * 100 // usage.total} free_gib={usage.free // 2**30} entries={len(rows)} "
         f"cited={len(cited)} cache={sum(1 for r in rows if r[0] == 'cache')} young={len(young)} "
         f"stray={len(stray)} stray_mb={stray_mb} keep={len(keep)}")
     return 0
 
 
-def cmd_apply(ctx, rels, allow_cited, stray, stray_days, out=print):
+def cmd_apply(ctx, rels, allow_cited, stray, stray_days, out=print, allow_named=False):
     keep = read_keep(ctx)
     citations = Citations(ctx)
     if stray:
@@ -432,7 +514,7 @@ def cmd_apply(ctx, rels, allow_cited, stray, stray_days, out=print):
     if not rels:
         raise Refusal("apply: no path given")
     stops = repository_gates(ctx)
-    refused = path_gates(ctx, rels, allow_cited, keep, citations, worktree_paths(ctx))
+    refused = path_gates(ctx, rels, allow_cited, keep, citations, worktree_paths(ctx), allow_named)
     clear = [r for r in rels if r not in refused]
     for path, inside in holders_under([ctx.path(os.path.normpath(r)) for r in clear], open_paths(ctx)).items():
         refused[str(Path(path).relative_to(ctx.root))] = [f"handles: {len(inside)} open file(s) or working "
@@ -444,10 +526,10 @@ def cmd_apply(ctx, rels, allow_cited, stray, stray_days, out=print):
             for reason in reasons:
                 out(f"REFUSED: {path}: {reason}")
         raise Refusal(f"apply: {len(stops)} repository stop(s), {len(refused)} refused path(s); nothing was removed")
-    freed = 0
+    freed, seen = 0, set()
     for raw in rels:
         full = ctx.path(os.path.normpath(raw))
-        size, _ = tree_reading(full)
+        size, _ = tree_reading(full, seen)
         if full.is_dir() and not full.is_symlink():
             shutil.rmtree(full)
         else:
@@ -495,6 +577,129 @@ def cmd_sweep(ctx, dry_run, out=print):
     return 0
 
 
+def removal_stops(ctx, paths):
+    """The repository gates, then the open files under `paths`; the reasons it stopped, empty when clear."""
+    stops = repository_gates(ctx)
+    for path, inside in holders_under(paths, open_paths(ctx)).items():
+        stops.append(f"handles: {len(inside)} open file(s) or working directories under "
+                     f"{os.path.relpath(path, ctx.root)}, first {inside[0]}")
+    return stops
+
+
+def stop_if(stops, command, out):
+    for reason in stops:
+        out(f"STOP: {reason}")
+    if stops:
+        raise Refusal(f"{command}: {len(stops)} stop(s); nothing was removed")
+
+
+def remove(path):
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink()
+
+
+def cmd_caches(ctx, whole, dry_run, out=print):
+    """The compiler's leavings in the workspace's own profiles. The binaries at the top of a profile always stay."""
+    plan, profiles, stops = [], [], []
+    target_real = os.path.realpath(ctx.path(TARGET))
+    for profile in PROFILES:
+        base = ctx.path(TARGET / profile)
+        if not base.is_dir():
+            continue
+        profiles.append(base)
+        for name in CACHE_DIRS if whole else ("incremental", "deps"):
+            path = base / name
+            if not os.path.lexists(path):
+                continue
+            if not path.is_dir() or os.path.realpath(path) != os.path.join(target_real, profile, name):
+                stops.append(f"path: {TARGET / profile / name} is not a plain directory of the profile")
+            elif whole or name == "incremental":
+                plan.append(path)
+            else:  # an object file beside a finished rlib or binary: the linker read it once, and Cargo tracks none
+                plan += [path / entry for entry in sorted(os.listdir(path)) if entry.endswith(".rcgu.o")]
+    stop_if(stops + removal_stops(ctx, profiles), "caches", out)
+    before = du_total_mb(profiles)
+    if not dry_run:
+        for path in plan:
+            remove(path)
+    after = du_total_mb(profiles)
+    out(f"ARTIFACT-CLEANUP-CACHES: {'dry-run ' if dry_run else ''}{'whole ' if whole else ''}paths={len(plan)} "
+        f"{before} -> {after} MB, freed {before - after} MB")
+    return 0
+
+
+def heavy_kind(path, st, aged):
+    """Why `prune` takes this file, or None; `aged` says that its entry is older than AGED_DAYS."""
+    suffix = path.suffix
+    if st.st_size >= (AGED_BULK_BYTES if aged else BULK_BYTES) and suffix in (".rs", ".log", ".bin"):
+        return "parser" if suffix == ".rs" else "bulk"
+    if st.st_size < BINARY_BYTES:
+        return None
+    if suffix in BINARY_SUFFIXES:
+        return "binary"
+    with open(path, "rb") as handle:
+        return "binary" if handle.read(4) in BINARY_MAGIC else None
+
+
+def prune_plan(ctx, days):
+    """([(kind, path)], entries too young, named paths kept): the heavy regenerable files of the old entries."""
+    keep, citations = read_keep(ctx), Citations(ctx)
+    kept_paths = {ctx.path(k) for k in keep}
+    plan, young, named = [], 0, 0
+    for name in sorted(os.listdir(ctx.path(TARGET))):
+        top = ctx.path(TARGET / name)
+        if name in CARGO_OWNED or top.is_symlink() or not top.is_dir() or top in kept_paths:
+            continue
+        age_days = (ctx.now() - newest_file(top)) / 86400
+        if age_days < days:
+            young += 1
+            continue
+        for base, dirs, files in os.walk(top):
+            here, found = Path(base), []
+            dirs[:] = [d for d in dirs if here / d not in kept_paths]
+            if "CACHEDIR.TAG" in files:  # a nested Cargo target goes whole; an entry that is one keeps its loose files
+                if here != top:
+                    found.append(("nested", here))
+                    dirs[:], files = [], []
+                else:
+                    for d in [d for d in dirs if any((here / d / c).is_dir() for c in ("deps", "incremental"))]:
+                        found.append(("nested", here / d))
+                        dirs.remove(d)
+            for f in files:
+                path = here / f
+                if path.is_symlink() or not path.is_file() or path in kept_paths:
+                    continue
+                kind = heavy_kind(path, path.stat(), age_days >= AGED_DAYS)
+                if kind:
+                    found.append((kind, path))
+            for kind, path in found:
+                if any(path in k.parents for k in kept_paths) or citations.named_path(ctx, path.relative_to(ctx.root)):
+                    named += 1
+                else:
+                    plan.append((kind, path))
+    return plan, young, named
+
+
+def cmd_prune(ctx, days, dry_run, out=print):
+    plan, young, named = prune_plan(ctx, days)
+    stop_if(removal_stops(ctx, [path for _, path in plan]), "prune", out)
+    kinds, seen, freed = {}, set(), 0
+    for kind, path in plan:
+        size, _ = tree_reading(path, seen)
+        count, total = kinds.get(kind, (0, 0))
+        kinds[kind] = (count + 1, total + size)
+        freed += size
+        out(f"{'would remove' if dry_run else 'removed'} {kind} {path.relative_to(ctx.root)} ({size / 2**20:.1f} MB)")
+        if not dry_run:
+            remove(path)
+    out("kinds: " + (", ".join(f"{k} {n} ({b // 2**20} MB)" for k, (n, b) in sorted(kinds.items())) or "none"))
+    out(f"ARTIFACT-CLEANUP-PRUNE: {'dry-run ' if dry_run else ''}paths={len(plan)} freed_mb={freed // 2**20} "
+        f"kept_named={named} young_entries={young} days={days:g}")
+    return 0
+
+
 def cmd_record(ctx, summary, out=print):
     if not summary.strip() or "\n" in summary:
         raise Refusal("record: the summary is one non-empty line")
@@ -506,6 +711,118 @@ def cmd_record(ctx, summary, out=print):
 
 
 # ------------------------------------------------------------------------------------------------------------ self-test
+
+def self_test_caches_and_prune(ctx, root, t, jobs, old, check, run, hold):
+    """`caches`, `prune`, the `named` gate, the inode count and the size clause of `due`, on the same repository."""
+    def put(rel, data=b"x" * 5000, at=old):
+        path = t / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        os.utime(path, (at, at))
+        return path
+
+    def commit(message):
+        ctx.git("add", "-A")
+        ctx.git("-c", "user.name=selftest", "-c", "user.email=selftest@invalid", "-c", "commit.gpgsign=false",
+                "commit", "-q", "--no-verify", "-m", message)
+
+    macho = b"\xcf\xfa\xed\xfe" + b"m" * BINARY_BYTES
+    bulk = b"l" * BULK_BYTES
+    (root / "docs/heavy.md").write_text(
+        "the probe rust/target/old_run/bin/named_probe. Its log is target/old_run/logs/named.log; later bin/sub/short_probe"
+        " and old_run/gone_dir/gone.log; the tree rust/target/old_run/tree_named/tgt/debug/out, and old_run is cited\n")
+    commit("heavy")
+    for rel, data in (("old_run/bin/named_probe", macho), ("old_run/bin/named_probe2", macho), ("old_run/bin/script.sh", b"#"),
+                      ("old_run/bin/sub/short_probe", macho), ("old_run/logs/named.log", bulk), ("old_run/logs/big.log", bulk),
+                      ("old_run/logs/small.log", b"s" * 5000), ("old_run/logs/table.tsv", bulk), ("old_run/copy.rs", bulk),
+                      ("old_run/small.rs", b"r" * 5000), ("old_run/gone_dir/other.log", b"o"), ("old_run/libz.rlib", b"z" * BINARY_BYTES),
+                      ("old_run/tgt/CACHEDIR.TAG", b"t"), ("old_run/tgt/debug/deps/a", b"a"),
+                      ("old_run/tree_named/tgt/CACHEDIR.TAG", b"t"), ("old_run/tree_named/tgt/debug/out", b"a"),
+                      ("keep_parent/inner/kept_probe", macho), ("keep_parent/loose_probe", macho),
+                      ("debug/incremental/s-1/query-cache.bin", bulk), ("debug/deps/pgen-1.abc.rcgu.o", b"o" * 5000),
+                      ("debug/deps/libpgen-1.rlib", b"r" * 5000), ("debug/.fingerprint/f", b"f"), ("debug/pinned_tool", macho),
+                      ("release/incremental/x", b"i" * 5000), ("release/deps/y.rcgu.o", b"o")):
+        put(rel, data)
+    put("young_run/bin/probe", macho, time.time())
+    week_old = time.time() - 7 * 86400
+    for rel in ("week_run/build.log", "week_run/parser.rs"):
+        put(rel, bulk[:2 * AGED_BULK_BYTES], week_old)
+        put(rel.replace("week", "month"), bulk[:2 * AGED_BULK_BYTES])
+
+    # The gate that --allow-cited does not pass.
+    for label, path in (("a file a record writes out", "old_run/bin/named_probe"), ("a directory that holds one", "old_run/logs"),
+                        ("a path written from its entry on", "old_run/bin/sub/short_probe"), ("the whole entry", "old_run")):
+        rc, text = run(cmd_apply, ctx, [f"rust/target/{path}"], True, False, 7)
+        check(f"apply --allow-cited refuses {label}", rc == 1 and "named:" in text and (t / path).exists())
+    keep, citations = read_keep(ctx), Citations(ctx)
+    check("named: a longer name is not the named one", citations.named_path(ctx, TARGET / "old_run/bin/named_probe2") is None)
+    check("named: a written path that does not exist holds nothing", citations.named_path(ctx, TARGET / "old_run/gone_dir") is None)
+    check("named: --allow-named passes the gate",
+          not path_gates(ctx, ["rust/target/old_run/bin/named_probe"], True, keep, citations, [], True))
+
+    # The size of hard links: one inode, one count.
+    first = put("links/a", b"h" * 2**20)
+    os.link(first, t / "links/b")
+    check("size: a hard link is counted once", tree_reading(t / "links")[0] < 1.5 * 2**20)
+
+    # prune.
+    rc, text = run(cmd_prune, ctx, 3, True)
+    check("prune --dry-run removes nothing and says so", rc == 0 and "dry-run" in text and (t / "old_run/copy.rs").exists())
+    (root / "docs/untracked.md").write_text("dirty\n")
+    check("prune stops on a dirty tree", run(cmd_prune, ctx, 3, False)[0] == 1 and (t / "old_run/copy.rs").exists())
+    check("caches stops on a dirty tree", run(cmd_caches, ctx, False, False)[0] == 1 and (t / "debug/incremental").exists())
+    (root / "docs/untracked.md").unlink()
+    holder = hold(t / "old_run/logs/big.log")
+    time.sleep(0.5)
+    check("prune stops on a held file", run(cmd_prune, ctx, 3, False)[0] == 1 and (t / "old_run/copy.rs").exists())
+    holder.kill()
+    holder.wait()
+    rc, text = run(cmd_prune, ctx, 3, False)
+    gone = ("bin/named_probe2", "logs/big.log", "copy.rs", "libz.rlib", "tgt")
+    stay = ("bin/named_probe", "bin/sub/short_probe", "logs/named.log", "bin/script.sh", "logs/small.log", "logs/table.tsv",
+            "small.rs", "tree_named/tgt/debug/out")
+    check("prune removes each heavy kind", rc == 0 and not any((t / "old_run" / g).exists() for g in gone))
+    check("prune keeps the named paths and the light files", all((t / "old_run" / s).exists() for s in stay))
+    check("prune keeps a KEEP path and takes the file beside it",
+          (t / "keep_parent/inner/kept_probe").exists() and not (t / "keep_parent/loose_probe").exists())
+    check("prune takes a 2 MB log and parser copy of an entry older than 14 days, and only there",
+          not any((t / "month_run" / f).exists() for f in ("build.log", "parser.rs"))
+          and all((t / "week_run" / f).exists() for f in ("build.log", "parser.rs")))
+    check("prune leaves a young entry", (t / "young_run/bin/probe").exists())
+    check("prune leaves Cargo's own profiles", (t / "debug/incremental/s-1/query-cache.bin").exists())
+
+    # caches.
+    rc, text = run(cmd_caches, ctx, False, True)
+    check("caches --dry-run removes nothing", rc == 0 and (t / "debug/incremental").exists())
+    holder = hold(t / "debug/deps/libpgen-1.rlib")
+    time.sleep(0.5)
+    check("caches stops on a held file", run(cmd_caches, ctx, False, False)[0] == 1 and (t / "debug/incremental").exists())
+    holder.kill()
+    holder.wait()
+    jobs.update(rc=1, text="handoff: BLOCKED — a job")
+    check("caches stops when the job census fails", run(cmd_caches, ctx, False, False)[0] == 1 and (t / "debug/incremental").exists())
+    jobs.update(rc=0, text="handoff: OK — stub")
+    rc, text = run(cmd_caches, ctx, False, False)
+    check("caches removes the incremental state and the loose objects of both profiles", rc == 0 and not any(
+        (t / p).exists() for p in ("debug/incremental", "debug/deps/pgen-1.abc.rcgu.o", "release/incremental", "release/deps/y.rcgu.o")))
+    check("caches keeps what Cargo tracks", all((t / p).exists() for p in ("debug/deps/libpgen-1.rlib", "debug/.fingerprint/f")))
+    os.symlink(root / "docs", t / "debug/incremental")
+    rc, text = run(cmd_caches, ctx, True, False)
+    check("caches stops on a cache directory that is a link", rc == 1 and "plain directory" in text and (t / "debug/deps").exists())
+    (t / "debug/incremental").unlink()
+    rc, text = run(cmd_caches, ctx, True, False)
+    check("caches --whole removes the cache directories and keeps the binaries",
+          rc == 0 and not (t / "debug/deps").exists() and not (t / "debug/.fingerprint").exists() and (t / "debug/pinned_tool").exists())
+
+    # due by size, with a record of this minute.
+    global DEBUG_DUE_MB
+    limit, DEBUG_DUE_MB = DEBUG_DUE_MB, 0
+    try:
+        check("census: due by the size of debug/, the record fresh", "due=yes why=debug-size" in run(cmd_census, ctx, 7)[1])
+    finally:
+        DEBUG_DUE_MB = limit
+    check("census: not due when the record is fresh and debug/ is small", "due=no why=-" in run(cmd_census, ctx, 7)[1])
+
 
 def self_test():
     """Every class and every gate on a scratch repository under rust/target, with a held-open file and a mirror run."""
@@ -673,7 +990,12 @@ def self_test():
         rc, text = run(cmd_apply, ctx, ["rust/target/stray_old"], False, False, 7)
         check("apply removes a stray directory", rc == 0 and not (t / "stray_old").exists())
         rc, text = run(cmd_apply, ctx, ["rust/target/cited_dir"], True, False, 7)
-        check("apply --allow-cited removes a cited directory", rc == 0 and not (t / "cited_dir").exists())
+        check("apply --allow-cited refuses a cited directory whose log a note writes out",
+              rc == 1 and "named: a tracked file writes out rust/target/cited_dir/log.txt" in text)
+        rc, text = run(lambda *a, out: cmd_apply(*a, out=out, allow_named=True), ctx, ["rust/target/cited_dir"], True, False, 7)
+        check("apply --allow-cited --allow-named removes it", rc == 0 and not (t / "cited_dir").exists())
+        rc, text = run(cmd_apply, ctx, ["rust/target/old_but_named"], True, False, 7)
+        check("apply --allow-cited removes a cited entry with no named path", rc == 0 and not (t / "old_but_named").exists())
         rc, text = run(cmd_apply, ctx, [], False, True, 7)
         check("apply --stray removes the stray class only",
               rc == 0 and not (t / "loose_old.out").exists() and not (t / "run.abc-12").exists()
@@ -713,6 +1035,7 @@ def self_test():
         del sweeps[:]
         rc, text = run(cmd_sweep, ctx, False)
         check("sweep runs: the dry run for its reach, then the sweep", rc == 0 and sweeps == [True, False])
+        self_test_caches_and_prune(ctx, root, t, jobs, old, check, run, hold)
     except Exception as error:  # a case that crashes is a failed case, and the summary line is still printed
         failures.append(f"unexpected {type(error).__name__}: {error}")
         print(f"FAIL: unexpected {type(error).__name__}: {error}")
@@ -739,11 +1062,18 @@ def main(argv):
     census.add_argument("--stray-days", type=float, default=DEFAULT_STRAY_DAYS)
     apply = sub.add_parser("apply")
     apply.add_argument("--allow-cited", action="store_true")
+    apply.add_argument("--allow-named", action="store_true")
     apply.add_argument("--stray", action="store_true")
     apply.add_argument("--stray-days", type=float, default=DEFAULT_STRAY_DAYS)
     apply.add_argument("paths", nargs="*")
     sweep = sub.add_parser("sweep")
     sweep.add_argument("--dry-run", action="store_true")
+    caches = sub.add_parser("caches")
+    caches.add_argument("--whole", action="store_true")
+    caches.add_argument("--dry-run", action="store_true")
+    prune = sub.add_parser("prune")
+    prune.add_argument("--days", type=float, default=DEFAULT_PRUNE_DAYS)
+    prune.add_argument("--dry-run", action="store_true")
     record = sub.add_parser("record")
     record.add_argument("--summary", required=True)
     args = parser.parse_args(argv)
@@ -754,7 +1084,11 @@ def main(argv):
         if args.command == "census":
             return cmd_census(ctx, args.stray_days)
         if args.command == "apply":
-            return cmd_apply(ctx, args.paths, args.allow_cited, args.stray, args.stray_days)
+            return cmd_apply(ctx, args.paths, args.allow_cited, args.stray, args.stray_days, allow_named=args.allow_named)
+        if args.command == "caches":
+            return cmd_caches(ctx, args.whole, args.dry_run)
+        if args.command == "prune":
+            return cmd_prune(ctx, args.days, args.dry_run)
         if args.command == "sweep":
             return cmd_sweep(ctx, args.dry_run)
         if args.command == "record":

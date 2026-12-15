@@ -130,4 +130,20 @@ under `rust/`, and asked for the clean-up. `python3 scripts/artifact_cleanup.py 
    broken pipe reads as a refusal. The hand-written script of this pass refused twice with the check green. Capture the check's
    output, then read its exit code and its text (addendum 2026-11-05 said what a gate must stop; this is how one must be read).
 
-The tool has no step for rules 2 and 4 yet: leaf `OPS-MEMSAFE.13`.
+The tool has no step for rules 2 and 4 yet: leaf `OPS-MEMSAFE.13`. (Done 2026-12-15, next addendum.)
+
+## Addendum 2026-12-15 — the director asked a third time; the rules are steps of the tool now (`PGEN-OPS-MEMSAFE-0059`)
+
+The director measured the repository at 164.7 GB, 149.6 GB under `rust/`. Rule 2's threshold (60 GB in `rust/target/debug`) had been
+passed and nothing said so. What changes:
+
+1. **The pass is** `census`, `apply --stray`, `caches`, `prune`, `sweep`, `record --summary`, all of `scripts/artifact_cleanup.py`, in the minutes
+   after a commit. `census` prints `due=yes` for the record's age or for the size of `debug/`, and `why=` says which.
+2. **`caches` replaces rule 2's removal as the usual step.** It takes the incremental state and the loose object files, which held
+   67 of the 79 GB, and leaves what Cargo tracks. `caches --whole` is rule 2's form, for a pass that needs the rest.
+3. **`prune` is rule 4**, with a tier for entries older than 14 days (logs, parser copies and `.bin` files of 1 MB or more).
+4. **A path that a tracked file writes out is refused by the tool**, `--allow-cited` or not. Rule 4 said it in prose, and the pass
+   of this day took nine such files because the one who ran it had not read that far. `--allow-named` passes the gate, after
+   the text that names the path is repaired. Rule 4's excluded entries are rows of the KEEP file, `engine_mini` excepted: its
+   tree is rebuilt by `scripts/engine_mini_tree.sh`, and its build cache is a cache.
+5. **A leaf that would have kept the director from asking is not "not blocking".** `.13` waited two weeks under that word.

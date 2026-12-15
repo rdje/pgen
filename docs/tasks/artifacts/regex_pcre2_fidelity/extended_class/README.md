@@ -37,7 +37,7 @@ the released grammar too. So the harness's first line names the binary, its buil
 current binary is kept beside each regex release:
 
 ```sh
-export PGEN_AST_PIPELINE=rust/target/routed_in_5/g5/bin/ast_pipeline_r116   # built 2026-12-07, after the last change to rust/src
+export PGEN_AST_PIPELINE=$(ls -t rust/target/routed_in_5/g5/bin/ast_pipeline_r* | head -n 1)   # the first line of a reading says whether it is new enough
 ```
 
 `PGEN_AST_PIPELINE_ALLOW_OLD=1` reads with an older binary on purpose; the first line then says `OLDER THAN THE SOURCES`.

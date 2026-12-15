@@ -1505,7 +1505,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - **What replaces it.** The RAM policy as it stood before 2026-12-13: a reading of Memory Used before a heavy job, the memory guard around it, one heavy job of this project at a time, a quiet-window request to the director when the room is not there. The other sessions on the host are told before a heavy run, through the harness's messages between sessions. On 2026-12-14 at 17:32 UTC the RGX session received the note on regex `1.1.117` that way (the mail queued for it in ReasonBraid at 16:17:46 UTC was not read) and confirmed it; the two sessions agreed that each announces a heavy run before it starts and holds its own while the other's runs.
 - **What this leaf leaves.** Kept in the scripts, each with its probe: the guard's `--same-group` mode and the room guard's deadline. Kept as measurements: the sizes of this project's builds, above. Not carried on: "the whole crate has not been built under the coordinator" has no object any more; the whole-crate proof of regex `1.1.117` is owed in the regex slice's record and runs under the memory guard when the host has the room. Still open, with its owner: the fourteen tests and three gates that are not safe in a cut-down crate (`ENGINE-UNIVERSAL-SERVICES.145`). The scratch helpers of the grant days (`rust/target/routed_in_5/g16/c5_*`, `rust/target/routed_in_5/rb/`) are not used again and go with that scratch directory's next pruning.
 
-## Leaf `.13` — the §8 tool has no step for what held most of the space (`todo`, opened 2026-12-01 by `PGEN-OPS-MEMSAFE-0043`)
+## Leaf `.13` — the §8 tool has no step for what held most of the space (✅ `done` 2026-12-15, `PGEN-OPS-MEMSAFE-0059`; opened 2026-12-01 by `PGEN-OPS-MEMSAFE-0043`)
 
 - **Found.** The pass of 2026-12-01 freed 274.5 GB of `rust/target` (312.5 GB → 38.0 GB by `du`). The tool's own steps took
   1,019 MB (`apply --stray`) and 9,752 MB (`sweep`). The rest came from two scripts written for the pass, in the scratch directory
@@ -1534,7 +1534,72 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   printed `freed_mb=56490` where `du` of `rust/target` moved by about 9.7 GB (`cargo sweep` printed `Cleaned 33.05 GiB` where
   the tool's own `du` read 9,752 MB); which count is right for a nested target is not established.
 - **Not blocking.** The recurring pass runs through the tool as before; the two scratch scripts remain in place for a pass that
-  needs them before this leaf is done.
+  needs them before this leaf is done. (Wrong: see the next section. The director had to ask a third time.)
+
+### ✅ `.13` done (2026-12-15, `PGEN-OPS-MEMSAFE-0059`)
+
+- **The director asked for the clean-up again**, two weeks after this leaf was opened as "not blocking": the repository weighed
+  164.7 GB, 149.6 GB of it under `rust/`. The pass of 2026-12-14 had swept 10 GB and kept the debug cache for a build; on
+  2026-12-15 the census (18:50 UTC) printed `due=yes` for the record's age only and drew no conclusion from `rust/target/debug`,
+  which held 79,289 MB, above the 60 GB at which the decision record asks for a removal.
+- **What that pass took**, by hand and through `apply`, before this commit: the volume went from 1,373,080 to 1,268,756 MB used
+  (104 GB), `rust/` to 45,545 MB. `debug/incremental` alone was 54,840 MB. The 34,841 loose object files of `debug/deps`
+  were 12,690 MB more (`debug/` 21,988 → 9,298 MB by `du`).
+- **My error in it.** I passed `--allow-cited` on 81 paths after reading which entries were caches, and had not read rule 4 of the
+  decision record's addendum to its end: *not `lr_ab_arms`, and not a path a tracked file names exactly*. So the pass also took
+  nine files that records name one by one: `lr_ab_arms/probe_arm2`, `probe_arm3` and two arm parsers beside them,
+  `routed_in_5/g5/bin/ast_pipeline_r116`, `sv48/ast_pipeline_interp`, `sv50/ast_pipeline_interp`,
+  `emission_0213/before_release_probe`, `eus98_corr/ast_pipeline.before`; and the build cache `engine_mini/tgt`. All are local
+  builds and none is an input of a gate. What each costs:
+  - `probe_arm3` was the probe of a knowledge card's `reverify` command and of two arms of a tracked control. The card now
+    uses `/usr/bin/true`, which takes the same path (`the probe printed no fingerprint payload`, exit 1) on any machine. The
+    control (`probe_fingerprint_gate/probe.sh`) reports its real-binary arm as SKIPPED without the file, as it was written to
+    do. `build_guard_ab_probes.sh` rebuilds the arms, 21 minutes each, from parsers that
+    `run_guard_ab_structural.sh` writes; they would be built by today's engine, not the one of August.
+  - `ast_pipeline_r116` was the interpreter three READMEs name. The commands of two take the newest kept one now; the third
+    tells what was measured and says that the binary is gone. The six readings of `hit_taint/README.md`, replayed on the
+    generator of `1.1.118`, are the ones it states.
+  - The others are named only in finished records, as what was measured then; their figures stand there. A build of the
+    commit that each record names gives them again.
+- **The rule was prose and the tool let me pass, so the tool holds it now.** `apply` refuses, whatever `--allow-cited` says, a path
+  at or below which a tracked file writes out a path that exists; only `--allow-named`, after the text is repaired, passes it.
+  `lr_ab_arms`, `lowmem` and `generated_logs` went from the addendum's prose to `scripts/artifact_cleanup_keep.txt`.
+- **The two steps.**
+  - `caches` removes what `rustc` leaves in `debug/` and `release/` and no later build needs: `incremental/`, and the `.rcgu.o`
+    files of `deps/`. Cargo's fingerprints and libraries stay: on a small crate, `cargo build -v` after the removal printed
+    `Fresh`, and the next edit built as usual. What is lost until the next build is the line numbers in a backtrace of an
+    existing debug binary, which macOS reads from those object files. `--whole` is the specification's form (the five
+    directories), at the price of one build from nothing.
+  - `prune` is the second script's rule, with one tier added: in an entry older than 14 days a `.log`, `.rs` or `.bin` of 1 MB or
+    more goes too. Measured on 2026-12-15: 746 logs of finished builds held 8.4 GB there, 11 MB on average, mostly compiler
+    warnings about generated parsers (one of them: 41,637 warnings in 316,507 lines). Scripts, facts files and result tables stay.
+- **`census` says it.** `due=yes` also when `rust/target/debug` is above 60 GB, with `why=record`, `why=debug-size` or both, and
+  `debug_mb=`.
+- **The reading left open is settled.** For 70 paths `apply` printed `freed_mb=70172`, and the volume gave back 31,308 MB. The tool
+  added each name of a hard-linked file; Cargo links its outputs. It counts each inode once now. `du` and the volume were right,
+  and `cargo sweep`'s own `Cleaned` line counts names.
+
+#### Acceptance Checklist (enforced) — `.13` (`PGEN-OPS-MEMSAFE-0059`)
+
+- [x] **REPRODUCE / ISSUE** — `python3 scripts/artifact_cleanup.py census` on 2026-12-15 printed `cargo: rust/target/debug 79289 MB` and
+  `due=yes record_age_h=24.9` with no word on the size; `git show HEAD:scripts/artifact_cleanup.py | grep -c incremental` prints 0. The
+  error above: `apply --allow-cited` with 70 paths exited 0 with files in it that tracked records write out.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the two largest classes of the space were rules of a decision record and steps of two
+  scratch scripts, so a pass through the tool never reached them, and the one prohibition that mattered stood in the same
+  prose. WHERE: `scripts/artifact_cleanup.py`: `cmd_census` computed `due` from the record's age alone; `path_gates` asked about
+  the top-level entry's name and nothing below it; `tree_reading` summed `st_blocks` per name.
+- [x] **FIX** — `cmd_caches`, `cmd_prune`, `Citations.named_path` and its gate, the inode count, the size clause of `due`, three KEEP rows.
+- [x] **ADDRESSED (verified)** — `python3 scripts/artifact_cleanup.py --self-test` → `ARTIFACT-CLEANUP-SELF-TEST: 83 cases, 0 failed` (54
+  before). Twenty mutants, each one gate or clause disabled in a copy, and each fails at least one case. One passed at first
+  (the gate that asks whether a written path exists): its case wrote out no path that is gone; the case was corrected. On this
+  tree `prune`'s plan is 928 paths, 10,021 MB, with 32 paths kept because a record names them.
+- [x] **NO REGRESSION** — the 54 earlier cases hold, one of them restated: it removed a cited directory whose log a note writes out,
+  which is what the new gate refuses. No file under `rust/src`, `grammars/` or the generator is in the commit, so every
+  generated parser is byte-identical; `scripts/sv_ceremony_binaries.sh verify rust/target/eus129r` → `OK` after the pass;
+  `scripts/check_doctrines.sh` in the pre-commit hook on the staged set.
+- [x] **LOCKSTEP** — `TOOLBOX.md` (quick chooser), `docs/book/src/operations-and-governance.md`, the decision record's addendum, the
+  knowledge card and the three READMEs above, `TASK_TREE`, `CHANGES`, `DEVELOPMENT_NOTES`.
+- [x] **NEUTRALITY TIER** — OPS: a host-hygiene script. No engine byte, no grammar byte, no parser byte.
 
 ## Leaf `.15` — the handoff check read the agent harness's own file watcher as a job of this project (✅ `done` 2026-12-14, `PGEN-OPS-MEMSAFE-0057`; found at the first command of the session that followed `PGEN-REGEX-PCRE2-0083`)
 

@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-OPS-MEMSAFE-0059 (leaf OPS-MEMSAFE.13: the artifact cleanup reaches what holds the space)
+
+- **At the director's request**: `rust/` weighed 149.6 GB. The pass freed 104 GB before this commit; the compiler's incremental state was 54.8 GB of it.
+- **`scripts/artifact_cleanup.py caches`** removes the incremental state and the loose object files of `debug/` and `release/`; `--whole` removes the cache directories entirely.
+- **`scripts/artifact_cleanup.py prune`** removes the heavy regenerable files of old entries (nested build caches, binaries, parser copies, build logs). Scripts and result tables stay.
+- **`census`** reads `due=yes` for the size of `rust/target/debug` too (60 GB), and `why=` says which clause fired.
+- **A path that a tracked file writes out is refused**, with `--allow-cited` as well; `--allow-named` passes it. The same day's pass had removed nine such files: one knowledge card's command and two READMEs' commands are repaired, and the leaf lists the rest.
+- **Sizes count a hard-linked file once.**
+- No parser, grammar or engine byte changes.
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0096 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fourteenth slice: regex parser release 1.1.118, integration contract 1.1.121: a reference by number names a group that exists, every spelling of a lookbehind is judged, a braced code point has a bound, `\cX` has PCRE2's value, and `relaxed` includes the default profile)
 
 - **Refused now by the default profile, as PCRE2 refuses it**; `relaxed` keeps each: `\1`, `(?1)`, `\g{1}`, `(?(1)a)` without the group (error 115); `(*plb:a*)b`, `(?<*a*)b` and the like (125); `\x{100000000}` (134); `(*UTF)\x{110000}`, `(*UTF)\x{d800}` (134, 173); `[\c;-z]` (108).

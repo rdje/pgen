@@ -16,7 +16,7 @@ tags: [gates, ratchet, instrument-honesty, failure-direction, provenance, build-
 date: 2026-08-17
 status: current
 evidence: docs/tasks/ENGINE-UNIVERSAL-SERVICES.md leaf .24 (opened by .20 slice 4, closed by slice 2 PGEN-ENGINE-UNIVERSAL-SERVICES-0066); docs/tasks/artifacts/engine_universal_services/probe_fingerprint_gate/wrong_probe_cost.sh + wrong_probe_cost.txt (11,240,430 vs 762,345 rule entries on the same four files = 14.7x, the wrong probe reading LOWER); docs/tasks/artifacts/engine_universal_services/probe_fingerprint_gate/probe.sh + probe.txt (14/14 arms, 3 GREEN / 11 RED); rust/build.rs (emit_parser_fingerprint); rust/src/bin/parseability_probe.rs (--parser-fingerprint); scripts/check_parse_cost_ratchet.sh tier-1 arm 5 + the tier-2 pre-flight.
-reverify: "python3 stimuli/sv/corpus_parse_cost.py --verify-probe-fingerprint && PGEN_PARSE_COST_PROBE=rust/target/lr_ab_arms/probe_arm3 python3 stimuli/sv/corpus_parse_cost.py --verify-probe-fingerprint; test $? -eq 1 && echo ONE-SIDED-GAP-NOW-REFUSES"
+reverify: "python3 stimuli/sv/corpus_parse_cost.py --verify-probe-fingerprint && PGEN_PARSE_COST_PROBE=/usr/bin/true python3 stimuli/sv/corpus_parse_cost.py --verify-probe-fingerprint; test $? -eq 1 && echo ONE-SIDED-GAP-NOW-REFUSES"
 ---
 
 **A one-sided gate has a blind flank, and it is the flank a broken instrument falls on.**
