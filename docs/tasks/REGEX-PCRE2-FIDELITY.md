@@ -6760,6 +6760,44 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   in this slice, `REGEX-0160` (the release's speed, `Fix In Progress`) and the generator's defect of finding 9. The
   regex family stays `In Progress`. Next, in this order: the full CI mirror on this commit and the one push agreed with RGX; the interim generation gate on `counted_quantifier_range` (finding 9), first item of the next regex slice; `ENGINE-UNIVERSAL-SERVICES.136`, the entry of a rule that asks, its runtime-only part first; `REGEX-0157` and `REGEX-0158`.
 
+#### `ROUTED-IN-5`, part 3, read ahead of the fourteenth slice (2026-12-15, `PGEN-REGEX-PCRE2-0086`; documents only, nothing applied to the grammar or to the engine)
+
+Read while mirror run 17 replayed on `84e1d7216` (05:05 to 05:32 UTC; that run was stopped by its memory guard,
+`CI-PARITY-GATE-ROT.130`). No tracked file of a parser moved. The scratch directory is
+`rust/target/routed_in_5/g19/`; its `README.txt` holds the readings as they were taken.
+
+- **The order of the next slices, decided.** (1) The interim generation gate on `counted_quantifier_range` (finding
+  9 of the thirteenth slice; `STIMULI-SIGNOFF.16`). (2) `ENGINE-UNIVERSAL-SERVICES.136`, the part that changes the
+  runtime library alone. (3) `REGEX-0157`, then `REGEX-0158` with `ENGINE-UNIVERSAL-SERVICES.147`. (4) `REGEX-0143`.
+  Then part 3's 56 oracle rows. All of it after the push of `1.1.117`.
+- **(1) read by hand on a candidate grammar**, with the kept generator `g5/bin/ast_pipeline_r117s` (sha256
+  `85872619a213e085…`). The candidate is the tree's grammar plus two lines above the rule's `@predicate`: a declared
+  witness, `a{2,3}`, and a generation gate on a fact that nothing emits.
+  - The emitted parser is byte-identical to the tree's (`1b14f7ae577ff485…`, 77,457,517 bytes).
+  - Asked for the rule itself (`--entry-rule counted_quantifier_range --count 2000 --seed 0`), the tree's grammar
+    writes 2,000 samples; the candidate stops with `fact_count_at_least predicate unsatisfiable (zero source facts)`.
+  - The stimuli gate's four stages, by hand at the gate's seed and its 10,000 target attempts. The tree's grammar:
+    12 + 13 + 7,824 + 1 = 7,850 attempts, 1 refused (the sample the battery read), 46 final targets, which are the
+    gate's own figures. The candidate: 12 + 12 + 7,778 + 1 = 7,803 attempts, 0 refused, 49 final targets. The three
+    new targets are the rule itself, never hit, and branch 0 of `counted_quantifier_body` and of
+    `counted_quantifier_body_judged`. No gate bounds the count of final targets beyond its accounting.
+  - The certificate: 9 of 9 fully certified, `spf=0`, declared 25 and held 25 under the default profile and under
+    `pcre2`, 26 of 26 under `relaxed` (24 of 24 on the tree's grammar). Two negative controls: a false declaration,
+    `a{3,2}`, is refused and the rule reads UNKNOWN; the gate without a declaration leaves the rule UNKNOWN.
+  - The dual-run envelope reads 57 for both, so its ceiling stays.
+  - Owed when it is applied: the tracked edit, the family status gate (its criterion on refused samples back to
+    met), the books.
+- **The three open rows, replayed on the committed build** (`g5/bin/parseability_probe_r117s`) **and on `pcre2test`
+  10.47.** `REGEX-0143`: the seven spellings are accepted under both profiles and PCRE2 refuses each (error 125); the
+  three bounded controls are accepted by both. `REGEX-0157`: its two forms read as the row says. `REGEX-0158`: eight
+  forms refused that PCRE2 compiles, six accepted that PCRE2 refuses (error 108). Each row stands as written.
+- **`REGEX-0143`, RGX's answer.** In the ledger row. The narrowing is made under the default profile and `relaxed` is
+  unchanged; the release note will say that RGX's adoption waits on the director's ruling on RGX's own leaf.
+- **`REGEX-0157`, the lists do not choose between the two forms of repair.** In the ledger row: one text of 6,638 and
+  no oracle cell tells them apart.
+- **`ENGINE-UNIVERSAL-SERVICES.147` and `.136`.** The reading on PCRE2 (95 of 95 printable characters) and the
+  drafted, unbuilt runtime patch are recorded in that tree.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The
