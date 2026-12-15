@@ -6802,7 +6802,8 @@ Read while mirror run 17 replayed on `84e1d7216` (05:05 to 05:32 UTC; that run w
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The
   inventory, step (1) below, has its first reading, and the released parser has a first comparison on every input
-  (`PGEN-REGEX-PCRE2-0079`, the last bullet). Nothing is gated and no tracked tool is changed yet. A record of
+  (`PGEN-REGEX-PCRE2-0079`), repeated on the committed build of `1.1.117` (`PGEN-REGEX-PCRE2-0087`): the two last
+  bullets. Nothing is gated and no tracked tool is changed yet. A record of
   the release in progress (the bullets above this heading) belongs to `ROUTED-IN-5` and is added ABOVE this heading.
 - **The request (RGX, 2026-12-08 17:21 UTC, by mail; taken at 17:25 UTC).** Its conformance target is now every
   upstream PCRE2 test input and every case, with no silent omission (it reports its director's decision; its own
@@ -6896,7 +6897,7 @@ Read while mirror run 17 replayed on `84e1d7216` (05:05 to 05:32 UTC; that run w
   yet. Until a configuration exists here its cases stay in the denominator, with the reference read from the
   expected output and marked as not reproduced locally. A PCRE2 build is a small C build; each is announced on
   the host list first.
-- **Decided with the first totals (the last bullet): a cell asks the pattern's text alone.** The question was how a
+- **Decided with the first totals (the first comparison's bullet): a cell asks the pattern's text alone.** The question was how a
   case that carries modifiers is asked of a parser
   that reads no modifier from outside the pattern. `ROUTED-IN-5` asks every cell under PCRE2's default options
   (1,617 of that input's 2,311 patterns carry modifiers). Where PCRE2 has an inline form of the modifier (`(?i)`,
@@ -6999,3 +7000,21 @@ Read while mirror run 17 replayed on `84e1d7216` (05:05 to 05:32 UTC; that run w
   - *Not done.* A stable id and the reference per case in a tracked file; the tree against PCRE2's compiled code;
     the directives (`#pattern`, `#if`); the configurations other than 8-bit; any gate. Steps (2) to (6) stand as
     written.
+- **Second comparison, on the committed build of release `1.1.117` (2026-12-15, `PGEN-REGEX-PCRE2-0087`; the same
+  scratch tool and the same pinned `pcre2test`, probe `rust/target/routed_in_5/g5/bin/parseability_probe_r117s`,
+  07:15:33 to 07:16:13 UTC, beside mirror run 18; nothing built).** Asked before the push that publishes the release:
+  what did `1.1.117` move on the thirty inputs. The same 9,336 patterns and 9,307 cells; the three references read
+  as they did on every row.
+  - *Three cells moved, of 9,307, and each was already recorded.* `testinput1` line 6309, `(?<=(?=.)*)`, and
+    `testinput6` line 4996 (a raw control character `0x19`) were refused where both references compile; both are
+    accepted now, under both profiles (`REGEX-0142`, its fourth form, and `REGEX-0150`). `testinput2` line 4615,
+    `(?<=\bABQ(3(?+7)))`, was refused as PCRE2 refuses it (error 115) and is accepted now: the row the release
+    added to the oracle's table, owned by `ENGINE-UNIVERSAL-SERVICES.135`.
+  - *Totals under the default profile.* Agrees with both references 8,507 (8,506); accepted where one 8-bit mode
+    refuses 662 (662); accepted where both refuse 138 (137); **refused where both compile 0 (2)**; refused where
+    either reference compiles 0. `relaxed` accepts more on 162 cells (162) and is narrower on none.
+  - *Control.* On `testinput2` the cells accepted where both references refuse are 56, the same 56 lines as
+    `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`, and the two references agree on
+    every pattern of that input.
+  - *What it does not say.* The 82 cells outside `testinput2` that both modes refuse are the rows the first
+    comparison logged; none moved. A cell is still the pattern's text alone; steps (2) to (6) stand as written.

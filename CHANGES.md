@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0087 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6: second comparison with PCRE2 on its thirty test inputs, on the committed build of regex release 1.1.117; documents only)
+
+- **Asked before the push that publishes the release.** The 9,307 cells of PCRE2 10.47's thirty test inputs, each pattern's text alone, against the pinned `pcre2test` with no modifier and with `utf`.
+- **Three cells moved against `1.1.116`, each already recorded.** Two patterns that PCRE2 compiles and the parser refused are accepted (`REGEX-0142`'s fourth form and `REGEX-0150`): no cell is refused where a reference compiles, where two were. One pattern that PCRE2 refuses is accepted where it was refused, the row the release added to the oracle's table (`ENGINE-UNIVERSAL-SERVICES.135`): 138 cells accepted where both modes refuse, where 137.
+- **Control.** On `testinput2` the run gives the oracle's table, the same 56 lines. `relaxed` is narrower than the default profile on no cell.
+- **No parser byte, no tool tracked.** The tool is the scratch reader of the first comparison.
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0086 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3: what was read ahead of the fourteenth slice while the CI mirror replayed; documents only, nothing applied to a grammar or to the engine)
 
 - **The next slices, in order.** The interim generation gate on `counted_quantifier_range`; the runtime-only part of `ENGINE-UNIVERSAL-SERVICES.136`; `REGEX-0157`; `REGEX-0158` with `ENGINE-UNIVERSAL-SERVICES.147`; `REGEX-0143`; then part 3's 56 oracle rows. All after the push of release `1.1.117`.
