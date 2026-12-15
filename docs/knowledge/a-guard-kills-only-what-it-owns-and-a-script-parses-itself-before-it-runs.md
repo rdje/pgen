@@ -44,8 +44,9 @@ reverify: "bash -n scripts/run_with_memory_guard.sh && tail -n 1 scripts/run_wit
    cumulative `Swapouts:` counter; its rate (pages per second, page size 16 384) is the axis.
 3. **Derive the budget, never choose it at launch.** The markers already hold every peak; the
    budget is `min(max measured peak × 1.2, half of physical RAM)` and is pinned as a literal with its
-   derivation beside it (`ci_workflow_local_gate_guarded`, 12 288 MB). A budget over half of RAM
-   prints a warning; the lever is the peak, not the number. A runtime derivation from an untracked
+   derivation beside it (`ci_workflow_local_gate_guarded`, 12 288 MB until 2026-12-15 and 16 384 MB
+   since, see the card `a-resident-budget-reads-what-the-kernel-left-uncompressed`). A budget over
+   half of RAM prints a warning; the lever is the peak, not the number. A runtime derivation from an untracked
    marker directory would make a launch depend on what a cleanup left behind.
 4. **A script that must survive its own run parses itself whole before it launches anything.** bash
    reads a script incrementally, by file offset, as it executes: a compound command is parsed in

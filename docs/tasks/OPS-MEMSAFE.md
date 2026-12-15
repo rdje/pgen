@@ -465,6 +465,15 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 ### Interim guidance (until this leaf lands)
 
 - ⛔ Do **not** treat `--budget-mb 18432` as the remedy; it is measured not to be one.
+- 📌 **ROUTED IN 2026-12-15 (`CI-PARITY-GATE-ROT.130`, `PGEN-CI-PARITY-GATE-ROT-0139`): question 3 worked for the
+  push mirror, and what it could not do.** The mirror's peak is one compile. Its footprint was reduced (about 15 GB
+  where it was 17 to 19 GB, by building without debug information and without incremental compilation, as a runner
+  does). Its RESIDENT peak, which is what the guard reads, was not: it fell between 9,705 and 13,525 MB over the
+  builds of that day by the kernel's compression of the process, the same step reading 12,432 MB and rising in one run and
+  9,705 MB in the next. The mirror's budget is therefore re-derived at 16,384 MB, over half of RAM, in
+  `docs/decisions/feedback_host_ram_budget_all_jobs.md` (addendum 5), and the lasting reduction is owned by
+  `CI-PARITY-GATE-ROT.131`. For this leaf's question 1: a resident reading understates a compressed process, so a
+  compile is sized by its footprint.
 - A `reason=none exit=2` marker on a heavy job means **an external kill**, not a guard
   breach — re-run it, and if it recurs, reduce the peak rather than raise the budget.
 - After any interrupted `focus_*` fan-out, **redo the whole regeneration**; never resume it.

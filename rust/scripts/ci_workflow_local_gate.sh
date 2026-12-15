@@ -829,6 +829,33 @@ REGENERATION_ACTION_PATH=".github/actions/regenerate-parsers/action.yml"
 REGENERATION_ACTION_REF="uses: ./.github/actions/regenerate-parsers"
 REGENERATION_MAKE_TARGET="regenerate_generated_parsers"
 
+# CI-PARITY-GATE-ROT.130 (2026-12-15) — A HOSTED JOB'S BUILD SETTINGS, REPLAYED AS THE JOB HAS THEM.
+#
+# Until this leaf the mirror compiled with cargo's defaults for a developer's tree, and a runner does not:
+#
+#   - INCREMENTAL COMPILATION IS OFF ON A RUNNER. The toolchain action every workflow uses writes
+#     `CARGO_INCREMENTAL=0` into the job's environment (the hosted log of 2026-12-08 prints it). The mirror had
+#     it on. Measured on the crate with every family's generated parser: an incremental REBUILD took 212 s and
+#     held 17,705 MB, a build from nothing without it (and without debug information) 196 s and about 15 GB; the
+#     export's debug directory held 18 GB when run 17 was stopped after 27 minutes with it, and 1,675 MB at the end
+#     of a replay of two jobs without.
+#   - DEBUG INFORMATION IS OFF SINCE THIS LEAF, on the runner (the regeneration action writes
+#     `CARGO_PROFILE_DEV_DEBUG=0` into the job's environment) and here. The audit below compares the action's two
+#     lines with `CI_DEV_DEBUG_LEVEL`, so the two sides cannot drift apart silently.
+#   - THE MEMORY TRACE. The action and the unit-test workflow run their command under `MEMORY_TRACE_SCRIPT`; the
+#     preparation and that job's replay do the same here, so each mirror run executes the script a runner executes.
+#
+# What this is for: the hosted unit-test job lost its runner twice in that compile (2026-12-08), and run 17 of this
+# mirror was stopped by its memory guard in it (2026-12-15). `docs/tasks/CI-PARITY-GATE-ROT.md`, leaf `.130`.
+CI_CARGO_INCREMENTAL="0"
+CI_DEV_DEBUG_LEVEL="0"
+MEMORY_TRACE_SCRIPT="rust/scripts/ci_memory_trace.sh"
+
+export_hosted_build_settings() {
+  export CARGO_INCREMENTAL="$CI_CARGO_INCREMENTAL"
+  export CARGO_PROFILE_DEV_DEBUG="$CI_DEV_DEBUG_LEVEL"
+}
+
 # ⭐ THE EXEMPTION SET — SMALL, EXPLICIT, AND EACH ENTRY MEASURED, NEVER ASSUMED.
 # A workflow lands here only because a run against a tracked-files-only tree — the exact shape
 # `actions/checkout` and `copy_tracked_worktree` both produce — was observed to PASS without any
@@ -900,6 +927,17 @@ audit_workflow_regeneration_surface() {
     "make -C rust SHELL=/bin/bash $REGENERATION_MAKE_TARGET"
   assert_file_contains "rust/Makefile" "$REGENERATION_MAKE_TARGET:"
   assert_file_contains "rust/Makefile" "GENERATED_PARSER_FAMILIES ="
+
+  # (a2) CI-PARITY-GATE-ROT.130 — the action sets the job's build profile to the value this gate replays with, for
+  #      its own step and for the later ones, and runs the recipe under the memory trace. The value is compared,
+  #      not a literal of this file: `CI_DEV_DEBUG_LEVEL` is expanded into what the ACTION must hold.
+  assert_tracked "$MEMORY_TRACE_SCRIPT"
+  assert_file_contains "$REGENERATION_ACTION_PATH" \
+    "echo \"CARGO_PROFILE_DEV_DEBUG=$CI_DEV_DEBUG_LEVEL\" >> \"\$GITHUB_ENV\""
+  assert_file_contains "$REGENERATION_ACTION_PATH" \
+    "export CARGO_PROFILE_DEV_DEBUG=$CI_DEV_DEBUG_LEVEL"
+  assert_file_contains "$REGENERATION_ACTION_PATH" \
+    "bash $MEMORY_TRACE_SCRIPT -- make -C rust SHELL=/bin/bash $REGENERATION_MAKE_TARGET"
 
   # (b) The local parity gate must call the SAME target, so its preparation and the hosted side
   #     cannot diverge. Before `.4` the sequence was written out twice and wiring ten more
@@ -3475,6 +3513,7 @@ run_workflow() {
   if (
     cd "$EXPORT_DIR"
     export CARGO_NET_OFFLINE="$CARGO_OFFLINE_RAW"
+    export_hosted_build_settings
     eval "$command_line"
   ) >"$log_file" 2>&1; then
     note "ok $workflow_name ($log_file)"
@@ -3590,8 +3629,9 @@ prepare_generated_artifacts() {
   if (
     cd "$EXPORT_DIR"
     export CARGO_NET_OFFLINE="$CARGO_OFFLINE_RAW"
+    export_hosted_build_settings
     set -e
-    make -C rust SHELL=/bin/bash "$REGENERATION_MAKE_TARGET"
+    bash "$MEMORY_TRACE_SCRIPT" -- make -C rust SHELL=/bin/bash "$REGENERATION_MAKE_TARGET"
   ) 2>&1 | tail -c "$log_tail_bytes" >"$log_file"; then
     note "ok prepare generated/ ($log_file)"
   else
@@ -3826,8 +3866,8 @@ main() {
   run_workflow \
     "lib-unit-test-gate" \
     ".github/workflows/lib-unit-test-gate.yml" \
-    "make -C rust SHELL=/bin/bash lib_unit_test_gate" \
-    "make -C rust SHELL=/bin/bash lib_unit_test_gate"
+    "bash $MEMORY_TRACE_SCRIPT -- make -C rust SHELL=/bin/bash lib_unit_test_gate" \
+    "bash $MEMORY_TRACE_SCRIPT -- make -C rust SHELL=/bin/bash lib_unit_test_gate"
   run_workflow \
     "mdbook-docs-gate" \
     ".github/workflows/mdbook-docs-gate.yml" \

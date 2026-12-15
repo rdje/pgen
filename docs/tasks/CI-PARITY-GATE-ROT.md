@@ -6760,6 +6760,10 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   - **The host.** Seven other projects' sessions share this machine. Run 16 started at 08:23 UTC, a time agreed with
     them by mail after run 15's failure, and its one light phase (the job `stimuli-cross-family-platform-gate`, 8
     minutes) was offered to two peers by a watcher on the log; one used it and was out in time.
+- **Run 17 (2026-12-15, on `84e1d7216`, 32 commits after run 16): STOPPED by the memory guard after 26 min 49 s. It
+  is not a verdict.** The preparation and one job (`annotation-contract-gate`) had passed when the guard stopped the
+  second job in a compile, at 12,432 MB against the budget of 12,288 MB. Read, measured and repaired in leaf `.130`
+  (`PGEN-CI-PARITY-GATE-ROT-0139`); the next full run is made on that commit and recorded here.
 - **Owed at the next push (2026-12-08, `.129`).** The hosted doctrine job is red on `f1da06079`, and its repair
   (`PGEN-CI-PARITY-GATE-ROT-0136`) is local. The first push that carries it replays the doctrines in a fresh clone before it
   publishes (the push hook, since that commit); the hosted `memory-architecture-gate` run of that push is then
@@ -7057,7 +7061,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   `307adac234a2bdd7`), and the published certification page and its record are unmoved. The commit hook's 51
   doctrines pass on the staged change.
 
-### `.130` — the hosted unit-test job lost its runner on the pushed commit, in the compile of the crate with all generated parsers; no test ran (`todo`, opened 2026-12-08 by `PGEN-CI-PARITY-GATE-ROT-0137`)
+### `.130` — the hosted unit-test job lost its runner on the pushed commit, in the compile of the crate with all generated parsers; no test ran (`todo` for its last item, the hosted reading at the next push; the measurement, the repair and the trace ✅ done 2026-12-15, `PGEN-CI-PARITY-GATE-ROT-0139`; opened 2026-12-08 by `PGEN-CI-PARITY-GATE-ROT-0137`)
 
 **Owner: this tree, the agent.** Found by reading the hosted run after the push of `f1da06079` (`.125`).
 
@@ -7133,3 +7137,141 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
     place in this session's order does not change, because (b) is a heavy compile and waits for the host turn.
   - *Told.* RGX, by mail at 16:09 UTC: no test verdict from GitHub for the commit it adopted, none red, the local
     replay's green stands, the repair reaches GitHub at the next push.
+- **(b) done 2026-12-15 (`PGEN-CI-PARITY-GATE-ROT-0139`): the compile is measured, and the local mirror was stopped
+  in it the same morning.**
+  - *What brought it forward.* Mirror run 17 started at 05:05:37 UTC on `84e1d7216`, for the push that regex release
+    `1.1.117` waits for. At 05:32:26 the guard stopped it: `memory-guard: BREACH (rss-budget): tree RSS 12432MB >
+    budget 12288MB (pids=9)`, `MIRROR-RC=2`. The job was `annotation-nonbootstrap-e2e-gate`, its step
+    `build_generated_ast_pipeline`: the compile of this leaf, 1 min 56 s after it began, with under half of its
+    output printed (170,297 lines; the same step's whole log is 363,699 lines). The host read 79 % Memory Used at that moment and 82 % at most.
+  - *The crate had not grown.* `generated/regex_parser.rs` is 77,457,517 bytes; at `1.1.116`, the release run 16
+    passed on, it was 79,022,532. The ten generated parsers and the EBNF seed hold 301 MiB together.
+  - *Full runs had been near the budget for weeks.* The guard's markers of the completed full runs at 12,288 MB read
+    9,999, 11,231, 12,004 and 10,053 MB (2026-10-20 to 2026-12-08). The budget was `min(max peak × 1.2, half of
+    RAM)` with the second term binding; under it the margin over 12,004 was 284 MB.
+  - *The measurement.* `cargo build --features "generated_parsers ebnf_dual_run" --bin ast_pipeline`, the dev
+    profile, built from nothing in its own target directory, one build at a time under the guard at 20,480 MB, the
+    compiler's footprint sampled every 10 s with the `footprint` tool beside the guard's resident peak. A 24 GB Mac
+    with 12 cores, between 05:35 and 06:12 UTC; RGX ran a job of about 2 GiB beside most of them. MB is the tools'
+    unit, 1,048,576 bytes. The first five footprints are whole GB because the tool prints them so above 10 GB; the
+    sampler read bytes after that.
+
+    | settings beside cargo's defaults | compiler's footprint | resident peak (guard) | time | target directory |
+    | --- | --- | --- | --- | --- |
+    | none: incremental on, debug information, 12 jobs (the mirror until this leaf) | 19 GB | 9,722 MB | 328 s | 6,187 MB |
+    | `CARGO_INCREMENTAL=0` (what a runner has) | 20 GB | 12,868 MB | 288 s | 2,459 MB |
+    | `CARGO_INCREMENTAL=0`, debug information `line-tables-only` | 18 GB | 13,049 MB | 262 s | 2,019 MB |
+    | debug information off, incremental on | 17 GB | 10,654 MB | 232 s | 5,228 MB |
+    | `CARGO_INCREMENTAL=0`, debug information off | 15 GB | 12,107 MB | 196 s | 1,206 MB |
+    | `CARGO_INCREMENTAL=0`, 4 jobs (a runner's cores: the hosted build of 2026-12-08) | 20,361 MB | 11,609 MB | 298 s | 2,459 MB |
+    | `CARGO_INCREMENTAL=0`, debug information off, 4 jobs (the hosted build since this leaf) | 15,652 MB | 12,922 MB | 207 s | 1,206 MB |
+    | `CARGO_INCREMENTAL=0`, debug information off, 1 job | 14,024 MB | 12,580 MB | 282 s | 1,206 MB |
+
+  - *The step the guard stopped, re-run alone* in the export run 17 left (06:23:50 UTC; the incremental rebuild it
+    was, debug information on): 212 s, footprint 17,705 MB, resident peak **9,705 MB**. The same compile on the same
+    cache had read 12,432 MB and rising when it was stopped.
+  - **Finding 1: the guard's resident figure is not the compile's size.** One compiler process holds 14,024 to
+    20,361 MB by the build's settings, and macOS compresses part of it while it runs. The resident peak read 9,705 to
+    13,049 MB in these nine builds and did not follow the footprint: the two lowest resident peaks, 9,705 and
+    9,722 MB, belong to builds of 17,705 MB and 19 GB, and the three lightest builds (14,024 to 15,652 MB) read
+    12,107 to 12,922 MB. A resident budget inside that range stops a run by the draw. Run 17's stop was that draw,
+    not a growth.
+  - **Finding 2: the hosted loss has a figure now.** Built as the runner built it on 2026-12-08, the compile holds
+    20,361 MB on this machine, and a standard runner has 16 GB. It is still this machine's figure (a Mac, another
+    allocator): nothing was measured on a runner, and (d) is what will read it there.
+  - **Finding 3: the workflow's own header had the bound wrong.** It said 10.9 GB, with headroom on 16 GB. That
+    was the guard's resident peak on this machine, in 2026-08. The header now says so.
+  - **Finding 4: the mirror did not build as a runner does.** The toolchain action writes `CARGO_INCREMENTAL=0` into
+    a job's environment (the hosted log of 2026-12-08 prints it); the mirror compiled with incremental compilation
+    on. Its export's debug directory held 18 GB when run 17 was stopped after 27 minutes, and 21,607 MB once the
+    stopped step had been run to its end.
+  - **Finding 5: debug information is the one setting that lowers the footprint by much.** About a quarter of the
+    footprint and a third of the time; fewer jobs take a tenth more at a third more time. No setting lowered the
+    resident reading.
+- **(c) and (d) done 2026-12-15 (`PGEN-CI-PARITY-GATE-ROT-0139`).**
+
+**TASK-ACCEPTANCE (the repair, `PGEN-CI-PARITY-GATE-ROT-0139`).**
+
+- [x] **ROOT CAUSE** — WHY, for the mirror: its guard's budget, 12,288 MB, lay inside the range in which the
+  resident peak of ONE compile falls by the kernel's compression of it. Evidence: run 17's marker
+  (`rust/target/generated_logs/memory_guard/guard.88290.marker`: `reason=rss-budget`, `peak_rss_mb=12432`,
+  `last_used_pct=79`), and the same step re-run alone in that run's export, 9,705 MB (`guard.83665.marker`). WHY,
+  for the hosted job: its largest compile holds 20,361 MB as the runner builds it, measured on this machine, against
+  a runner's 16 GB; that is the measured candidate and the runner's own reading is still owed. Behind both: the
+  bound was read as resident size, once (2026-08) and on a Mac, and nothing printed memory on the runner.
+- [x] **FIX** — four parts.
+  (1) *A job's build profile.* The regeneration action (`.github/actions/regenerate-parsers/action.yml`) writes
+  `CARGO_PROFILE_DEV_DEBUG=0` into the job's environment, for its own step and for every later one; the test profile
+  inherits it. The mirror replays every job with the same value and with `CARGO_INCREMENTAL=0`
+  (`export_hosted_build_settings` in `rust/scripts/ci_workflow_local_gate.sh`), so it builds as a runner does. No
+  manifest and no Makefile rule changes: a developer's own build keeps its debug information, which the trace
+  resolver of the debug generator reads through a backtrace.
+  (2) *The trace, item (d).* A new script, `rust/scripts/ci_memory_trace.sh [--interval-s N] -- COMMAND`: one line
+  of the host's memory and its largest process before the command starts and every 30 s after, a last line with the
+  lowest available memory and the largest process seen, and the command's own exit status. It reads Linux from
+  `/proc/meminfo` and macOS from `sysctl` and `memory_pressure`. The action runs the regeneration under it, the
+  unit-test workflow runs its test step under it, and the mirror runs the same two commands under it. A lost runner's
+  log then holds its memory up to its last uploaded line.
+  (3) *The mirror's audit.* Three assertions hold the action's two environment lines to the value the mirror replays
+  with, and the action's command to the trace; a fourth holds the script in the index.
+  (4) *The mirror's budget.* `rust/Makefile`, `ci_workflow_local_gate_guarded`: 16,384 MB where it was 12,288.
+  `max measured peak × 1.2` = 13,525 × 1.2 = 16,230, taken as 16,384, the figure the RAM decision has recorded for
+  this compile since 2026-07-15. It is over half of the host's RAM and the guard says so at each launch; above half,
+  the host's protection is the guard's Memory Used axis (a launch refused at 86 %, a stop over 90 % and rising). The
+  decision record carries this as addendum 5, with what the director can overrule.
+- [x] **ADDRESSED (verified)** — RED first, on real data: run 17 (above), and the hosted job's two losses of
+  2026-12-08. GREEN: a filtered run of the mirror on the changed tree, the regeneration and the two jobs
+  `annotation-nonbootstrap-e2e-gate` (the one that was stopped) and `lib-unit-test-gate`, 06:31:47 to 06:51:12 UTC:
+  `all selected local workflow commands passed (2 replayed)`, `memory-guard: completed exit=0 peak_tree_rss=13525MB
+  elapsed=1162s peak_used=86%`, with RGX's 2 GiB run beside it. Its three whole-crate builds print `Finished \`dev\`
+  profile [unoptimized]` (3 min 11 s, twice) and `Finished \`test\` profile [unoptimized]` (3 min 10 s), where they
+  printed `[unoptimized + debuginfo]`; from the export's end to the preparation's end the run took 464 s where run 17
+  took 631 s (file times, the audits inside both); the export's debug directory held 1,675 MB at the end. The trace printed in both places, for instance `memory-trace: 06:39:52
+  total_mb=24576 available_mb=18923 swap_used_mb=2794 largest_rss_mb=11859 largest=rustc`, and ended
+  `memory-trace: done exit=0 elapsed_s=422 samples=15 min_available_mb=16957 peak_largest_rss_mb=11601
+  largest=rustc` for the test step. The audit, in a scratch clone of this tree, as whole runs of the mirror script: a
+  control passes, and six mutants each stop on their own line (the environment line's value changed, that line
+  gone, the export line gone, its value changed, the trace taken off the command, the script out of the index).
+  NOT verified here: that a 16 GB runner now completes the job. The first push that carries this commit reads it,
+  from the trace.
+- [x] **NO REGRESSION** — the unit suite without debug information: `1514 passed; 0 failed; 38 ignored`, 8
+  filtered out by the recipe's three `--skip`, the 1,522 that the suite read with debug information at 03:52 UTC the
+  same day. `CI-MEMORY-TRACE-SELF-TEST: OK`, 16 arms, a runner's `/proc/meminfo` among them through a canned file.
+  `bash -n` clean on the two shell files. No grammar, no `rust/src` file and no generated file is touched: the ten
+  `generated/*_parser.rs` of the working tree are byte-identical before and after (none is newer than the first edit
+  of this slice; digest of their sha256 list `f6f1bf89fa1f170e`). `rust/Makefile` is one of the emission sources the
+  reproducibility doctrine digests, and its first run on this change said so (`the EMISSION SOURCES moved`); every
+  generated artifact was then re-derived from the tree: 11 of 11 re-derive byte-identically
+  (`scripts/check_generated_reproducibility.sh --rebaseline`, 116 s, no compile). The commit hook's doctrines pass on
+  the staged change. The full mirror on this commit is the whole reading and is recorded by the next commit (`.125`).
+
+- **Still owed on this leaf: (e) the hosted reading.** At the first push that carries `-0139`, the job's log is
+  read for the trace's lines: the runner's total and available memory, the largest process at each sample, and
+  whether the job reached its tests. A job that is lost again is read from those lines, and the next lever is
+  measured: one job, 14,024 MB here. RGX was told by message on 2026-12-15 (05:36 to 06:51 UTC) what was measured
+  and that the push follows the full mirror.
+- **Decided, not left open.** The mirror keeps incremental compilation off because a runner has it off, whatever it
+  costs the mirror in time: measured on one rebuild, 212 s with it and with debug information, 196 s without both.
+  One job on the runner is not set: it is the next lever if (e) reads a loss, and it costs a third more time on
+  every job that regenerates.
+
+### `.131` — one compiler process holds more than half of the development host, and most of a runner (`todo`, opened 2026-12-15 by `PGEN-CI-PARITY-GATE-ROT-0139`)
+
+**Owner: this tree, the agent.** Opened by leaf `.130`'s measurement.
+
+- **What is measured.** The crate compiles every family's generated parser in one compiler process: 301 MiB of
+  generated Rust (SystemVerilog 137.9 MiB, regex 73.9, the SystemVerilog preprocessor 40.4, the semantic-annotation
+  parser 12.0, the EBNF seed 11.3, VHDL 11.2, the RTL front end 9.8, four more of 2.0 or less). Its footprint is
+  15,652 MB as a CI job builds it since `.130`, and 17 to 19 GB as a developer's tree builds it.
+- **Why it is a leaf.** The mirror's budget is over half of the host's RAM because of this one process (`.130`,
+  part 4, and the RAM decision's addendum 5). A runner has 16 GB. Every release that adds rules to a grammar adds to
+  it.
+- **Candidates, none tried.** (1) Each family's parser in a crate of its own, so that the largest unit is one
+  family's; `PARSER-PUBLISH` plans one crate a parser for publication, and this would be its build-side half.
+  (2) Less emitted code for the same grammar, the size-side sibling of `ENGINE-UNIVERSAL-SERVICES.136`; an emission
+  change, with the chain it owes. (3) One compiler job on the runner: measured, 14,024 MB and a third more time.
+- **Owed, in this order.** (a) Leaf `.130`'s hosted reading. (b) Each family's share of the footprint, measured by
+  building the crate with one family's parser at a time, before choosing between (1) and (2). (c) The choice,
+  recorded in the tree that owns it.
+- **When.** (a) at the next push. (b) after the regex rows that the push leaves open (`REGEX-0157`, `REGEX-0158`,
+  `REGEX-0143`). It comes first instead if (a) reads a loss, or if a full mirror run breaches 16,384 MB.

@@ -1,5 +1,15 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-12-15 — the mirror stopped by its guard, the hosted job lost in the same compile (`PGEN-CI-PARITY-GATE-ROT-0139`): a resident peak is not a size
+
+- **I re-ran the stopped step before I looked for a growth.** The guard said 12,432 MB over 12,288, and the first reading of that is "the crate grew". The regex parser was 1.5 MB smaller, and the same step, alone, on the same cache, read 9,705 MB. One re-run, three and a half minutes, and the question changed from "what grew" to "what does this figure measure".
+- **The footprint was read beside the resident size from the first build on.** The project already knew the two differ on a release build (a factor of two). Reading both for every setting is what showed that no setting moves the resident reading while the footprint moves by a quarter.
+- **A bound written in a workflow header had been a Mac's resident peak.** "10.9 GB, fits a 16 GB runner with headroom" stood for sixteen weeks, and the runner has no compressor. A bound for one system measured on another says which quantity it is and where it was read.
+- **The mirror replayed a runner's commands with a developer's build settings.** A runner has incremental compilation off; the mirror had it on, and its export grew to 18 GB in 27 minutes. A replay sets the environment the job has, not only its command.
+- **My first figures to the peer were MiB divided by a thousand.** Corrected with RGX in the same hour. The records carry the tools' own unit, MB of 1,048,576 bytes.
+- **A rule that cannot be met is amended in the open, with what holds in its place.** "Never raise the budget, reduce the peak" could not be met for a process the kernel compresses by the draw. The amendment says what was reduced, what the number is derived from, what protects the host above half of RAM, and which leaf owes the real reduction.
+- Knowledge card: `docs/knowledge/a-resident-budget-reads-what-the-kernel-left-uncompressed.md`.
+
 ## 2026-12-15 — regex `1.1.117`, the speed repair (`PGEN-REGEX-PCRE2-0085`): the grammar's shape took +104 % to +16.2 % and +21.3 %; the release's gate is still not met and what is left is the engine's
 
 - **The cost of a new reading is not where the reading is.** The release's checks were right and cheap for the patterns that need them. What doubled the work was that every letter, class member and group was asked: a rule whose negative lookaheads left it open to any first byte, a choice behind a lookahead to its own end, a helper rule that made the recursive rule an inner rule of the fused cycle, a predicate entered before a cheap test could refuse. Six forms, one candidate each, measured against the candidate before it.

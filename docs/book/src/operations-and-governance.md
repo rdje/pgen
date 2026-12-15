@@ -193,8 +193,15 @@ process outside the job's tree, and records the episode in the marker (`peak_swa
 `pressure_samples`, `tree_mb_at_peak_swapout`, `unowned_top`). It never kills on host pressure:
 a guard kills only what it owns, and the record is what a kill rule would need (exit 94 is
 reserved for one). It also warns when a budget exceeds half of physical RAM, because a budget is
-derived, `min(max measured peak × 1.2, half of RAM)`, not chosen at launch; the push mirror's
-derived budget is 12 288 MB, pinned in `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`.
+derived, `min(max measured peak × 1.2, half of RAM)`, not chosen at launch. The push mirror is the
+one job that is over half of RAM: its budget is 16 384 MB since 2026-12-15 (it was 12 288), pinned
+in `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded`. The reason is one compile, the
+crate with every family's generated parser. Its compiler holds 14 to 20 GB, which is its
+**footprint**; macOS compresses part of such a process, so the **resident size** the guard reads
+fell between 9 705 and 13 525 MB over the builds of one day, and the same step read 12 432 MB in
+the run the guard stopped and 9 705 MB when it was re-run alone. A resident budget inside that
+range stops a six-hour run by chance. Above half of RAM the host is protected by the guard's
+Memory Used axis; a compile that fits in half of the host is owed (`CI-PARITY-GATE-ROT.131`).
 On a host without `vm_stat` or the daemon (a Linux runner) each new reading says NOT EVALUATED
 and the launch proceeds. The guard also survives its own file being changed under it: its whole
 body is one function called on the last line, so bash has parsed every byte before the job starts
@@ -414,13 +421,29 @@ While hosted GitHub Actions are paused to conserve account minutes, the lane
 that stands in for them is:
 
 ```bash
-make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded   # under the memory guard at the derived 12 288 MB budget
+make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded   # under the memory guard at the derived 16 384 MB budget
 ```
 
 The `_guarded` target is the one sanctioned launch (since `PGEN-OPS-MEMSAFE-0022`): it runs the
 gate under the memory guard at a budget derived from the guard's own markers and a 12 h ceiling,
 so no session composes its own guard line; the bare `ci_workflow_local_gate` target is what it
 wraps.
+
+Since 2026-12-15 the mirror also **builds as a runner builds** (`CI-PARITY-GATE-ROT.130`). A
+hosted job has incremental compilation off (the toolchain action sets `CARGO_INCREMENTAL=0`) and,
+since that date, no debug information (the regeneration step sets `CARGO_PROFILE_DEV_DEBUG=0` for
+the whole job); the mirror sets both for the preparation and for every job it replays, and one of
+its audits compares its value with the step's. Until then the mirror compiled with a developer's
+defaults: the largest compile took 328 s and held about 19 GB where it now takes 196 s and holds
+about 15 GB, and the export's build directory held 18 GB after 27 minutes where it now holds
+1 675 MB after two jobs. A developer's own build is not changed.
+
+The regeneration and the unit-test job run under a **memory trace**
+(`rust/scripts/ci_memory_trace.sh`), on GitHub and in the mirror alike. Every 30 seconds it prints
+one line, for example `memory-trace: 06:39:52 total_mb=24576 available_mb=18923 swap_used_mb=2794
+largest_rss_mb=11859 largest=rustc`, and at the end the lowest available memory and the largest
+process it saw. It stops nothing. It exists because a hosted job lost its runner twice in that
+compile on 2026-12-08 and neither log held one figure about memory.
 
 It runs in two phases against an **export directory** built from `git ls-files`
 output — a deliberate simulation of what `actions/checkout` hands a fresh

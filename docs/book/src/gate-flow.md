@@ -203,11 +203,15 @@ no longer is.
 > lost the job's runner while it regenerated the parsers, during the build that compiles every
 > family's generated parser into one binary, and the test step never started. The same build
 > completed in 8 min 37 s in the sibling job of that push, and the local replay had run the suite
-> green on the commit before it was pushed, so no test verdict is missing. Why the runner was lost is
-> not measured yet; memory is the candidate. A second attempt, started by hand the same day, was shut
-> down in the same build, 7 min 46 s into it: two of two, so this job does not currently reach its
-> tests on GitHub, and its build is being repaired. Until the leaf is closed, read a hosted result of this
-> job as *ran* or *did not run* before reading it as green or red.
+> green on the commit before it was pushed, so no test verdict is missing. A second attempt, started by
+> hand the same day, was shut down in the same build, 7 min 46 s into it: two of two, so this job does
+> not currently reach its tests on GitHub. **Measured on 2026-12-15, on the development machine:** built
+> as a runner builds it, that build's compiler holds 20,361 MB, and a standard runner has 16 GB. Since
+> `PGEN-CI-PARITY-GATE-ROT-0139` the job builds without debug information (15,652 MB on the same
+> machine, a third less time) and prints the runner's memory every 30 seconds in its two heavy steps.
+> Nothing was measured on a runner: the first push after that commit is the reading, and the leaf stays
+> open for it. Until it is closed, read a hosted result of this job as *ran* or *did not run* before
+> reading it as green or red.
 
 plus per-family switches (`PGEN_SOTA_POLICY_RUN_SV_STIMULI_QUALITY=1`,
 `..._REQUIRE_SV_STIMULI_QUALITY_STRICT=1`, …) that promote individual stages

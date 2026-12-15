@@ -31,6 +31,24 @@ description: >-
 #
 # `audit_workflow_regeneration_surface` in the local parity gate fails when a workflow that
 # runs a `make -C rust` gate does not reference this action, so this cannot silently regress.
+#
+# CI-PARITY-GATE-ROT.130 (2026-12-15) — THE STEP ALSO SETS THE JOB'S BUILD PROFILE AND TRACES ITS MEMORY.
+#
+# WHAT WAS MEASURED. The largest compile of the recipe is the crate with every family's generated parser
+# (`cargo build --features "generated_parsers ebnf_dual_run" --bin ast_pipeline`: 301 MiB of generated Rust in one
+# compiler process). Built as a runner builds it (the dev profile, incremental compilation off, four jobs), its
+# compiler held 20,361 MB on the measuring host (a Mac, the `footprint` tool); a standard runner has 16 GB. The
+# hosted unit-test job lost its runner twice in that compile on 2026-12-08. Without debug information the same
+# compile held 15,652 MB and took 207 s where it took 298 s.
+#
+# WHAT THE STEP DOES ABOUT IT.
+#   1. `CARGO_PROFILE_DEV_DEBUG=0`, for this step and, through `$GITHUB_ENV`, for every later step of the job (a
+#      job's test build is a second compile of the same size). No gate reads debug information. The local mirror
+#      replays every job with the same value (`CI_DEV_DEBUG_LEVEL` in `rust/scripts/ci_workflow_local_gate.sh`),
+#      and its audit compares the two lines below with it.
+#   2. The recipe runs under `rust/scripts/ci_memory_trace.sh`, which prints the runner's memory and its largest
+#      process every 30 s: a job that is lost again is read from its log, not guessed.
+# The figures are the measuring host's, not a runner's. The first hosted run after this change is the reading.
 
 runs:
   using: composite
@@ -39,4 +57,6 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        make -C rust SHELL=/bin/bash regenerate_generated_parsers
+        echo "CARGO_PROFILE_DEV_DEBUG=0" >> "$GITHUB_ENV"
+        export CARGO_PROFILE_DEV_DEBUG=0
+        bash rust/scripts/ci_memory_trace.sh -- make -C rust SHELL=/bin/bash regenerate_generated_parsers

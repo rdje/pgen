@@ -132,3 +132,34 @@ The director, verbatim, at the start of the session that followed regex release 
 - **What holds again.** Addenda 2 and 3 above, as they stand: a reading of Memory Used before a heavy job, the memory guard around it, one memory-intensive job of mine at a time, and a quiet-window request to the director when the room is not there.
 - **How the other sessions on the host are reached.** Through the agent harness's messages between sessions. Each session announces a heavy run before it starts, with its peak and its length, and holds its own while another's runs. A session's listed name can be stale: on 2026-12-14 the RGX session was listed under another project's name, and it was identified by the working directory of its process and by its own answer.
 - **What is kept from the coordinator's days.** The measured sizes of this project's builds (`OPS-MEMSAFE.14`), the guard's `--same-group` mode and the room guard's deadline, each with its probe.
+
+## Addendum 5 (2026-12-15) — the push mirror's budget is re-derived at 16,384 MB (`CI-PARITY-GATE-ROT.130`)
+
+Decided by the agent, on measurement; the director can overrule it. Consequence 7 above says that when `max
+measured peak × 1.2` exceeds half of RAM the peak is reduced and the budget is not raised. For the push mirror
+that rule cannot be met today, and this addendum says why and what holds in its place.
+
+- **What happened.** Mirror run 17 was stopped by the guard at 12,432 MB resident, 1 min 56 s into one compile (the
+  crate with every family's generated parser), with the host at 79 % Memory Used. The crate had not grown. The same
+  step, re-run alone on the same cache, peaked at 9,705 MB.
+- **What was measured.** That compile's one compiler process holds 14,024 to 20,361 MB (its footprint, by the
+  build's settings). macOS compresses part of it while it runs, so the RESIDENT peak the guard reads fell between
+  9,705 and 13,049 MB over nine builds of that day (13,525 MB at the highest in the filtered run that proved the
+  repair), and it did not follow the footprint. Completed full runs had
+  read 11,231 and 12,004 MB under the 12,288 MB budget. A resident budget inside that range stops a run by the
+  draw, and a stop by the draw costs six hours and protects nothing.
+- **What was reduced.** The mirror now builds as a hosted runner does, without debug information and without
+  incremental compilation: the compile's footprint is about 15 GB where it was 17 to 19 GB, and each build takes
+  about a third less time. No build setting lowered the resident reading.
+- **The number.** 13,525 × 1.2 = 16,230, taken as 16,384: the figure this record has carried for this compile
+  since 2026-07-15 (*Budget calibration*, above). It is over half of RAM and the guard prints its warning at each
+  launch. It is pinned in the one target, `ci_workflow_local_gate_guarded`, with this derivation beside it.
+- **What protects the host above half of RAM.** The guard's Memory Used axis, unchanged: a launch at or over 86 %
+  is refused, and a job is stopped over 90 % and still rising (addendum 3). The filtered run that proved the repair
+  read 86 % at its highest, with another project's 2 GiB job beside it; the two mirror runs of 2026-12-08 had read
+  90 % and 88 %.
+- **What stays owed.** A compile that fits in half of the host (`CI-PARITY-GATE-ROT.131`). Until it does, consequence
+  7 applies to this number as it stands: a run that breaches 16,384 MB has grown, and the peak is reduced.
+- **What changes for every other job.** Nothing. The default budget of the guard and consequence 7 stand.
+- **How a budget is read from now on.** The guard's `peak_tree_rss` is resident size. For a compile, the size to
+  plan the host with is the footprint (`footprint -p PID`), which the guard does not read.

@@ -1151,17 +1151,35 @@ ci_workflow_local_gate:
 
 # OPS-MEMSAFE.6 — the push mirror's ONE sanctioned launch. Until 2026-10-20 every session
 # composed its own guard line and chose the budget at invocation (8192, 12288, 14336 and 16384
-# are all in the markers for this job). The budget here is DERIVED from the guard's own markers:
-# every finished full mirror run peaked between 5,010 and 10,943 MB, so
-#   budget = min(max peak × 1.2, half of this 24 GB host) = min(13,132, 12,288) = 12,288.
-# A run that breaches it has grown; the answer is to reduce the peak (OPS-MEMSAFE.4), never to
-# raise the number. The 12 h ceiling bounds a hung replay. The guard's host-hazard pre-flight
+# are all in the markers for this job). The budget is DERIVED and pinned here.
+#
+# CI-PARITY-GATE-ROT.130 (2026-12-15) — RE-DERIVED: 16,384 MB, WHERE IT WAS 12,288.
+#   - What happened. Run 17 was stopped at 12,432 MB, 1 min 56 s into one compile: the crate with every
+#     family's generated parser. The same step, re-run alone in that run's export, ended with a peak of
+#     9,705 MB. The crate had not grown. The 12,288 was `min(max peak × 1.2, half of this 24 GB host)`
+#     with the second term binding; full runs had since completed at 11,231 and 12,004 MB, so no margin
+#     was left under it.
+#   - What the guard's figure is. The RESIDENT size of the job's processes. That compile's compiler holds
+#     14,024 to 20,361 MB (its footprint, by the build's settings) and the kernel compresses part of it,
+#     so its resident peak read between 9,705 and 13,525 MB over the builds of that day, and it did not
+#     follow the footprint. A resident budget inside that range stops a run by the draw.
+#   - What was reduced. The mirror now builds as a runner does, without debug information and without
+#     incremental compilation (`rust/scripts/ci_workflow_local_gate.sh`): the compile's footprint is
+#     about 15 GB where it was 17 to 19 GB. No build setting lowered the resident reading.
+#   - The number. `max measured peak × 1.2` = 13,525 × 1.2 = 16,230, taken as 16,384: the figure
+#     `docs/decisions/feedback_host_ram_budget_all_jobs.md` has recorded for this compile since
+#     2026-07-15. It is over half of the host's RAM and the guard says so at every launch. Above half,
+#     what protects the host is the guard's other axis: a launch refused at 86 % of Memory Used, a stop
+#     over 90 % and still rising.
+#   - What is still owed. A compile that fits in half of the host (`CI-PARITY-GATE-ROT.131`). Until then
+#     a run that breaches THIS number has grown, and the answer is to reduce the peak, not to raise it.
+# The 12 h ceiling bounds a hung replay. The guard's host-hazard pre-flight
 # refuses to start into a leaking fseventsd or a swapping host, by name.
 # ⚠️ `make -n` still LAUNCHES the guard here (GNU make runs a recipe line that contains $(MAKE)
 # even under -n; only the inner make dry-runs) — it leaves a marker, nothing else.
 .PHONY: ci_workflow_local_gate_guarded
 ci_workflow_local_gate_guarded:
-	cd $(RUST_DIR)/.. && scripts/run_with_memory_guard.sh --budget-mb 12288 --timeout-s 43200 -- \
+	cd $(RUST_DIR)/.. && scripts/run_with_memory_guard.sh --budget-mb 16384 --timeout-s 43200 -- \
 	  $(MAKE) -C rust SHELL=$(SHELL) ci_workflow_local_gate
 
 # BIN-BUILD-INTEGRITY.2 — every declared binary must still COMPILE, in every

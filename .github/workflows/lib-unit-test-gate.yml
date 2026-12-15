@@ -52,6 +52,17 @@ name: lib-unit-test-gate
 # repository's standard `ubuntu-latest` runner provides 16 GB, so it fits with headroom. It has
 # still never been observed on a runner, which is precisely what the first run establishes.
 #
+# ⛔ THAT BOUND WAS WRONG, AND THE RUNNER SAID SO ON 2026-12-08 (CI-PARITY-GATE-ROT.130). The 10.9 GB is the
+# RESIDENT peak the guard read on a Mac, where the kernel compresses part of a large process. What a Linux runner
+# must hold is nearer the compile's footprint, and that measured 20,361 MB on 2026-12-15, built as a runner builds it.
+# On the push of `f1da06079` this job lost its runner twice in that compile and ran no test. Since `.130`:
+#   - the regeneration step sets `CARGO_PROFILE_DEV_DEBUG=0` for the whole job (15,652 MB on the measuring host, and
+#     207 s where the compile took 298 s);
+#   - the regeneration step and the test step run under `rust/scripts/ci_memory_trace.sh`, which prints the
+#     runner's memory and its largest process every 30 s.
+# Whether 16 GB is now enough is what the first run after that change reads; the trace is there so that it is
+# read either way. Nothing here was measured on a runner.
+#
 # ⚠️ `pull_request:` is deliberately OMITTED for the reason the three existing automatic lanes give
 # verbatim: this repository has 0 merge commits in its entire history, so a PR trigger would fire
 # never, and wiring that makes nothing run is theatre.
@@ -91,7 +102,7 @@ jobs:
         uses: ./.github/actions/regenerate-parsers
 
       - name: Run the crate unit-test suite
-        run: make -C rust SHELL=/bin/bash lib_unit_test_gate
+        run: bash rust/scripts/ci_memory_trace.sh -- make -C rust SHELL=/bin/bash lib_unit_test_gate
 
       - name: Upload cargo test logs
         if: always()
