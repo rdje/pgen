@@ -7203,3 +7203,48 @@ Three facts read at 08:36 to 08:39 UTC, after the third note's commit and beside
     inventory and of the two comparisons where they differ; the regex parser book says so. RGX is told by message.
   - *Not done.* The tree against PCRE2's compiled code and a pattern asked as written where PCRE2 has an inline form
     of its modifiers (step (5)); the configurations other than 8-bit; any gate.
+- **Step (5), first half: each pattern asked as written, its modifiers inline (2026-12-15, `PGEN-REGEX-PCRE2-0091`;
+  scratch `rust/target/routed_in_5/g20/`: `run30c.py`, `wide_ask.py`, `forms_ask.py`; run between 11:50 and 12:00 UTC
+  beside mirror run 18; nothing built).** Two ledger entries opened: `REGEX-0161` and `REGEX-0162`.
+  - *A convention, stated late.* The corrected inventory of the bullet above (8,660 compile, 648 fail) counts the
+    first expected output of each input by name, as the first inventory's table does. By the 8-bit output where there
+    is one, which is what the comparisons read, the same 9,339 patterns give 8,652 that compile, 656 that fail and 31
+    without a verdict. One input makes the difference, `testinput14` (14 and 4 by its 16-bit output, 6 and 12 by its
+    8-bit one). RGX has the per-input table by the second convention (message of 11:56 UTC).
+  - *The question.* A cell asks a pattern's text alone, without the options its test gives it from outside. Where
+    PCRE2's pattern syntax can state an option at the start of a pattern, the text T′ = the start-of-pattern items,
+    then `(?letters)`, then the pattern, is a pattern of its own, and the pinned `pcre2test` on T′ with no modifier is
+    its reference. Written inline: the letters `i`, `m`, `s`, `x`, `xx`, `n`, `r`, `a` and their names; `dupnames`
+    (`(?J)`), `ungreedy` (`(?U)`), the five `ascii_…` names; `utf`, `ucp`, `no_auto_possess`, `no_start_optimize`,
+    `no_dotstar_anchor`, `turkish_casing`, `newline=` and `bsr=` as their `(*…)` items. Left out as neutral, since
+    they display or act after the compile: `B`, `I`, `g`, `info`, `aftertext`, `mark`, `replace`, the `substitute_…`
+    names, the JIT and stack controls.
+  - *The population.* Of the 9,339 patterns, 4,686 are taken (2,614 distinct texts). 3,834 carry no modifier or
+    neutral ones alone: their text alone is the cell already. 810 carry a modifier that has no inline form
+    (`alt_extended_class` on 201, the conversions of tests 24 and 25, `posix` on 63, `auto_callout` 54,
+    `allow_empty_class` 51, `match_invalid_utf` 43, `hex` 38, `match_unset_backref` 33, `alt_bsux` 29, and smaller
+    ones). 9 are no UTF-8 text. For 4,649 of the 4,686 the reference on T′ is the expected output's own verdict and
+    code, so T′ states the test's conditions. The 37 others: 35 patterns of the 16-bit tests 11, 12 and 13 that the
+    8-bit reference refuses (error 134 on 25, error 205 on 10), one line whose modifier string `pcre2test` refuses,
+    and one pattern that PCRE2 refuses only when two options are set together from outside (error 206).
+  - *The result on release `1.1.117`.* **Refused where a reference compiles: 0.** Agrees with both 8-bit references
+    4,597; accepted where one mode refuses 50 (error 134 on 33, 205 on 14, 204 on 3: a divergence of mode); accepted
+    where both refuse 39. `relaxed` accepts more on 6 and is narrower on none. The 39 were read in the host's six
+    readings too (`pcre2test` 10.48, the three widths, with and without `utf`): 13 compile in a 16-bit or 32-bit
+    library and are kept by rule; 26 compile in none of the eight. Of the 26, 10 are patterns whose text alone is a
+    recorded row already (`testinput2` lines 1906 and 5095, `testinput5` lines 1733, 2152, 2154, 2156, 2805 and 2885,
+    `testinput10` line 507, `testinput12` line 412), and 16 are new by cause.
+  - *`REGEX-0162`, 15 of the 16.* The pattern states `(*UTF)` and holds `\x{…}` or `\o{…}` above U+10FFFF (error 134,
+    9 patterns) or in the surrogate range (error 173, 6). No library compiles such a text; without the option a 16-bit
+    or 32-bit library compiles the same escape, which is why the parser keeps it there (`REGEX-0129`). Measured on 29
+    forms in eight readings, with 17 controls; the five kept releases, `1.1.113` to `1.1.117`, alike.
+  - *`REGEX-0161`, the sixteenth.* `testinput2` line 5291, `(?<A>[ab])...(?<=\k'A')(?<A>)z` with `dupnames`: a back
+    reference in a lookbehind by a name that two groups carry. PCRE2's manual gives the rule and a second condition
+    with it, no `(?|` anywhere in the pattern; the oracle's row of line 5278 is that second condition and was a row
+    without its rule. Measured on 23 forms in eight readings, with 12 controls; the five releases alike. The grammar's
+    fact for a lookbehind's length is asked by the three quantifiers without a bound and by no back reference.
+  - *Owner and schedule.* Both entries: `ROUTED-IN-5`, part 3, after the release that follows `1.1.117`; `REGEX-0161`
+    with the rows of the class `lookbehind_length` and `ENGINE-UNIVERSAL-SERVICES.135`, `REGEX-0162` with
+    `REGEX-0129`'s open part. The regex contract and the regex parser book carry both; RGX is told by message.
+  - *What it does not say.* Nothing of the 810 patterns whose option has no inline form, and nothing of a tree: the
+    second half of step (5) is the tree against PCRE2's compiled code.

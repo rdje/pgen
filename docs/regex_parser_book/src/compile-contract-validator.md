@@ -107,6 +107,15 @@ PCRE2 refuses and a `-` after `(?^`), and release `1.1.114` closed 37 (two group
 > modifiers and file-level commands, 394 of those patterns have another verdict than the parser's, and each is
 > decided by an option the parser does not read or by the file's configuration, or is one of the 138. This is
 > still a scratch reading: no gate holds it yet.
+>
+> **Asked as written, the same day.** A test gives its pattern options from outside the text. Where PCRE2 can
+> state such an option at the start of a pattern (`(?i)`, `(?x)`, `(?J)`, `(*UTF)`, `(*UCP)`, a newline
+> convention and others), the option was written into the text and the new text asked of PCRE2 and of the
+> parser: 4,686 patterns of the thirty inputs. The parser refuses none that PCRE2 compiles. It agrees with
+> both 8-bit modes on 4,597, accepts 50 that one mode refuses and 39 that both refuse. Of the 39, 13 compile
+> in a 16-bit or 32-bit library, 10 are rows already recorded for their text alone, and 16 are new: they
+> opened the entries `REGEX-0161` and `REGEX-0162` (*Still open*, below). 810 patterns carry an option that
+> has no form inside a pattern and are not asked this way.
 
 - **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
   closes on that line, so it found 2,239 of the file's 2,311 patterns: `pcre2test` also takes
@@ -408,6 +417,19 @@ Still open:
 - `REGEX-0153`, second part: under the option `x` the capture-list check counts a parenthesis that
   stands in a `#` comment, so `(?x) # (x) ⏎ (b)(*scs:(2)a)` is accepted where PCRE2 refuses it.
 - `REGEX-0129`: `\x{…}` and `\o{…}` with a value wider than 32 bits are accepted outside a class.
+- `REGEX-0161` (opened 2026-12-15): a back reference inside a lookbehind is accepted in two cases
+  where no PCRE2 library compiles the pattern (its error 125). PCRE2 allows such a reference only
+  when the pattern uses no `(?|` anywhere, and, for a reference by name, when one group alone
+  carries the name. Accepted here: `(?J)(?<A>a)(?<A>b)(?<=\k<A>)z`, `(?J)(?<A>a)(?<=\k<A>)(?<A>b)z`,
+  `(a)(?<=\1)(?|b)z`, `(?|(a))(?<=\1)z`, in every spelling of the reference and of the lookbehind,
+  under both profiles, in releases `1.1.113` to `1.1.117`. With one group of the name, with the
+  reference by number, or with a subroutine call, PCRE2 compiles and the parser agrees.
+- `REGEX-0162` (opened 2026-12-15): in a pattern whose own text states UTF, with `(*UTF)` or one of
+  its three other spellings, `\x{…}` and `\o{…}` are accepted with a value above U+10FFFF or in the
+  surrogate range: `(*UTF)\x{110000}`, `(*UTF)\x{d800}`, `(*UTF)[\x{d800}]`. Every PCRE2 library
+  refuses these (its errors 134 and 173). Without the option in the text the parser keeps such a
+  value on purpose, because a 16-bit or 32-bit library compiles it; a caller that sets UTF mode from
+  outside the pattern checks the value itself.
 
 **Release `1.1.117`: two of the three checks left this validator** (decided on 2026-12-08). The
 validator reads a pattern's bytes and knows no option. The grammar knows which of `x` and `xx` is in

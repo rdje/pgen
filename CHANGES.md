@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0091 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6, step (5), first half: each pattern of PCRE2's thirty test inputs asked with its modifiers written inline; the parser refuses none that PCRE2 compiles; two ledger entries opened, REGEX-0161 and REGEX-0162; documents only)
+
+- **Asked as written.** Where PCRE2 can state a test's option at the start of the pattern, the option was written into the text: 4,686 patterns. On release `1.1.117` the parser refuses none that PCRE2 compiles, agrees with both 8-bit modes on 4,597, accepts 50 that one mode refuses and 39 that both refuse. Of the 39, 13 compile in a 16-bit or 32-bit library, 10 were recorded already, 16 are new.
+- **`REGEX-0161`, opened.** A back reference inside a lookbehind is accepted where no PCRE2 library compiles it (error 125): by a name that two groups carry, `(?J)(?<A>a)(?<A>b)(?<=\k<A>)z`, or when the pattern uses `(?|` anywhere, `(a)(?<=\1)(?|b)z`. PCRE2's manual states both conditions. 23 forms in eight PCRE2 readings; releases `1.1.113` to `1.1.117`, both profiles.
+- **`REGEX-0162`, opened.** In a pattern whose own text states `(*UTF)`, `\x{…}` and `\o{…}` are accepted above U+10FFFF and in the surrogate range, which every PCRE2 library refuses (errors 134 and 173). 29 forms. Without the option in the text the value is kept on purpose (`REGEX-0129`).
+- **Both are scheduled** after the release that follows `1.1.117`, with the oracle's lookbehind rows and with `REGEX-0129`'s open part. The regex contract and the regex parser book list them.
+- **A convention stated**: the corrected inventory of `PGEN-REGEX-PCRE2-0090` (8,660 compile, 648 fail) counts each input's first expected output; by the 8-bit output where there is one it is 8,652 and 656. The pattern count, 9,339, is the same.
+- **No parser byte, no tracked tool, no version.**
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0090 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6, steps (1) to (3) read with a corrected scratch reader: PCRE2's thirty test inputs hold 9,339 patterns, three more than counted, and 25 reference verdicts are read anew; the pinned PCRE2 reproduces 22 of the 30 expected outputs byte for byte; documents only)
 
 - **Three gaps of the reader used on the 29 inputs it was not written for.** A pattern compiled with `push` takes no subject line, so a pattern may stand directly under it: three patterns of `testinput20` were not counted. Four `**` lines are warnings after which `pcre2test` still compiles: 17 patterns had no verdict. Under the POSIX interface a failure is printed `Failed: POSIX code N`: 16 failures were not read, 8 of them counted as compiled. The tracked oracle reads `testinput2`, which holds none of the three: its cells are untouched.

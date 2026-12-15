@@ -20,6 +20,8 @@ answers:
   - "how does pcre2test print a compile failure under the POSIX interface"
   - "how do I run pcre2test the way PCRE2's RunTest runs a test input"
   - "how many patterns do the thirty PCRE2 test inputs hold"
+  - "a test compiles its pattern with an option — how do I ask my parser the same question"
+  - "which pcre2test modifiers have an inline form in the pattern"
 tags: [oracles, instruments, pcre2, regex, expected-output, pairing, self-test, witnesses, answer-key]
 date: 2026-11-22
 status: current (EXTENDED 2026-12-15, PGEN-REGEX-PCRE2-0090: a fifth rule and three forms of the other 29 inputs, in the last section)
@@ -103,3 +105,13 @@ output byte for byte for 22 of the 30 inputs. The others need a 16-bit or 32-bit
 (17), a build without `\C` (23) or EBCDIC (28, 29); `heap` tests the environment. Scratch tools of the
 measurement: `rust/target/routed_in_5/g20/repro30.py` and `reader30.py` (ignored storage; the tracked reader
 takes the three forms with `ROUTED-IN-6`'s step (2)).
+
+**Where the tool can state an option in the text, write it there (2026-12-15, `PGEN-REGEX-PCRE2-0091`).** Rule 4
+asks a pattern without its test's options. The other half: put each option that has an inline form in front of
+the pattern (`i`, `m`, `s`, `x`, `xx`, `n`, `r`, `a` as `(?…)`; `dupnames` as `(?J)`; `utf`, `ucp`, a newline
+convention, `no_auto_possess` and others as `(*…)` items, before the letters). The new text is a pattern of its
+own: its reference is the tool on that text with no modifier, so no judgement of mine about an option enters the
+comparison. The test's own verdict only says whether the text states the test's conditions (4,649 of 4,686
+here). On 4,686 such texts the parser refused none that PCRE2 compiles and two new causes of a false accept
+appeared, neither visible on a pattern's text alone (ledger `REGEX-0161`, `REGEX-0162`). Ask a text that both
+8-bit modes refuse of the 16-bit and 32-bit libraries before calling it a defect: 13 of 39 compiled there.
