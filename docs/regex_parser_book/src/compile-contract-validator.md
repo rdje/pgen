@@ -90,6 +90,23 @@ PCRE2 refuses and a `-` after `(?^`), and release `1.1.114` closed 37 (two group
 > a scratch tool: no gate holds it, the trees are not compared, and the options a test gives its pattern
 > from outside are not asked. An older gate parses a text-safe part of all the
 > inputs and reports how many the parser accepts; it holds no PCRE2 verdict and is no measure of conformance.
+>
+> **Corrected and extended on 2026-12-15.** The first inventory missed three patterns and misread 25 reference
+> verdicts. Its reader was written for `testinput2`, and three forms of the other inputs were unknown to it. A
+> pattern compiled with the modifier `push` takes no subject line, so another pattern may stand directly under
+> it. Four lines that begin with `**` are warnings, after which the test program still compiles. Under the
+> POSIX interface a failure is printed `Failed: POSIX code N`. None of the three occurs in `testinput2`, so
+> the oracle's 2,309 cells are untouched. Read correctly, the 30 inputs hold 9,339 patterns: 8,660 compile,
+> 648 fail, and 31 are lines the test program refuses. A plain search of the 46 expected outputs finds 703
+> failure lines, which is the reader's count. The pinned `pcre2test`, run as PCRE2's own test script runs it,
+> writes the expected output byte for byte for 22 of the 30 inputs; the 8 others need a 16-bit or 32-bit
+> library, the JIT, a build without `\C`, or EBCDIC, and one tests the environment. The comparison was
+> repeated on release `1.1.117`, where 9,310 patterns are text: the parser's verdict is the verdict of both
+> 8-bit modes on 8,510; it accepts 662 that one mode refuses and 138 that both refuse (the 137 above and one
+> row the release added to the oracle's table); it refuses none that both compile. Under a pattern's own
+> modifiers and file-level commands, 394 of those patterns have another verdict than the parser's, and each is
+> decided by an option the parser does not read or by the file's configuration, or is one of the 138. This is
+> still a scratch reading: no gate holds it yet.
 
 - **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
   closes on that line, so it found 2,239 of the file's 2,311 patterns: `pcre2test` also takes

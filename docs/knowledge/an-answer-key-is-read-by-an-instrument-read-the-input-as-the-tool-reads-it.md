@@ -14,9 +14,15 @@ answers:
   - "under which options does the regex oracle ask PCRE2 about each pattern"
   - "a reference test compiles a pattern with an option turned on — is its verdict my parser's answer key"
   - "what is the adopted record of default-option verdicts and who writes it"
+  - "a reader checked on testinput2 — can I use it on the other pcre2test inputs"
+  - "does a pattern compiled with push take subject lines in a pcre2test input"
+  - "a line that begins with ** in a pcre2test output — was the pattern refused"
+  - "how does pcre2test print a compile failure under the POSIX interface"
+  - "how do I run pcre2test the way PCRE2's RunTest runs a test input"
+  - "how many patterns do the thirty PCRE2 test inputs hold"
 tags: [oracles, instruments, pcre2, regex, expected-output, pairing, self-test, witnesses, answer-key]
 date: 2026-11-22
-status: current
+status: current (EXTENDED 2026-12-15, PGEN-REGEX-PCRE2-0090: a fifth rule and three forms of the other 29 inputs, in the last section)
 evidence: >-
   REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 1 (`PGEN-REGEX-PCRE2-0053`). The normalizer between PCRE2's
   `testinput2` / `testoutput2` and the regex gate took a pattern only on a line that begins with `/` and closes on
@@ -63,3 +69,37 @@ compile verdicts records such a case as compiled, with the later failure beside 
 
 **A case the tool itself refuses has no verdict.** `** Unrecognized modifier` means nothing was compiled. Such a
 case is declined and counted, never recorded as accepted.
+
+**A reader checked on one file is checked on that file (2026-12-15, `PGEN-REGEX-PCRE2-0090`, `ROUTED-IN-6`).**
+The reader above was checked on `testinput2` and then used, unchecked, to count the patterns of PCRE2's 29 other
+inputs. It missed 3 patterns and misread 25 verdicts there, and two comparisons were published on its rows.
+
+5. **Run rule 3 on every file the reader is given, before its first number is written.** A plain search of the
+   46 expected outputs finds 703 compile-failure lines; the reader found 687. The 16 missing are one form.
+   That search takes a second and was not run.
+
+Three forms `testinput2` does not hold:
+
+- **A pattern compiled with `push` takes no subject line.** The lines under it, up to the empty line, are
+  patterns or commands (`/abc/push,tables=1` then `/xyz/push,tables=2` then `#save testsaved1`). `push` may be a
+  default set by `#pattern push`. A pattern compiled with `pushcopy` keeps its subject lines.
+- **Some `** ` lines are warnings.** After `** Ignored with POSIX interface: …`, `** Applies only to compile when
+  pattern is stacked with 'push': …`, `** Ignored when compiled pattern is stacked with 'push': …` and
+  `** regerror() message truncated`, the pattern was compiled (or its failure is the line above). The other
+  `** ` lines met in the 30 inputs are refusals: nothing was compiled.
+- **Under the POSIX interface a compile failure reads `Failed: POSIX code N: message at offset M`**
+  (`#pattern posix`, tests 18 and 19). A reader that knows `Failed: error N` alone reads such a pattern as
+  compiled.
+
+**How to find such a form: read what stands under a case.** List every line between a pattern and the next
+empty line that begins with `#` or `/`: 12 lines in the 30 inputs, 11 of them under a pushed pattern. List the
+patterns that have a `** ` line by their message: 48 patterns here, and the warnings are four of the messages.
+Both lists are short and are read in a minute.
+
+**The upstream runner's command.** `RunTest` runs `pcre2test -q -8 testdata/testinputN OUT` from a directory
+that holds `testdata`; for test 2 it copies `testbtables` beside it and appends the output of `pcre2test -q -8
+-error -80,-62,-2,-1,0,100,101,191,300`. Run so, the pinned 10.47 build (8-bit, UTF, no JIT) writes the expected
+output byte for byte for 22 of the 30 inputs. The others need a 16-bit or 32-bit library (11, 12, 13), the JIT
+(17), a build without `\C` (23) or EBCDIC (28, 29); `heap` tests the environment. Scratch tools of the
+measurement: `rust/target/routed_in_5/g20/repro30.py` and `reader30.py` (ignored storage; the tracked reader
+takes the three forms with `ROUTED-IN-6`'s step (2)).

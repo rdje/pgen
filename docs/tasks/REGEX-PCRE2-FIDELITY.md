@@ -6871,12 +6871,31 @@ and no tracked source was edited.
 - **The order of the next slices is unchanged.** `.147` now has both halves designed; the decoder's half needs
   the compile.
 
+#### `ROUTED-IN-5`, part 3, read ahead of the fourteenth slice, fourth note (2026-12-15, `PGEN-REGEX-PCRE2-0090`; documents only, nothing applied to the grammar or to the engine)
+
+Three facts read at 08:36 to 08:39 UTC, after the third note's commit and beside mirror run 18, in
+`rust/target/routed_in_5/g20/`. Nothing was compiled and no tracked source was edited.
+
+- **The draft of `ENGINE-UNIVERSAL-SERVICES.149` parses.** `engine149_draft.py` was applied to scratch copies of the
+  nine engine files (`e149/`). `rustfmt --edition 2024`, the crate's edition, parses each of the nine with no syntax
+  error. No type is checked: nothing was compiled.
+- **The three grammar edits of the next release compose.** `all/regex.ebnf` is the interim generation gate
+  (`g19/candy.ebnf`) with `apply_0143.py` and `apply_0158.py`: no anchor collides, and 72 lines differ from the tree's
+  grammar. Read with the kept interpreter on the 159 forms of the second and third notes (93 and 66): under the
+  default profile 33 verdicts move (accepted 110 to 85, the 29 to refused and the 4 to accepted of `REGEX-0143`) and
+  no tree; under `relaxed` 14 move (accepted 113 to 127, 4 of `REGEX-0143` and 10 of `REGEX-0158`) and no tree. The
+  sum of the parts.
+- **A consequence of `.149` to measure when it is built** is recorded in that leaf (its point 5): under `relaxed` the
+  stimuli gate and the certificate will read a sample through both readings.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The
   inventory, step (1) below, has its first reading, and the released parser has a first comparison on every input
   (`PGEN-REGEX-PCRE2-0079`), repeated on the committed build of `1.1.117` (`PGEN-REGEX-PCRE2-0087`): the two last
-  bullets. Nothing is gated and no tracked tool is changed yet. A record of
+  bullets. Steps (1) to (3) are read with a corrected scratch reader (`PGEN-REGEX-PCRE2-0090`, the last bullet):
+  the inventory is 9,339 patterns, where the first reading found 9,336. Nothing is gated and no tracked tool is
+  changed yet. A record of
   the release in progress (the bullets above this heading) belongs to `ROUTED-IN-5` and is added ABOVE this heading.
 - **The request (RGX, 2026-12-08 17:21 UTC, by mail; taken at 17:25 UTC).** Its conformance target is now every
   upstream PCRE2 test input and every case, with no silent omission (it reports its director's decision; its own
@@ -6948,12 +6967,18 @@ and no tracked source was edited.
   | `testinputheap` | 8 | 8 | 0 | 0 | 0 | 0 | `testoutputheap-16`, `testoutputheap-32`, `testoutputheap-8` |
   | **30 inputs** | **9,336** | **8,656** | **632** | **48** | **209** | **29** | 46 expected outputs, 10,186 rows of input and output |
 
+  *Corrected 2026-12-15 (`PGEN-REGEX-PCRE2-0090`, the last bullet of this leaf): four rows of this table and its total
+  are a first reading with three gaps. Read correctly, as patterns / compile / fail / no verdict: `testinput17` 71 /
+  71 / 0 / 0; `testinput18` 49 / 34 / 15 / 0; `testinput19` 6 / 5 / 1 / 0; `testinput20` 13 / 10 / 0 / 3; the 30
+  inputs 9,339 / 8,660 / 648 / 31, with 209 later-stage failures and 10,189 rows over the 46 expected outputs.*
+
 - **What that reading does not hold yet** (counted, not interpreted; each is a visible row or a field before any
   total is called coverage): 56 `#if` with their `#endif` (a block read under one configuration only); 21
   `#pattern` (modifiers given to every pattern after it); 4 `#perltest`; 10 `#forbid_utf`; 11
   `#newline_default`; 5 `#load` and 5 `#save` (serialization, runtime-only); 1 `#loadtables`; 8 `#subject`. The 18
   `#pop` and 3 `#popcopy` are read (the lines after them are subjects). The command-line options that the upstream
   runner gives each input (`RunTest`, in the reference build's source tree, not vendored) are not read yet either.
+  *Read 2026-12-15: `#if`, `#pattern` and the runner's command are in the last bullet of this leaf.*
 - **Order of work** (mailed to RGX at 17:25 UTC). (1) The inventory per input with its directives and the
   configuration the runner gives it. (2) The extraction: a stable id, the exact pattern bytes, the modifiers of the
   line and of `#pattern`, and a visible row for every pattern the reader cannot extract. (3) The reference verdict
@@ -7091,3 +7116,90 @@ and no tracked source was edited.
     every pattern of that input.
   - *What it does not say.* The 82 cells outside `testinput2` that both modes refuse are the rows the first
     comparison logged; none moved. A cell is still the pattern's text alone; steps (2) to (6) stand as written.
+- **Steps (1) to (3) read with a corrected scratch reader (2026-12-15, `PGEN-REGEX-PCRE2-0090`; scratch tools in
+  `rust/target/routed_in_5/g20/`: `repro30.py`, `reader30.py`, `run30b.py`, `dir30.py`; run between 11:30 and 11:45
+  UTC beside mirror run 18; nothing built, no tracked tool changed).** Asked: what the two comparisons above do not
+  hold, the runner's configuration and the file-level directives. Reading what stands under each pattern found three
+  gaps in the reader those comparisons used.
+  - *Step (1), the command the upstream runner gives each input.* `RunTest` (its lines 225 and 566 onward) runs
+    `pcre2test -q -8 testdata/testinputN OUT` from a directory that holds `testdata`, and again with `-16`, `-32` and
+    `-jit` where the build has them. For test 2 it copies `testbtables` beside it and appends the output of `pcre2test
+    -q -8 -error -80,-62,-2,-1,0,100,101,191,300`. Test 3 runs under a French locale. Tests 28 and 29 run on an EBCDIC
+    build alone. The `heap` test runs on request alone ("output may vary in different environments").
+  - *Step (3), the second witness: the pinned tool run as the runner runs it.* It writes the expected output byte for
+    byte for 22 of the 30 inputs: tests 1 to 7, 9, 10, 15, 16, 18 to 21 and 24 to 27, and the 8-bit output of tests 8
+    (`testoutput8-8-2`), 14 and 22. Test 3 gives `testoutput3` under the host's `fr_FR`. The 22 inputs hold 8,952 of
+    the patterns. Not reproduced: tests 11, 12 and 13 (the 16-bit and 32-bit libraries), 17 (the JIT), 23 (a build
+    without `\C`), 28 and 29 (EBCDIC), and `heap` (its expected output is of another environment: other frame sizes,
+    and an older wording of one line). Pattern by pattern, against the expected output the comparison reads (the 8-bit
+    one where there is one, else the first): of 9,339 patterns 9,243 have the same verdict and code in the tool's own
+    run, 29 have no verdict in both, and 67 differ, each in an input of another configuration (30 in `testinput11`, 30
+    in `testinput12`, 5 in `testinput13`, 1 in `testinput23`, 1 in `testinput28`). In tests 17, 29 and `heap` the
+    files differ and no pattern's verdict does.
+  - *Three gaps of the reader.* The comparisons used the oracle's reader, which was written and checked for
+    `testinput2`. On the other inputs it misreads three forms. **(G1)** A pattern compiled with `push` takes no
+    subject line, so a line under it is a pattern or a command; the reader took it for a subject. Three patterns of
+    `testinput20` were no rows: line 16, `^(?:((.)(?1)\2|)|((.)(?3)\4|.))$`; line 23, `(?:(?<n>foo)|(?<n>bar))\k<n>`
+    with the modifier `dupnames`; line 51, `xyz`. Eight command lines stand under such patterns too (3 `#pop`, 3
+    `#save`, 1 `#load`, 1 `#popcopy`). **(G2)** Four lines that begin with `** ` are warnings after which `pcre2test`
+    goes on and compiles (`** Ignored with POSIX interface`, `** Applies only to compile when pattern is stacked with
+    'push'`, `** Ignored when compiled pattern is stacked with 'push'`, `** regerror() message truncated`); the reader
+    took each for a refusal, and 17 patterns had no verdict (3 in `testinput17`, 13 in `testinput18`, 1 in
+    `testinput20`). **(G3)** Under the POSIX interface (`#pattern posix`, tests 18 and 19) a compile failure is
+    printed `Failed: POSIX code N: message`, which the reader's `Failed: error N` does not read: 16 failures, of which
+    8 were among the 17 and 8 were read as compiled (7 in `testinput18`, 1 in `testinput19`). The tracked oracle is
+    touched by none of the three: `testinput2` holds no such line, and the corrected reader gives the oracle's 2,311
+    patterns, 1,820 that compile, 482 that fail, 9 without a verdict and 110 later-stage failures on that input.
+  - *The corrected reading (`reader30.py`), and its two checks.* Beside the tracked reader on the 46 expected outputs:
+    42 are read the same on every pattern; `testoutput17`, 3 patterns from no verdict to compiled; `testoutput18`, 8
+    from no verdict to failed, 5 from no verdict to compiled, 7 from compiled to failed; `testoutput19`, 1 from
+    compiled to failed; `testoutput20`, 3 new patterns and 1 from no verdict to compiled. No pattern is lost and no
+    pattern's text or modifiers move. A count that does not go through the reader: a plain search of the 46 expected
+    outputs finds 703 compile-failure lines (`Failed: error N` with N positive and not `in replacement`, or `Failed:
+    POSIX code`); the corrected reader's failures are 703, the tracked reader's 687, short by the 16 of (G3). The
+    inventory: **9,339** patterns, **8,660** compile, **648** fail, **31** without a verdict, 209 with a later-stage
+    failure; 10,189 rows over the 46 expected outputs.
+  - *The comparison on `1.1.117`, repeated with it (`run30b.py`, 11:37:15 to 11:37:42 UTC; the same probe and the same
+    pinned `pcre2test` as the second comparison).* Against the rows of the second comparison: no row lost, three new,
+    and 25 cells of the column "own" moved as listed above (3, 8, 5, 7, 1, 1); no other field of any row moved. 9,339
+    patterns, 9,310 cells. Agrees with both references 8,510 (8,507); accepted where one 8-bit mode refuses 662;
+    accepted where both refuse 138; refused where both compile 0. `relaxed` accepts more on 163 cells (162) and is
+    narrower on none. The three new cells: lines 16 and 51 agree with both references; line 23 is refused as both
+    references refuse it (error 143, since `dupnames` is not read), and `relaxed` accepts it.
+  - *Step (2), the directives.* 198 command lines: 56 `#if` with 56 `#endif`, 21 `#pattern`, 18 `#pop`, 11
+    `#newline_default`, 10 `#forbid_utf`, 8 `#subject`, 5 `#load`, 5 `#save`, 4 `#perltest`, 3 `#popcopy`, 1
+    `#loadtables`. Each command is a row (`dir30/commands.jsonl`) and each pattern carries the context in force at its
+    line (`dir30/ctx.jsonl`): the defaults set by `#pattern`, the conditions of the `#if` blocks around it, whether
+    `#forbid_utf` and `#perltest` precede it, the list of `#newline_default` and the defaults of `#subject`. Every
+    `#if` reads `!ebcdic` (55) or `!ebcdic-nl25` (1), true on this build, so every block is read here; 111 patterns
+    stand inside one (34 in `testinput1`, 40 in `testinput2`, 24 in `testinput6`, 5 in `testinput9`, 4 in
+    `testinput24`, 2 in `testinput28`, 1 each in `testinput15` and `testinput17`). 4,984 patterns stand after
+    `#forbid_utf`. 361 stand under a default set by `#pattern`:
+
+    | Input | Patterns under a default | The defaults (patterns under each) |
+    |---|---|---|
+    | `testinput1` | 12 | `no_start_optimize` |
+    | `testinput3` | 12 | `locale=fr_FR` |
+    | `testinput8` | 79 | `fullbincode` (79), `memory` (58) |
+    | `testinput17` | 71 | `jitverify` |
+    | `testinput18` | 49 | `posix` |
+    | `testinput19` | 6 | `posix` |
+    | `testinput20` | 4 | `push` |
+    | `testinput24` | 118 | `convert_glob_separator=/` (118); `convert=glob` (89), `convert=glob:glob_no_wild_separator` (6), `convert=glob:glob_no_starstar` (2), `convert=unset:posix_basic` (12), `convert=unset:posix_extended` (9); a glob escape, a backslash (86) or `0` (32) |
+    | `testinput25` | 2 | `convert=glob` with the backslash escape and the separator `/` |
+    | `testinputheap` | 8 | `framesize`, `memory` |
+    | **10 inputs** | **361** | |
+
+  - *The verdict under a pattern's own conditions, and what decides it.* Of the 9,310 cells, read against the expected
+    output: 8,890 agree, 26 have no verdict, 202 are accepted where the output shows a failure and 192 are refused
+    where it shows a compile. Each of the 192 is refused by both plain references too, so an option decides it: the
+    defaults of `#pattern` alone on 40 (all in `testinput24`, where the text is a glob or a POSIX pattern that
+    `pcre2test` converts), a modifier of the line on 145, both on 7. Of the 202, 80 compile under one plain reference
+    (an option or the file's configuration refuses them) and 122 are refused by both plain references: they are among
+    the 138 above.
+  - *Owner and schedule.* The three readings go into the tracked reader with step (2)'s change: a reader of the thirty
+    inputs and its gate, tracked code, with this leaf's acceptance checklist, after the push of release `1.1.117`
+    (only documents are committed beside a mirror). Until then the figures of this bullet replace those of the first
+    inventory and of the two comparisons where they differ; the regex parser book says so. RGX is told by message.
+  - *Not done.* The tree against PCRE2's compiled code and a pattern asked as written where PCRE2 has an inline form
+    of its modifiers (step (5)); the configurations other than 8-bit; any gate.
