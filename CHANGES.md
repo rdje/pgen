@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0093 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6: the open entry REGEX-0161 read further on 121 forms beside eight PCRE2 readings; a third condition of the same paragraph of PCRE2's manual, a back reference in a lookbehind to a group without a length limit, is accepted too; where in a lookbehind a back reference counts; its first condition tried on a scratch candidate grammar; documents only, no parser byte)
+
+- **Asked.** Four lists of forms, each in the pinned PCRE2 10.47 and the host's 10.48 (eight readings) and on the five kept releases `1.1.113` to `1.1.117` under both profiles: 121 forms, 58 accepted where no library compiles (error 125), 63 agree, none refused that a library compiles; the releases and the profiles alike.
+- **A third condition.** PCRE2's manual: "Of course, the referenced group must itself match a limited length substring." `(a+)(?<=\1)z` is accepted and refused by PCRE2; 30 forms. Two rows of the oracle (lines 5283 and 6210 of `testinput2`) are of it.
+- **Where a reference counts**: in the lookbehind's body at any depth and in a group it calls; not in a lookahead or a `DEFINE` group inside it. The grammar's fact for a lookbehind already has that extent (9 forms of a quantifier agree), a call excepted.
+- **The first condition tried on a scratch candidate**: a fact a branch reset records for the whole pattern, asked at the end of the parse by each back reference that stands in a lookbehind. 28 of 169 forms move to refused under the default profile, none under `relaxed`, no tree moves, none is refused that a library compiles; 7 generated functions change, all of the back reference. Not kept yet: the second and third conditions and the generator's side are open.
+- **Recorded** in the ledger row, the regex contract (a maintenance update), the regex parser book (*Still open*) and the task record. Owner and schedule unchanged: `ROUTED-IN-5`, part 3, with the oracle's rows of the class `lookbehind_length` and `ENGINE-UNIVERSAL-SERVICES.135`.
+- **No parser byte, no tracked tool, no version.**
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0092 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, read ahead of the fourteenth slice, fifth note: the repair of ledger REGEX-0162 and of the open part of REGEX-0129 designed and read on a candidate grammar; documents only, no parser byte)
 
 - **The form.** A start option that states UTF records a fact; the braced forms of `\x` and `\o` become rules of their own; a scalar value is read by its form and asks nothing, a wider value asks the fact under the default profile, and `relaxed` reads any run of digits as before. 20 rules added, 68 differing lines.

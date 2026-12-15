@@ -32,6 +32,14 @@ This is the document downstream projects such as RGX should read first when deci
 - Build it with `make regex_parser_book_gate` (uses `mdbook build docs/regex_parser_book`).
 - Where the book and this contract disagree, **the contract wins** for compliance — but please report the disagreement as a documentation bug.
 
+## Maintenance Update 2026-12-15 — the open entry `REGEX-0161` holds a third condition: a back reference in a lookbehind to a group without a length limit is accepted where PCRE2 refuses it (`PGEN-REGEX-PCRE2-0093`; DOCUMENTS ONLY; release/contract/schema versions UNCHANGED)
+
+Read beside the full CI mirror that precedes the push of release `1.1.117`: 121 more forms, each in eight PCRE2 readings and on the five kept releases. No parser byte moves. 58 forms are accepted where no PCRE2 library compiles (error 125), 63 agree, and none is refused that a library compiles.
+
+- **A third condition of the same paragraph of PCRE2's manual.** "Of course, the referenced group must itself match a limited length substring." The parser accepts `(a+)(?<=\1)z`, `(.*)(?<=\1)z`, `(?<=\1)(a+)z`, `(a+)(b)(?<=\1\2)z` and `(a\1)(?<=\1)z`; PCRE2 refuses each. With a group of bounded length, `(a{2,3})(?<=\1)z` or `(a|bc)(?<=\1)z`, PCRE2 compiles and the parser agrees.
+- **Where a back reference counts.** Anywhere in the lookbehind's body, in a group of any kind, in a branch of a condition, in a nested lookbehind, and in a group the lookbehind calls: `(a)(b\1)(?|c)(?<=(?2))z` is refused by PCRE2 and accepted here. Not in a lookahead or a `DEFINE` group inside the lookbehind, where PCRE2 compiles and the parser agrees. A subroutine call and a condition's test are no back references.
+- **For a consumer.** Nothing changes: these are false accepts, releases `1.1.113` to `1.1.117`, both profiles; a consumer that hands such a pattern to PCRE2 gets its compile error. Owner and schedule as announced for `REGEX-0161`.
+
 ## Maintenance Update 2026-12-15 — what the repair of `REGEX-0162` and of `REGEX-0129`'s open part will read: planned, read on a candidate, NOT released (`PGEN-REGEX-PCRE2-0092`; DOCUMENTS ONLY; release/contract/schema versions UNCHANGED)
 
 Announced before it ships, as every narrowing is. No parser byte moves with this update, and a consumer that pins `1.1.117` or an earlier release sees nothing.

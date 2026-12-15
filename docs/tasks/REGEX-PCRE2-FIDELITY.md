@@ -7317,3 +7317,52 @@ its interpreter, its census, a scratch generation. Nothing was compiled.
     `REGEX-0129`'s open part. The regex contract and the regex parser book carry both; RGX is told by message.
   - *What it does not say.* Nothing of the 810 patterns whose option has no inline form, and nothing of a tree: the
     second half of step (5) is the tree against PCRE2's compiled code.
+- **`REGEX-0161` read further, the same day (`PGEN-REGEX-PCRE2-0093`; documents only).** The entry was opened on 23
+  forms. Its repair needs the rule itself: which references count, where in a lookbehind, and what else the manual's
+  paragraph says. Asked beside mirror run 18, between 12:59 and 13:05 UTC: four lists,
+  `rust/target/routed_in_5/g20/forms_lb_backref3.txt` to `forms_lb_backref6.txt` (ignored storage), each form in the
+  eight PCRE2 readings and on the five kept releases under both profiles (`forms_ask.py`).
+  - *Result.* 121 forms: 58 accepted where no library compiles, each with PCRE2's error 125; 63 agree; none refused
+    that a library compiles. The five releases and the two profiles are alike on every form.
+  - *Where a back reference counts* (22 of the 58, the entry's two conditions). In the lookbehind's body at any depth
+    of groups: an alternative, a capturing, atomic or option group, a branch of a condition, a lookbehind nested in it
+    or used as a condition's test; with `{0}` after it; and in a group the lookbehind calls,
+    `(a)(b\1)(?|c)(?<=(?2))z`. Not in a lookahead inside the lookbehind, not in a `DEFINE` group inside it. Every
+    spelling of a back reference counts (`\1`, `\g1`, `\g-1`, `\g{+1}`, `\g{A}`, `\k{A}`, `(?P=A)`); a subroutine call
+    and a condition's test are no back references.
+  - *A third condition, in the manual's next sentence* (30 of the 58): "Of course, the referenced group must itself
+    match a limited length substring." `(a+)(?<=\1)z` is accepted and no library compiles it; the same for a reference
+    before its group, for one reference of two, through a call, and for a group that refers to itself. The oracle's
+    rows of lines 5283 and 6210 are of this condition, each a loop of references: with the loop cut PCRE2 compiles. A
+    group of bounded length compiles (`(a{2,3})`, `(a?)`, `(a|bc)`). The entry's row holds the three conditions now.
+  - *Not of the entry* (6 of the 58): a recursion in a lookbehind (5 forms, the row of line 5321) and a call to a
+    group without a limit (1 form, the rows of lines 2897, 2899, 2903). Rows of the class already.
+  - *What the grammar knows today.* Its fact for a lookbehind has PCRE2's extent: on 9 forms of a quantifier without a
+    bound, a lookahead, a `DEFINE` group and a condition's test by lookahead inside a lookbehind suspend it, and a
+    nested lookbehind, an atomic group and a condition's branch keep it, as PCRE2 (`forms_lb_extent.txt`, 9 of 9
+    agree). So the place where a reference counts is one the grammar can already ask, a call excepted.
+  - *The first condition tried on a candidate grammar* (scratch `apply_0161.py`, 10 anchored edits; the interpreter of
+    the kept generator of release `1.1.117`, 13:07 to 13:17 UTC; nothing compiled). A branch reset records one more
+    fact, of a kind the whole pattern sees. Each back reference is followed by an empty rule that, where the grammar's
+    lookbehind fact holds, asks at the end of the parse that no such fact was written (`lacks_fact`, `phase: final`);
+    under `relaxed` the question is not asked. On 169 forms, the lists above with the entry's first list and 8 forms
+    of the alphabetic spellings of a lookbehind: 28 verdicts move to refused under the default profile, none under
+    `relaxed`, no tree moves, and no form is refused that a library compiles. Beside the four grammar edits planned
+    for the next release, 32 move: the alphabetic spellings, which `REGEX-0143`'s repair brings under the lookbehind
+    fact, join. Of the forms that use a branch reset, the candidate still accepts the reference through a call.
+  - *What the candidate changes in a generated parser* (a scratch generation, 22 s, no cargo; compared with the tree's
+    by function): 7 functions change, 7 are new, one is renamed, 1,582 are the same. The 7 are the back reference's:
+    `parse_backreference` grows from 367,741 to 745,537 bytes, `parse_named_backreference` from 620,292 to 1,019,788,
+    `parse_python_named_backreference` from 14,448 to 95,578, the empty rule being written at each of its nine places.
+    A pattern without a back reference enters no changed function. What a pattern with one pays is not measured: no
+    build.
+  - *What the repair still needs.* (1) The second condition: a fact for a name's second group, because the count
+    question takes a kind and no name; not tried. (2) The third condition and a reference through a call: a group's
+    content by its number, `ENGINE-UNIVERSAL-SERVICES.135`, with the class's rows. (3) The generator: the parser's
+    question is about the whole pattern, the text after the reference included, and nothing on the generation side
+    keeps a branch reset out of a pattern whose lookbehind holds a back reference. Sampled, it does not show: of 1,500
+    samples of the rule `lookaround` asked alone on the candidate, none is refused by the new question alone (the 469
+    refused are refused by the tree's grammar too, the gap `STIMULI-SIGNOFF.15` records). A sample is no proof; the
+    form owes a generation-side answer before it is kept, and the question it needs, one that holds where no fact of a
+    kind was written, is the one `STIMULI-SIGNOFF.16` holds since `PGEN-REGEX-PCRE2-0092`. Owner and schedule
+    unchanged: part 3, with its 56 rows.

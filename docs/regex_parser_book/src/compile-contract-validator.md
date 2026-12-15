@@ -424,6 +424,11 @@ Still open:
   `(a)(?<=\1)(?|b)z`, `(?|(a))(?<=\1)z`, in every spelling of the reference and of the lookbehind,
   under both profiles, in releases `1.1.113` to `1.1.117`. With one group of the name, with the
   reference by number, or with a subroutine call, PCRE2 compiles and the parser agrees.
+  A third case, read the same day: PCRE2 also requires that the referenced group match a
+  substring of limited length, so it refuses `(a+)(?<=\1)z`, and the parser accepts it. A group
+  of bounded length, `(a{2,3})(?<=\1)z`, compiles and is accepted. The reference counts anywhere
+  in the lookbehind's body and in a group the lookbehind calls; it does not count in a lookahead
+  or a `DEFINE` group inside the lookbehind.
 - `REGEX-0162` (opened 2026-12-15): in a pattern whose own text states UTF, with `(*UTF)` or one of
   its three other spellings, `\x{…}` and `\o{…}` are accepted with a value above U+10FFFF or in the
   surrogate range: `(*UTF)\x{110000}`, `(*UTF)\x{d800}`, `(*UTF)[\x{d800}]`. Every PCRE2 library
