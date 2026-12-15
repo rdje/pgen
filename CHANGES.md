@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0094 (the director's instruction of 2026-12-15 on parsers' speed, recorded: functionality first, speed second, speed in task-trees of its own later; the condition that made the repair of REGEX-0162 wait for its cost is withdrawn; documents only, no parser byte)
+
+- **The instruction**, verbatim in `docs/decisions/feedback_correctness_before_speed.md`: keep speed reasonably fast, do not obsess about it now; functionality first.
+- **What changes.** A functional repair is not kept out of a release for its cost: the condition `PGEN-REGEX-PCRE2-0092` wrote for the repair of `REGEX-0162` and of `REGEX-0129`'s open part is withdrawn in the task record, the ledger and the regex contract. A release's speed gate is still run and its verdict recorded; a refusal stops no release while this phase lasts. `REGEX-0160` stays open for the speed task-tree to come.
+- **What stays.** One reading of the speed per release, so that a jump is seen and told; what a candidate grammar changes in the generated parser is still read before a build.
+- **No parser byte, no tracked tool, no version.**
+
 ## 2026-12-15 - PGEN-CI-PARITY-GATE-ROT-0140 (leaf CI-PARITY-GATE-ROT.125: full CI mirror run 18 is GREEN on `afbe37500`, the commit that repaired the compile's memory; 33 audits and 13 replayed jobs, the exit gate end to end; documents only, no parser byte)
 
 - **The run.** `MIRROR-RC=0 2026-12-15 13:37:07 UTC`; `memory-guard: completed exit=0 peak_tree_rss=12417MB elapsed=23203s peak_used=88% peak_swapout=2997/s pressure_samples=1`. 6 h 26 min in all, 5 h 40 min of it the exit gate, whose 34 checks each print `ok`.

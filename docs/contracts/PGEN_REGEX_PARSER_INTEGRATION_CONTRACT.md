@@ -48,7 +48,7 @@ Announced before it ships, as every narrowing is. No parser byte moves with this
 - **`relaxed` will read what it reads today**: any run of digits between the braces.
 - **No tree changes** on a pattern that stays accepted: the node is `{type: "escape", kind: "hex" | "octal", digits}` with the digits as written, leading zeros included.
 - **Without the option in the text**, a value up to 32 bits stays accepted under the default profile, since a 16-bit or 32-bit library compiles it. A consumer that sets UTF mode from outside the pattern still judges the value itself.
-- **When.** With the next regex release, as its last item, if its measured price stays on the braced forms; otherwise in a release of its own. The release's own section will say which.
+- **When.** With the next regex release. (A condition on the repair's cost, written here earlier on 2026-12-15, is withdrawn: functionality comes first and speed second, by the director's instruction of that day, `PGEN-REGEX-PCRE2-0094`.)
 
 ## Maintenance Update 2026-12-15 — two entries opened, `REGEX-0161` (a back reference in a lookbehind that PCRE2 refuses) and `REGEX-0162` (a code point outside Unicode's scalar values in a pattern that states `(*UTF)`); both accepted, in every release measured (`PGEN-REGEX-PCRE2-0091`; DOCUMENTS ONLY; release/contract/schema versions UNCHANGED)
 

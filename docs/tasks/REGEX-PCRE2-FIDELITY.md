@@ -6950,7 +6950,10 @@ its interpreter, its census, a scratch generation. Nothing was compiled.
 - **Decided** (mine; the director can overrule). (1) `relaxed` keeps reading any run of digits: the repair is the
   default profile's, and the contract says so before it ships. (2) The repair joins the next regex release as its last
   item, built after the others so that its price is read alone: instructions per parse on the oracle's two lists with
-  and without it. If a text that holds no braced escape pays for it, it stays out of that release. (3) The 32-bit
+  and without it. If a text that holds no braced escape pays for it, it stays out of that release. ➕ WITHDRAWN the
+  same day (`PGEN-REGEX-PCRE2-0094`), on the director's instruction of 2026-12-15, functionality first and speed
+  second (`docs/decisions/feedback_correctness_before_speed.md`): the repair joins the next release whatever it
+  costs a parse; the cost is read once, written in the release's record, and decides nothing. (3) The 32-bit
   bound of `REGEX-0129` no longer waits for `ENGINE-UNIVERSAL-SERVICES.136`: that leaf says so.
 - **Not done.** No build: no instruction count, no time, no certificate, no read of the bank on a built probe (the
   interpreter has no first-byte guard). The oracle's rows, the lock tests and the contract's section are the slice's,
