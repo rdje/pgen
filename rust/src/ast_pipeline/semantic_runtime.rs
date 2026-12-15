@@ -833,6 +833,117 @@ pub fn compile_profile_aliases(
     Ok(Some(declared))
 }
 
+/// The normalized directive name recognized by [`compile_profile_includes`].
+pub const PROFILE_INCLUDES_DIRECTIVE_NAME: &str = "profile_includes";
+
+/// `ENGINE-UNIVERSAL-SERVICES.149`: scan a grammar's annotations for the grammar-level
+/// `@profile_includes:` directive(s) and compile them into ONE map, profile → the profile it
+/// includes (both canonical names, lowercased). `Ok(None)` when the grammar declares none.
+///
+/// `@profile_includes: { wide: strict }` states that profile `wide` accepts every text profile
+/// `strict` accepts. The engine keeps the statement true by construction: a host that builds a
+/// parser per parse reads a text once more under `strict` when the reading under `wide` refuses
+/// it ([`read_with_profile_inclusion`]).
+///
+/// Hard compile errors: a name on either side that is not a declared canonical profile (an alias
+/// is not one: the map is read after alias resolution); a profile that includes itself; a profile
+/// declared with two different included profiles; an included profile that itself includes one
+/// (a chain, not built until a grammar needs one).
+pub fn compile_profile_includes(
+    annotations: &Annotations,
+) -> Result<Option<BTreeMap<String, String>>, String> {
+    let mut declared: BTreeMap<String, String> = BTreeMap::new();
+    let rule_level = annotations
+        .semantic_annotations
+        .iter()
+        .flat_map(|(_, list)| list.iter());
+    let branch_level = annotations
+        .branch_semantic_annotations
+        .iter()
+        .flat_map(|(_, branches)| branches.iter().flat_map(|list| list.iter()));
+    for annotation in rule_level.chain(branch_level) {
+        let Some(name) = annotation.name() else {
+            continue;
+        };
+        if name.trim().to_ascii_lowercase() != PROFILE_INCLUDES_DIRECTIVE_NAME {
+            continue;
+        }
+        for (including, included) in parse_profile_includes_payload(annotation.ast())? {
+            let key = including.to_ascii_lowercase();
+            let value = included.to_ascii_lowercase();
+            match declared.get(&key) {
+                Some(prior) if *prior != value => {
+                    return Err(format!(
+                        "@{PROFILE_INCLUDES_DIRECTIVE_NAME}: profile '{including}' is declared with two included profiles ('{prior}' and '{included}'). A profile includes ONE profile."
+                    ));
+                }
+                _ => {
+                    declared.insert(key, value);
+                }
+            }
+        }
+    }
+    if declared.is_empty() {
+        return Ok(None);
+    }
+    let universe = declared_profile_universe(annotations)?;
+    for (including, included) in &declared {
+        for name in [including, included] {
+            if !universe.contains(name) {
+                return Err(format!(
+                    "@{PROFILE_INCLUDES_DIRECTIVE_NAME}: '{name}' is not a profile this grammar declares (declared universe: {:?}). An alias is not accepted here.",
+                    universe.iter().collect::<Vec<_>>()
+                ));
+            }
+        }
+        if including == included {
+            return Err(format!(
+                "@{PROFILE_INCLUDES_DIRECTIVE_NAME}: profile '{including}' includes itself."
+            ));
+        }
+        if declared.contains_key(included) {
+            return Err(format!(
+                "@{PROFILE_INCLUDES_DIRECTIVE_NAME}: profile '{including}' includes '{included}', which itself includes a profile. A chain is not supported: a text gets at most two readings."
+            ));
+        }
+    }
+    Ok(Some(declared))
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.149`: the profile a host reads a text under once more, as an owned
+/// name: what [`read_with_profile_inclusion`]'s `attempt` returns beside its result. `profile` is
+/// the parser's resolved profile (`grammar_profile()`), so an unspecified request reads the
+/// grammar's default.
+pub fn profile_included_for(
+    profile: Option<&str>,
+    compiled: &CompiledSemanticRuntimeAnnotations,
+) -> Option<String> {
+    profile
+        .and_then(|profile| compiled.profile_included_by(profile))
+        .map(str::to_string)
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.149`: ONE TEXT, AT MOST TWO READINGS.
+///
+/// `attempt(profile)` builds a parser, reads the text under `profile`, and returns the result
+/// with the profile that the parser's own profile includes ([`profile_included_for`]). When the
+/// first reading refuses and a profile is included, the text is read once more under it, by a
+/// NEW parser: a parser runs one whole parse (`.126`). An accepting second reading is the
+/// answer. When it refuses too, the answer is the FIRST refusal, the one of the profile that was
+/// asked for. What the second reading says it includes is not read: a chain is a compile error.
+pub fn read_with_profile_inclusion<T, E>(
+    profile: Option<&str>,
+    mut attempt: impl FnMut(Option<&str>) -> (Result<T, E>, Option<String>),
+) -> Result<T, E> {
+    match attempt(profile) {
+        (Err(refusal), Some(included)) => match attempt(Some(included.as_str())).0 {
+            Ok(accepted) => Ok(accepted),
+            Err(_) => Err(refusal),
+        },
+        (first, _) => first,
+    }
+}
+
 /// The grammar's declared dialect-profile universe: the lowercased union of
 /// every `@profiles` list payload (rule- and branch-level) plus the
 /// `@default_profile` payload. Used by [`compile_profile_aliases`] to
@@ -925,6 +1036,41 @@ pub(crate) fn parse_profile_alias_payload(
             ));
         }
         pairs.push((alias.to_string(), canonical.to_string()));
+    }
+    Ok(pairs)
+}
+
+/// Parses one `@profile_includes:` payload (see [`compile_profile_includes`]). `pub(crate)` so
+/// the annotation validator lints the payload through the SAME parser codegen compiles it with.
+pub(crate) fn parse_profile_includes_payload(
+    ast: &UnifiedSemanticAST,
+) -> Result<Vec<(String, String)>, String> {
+    const USAGE: &str = "Directive '@profile_includes' expects an object of profile → included-profile pairs, e.g. `{ wide: strict }` (profile `wide` accepts every text profile `strict` accepts)";
+    let payload = ast
+        .structured_value()
+        .ok_or_else(|| format!("{USAGE} (payload is not a structured value)"))?;
+    let properties = object_properties(payload)
+        .ok_or_else(|| format!("{USAGE} (got a non-object payload: {payload:?})"))?;
+    if properties.is_empty() {
+        return Err(format!("{USAGE} (the object is empty)"));
+    }
+    let mut pairs = Vec::with_capacity(properties.len());
+    for property in properties {
+        let including = property.key.trim();
+        let included = scalar_text(&property.value).map(str::trim).ok_or_else(|| {
+            format!(
+                "@{PROFILE_INCLUDES_DIRECTIVE_NAME}: profile '{including}' must include ONE profile name; got {:?}.",
+                property.value
+            )
+        })?;
+        for name in [including, included] {
+            if name.is_empty() || !is_identifier_shaped_profile_name(name) {
+                return Err(format!(
+                    "@{PROFILE_INCLUDES_DIRECTIVE_NAME}: '{name}' is not an identifier-shaped profile name (ASCII alphanumerics, '_', '-')."
+                ));
+            }
+        }
+        pairs.push((including.to_string(), included.to_string()));
     }
     Ok(pairs)
 }
@@ -1935,6 +2081,12 @@ pub struct CompiledSemanticRuntimeAnnotations {
     /// parse-harness interpreter; never serialized into generated parsers —
     /// `from_rule_directives` / `from_parts` seed `None`.
     profile_aliases: Option<BTreeMap<String, String>>,
+    /// `ENGINE-UNIVERSAL-SERVICES.149`: the grammar-level `@profile_includes:` map, compiled by
+    /// [`compile_profile_includes`]. `None` = the grammar declares none. Unlike the alias map it
+    /// IS carried by a generated parser: the generator emits one `set_profile_includes` call for
+    /// a grammar that declares the directive and nothing for one that does not, so
+    /// `from_rule_directives` / `from_parts` seed `None`.
+    profile_includes: Option<BTreeMap<String, String>>,
     /// `RGX-0078.5.j.4` (K3c): dense per-rule-id MIRROR of the two String-keyed
     /// per-rule maps, installed once by [`Self::install_rule_id_index`] from the
     /// generated parser's `RULE_NAMES` table (rule id = table index — the C1
@@ -1974,6 +2126,7 @@ impl CompiledSemanticRuntimeAnnotations {
             layout_whitespace: None,
             default_profile: None,
             profile_aliases: None,
+            profile_includes: None,
             rule_id_has: Vec::new(),
             rule_id_directives: Vec::new(),
             rule_id_branch_directives: Vec::new(),
@@ -1997,6 +2150,7 @@ impl CompiledSemanticRuntimeAnnotations {
             layout_whitespace: None,
             default_profile: None,
             profile_aliases: None,
+            profile_includes: None,
             rule_id_has: Vec::new(),
             rule_id_directives: Vec::new(),
             rule_id_branch_directives: Vec::new(),
@@ -2041,6 +2195,27 @@ impl CompiledSemanticRuntimeAnnotations {
             .get(&requested.trim().to_ascii_lowercase())
             .map(String::as_str)
             .unwrap_or(requested)
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.149`: the declared `@profile_includes` map, for the generator.
+    pub fn profile_includes(&self) -> Option<&BTreeMap<String, String>> {
+        self.profile_includes.as_ref()
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.149`: the profile whose reading a text gets once more when the
+    /// reading of `profile` refuses it; `None` when the grammar declares none for it. `profile`
+    /// is a canonical name (after alias resolution), compared without case.
+    pub fn profile_included_by(&self, profile: &str) -> Option<&str> {
+        self.profile_includes
+            .as_ref()?
+            .get(&profile.trim().to_ascii_lowercase())
+            .map(String::as_str)
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.149`: installed by a generated parser whose grammar declares
+    /// `@profile_includes` (the map was validated when the grammar was compiled).
+    pub fn set_profile_includes(&mut self, includes: BTreeMap<String, String>) {
+        self.profile_includes = (!includes.is_empty()).then_some(includes);
     }
 
     /// `SV-EXH-PROOF.3.3.4.b.5.1.5`: accessor for the predicate-def registry.
@@ -6257,6 +6432,9 @@ pub fn compile_semantic_runtime_annotations(
         // `PROFILE-ALIAS.2`: the grammar-level request-spelling alias map
         // (same grammar-wide-scan pattern; never enters the per-rule lists).
         profile_aliases: compile_profile_aliases(annotations)?,
+        // `ENGINE-UNIVERSAL-SERVICES.149`: the grammar-level profile inclusion (the same
+        // grammar-wide scan; never enters the per-rule lists).
+        profile_includes: compile_profile_includes(annotations)?,
         // `RGX-0078.5.j.4` (K3c): the id mirror is installed by the generated
         // parser only (it owns the RULE_NAMES table); the compile()/interpreter
         // path keeps the String-keyed maps as its sole view.
@@ -6732,13 +6910,28 @@ fn compare_codepoints(lhs: &str, op: super::predicate_expr::CompareOp, rhs: &str
     })
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.147`: the character a control escape `\cX` names. Perl's rule, in the words of PCRE2
+/// 10.47's `pcre2pattern`: "if x is a lower case letter, it is converted to upper case. Then bit 6 of the character
+/// (hex 40) is inverted. Thus \cA to \cZ become hex 01 to hex 1A (A is 41, Z is 5A), but \c{ becomes hex 3B ({ is
+/// 7B), and \c; becomes hex 7B (; is 3B)." It holds for the 95 printable ASCII characters, the ones Perl and PCRE2
+/// accept after `\c`. Until this leaf the value was `X & 0x1f` for every character, which is the same value for
+/// `@`, a letter in either case and the five characters from `[` to `_`, and another for the 37 other printable
+/// characters. Before a character that neither tool accepts there (a control character, or one outside ASCII) the
+/// value stays `X & 0x1f`: no tool defines one, and a grammar that reads such an escape keeps the order it had.
+fn control_escape_value(following: char) -> u32 {
+    match following {
+        ' '..='~' => u32::from(following.to_ascii_uppercase()) ^ 0x40,
+        other => (other as u32) & 0x1f,
+    }
+}
+
 /// Decode a single CHARACTER-LITERAL spelling to its Unicode code point.
 ///
 /// Recognizes a bare single Unicode scalar and the standard C/Perl
 /// character-escape vocabulary shared across languages:
 /// - `\x{H..}` braced hex, `\xH` / `\xHH` (1–2) hex;
 /// - `\o{O..}` braced octal, `\NNN` (1–3 octal digits);
-/// - `\cX` control (`X & 0x1f`);
+/// - `\cX` control: Perl's rule, which PCRE2 keeps (see [`control_escape_value`]);
 /// - `\N{U+H..}` Perl's code point notation (blanks allowed after `{` and before `}`, as PCRE2 reads it);
 /// - the named escapes `\a`(0x07) `\b`(0x08) `\e`(0x1b) `\f`(0x0c) `\n`(0x0a)
 ///   `\r`(0x0d) `\t`(0x09);
@@ -6800,11 +6993,14 @@ fn decode_char_literal_to_codepoint(spelling: &str) -> Option<u32> {
             decode_char_literal_digits(digits, 16)
         }
         b'c' => {
-            // `\cX` control: exactly one following scalar → `X & 0x1f`.
+            // `\cX` control: exactly one following scalar.
             let rest = &payload[1..];
             let mut chars = rest.chars();
             let control = chars.next()?;
-            chars.next().is_none().then(|| (control as u32) & 0x1f)
+            chars
+                .next()
+                .is_none()
+                .then(|| control_escape_value(control))
         }
         b'0'..=b'7' => {
             // `\NNN`: 1–3 octal digits, nothing more.
@@ -6876,6 +7072,7 @@ mod tests {
         SemanticPredicatePhase, SemanticPredicateSpec, SemanticRuntimeDirective,
         SemanticRuntimeState, SemanticRuntimeValue, SemanticScopeKind,
         compile_default_profile, compile_layout_sensitivity, compile_layout_whitespace, compile_profile_aliases,
+        compile_profile_includes, profile_included_for, read_with_profile_inclusion,
         LayoutWhitespace,
         compile_quantified_separators, compile_rule_semantic_runtime_directives,
         compile_semantic_runtime_annotations, compare_codepoints,
@@ -6888,6 +7085,61 @@ mod tests {
         Annotations, ParseContent, ParseNode, SemanticAnnotation, UnifiedSemanticAST,
         UnifiedSemanticValue,
     };
+
+    #[test]
+    fn a_control_escape_has_the_value_perl_and_pcre2_give_it() {
+        // `ENGINE-UNIVERSAL-SERVICES.147`: each of the 95 printable ASCII characters, against the rule as PCRE2's
+        // document states it, and the document's own examples.
+        for code in 0x20u32..=0x7e {
+            let following = char::from_u32(code).unwrap();
+            let upper = if following.is_ascii_lowercase() {
+                code - 0x20
+            } else {
+                code
+            };
+            let wanted = upper ^ 0x40;
+            assert_eq!(
+                decode_char_literal_to_codepoint(&format!("\\c{following}")),
+                Some(wanted),
+                "\\c{following}"
+            );
+            // The value this leaf replaced agrees on 58 characters and differs on 37.
+            let before = code & 0x1f;
+            let same = matches!(following, '@' | 'A'..='Z' | 'a'..='z' | '['..='_');
+            assert_eq!(
+                before == wanted,
+                same,
+                "\\c{following}: {before:#x} against {wanted:#x}"
+            );
+        }
+        for (spelling, wanted) in [
+            ("\\cA", 0x01),
+            ("\\cZ", 0x1a),
+            ("\\ca", 0x01),
+            ("\\cz", 0x1a),
+            ("\\c{", 0x3b),
+            ("\\c;", 0x7b),
+            ("\\c?", 0x7f),
+            ("\\c@", 0x00),
+            ("\\c_", 0x1f),
+            ("\\c ", 0x60),
+            ("\\c`", 0x20),
+            ("\\c~", 0x3e),
+        ] {
+            assert_eq!(
+                decode_char_literal_to_codepoint(spelling),
+                Some(wanted),
+                "{spelling}"
+            );
+        }
+        // Outside the printable ASCII characters no tool defines a value; the engine's stays what it was.
+        assert_eq!(decode_char_literal_to_codepoint("\\c\u{e9}"), Some(0x09));
+        assert_eq!(decode_char_literal_to_codepoint("\\c\t"), Some(0x09));
+        assert_eq!(decode_char_literal_to_codepoint("\\c\u{7f}"), Some(0x1f));
+        // More than one character after `\c` is no character literal.
+        assert_eq!(decode_char_literal_to_codepoint("\\cAB"), None);
+        assert_eq!(decode_char_literal_to_codepoint("\\c"), None);
+    }
 
     // RULE-SPAN-VALUE-CONSTRAINT.3: direct coverage of the code-point decoder /
     // comparison behind the `value_compare_codepoint` builtin (the differential
@@ -11680,6 +11932,159 @@ mod tests {
             err.contains("must target ONE profile name"),
             "error should explain the target shape: {err}"
         );
+    }
+
+    // ── ENGINE-UNIVERSAL-SERVICES.149: the grammar-level `@profile_includes:` directive ──
+
+    fn annotations_with_profile_includes(
+        payloads: Vec<UnifiedSemanticValue>,
+        profiles_lists: Vec<&str>,
+    ) -> Annotations {
+        let mut annotations = annotations_with_profile_alias(vec![], profiles_lists);
+        let entries = annotations
+            .semantic_annotations
+            .get_mut("entry_rule")
+            .expect("entry present");
+        for payload in payloads {
+            entries.push(SemanticAnnotation::Named {
+                name: "profile_includes".to_string(),
+                ast: UnifiedSemanticAST::Structured {
+                    canonical: String::new(),
+                    value: payload,
+                },
+            });
+        }
+        annotations
+    }
+
+    #[test]
+    fn profile_includes_absent_directive_includes_nothing() {
+        let annotations = annotations_with_profile_includes(vec![], vec![r#"["wide", "strict"]"#]);
+        assert_eq!(compile_profile_includes(&annotations), Ok(None));
+        let compiled = compile_semantic_runtime_annotations(&annotations).expect("compile");
+        assert_eq!(compiled.profile_includes(), None);
+        assert_eq!(compiled.profile_included_by("wide"), None);
+        assert_eq!(profile_included_for(Some("wide"), &compiled), None);
+    }
+
+    #[test]
+    fn profile_includes_maps_are_compared_without_case_and_have_a_direction() {
+        let annotations = annotations_with_profile_includes(
+            vec![object(vec![("Wide", ident_val("strict"))])],
+            vec![r#"["wide", "strict"]"#],
+        );
+        let compiled = compile_semantic_runtime_annotations(&annotations).expect("compile");
+        assert_eq!(compiled.profile_included_by(" WIDE "), Some("strict"));
+        assert_eq!(compiled.profile_included_by("strict"), None);
+        assert_eq!(
+            profile_included_for(Some("wide"), &compiled),
+            Some("strict".to_string())
+        );
+        assert_eq!(profile_included_for(None, &compiled), None);
+    }
+
+    #[test]
+    fn profile_includes_refuses_each_malformed_declaration_by_name() {
+        let pair = |a: &'static str, b: &'static str| object(vec![(a, ident_val(b))]);
+        let two = r#"["a", "b"]"#;
+        let cases = [
+            (
+                vec![pair("a", "c")],
+                two,
+                "'c' is not a profile this grammar declares",
+            ),
+            (
+                vec![pair("c", "a")],
+                two,
+                "'c' is not a profile this grammar declares",
+            ),
+            (vec![pair("a", "a")], two, "includes itself"),
+            (
+                vec![pair("a", "b"), pair("a", "c")],
+                r#"["a", "b", "c"]"#,
+                "two included profiles",
+            ),
+            (
+                vec![pair("a", "b"), pair("b", "c")],
+                r#"["a", "b", "c"]"#,
+                "A chain is not supported",
+            ),
+            (vec![object(vec![])], two, "the object is empty"),
+            (vec![ident_val("a")], two, "non-object payload"),
+            (
+                vec![object(vec![("a", arr(vec![ident_val("b")]))])],
+                two,
+                "must include ONE profile name",
+            ),
+        ];
+        for (payloads, profiles, wanted) in cases {
+            let annotations = annotations_with_profile_includes(payloads, vec![profiles]);
+            let err = compile_profile_includes(&annotations).expect_err(wanted);
+            assert!(err.contains(wanted), "wanted {wanted:?} in: {err}");
+            assert!(
+                compile_semantic_runtime_annotations(&annotations).is_err(),
+                "{wanted}"
+            );
+        }
+    }
+
+    #[test]
+    fn profile_includes_does_not_accept_an_alias() {
+        let mut annotations = annotations_with_profile_includes(
+            vec![object(vec![("old", ident_val("strict"))])],
+            vec![r#"["wide", "strict"]"#],
+        );
+        annotations
+            .semantic_annotations
+            .get_mut("entry_rule")
+            .expect("entry present")
+            .push(profile_alias_annotation(object(vec![(
+                "old",
+                ident_val("wide"),
+            )])));
+        let err = compile_profile_includes(&annotations).expect_err("an alias is no profile");
+        assert!(err.contains("An alias is not accepted here"), "{err}");
+    }
+
+    #[test]
+    fn a_text_gets_at_most_two_readings_and_the_first_refusal_is_the_answer() {
+        // (first reading, included profile, second reading) -> (answer, profiles asked)
+        type Reading = Result<&'static str, &'static str>;
+        let cases: [(Reading, Option<&str>, Reading, Reading, &[&str]); 4] = [
+            (
+                Ok("first"),
+                Some("strict"),
+                Ok("second"),
+                Ok("first"),
+                &["wide"],
+            ),
+            (Err("no"), None, Ok("second"), Err("no"), &["wide"]),
+            (
+                Err("no"),
+                Some("strict"),
+                Ok("second"),
+                Ok("second"),
+                &["wide", "strict"],
+            ),
+            (
+                Err("no"),
+                Some("strict"),
+                Err("nor here"),
+                Err("no"),
+                &["wide", "strict"],
+            ),
+        ];
+        for (first, included, second, wanted, wanted_asked) in cases {
+            let mut asked: Vec<String> = Vec::new();
+            let answer = read_with_profile_inclusion(Some("wide"), |profile| {
+                asked.push(profile.unwrap_or("-").to_string());
+                // The second reading names an included profile too: it is not read.
+                let reading = if asked.len() == 1 { first } else { second };
+                (reading, included.map(str::to_string))
+            });
+            assert_eq!(answer, wanted);
+            assert_eq!(asked, wanted_asked);
+        }
     }
 
     // ── STIMULI-SIGNOFF.12: the rule-level `@quantified_separator:` directive ──

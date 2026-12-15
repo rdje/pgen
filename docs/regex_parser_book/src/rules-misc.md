@@ -124,8 +124,9 @@ where no group of that name stands anywhere in the pattern. `DEFINE`, `R`, `R` w
 `VERSION` with an operator are the condition's own words; `(?(Rx)…)` and `(?(VERSION)…)` are
 names, and so is `R` with six or more significant digits, which is no group number (`(?(R100000)…)`,
 since release `1.1.115`). A number follows the syntax of a group number
-([`backreference`](rules-atom.md#backreference)): `(?(0)a)` and `(?(-0)a)` are refused. That a
-NUMBERED group exists is not asked yet. `relaxed` reads all of it as before.
+([`backreference`](rules-atom.md#backreference)): `(?(0)a)` and `(?(-0)a)` are refused. Since release
+`1.1.118` a NUMBERED group must exist too, `(?(1)a)` being refused where the pattern has no group; `+N`
+and the recursion test `(?(R1)a)` are not asked yet. `relaxed` reads all of it as before.
 **After `R&` every name is a name (release `1.1.115`, ledger `REGEX-0131` and `REGEX-0132`).** Releases `1.1.111` to
 `1.1.114` read the name after `R&` with the rule for a bare name, whose lookaheads keep the condition's own words
 out, and so refused `(?<R>b)(?(R&R)a)`, `(?<R1>b)(?(R&R1)a)` and `(?<DEFINE>b)(?(R&DEFINE)a)` under the default

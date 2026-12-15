@@ -645,6 +645,24 @@ impl AnnotationValidator {
                     });
                 }
             }
+            // `ENGINE-UNIVERSAL-SERVICES.149`: the same parser codegen compiles the directive with.
+            "profile_includes" => {
+                if let Err(err) =
+                    crate::ast_pipeline::semantic_runtime::parse_profile_includes_payload(
+                        semantic_annotation.ast(),
+                    )
+                {
+                    report.diagnostics.push(AnnotationDiagnostic {
+                        code: "W_SEM_INVALID_PROFILE_INCLUDES_PAYLOAD",
+                        severity: AnnotationSeverity::Warning,
+                        kind: AnnotationKind::Semantic,
+                        rule_name: rule_name.to_string(),
+                        annotation_index: Some(annotation_index),
+                        message: err,
+                        annotation: Some(raw_annotation),
+                    });
+                }
+            }
             // `STIMULI-SIGNOFF.12`: lint the rule-level quantified-separator
             // payload through the SAME parser the stimuli generator compiles
             // it with (`semantic_runtime::parse_quantified_separator_payload`),
@@ -2961,6 +2979,26 @@ mod tests {
                 "payload {payload:?} should not trigger the unknown-directive lint"
             );
         }
+    }
+
+    // `ENGINE-UNIVERSAL-SERVICES.149`: the `@profile_includes:` payload is linted by the parser codegen compiles it with.
+    #[test]
+    fn semantic_validator_warns_on_invalid_profile_includes_payload() {
+        let mut annotations = Annotations::default();
+        annotations.semantic_annotations.insert(
+            "start".to_string(),
+            vec![SemanticAnnotation::Named {
+                name: "profile_includes".to_string(),
+                ast: UnifiedSemanticAST::from_named_payload("profile_includes", "sv_2017"),
+            }],
+        );
+
+        let report = AnnotationValidator::default().validate_annotations(&annotations);
+        assert!(report.diagnostics.iter().any(|d| {
+            d.code == "W_SEM_INVALID_PROFILE_INCLUDES_PAYLOAD"
+                && d.severity == AnnotationSeverity::Warning
+                && d.message.contains("non-object")
+        }));
     }
 
     // `PROFILE-ALIAS.2`: the `@profile_alias:` payload is linted through the

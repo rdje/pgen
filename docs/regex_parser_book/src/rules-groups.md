@@ -176,6 +176,13 @@ Since release `1.1.117` `lookaround` holds the lookbehinds alone. The lookaheads
 scan_substring_group`), a branch of [`piece`](rules-piece.md): PCRE2 gives a lookahead no length, so a
 quantifier after one is never judged by the lookbehind check. The emitted atoms are unchanged.
 
+**Every spelling of a lookbehind is judged** (release `1.1.118`, ledger `REGEX-0143`). PCRE2 refuses a
+lookbehind whose length has no bound (its error 125), however it is written. Until `1.1.117` the parser
+judged `(?<=` and `(?<!` alone. The default profile now refuses `(*plb:a*)b`, `(*nlb:a+)b`,
+`(*naplb:a*)b`, their long names, `(?<*a*)b`, and the same assertion in a conditional,
+`(?(*plb:a*)b)`. A bounded body stays accepted, `(*plb:a{1,3})b`, and a `DEFINE` group in the body
+counts for nothing, `(*plb:(?(DEFINE)(?<=a*))b)c`. `relaxed` keeps every form it accepted.
+
 Across the two rules the syntactic branches collapse to FOUR kinds with a `positive` boolean (plus
 the alpha spelling, which keeps its name):
 

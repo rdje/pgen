@@ -643,6 +643,9 @@ macro_rules! generated_parser_row {
                     format!("{}(library)", <Parser<'static>>::GRAMMAR_NAME)
                 };
                 run_for_family(hooks, sample, move |owned_sample| {
+                    // `ENGINE-UNIVERSAL-SERVICES.149`: one reading per parser; a second one, by a new
+                    // parser, when the grammar states that the profile includes another.
+                    crate::ast_pipeline::read_with_profile_inclusion(profile.as_deref(), |profile: Option<&str>| {
                     let node_arena = crate::ast_pipeline::NodeArena::new();
                     let mut parser = Parser::new(
                         &owned_sample,
@@ -650,10 +653,15 @@ macro_rules! generated_parser_row {
                         runtime_logger_box(format!("generated.{}", <Parser<'static>>::GRAMMAR_NAME)),
                     );
                     parser.set_trace_rules(current_trace_rules());
-                    parser.set_grammar_profile(profile.as_deref());
+                    parser.set_grammar_profile(profile);
                     parser.set_library_in_dir(library.in_dir.clone());
                     parser.set_library_out_dir(library.out_dir.clone());
-                    (hooks.pre_parse)(&mut parser, profile.as_deref())?;
+                    let included = crate::ast_pipeline::profile_included_for(
+                        parser.grammar_profile(),
+                        parser.semantic_runtime_annotations(),
+                    );
+                    let reading = (|| {
+                    (hooks.pre_parse)(&mut parser, profile)?;
                     let _dashboard = current_dump_rule_call_counts_top_n().map(|top_n| {
                         crate::ast_pipeline::call_count_dashboard::CallCountDashboard::spawn(
                             parser.rule_call_counts(),
@@ -677,7 +685,10 @@ macro_rules! generated_parser_row {
                     let result = result.map_err(|err| {
                         augment_error_with_furthest_position(err.to_string(), parser.furthest_position())
                     });
-                    result.and_then(|()| (hooks.post_parse)(&owned_sample, profile.as_deref()))
+                    result.and_then(|()| (hooks.post_parse)(&owned_sample, profile))
+                    })();
+                    (reading, included)
+                    })
                 })
             }
 
@@ -692,6 +703,9 @@ macro_rules! generated_parser_row {
                 let profile = resolved_profile(grammar_profile);
                 let entry = entry.map(|e| e.to_string());
                 run_for_family(hooks, sample, move |owned_sample| {
+                    // `ENGINE-UNIVERSAL-SERVICES.149`: one reading per parser; a second one, by a new
+                    // parser, when the grammar states that the profile includes another.
+                    crate::ast_pipeline::read_with_profile_inclusion(profile.as_deref(), |profile: Option<&str>| {
                     let node_arena = crate::ast_pipeline::NodeArena::new();
                     let mut parser = Parser::new(
                         &owned_sample,
@@ -699,8 +713,13 @@ macro_rules! generated_parser_row {
                         runtime_logger_box(format!("generated.{}", <Parser<'static>>::GRAMMAR_NAME)),
                     );
                     parser.set_trace_rules(current_trace_rules());
-                    parser.set_grammar_profile(profile.as_deref());
-                    (hooks.pre_parse)(&mut parser, profile.as_deref())?;
+                    parser.set_grammar_profile(profile);
+                    let included = crate::ast_pipeline::profile_included_for(
+                        parser.grammar_profile(),
+                        parser.semantic_runtime_annotations(),
+                    );
+                    let reading = (|| {
+                    (hooks.pre_parse)(&mut parser, profile)?;
                     let _dashboard = current_dump_rule_call_counts_top_n().map(|top_n| {
                         crate::ast_pipeline::call_count_dashboard::CallCountDashboard::spawn(
                             parser.rule_call_counts(),
@@ -714,7 +733,7 @@ macro_rules! generated_parser_row {
                         parser.enable_coverage();
                     }
                     let parsed = parse_full_at(&mut parser, entry.as_deref()).map_err(|err| err.to_string())?;
-                    (hooks.post_parse)(&owned_sample, profile.as_deref())?;
+                    (hooks.post_parse)(&owned_sample, profile)?;
                     if enable_coverage {
                         eprintln!(
                             "COVERAGE-DUMP-AST: enable_coverage=true exercised_rules={}",
@@ -722,6 +741,9 @@ macro_rules! generated_parser_row {
                         );
                     }
                     parse_node_to_json(&parsed)
+                    })();
+                    (reading, included)
+                    })
                 })
             }
 
@@ -737,20 +759,32 @@ macro_rules! generated_parser_row {
                 let profile = resolved_profile(grammar_profile);
                 let entry = entry.map(|e| e.to_string());
                 run_for_family(hooks, sample, move |owned_sample| {
+                    // `ENGINE-UNIVERSAL-SERVICES.149`: the rules of the reading that accepted.
+                    let covered = crate::ast_pipeline::read_with_profile_inclusion(profile.as_deref(), |profile: Option<&str>| {
                     let node_arena = crate::ast_pipeline::NodeArena::new();
                     let mut parser = Parser::new(
                         &owned_sample,
                         &node_arena,
                         runtime_logger_box(format!("generated.{}", <Parser<'static>>::GRAMMAR_NAME)),
                     );
-                    parser.set_grammar_profile(profile.as_deref());
-                    if (hooks.pre_parse)(&mut parser, profile.as_deref()).is_err() {
-                        return Ok((false, std::collections::HashSet::new()));
+                    parser.set_grammar_profile(profile);
+                    let included = crate::ast_pipeline::profile_included_for(
+                        parser.grammar_profile(),
+                        parser.semantic_runtime_annotations(),
+                    );
+                    if (hooks.pre_parse)(&mut parser, profile).is_err() {
+                        return (Err(()), included);
                     }
                     parser.enable_coverage();
-                    Ok(match parse_full_at(&mut parser, entry.as_deref()) {
-                        Ok(_) => (true, parser.exercised_rule_names()),
-                        Err(_) => (false, std::collections::HashSet::new()),
+                    let reading = match parse_full_at(&mut parser, entry.as_deref()) {
+                        Ok(_) => Ok(parser.exercised_rule_names()),
+                        Err(_) => Err(()),
+                    };
+                    (reading, included)
+                    });
+                    Ok(match covered {
+                        Ok(rules) => (true, rules),
+                        Err(()) => (false, std::collections::HashSet::new()),
                     })
                 })
                 .unwrap_or((false, std::collections::HashSet::new()))
@@ -1926,12 +1960,12 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// miscounted (accepted by 1.1.114 too). The fifth is refused under the default profile and accepted under
     /// `relaxed`, which reads a blank in a class nested in an extended class as a member and has accepted these since
     /// release 1.1.109; its first four texts are the second place of 1.1.115's window, closed here for the default
-    /// profile. The last list is what PCRE2 refuses and this release still accepts (`REGEX-0143`, three spellings of
-    /// an unbounded lookbehind; `REGEX-0137`, a bare whitespace end). The day one of them is refused, this test says so.
+    /// profile. The last list is three spellings of an unbounded lookbehind (`REGEX-0143`): accepted up to 1.1.117,
+    /// refused since 1.1.118, and kept by `relaxed`.
     /// Release 1.1.117: the class check and the lookbehind check are the grammar's, so a refusal of the third and of
     /// the fifth list is no longer the validator's message, and the bare whitespace end left the last list (it is
     /// refused under the default profile; `regex_a_backslash_before_an_underscore_or_a_space_is_that_character`).
-    /// The capture list of a scan-substring group is the one check the validator keeps (the fourth list).
+    /// The capture list of a scan-substring group is the one check the validator keeps (the fourth and the fifth list).
     #[cfg(has_generated_regex_parser)]
     #[test]
     fn regex_the_compile_contract_reads_a_pattern_as_its_profile_read_it() {
@@ -1971,6 +2005,17 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         for pattern in [
             r#"(?C"(")(*scs:(1)a)"#, r#"(?C"()")(a)(*scs:(2)b)"#, r"[]()](*scs:(1)a)", r"(?[ ( [a] ) ])(*scs:(1)a)", r"(a)(?[ ( [b] ) ])(*scs:(2)a)",
         ] {
+            // Release 1.1.118 (`REGEX-0163`): the default profile's grammar asks that a group named by a number exists,
+            // so it refuses before the validator is asked; under `relaxed` the refusal stays the validator's.
+            for (profile, owner) in [(None, "fact_count_at_least"), (Some("relaxed"), "scan_substring")] {
+                let refusal = verdict(pattern, profile).expect_err("PCRE2 answers its error 115");
+                assert!(refusal.contains(owner), "the refusal of {pattern} under {profile:?} names {owner}: {refusal}");
+            }
+        }
+        for pattern in [
+            r#"(?C"(")(*scs:(+1)a)"#, r"(*scs:(+1)a)", r"(a)(*scs:(+1)b)",
+        ] {
+            // The number written `+N` is the form the grammar does not ask: the validator refuses it under both profiles.
             for profile in [None, Some("relaxed")] {
                 let refusal = verdict(pattern, profile).expect_err("PCRE2 answers its error 115");
                 assert!(refusal.contains("scan_substring"), "the refusal of {pattern} under {profile:?} is the scan-substring check's: {refusal}");
@@ -1995,9 +2040,9 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         for pattern in [
             r"(*plb:a*)b", r"(*nlb:a+)b", r"(?<*a*)b",
         ] {
-            for profile in [None, Some("relaxed")] {
-                assert!(verdict(pattern, profile).is_ok(), "PCRE2 refuses it and this release does not yet: {pattern} under {profile:?}");
-            }
+            // Release 1.1.118 (`REGEX-0143`): these spellings are judged for their length as `(?<=` is.
+            assert!(verdict(pattern, None).is_err(), "PCRE2 answers its error 125: {pattern}");
+            assert!(verdict(pattern, Some("relaxed")).is_ok(), "relaxed keeps its reading of {pattern}: {:?}", verdict(pattern, Some("relaxed")));
         }
     }
 
@@ -2089,14 +2134,14 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             r"(?[[\x61-\x7a]x])", r"(?[[a-é]x])", r"(?[[ё-é]x])", r"(?[[a]b[z - a]])", r"(?[[a- z]b])", r"(?[[a[b]c][z-a]])", r"(?[[x[]-A]])", r"(?[a[b]c])",
             r"(?[[\N{U+61}\[m\b z][\x{7A}y\x-z]])", r"(?[[\x-z]x])", r"(?[[\x{7A}y\x-z]x])", r"(?[[\N{U+61}\[m\b z]x])", r"(?[[\N{U+61}]x])", r"(?[[\[m]x])",
             r"(?[[\b z]x])", r"(?[[a][\x-z]])", r"(?[[y\x-z]x])", r"(?[[\x{7A}-z]x])", r"(?[[\x{7A}\x-z]x])", r"(?[[a-\x]x])", r"(?[[\x-\x]x])",
-            r"(?[[\x]x])", r"(?[[\c?-a]x])", r"(?[[\o-z]x])", r"(?[[\u-z]x])", r"(?[[\g-z]x])",
+            r"(?[[\x]x])", r"(?[[\c?-a]x])", r"(?[[a-\c?]x])", r"(?[[\o-z]x])", r"(?[[\u-z]x])", r"(?[[\g-z]x])",
         ];
 
         const KEPT_READING_UNDER_RELAXED_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
             r"(?[ [a- z] & [z - b] ])", r"(?[[z - a]b[a- z]])", r"(?[[\d-a]x])", r"(?[[a-\d]x])", r"(?[[a-[:alpha:]]x])", r"(?[[[:alpha:]-a]x])",
             r"(?[[z-a]x])", r"(?[[\Qza\E-b]x])", r"(?[[\Qaz\E-b]x])", r"(?[[a-\Qzb\E]x])", r"(?[[a-\Qbz\E]x])", r"(?[[]-a]x])", r"(?[[]-A]x])",
             r"(?[[^]-A]x])", r"(?[[a--]x])", r"(?[[a- \E]x])", r"(?[[\x7a-\x61]x])", r"(?[[\cz-\ca]x])", r"(?[[é-a]x])", r"(?[[a\]-A]x])", r"(?[[a]b[z-a]])",
-            r"(?[[a[b][z-a]]])", r"(?[[a]\Q]\E[z-a])", r"(?[[x][]-A])", r"(?[[\8-z]x])", r"(?[[a-\8]x])", r"(?[[a-\c?]x])", r"(?[[\p-z]x])", r"(?[[a-\p]x])",
+            r"(?[[a[b][z-a]]])", r"(?[[a]\Q]\E[z-a])", r"(?[[x][]-A])", r"(?[[\8-z]x])", r"(?[[a-\8]x])", r"(?[[\p-z]x])", r"(?[[a-\p]x])",
             r"(?[[\k-z]x])", r"(?[[a-\z]x])", r"(?[[\z-a]x])",
         ];
 
@@ -2244,8 +2289,9 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// did; the third is refused under both profiles. The fourth is what PCRE2 refuses and this release accepts under
     /// the default profile: two start options of another code-unit width, which the 8-bit library does not know, and
     /// a relative call in a lookbehind to a group that does not exist (`REGEX-0142`; the references are counted by
-    /// `ENGINE-UNIVERSAL-SERVICES.135`). The fifth is what the default profile accepts and `relaxed` refuses (ledger
-    /// `REGEX-0157`, open). The day a text of the fourth is refused or one of the fifth is read, this test says so.
+    /// `ENGINE-UNIVERSAL-SERVICES.135`). The fifth is what the default profile accepts and `relaxed` refuses: empty
+    /// since release 1.1.118, which closed ledger `REGEX-0157`. The day a text of the fourth is refused, this test says
+    /// so.
     #[cfg(has_generated_regex_parser)]
     #[test]
     fn regex_patterns_of_the_removed_validator_checks_are_judged_by_the_grammar() {
@@ -2254,7 +2300,7 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             r"[\x{7f}-\x{ff}]", r"[z-\x{100}]", r"[z-\x{200}]", r"[Qz-\x{200}]", r"[\x{7a}-\x{100}]",
             r"[\x7a-\x{100}]", r"[\000-\037]", r"[\000-\017]", r"[\010-\037]", r"[\000-\047]", r"[\000-\057]",
             r"[a-\377]", r"[A-\377]", r"[4-\377]", r"[\001-\x1f]", r"[\001-\x{1f}]", r"[\001-z]", r"[a-\N{U+7A}]",
-            r"[\N{U+41}-\N{U+5A}]", r"[\N{U+41}]", r"\Qabc\$xyz\E", r"[a\Q\E]AAA", r"[z\Qa-d]\E]",
+            r"[\N{U+41}-\N{U+5A}]", r"[\N{U+41}]", r"[\N{U+41}-A]", r"\Qabc\$xyz\E", r"[a\Q\E]AAA", r"[z\Qa-d]\E]",
             r"[ab\Q^$.|?*+(){}\E]+", r"^[\Eabc]", r"^[a-\Ec]", r"^[a\E\E-\Ec]", r"^[\E\Qa\E-\Qz\E]+",
             r"abc\Q(*+|\Eabc", r"[[:alpha:]]", r"[[:<:]]red[[:>:]]", r"[[:<:]]+red", r"red[[:>:]]+",
             r"(*MARK:pear)apple", r"(*:pear)apple", r"(*PRUNE)apple", r"(*CRLF)(*LIMIT_MATCH=123)abc",
@@ -2316,9 +2362,8 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             r"(*UTF16)\x{1234}", r"(*UTF32)\x{1234}", r"(?<=\bABQ(3(?+7)))",
         ];
 
-        const REMOVED_CHECKS_DEFAULT_ACCEPTS_AND_RELAXED_REFUSES: &[&str] = &[
-            r"[\N{U+41}-A]",
-        ];
+        // Empty since release 1.1.118 (`REGEX-0157`): `relaxed` refuses nothing the default profile accepts.
+        const REMOVED_CHECKS_DEFAULT_ACCEPTS_AND_RELAXED_REFUSES: &[&str] = &[];
 
         fn default_reads(pattern: &str) -> bool {
             parse_sample("regex", pattern) == Some(true)
@@ -2603,10 +2648,10 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
                 refused: &[
                     "(?x)(?<= a \\# * )b", "(?x)(?<=a#\n*)b", "(?x)(?<=(?-x)a #*)b", "(?x)(?<=a\\ *)b",
                 ],
-                refused_and_kept_by_relaxed: &[],
-                accepted_where_pcre2_refuses: &[
+                refused_and_kept_by_relaxed: &[
                     "(?x) # (x) \n (b)(*scs:(2)a)",
                 ],
+                accepted_where_pcre2_refuses: &[],
                 refused_where_pcre2_compiles: &[],
                 same_tree: &[],
                 tree: &[],
@@ -2714,6 +2759,289 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
         assert_eq!(entries.len(), 14, "fourteen ledger entries");
         assert_eq!(rows, 446, "the entries hold 446 rows");
+        assert!(wrong.is_empty(), "{} wrong rows:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, fourteenth slice (release 1.1.118): the rows of the six ledger entries
+    /// the release closes or moves, 787 texts. `REGEX-0157`: `relaxed` reads a pattern its own reading refuses as the
+    /// default profile does. `REGEX-0158`: the value of `\c` before a character that is no letter. `REGEX-0143`: the seven
+    /// other spellings of a lookbehind are judged for their length. `REGEX-0129` and `REGEX-0162`: the value of `\x{…}`
+    /// and `\o{…}`. `REGEX-0163`: a reference by number to a group that does not exist (PCRE2's error 115). PCRE2
+    /// compiles a text when one of eight readings does (8, 16 and 32 bits, each with and without UTF, read on
+    /// 2026-12-15). The lists are those of the test above. `accepted_where_pcre2_refuses` holds what stays open and is
+    /// owned elsewhere: `\X` and a call of a group without a bound in a lookbehind (`REGEX-0143`), and the references
+    /// that are not counted yet (`REGEX-0163`): the day one is refused, this test says so.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_release_1_1_118_reads_the_rows_of_its_ledger_entries() {
+        struct Rows {
+            entry: &'static str,
+            compiles: &'static [&'static str],
+            refused: &'static [&'static str],
+            refused_and_kept_by_relaxed: &'static [&'static str],
+            accepted_where_pcre2_refuses: &'static [&'static str],
+            refused_where_pcre2_compiles: &'static [&'static str],
+            same_tree: &'static [(&'static str, &'static str)],
+            tree: &'static [(&'static str, &'static str)],
+        }
+        fn default_reads(pattern: &str) -> bool {
+            parse_sample("regex", pattern) == Some(true)
+        }
+        fn relaxed_reads(pattern: &str) -> bool {
+            super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok()
+        }
+        fn pattern_value(value: &serde_json::Value) -> Option<&serde_json::Value> {
+            match value {
+                serde_json::Value::Object(map) => map.get("pattern").or_else(|| map.values().find_map(pattern_value)),
+                serde_json::Value::Array(items) => items.iter().find_map(pattern_value),
+                _ => None,
+            }
+        }
+        fn tree(pattern: &str, profile: Option<&str>) -> Option<serde_json::Value> {
+            let ast = super::parse_sample_ast_json_with_profile("regex", pattern, profile).expect("regex registered").ok()?;
+            pattern_value(&ast).cloned()
+        }
+        let entries = [
+            Rows {
+                entry: "REGEX-0157",
+                compiles: &[
+                    "[\\N{U+41}-A]", "[\\N{U+41}-B]", "[\\N{U+41}-Z]", "[\\N{U+41}-a]", "[\\N{U+61}-z]", "[\\N{U+30}-9]", "[\\N{U+41}-{]",
+                    "[\\N{U+41}-|]", "[x\\N{U+41}-Z]", "[\\N{U+41}-Zx]", "[^\\N{U+41}-Z]", "[\\N{U+41}-\\x5A]", "[\\N{U+41}-\\x{5A}]",
+                    "[\\N{ U+41 }-Z]", "[\\N{U+41}-~]", "[\\N{U+41}-}]", "[\\N{U+41}-\\N{U+5A}]", "[A-\\N{U+41}]", "[\\N{U+41}Z]",
+                    "(?[[\\N{U+41}-Z]])", "[\\c_-\\x1f]", "[\\c_-A]", "[\\c_-^]", "[a\\c_-A]", "[\\c_]", "[\\c_-_]", "[\\c_-a]", "[\\x00-\\c_]",
+                    "(?[[\\c_-A]])",
+                ],
+                refused: &[
+                    "[\\N{U+7E}-A]", "[\\N{U+41}-@]", "[\\N{U+41}-A][\\N{U+7F}-~]",
+                ],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0158",
+                compiles: &[
+                    "[a-\\c?]", "[\\x20-\\c?]", "[\\x7f-\\c?]", "[ -\\c0]", "[\\x21-\\c~]", "[\\x21-\\c;]", "[\\x3b-\\c{]", "[\\x20-\\c`]",
+                    "[\\cA-\\x01]", "[\\ca-\\x01]", "[\\c[-\\x1b]", "[\\x1b-\\c[]", "[\\c@-\\x00]", "[\\x00-\\c@]", "[\\c?-\\x7f]", "[\\c{-\\x3b]",
+                    "[\\c`-\\x20]", "[z-\\c;]", "[\\cA-\\cZ]", "[\\c;-\\c?]", "[]-\\c?]", "[\\Qa\\E-\\c?]", "(?[[a-\\c?]])", "[a-z\\c;]", "[\\c;]",
+                    "\\c;", "[\\cA-Z]", "[\\x01-\\cB]", "[\\x1f-\\c_]", "[\\c{-\\c0]",
+                ],
+                refused: &[
+                    "[\\x7e-\\c0]", "[\\cZ-\\cA]", "[\\cB-\\x01]", "[\\c_-\\x1e]", "(?[[\\x7e-\\c0]])", "[\\cZ-\\x01]", "[\\c[-\\x01]", "[b-a]",
+                    "[\\x7f-\\x01]", "(?[[b-a]])",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "[\\c?-\\x20]", "[\\c0-\\x20]", "[\\c~-\\x20]", "[\\c;-z]", "[\\c;-\\x20]", "[\\c{-\\x1b]", "[\\c?-\\c;]", "[\\c?-\\Qa\\E]",
+                    "[^\\c;-z]", "[x\\c;-zy]", "(?[[\\c;-z]])", "(?[[\\c?-\\x20]])", "(?[ [\\c{-\\x1b] + [a] ])", "(?x)[\\c;-z]", "(?xx)[\\c; - z]",
+                    "[\\c;-z]+a", "[\\c?-\\x01]", "[^\\c?-\\x01]", "[ab\\c?-\\x01]", "[\\c;-\\x1a]", "[\\c0-\\c{]", "(?[[\\c?-\\x01]])",
+                    "(?[ [\\c?-\\x01] ])", "(?[ [ \\c? - \\x01 ] ])", "(?[[a\\c?-\\x01]])", "(?[ [a\\c?-\\x01] + [b] ])",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0143",
+                compiles: &[
+                    "(*plb:a{1,3})b", "(*plb:a?+)b", "(?<*a{1,3})b", "(*plb:a)b", "(*nlb:ab|c)d", "(*naplb:a|bc)d", "(?<*a|bc)d", "(*plb:)b",
+                    "(*plb:a{,3})b", "(?<=(*plb:a)b)c", "(*plb:(?<=a)b)c", "(*plb:(?=a*)b)c", "(*plb:(?!a+)b)c", "(*plb:(*pla:a*)b)c",
+                    "(*plb:(?*a*)b)c", "(*plb:(?(DEFINE)(?<=a*))b)c", "(*plb:(?(DEFINE)(a*))b)c", "(?<*(?(DEFINE)(?<=a*))b)c",
+                    "(*plb:(*scs:(1)a*)b)(c)", "(?<*(*scs:(1)a*)b)(c)", "(?(*plb:a)b)", "(?(*plb:a{1,3})b)", "(*plb:(?(*pla:a*)b)c)d",
+                    "(*plb:(?(?=a*)b)c)d", "(*plb:\\R)b", "(*plb:(?1)a)(b)", "(*plb:a)*b", "(*plb:a)+b", "(?<*a)+b", "(?<=\\R)b", "(?<=(?1)a)(b)",
+                    "(?<=\\C)b", "(?<=\\N)b", "(?<=.)b", "(?<=\\p{L})b", "(*nlb:(?(DEFINE)(?<=a*))b)c", "(*naplb:(?(DEFINE)(?<!a+))b)c",
+                    "(*plb:(?(DEFINE)(?<=a))b)c",
+                ],
+                refused: &[
+                    "(*plb:(?<=a*)b)c", "(?(?<=a*)b)", "(?(?<!a+)b|c)", "(?<=(?(*plb:a*)b)c)d", "(*naplb:(?<=b*)a)c", "(?<=\\h+)b", "(?(*naplb:a)b)",
+                    "(?(*naplb:a*)b)", "(?(?<*a*)b)", "(?(?<*a)b)",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "(*plb:a*)b", "(*nlb:a+)b", "(*positive_lookbehind:a*)b", "(*negative_lookbehind:a{2,})b", "(*naplb:a*)b",
+                    "(*non_atomic_positive_lookbehind:a+)b", "(?<*a*)b", "(*plb:a{2,})b", "(*plb:(a)*)b", "(*plb:(?:a|b)+)c", "(*plb:a*?)b",
+                    "(*plb:a*+)b", "(?<*a+)b", "(?<*a{2,})b", "(?<*(a)*)b", "(?<=(*plb:a*)b)c", "(*pla:(*plb:a*)b)c", "(?=(*plb:a*)b)c",
+                    "(?=(?<*a*)b)c", "(?(DEFINE)(*plb:a*))b", "(?(DEFINE)(?<*a*))b", "(?(*plb:a*)b)", "(?(*nlb:a+)b|c)",
+                    "(?(*positive_lookbehind:a*)b)", "(?(*negative_lookbehind:a{2,})b|c)", "(*plb:a\\K*)b", "(*plb:(?i)a*)b", "(*plb:a(?#c)*)b",
+                    "(*plb:a|b*)c", "(?<*(?<*a*)b)c", "(*plb:\\h+)b",
+                ],
+                accepted_where_pcre2_refuses: &[
+                    "(*plb:\\X)b", "(*nlb:(?1)a)(b*)", "(?<=\\X)b", "(?<!\\X)b", "(?<=(?1)a)(b*)", "(?<!(?1)a)(b*)", "(?<=(?&n)a)(?<n>b*)",
+                    "(*plb:(?&n)a)(?<n>b+)", "(?<*(?1)a)(b*)", "(?<*\\X)b", "(?<=a(?R)?)b", "(?<=(?1))(a|b*)", "(?(?<=\\X)b)", "(?(*plb:\\X)b)",
+                ],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0129",
+                compiles: &[],
+                refused: &[
+                    "[\\x{100000000}]", "[\\o{40000000000}]", "[a-\\x{100000000}]", "(?[[\\x{100000000}]])",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "\\x{100000000}", "\\o{40000000000}", "\\x{0100000000}", "\\x{fffffffff}", "\\o{040000000000}", "\\o{77777777777}",
+                    "\\x{ 100000000 }",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0162",
+                compiles: &[
+                    "(*UTF)\\x{10ffff}", "(*UTF)\\x{d7ff}", "(*UTF)\\x{e000}", "(*UTF)\\o{4177777}", "(*UTF)[\\x{d7ff}-\\x{e000}]", "\\x{110000}",
+                    "\\x{d800}", "\\o{154000}", "[\\x{d800}]", "(*UCP)\\x{110000}", "(*UCP)\\x{d800}", "(*LF)\\x{d800}", "(*UTF8)a", "(*UTF16)a",
+                    "(*UTF32)a", "(*UTF)\\Q\\x{d800}\\E", "(*UTF)(?#\\x{d800})a", "(*UTF)\\o{153777}", "(*UTF)\\o{160000}", "(*UTF)\\o{0004177777}",
+                    "(*UTF)\\x{0000041}", "(*UTF)\\x{0010ffff}", "(*UTF)\\x{ 41 }", "(*UTF)\\x{D7FF}\\x{E000}", "\\x{ffffffff}", "\\o{37777777777}",
+                    "\\x{dfff}", "[\\x{d800}-\\x{dfff}]", "(*UTF8)\\x{41}", "(*UTF)\\x41\\x{41}\\o{101}\\101", "\\x{41}", "\\o{101}",
+                    "[\\x{41}-\\x{5a}]", "[\\o{101}-\\o{132}]", "(*UTF)[\\x{41}-\\x{5a}]", "(*UTF)[\\o{101}-\\o{132}]", "(*UTF)(?[[\\x{41}]])",
+                    "\\x{000000000041}", "\\x{0ffffffff}", "\\x{00000000ffffffff}", "\\x{80000000}", "\\x{7fffffff}", "\\o{000000000000101}",
+                    "\\o{037777777777}", "\\o{0000037777777777}", "\\o{20000000000}", "\\o{17777777777}", "(*UTF)\\x{000000000041}",
+                    "(*UTF)\\o{000000000000101}", "[\\x{0ffffffff}]", "[\\o{037777777777}]", "[a-\\x{ffffffff}]", "(?[[\\x{ffffffff}]])",
+                    "\\x{ ffffffff }", "\\x1", "\\x12", "\\x123", "\\0", "\\01", "\\012", "\\0123", "(a)\\1", "\\101", "\\777", "\\400", "[\\x{41}]",
+                    "[\\x41]", "[\\o{101}]", "[\\101]", "[\\x{41}-\\x{5A}]", "[\\x41-\\x5A]", "[\\101-\\132]", "\\x{41}+", "\\x{41}{2}", "\\o{101}?",
+                    "\\x41*", "(?x)\\x{ 41 } a", "\\x{41 }", "\\o{ 101 }", "\\N{U+41}", "A", "(?[[\\x{41}]])", "(?[[\\o{101}]])", "(?[[\\x41]])",
+                    "(?[[\\x{41}-\\x{5a}]])", "\\Q\\x{41}\\E", "\\\\x{41}", "\\\\o{101}", "(*UTF)", "(*CRLF)(*UTF)a",
+                ],
+                refused: &[
+                    "(*UTF)[\\x{5a}-\\x{41}]", "(*UTF)\\x{}", "\\x{}", "(*UTF)\\o{}", "(*UTF)\\x{g}", "(*UTF)\\o{8}", "(*UTF)\\x{d800", "\\x{",
+                    "\\x{ }", "\\x{g}", "\\x{1g}", "\\x{1", "\\o{", "\\o{}", "\\o{8}", "\\o{1", "\\o{18}", "[\\x{}]", "[a-\\x{41}]",
+                    "[\\x{5A}-\\x{41}]", "(?x)\\x{4 1}", "\\x{\\t41}", "\\x{ 41", "(*UTF", "a(*UTF)\\x{d800}", "(?:(*UTF))\\x{d800}",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "(*UTF)\\x{110000}", "(*UTF)\\x{ffffffff}", "(*UTF)\\o{4200000}", "(*UTF)\\o{37777777777}", "(*UTF)\\x{d800}", "(*UTF)\\x{dfff}",
+                    "(*UTF)\\x{DBFF}", "(*UTF)\\o{154000}", "(*UTF)\\o{157777}", "(*UTF)[\\x{110000}]", "(*UTF)[\\x{d800}]", "(*UTF)[a-\\x{110000}]",
+                    "(*UTF)[\\x{d7ff}-\\x{d800}]", "(*UTF)[\\o{154000}]", "(*UTF)(?[[\\x{d800}]])", "(*UTF)(*UCP)\\x{d800}", "(*LF)(*UTF)\\x{110000}",
+                    "(*UTF)(?i)\\x{d800}", "(*UTF)a|\\x{110000}", "(*UTF)(?<=\\x{d800})a", "(*UTF8)\\x{d800}", "(*UTF16)\\x{d800}",
+                    "(*UTF32)\\x{d800}", "(*UTF8)\\x{110000}", "(*UTF16)\\x{110000}", "(*UTF32)\\x{110000}", "(*UTF)\\x{d800}{0}",
+                    "(*UTF)(?(DEFINE)\\x{d800})a", "(*UTF)[^\\x{d800}]", "(*UTF)\\N{U+d800}", "(*UTF)\\o{000154000}", "(*UTF)\\o{5000000}",
+                    "(*UTF)\\o{10000000}", "(*UTF)\\x{00d800}", "(*UTF)\\x{00110000}", "(*UTF)\\x{ d800 }", "(*UTF)\\x{dc00}",
+                    "(*UTF)[a-\\o{154000}]", "(*UTF)a|\\x{d800}", "(*UTF)(?:\\x{d800})", "(*UTF)(?<=\\x{d800})", "(*UCP)(*UTF)\\o{154000}",
+                    "(*UTF)(?[[\\o{154000}]])", "(*UTF)\\N{U+41}\\x{d800}", "\\x", "\\xg", "\\o", "\\o8", "\\o1", "\\1", "[\\x]", "[\\o]",
+                    "\\N{U+d800}", "\\u{41}", "(*UTFx)a", "(*UTF)(*UTF)\\x{d800}",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0163",
+                compiles: &[
+                    "(?=(a))\\1", "(?!(a))\\1", "(?<=(a))\\1", "(?<!(a))\\1", "(?>(a))\\1", "(?:(a))\\1", "(?i:(a))\\1", "(?|(a)|(b))\\1",
+                    "(?(DEFINE)(a))\\1", "(?(DEFINE)(a))(?1)", "(?(?=a)(b)|c)\\1", "(?(1)a|b)(c)", "(?<n>a)\\1", "(?'n'a)\\1", "(?P<n>a)\\1",
+                    "(?P<n>a)(?1)", "(?n)(?<x>a)\\1", "(?n)(a)(?<x>b)\\1", "(*pla:(a))\\1", "(*atomic:(a))\\1", "(*sr:(a))\\1", "(*asr:(a))\\1",
+                    "(*scs:(1)(a))", "(*scs:(1)a)(b)", "(a){0}\\1", "(a)?\\1", "(\\1)", "(a\\1)", "(?:\\1(a))", "\\1(?:(a))", "(a)|\\1", "\\1|(a)",
+                    "(?x) ( a ) \\1", "(a)[\\1]", "[\\1]", "(a)\\01", "(a)(b)\\2\\1", "((a))\\2", "(a)(b)(?2)(?1)", "(?1)(a)", "(a)(?-1)", "((?-1))",
+                    "(a(?-1))", "(a)(?(1)b|c)", "(a)(?(-1)b)", "((?(-1)a))", "(a)\\g1", "(a)\\g{1}", "(a)\\g<1>", "(a)\\g'1'", "(a)\\g{-1}",
+                    "(a)\\g-1", "(a)(?C1)\\1", "(?<n>a)\\k<n>\\1", "(?J)(?<n>a)(?<n>b)\\2", "(a)(b)(c)(d)(e)(f)(g)(h)(i)\\9",
+                    "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\\10", "(a)(b)(c)(d)(e)(f)(g)(h)(i)\\10", "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\\g{10}", "(a)(?1)\\1",
+                    "(a)(?R)\\1", "(?<a>x)(?&a)\\1", "(a)(*ACCEPT)\\1", "(a)|(b)\\2", "(?:(a)|(b))\\2", "(?=(a))(?!(b))\\2", "(a)\\1{2}",
+                    "(a)(?<=\\1)", "(?<R1x>b)(?(R1x)a)", "(?<DEFINE>b)(?(DEFINE)a)", "(?(DEFINE)a)", "(?<R1>b)(?(R1)a)", "(?<R>b)(?(R)a)", "(?(R)a)",
+                    "(?<VERSION>b)(?(VERSION)a)", "(?(VERSION>=10.4)a)", "(?<Rx>b)(?(R&Rx)a)", "(?<n>b)(?(R&n)a)", "(?<n1>b)(?(n1)a)",
+                    "(?<_n>b)(?(_n)a)", "(?<n>b)(?('n')a|c)", "(?<n>b)(?(<n>)a|c)", "(?<n>b)(?(n)a|c)(?(n)d)", "(?(n)a)(?<n>b)", "(a)\\g1x",
+                    "(a)\\g{1}x", "(?<n>a)\\g{n}", "(?<n>a)\\g<n>", "[\\g]", "[a\\g]", "(a)\\g{+1}(b)", "(a)\\g+1(b)", "(a)\\g{ +1 }(b)",
+                    "(a)\\g{1 }", "\\Qa\\g\\E", "(?x) \\g{1} (a)", "(?|(a))\\1", "(a|(b))\\2", "(?(?=a)(a)|b)\\1", "(*nlb:(a))\\1", "(?<n>(a))\\2",
+                    "(a)*\\1", "(a){2}\\1", "(a)(?1)", "[(](a)\\1", "\\((a)\\1", "\\Q(\\E(a)\\1", "(?C1)(a)\\1", "(a)(?C\"x\")\\1",
+                    "(?x) (?# c ) ( a ) \\1", "(a)(?i)\\1", "(?i)(a)\\1", "(*UTF)(a)\\1", "(*NO_START_OPT)(a)\\1", "(a)\\K\\1", "^(a)$\\1",
+                    "(?s)(.)\\1", "(?<a>x)(?<b>y)\\2", "(?<n>a)(?(n)b)", "(a)(*scs:(1)b)", "(?n)(?<n>a)\\1", "\\1(a)", "(a)\\2(b)", "\\10", "(a)\\10",
+                    "\\08", "[\\8]", "(?|(a)|(b))(c)\\2", "(?|(a)(b)|(c))\\2", "(?|(a)|(b)(c))(d)\\3", "\\g{1}(a)", "(a)(\\g{-2})", "(\\g{-1})",
+                    "\\g{+1}(a)", "(\\g{+1})(b)", "(?R)", "(?0)", "(?+1)(a)", "(a)(?+1)(b)", "\\g<1>(a)", "\\g'1'(a)", "(a)\\g<-1>", "\\g<+1>(a)",
+                    "\\g<0>", "(?&n)(?<n>a)", "(?P>n)(?P<n>a)", "\\g<n>(?<n>a)", "(a)(?(1)b)", "(?(1)a)(b)", "(?(+1)a)(b)", "(?(<n>)a)(?<n>b)",
+                    "(?<n>b)(?(<n>)a)", "(?<n>b)(?('n')a)", "(?<n>b)(?(n)a)", "(a)(?(R1)b)", "(?(R1)b)(a)", "(?(R&n)a)(?<n>b)", "(?<Rx>b)(?(Rx)a)",
+                    "(?1(1))()", "(?1(+1))()()", "(?R(1))()", "\\00", "\\12", "(a)\\12", "\\18", "\\19", "(a)\\18", "\\78", "\\79", "\\123", "\\1234",
+                    "\\09", "\\58x", "[\\5]", "[\\58]", "\\0a", "a\\07b", "\\11(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)",
+                    "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\\11", "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\\12", "\\Q", "\\Qab", "a\\Qb", "a\\Qb|c", "a|\\Qb|c",
+                    "a|b\\Q", "\\Qab\\E", "\\Qab\\Ec", "\\Qab\\E\\Qcd", "a\\Q\\E", "a\\Q\\Eb", "\\Q\\E", "\\Q(", "\\Q)", "\\Q[", "\\Q|",
+                    "(*UTF)\\Qab", "(*UTF)a\\Qb", "(*UTF)\\Q", "a\\Qb\\E|c\\Q", "\\Qa\\E+\\Qb", "\\Qa\\E+", "x\\Q\\E*", "(?(R&R)a)(?<R>b)",
+                    "(?<R>b)(?(R&R)a)", "(?(R&R1)a)(?<R1>b)", "(?<R1>b)(?(R&R1)a)", "(?<R12>b)(?(R&R12)a)", "(?<DEFINE>b)(?(R&DEFINE)a)",
+                    "(?<VERSION>b)(?(R&VERSION)a)", "(?<R100000>b)(?(R&R100000)a)", "(?(R)a)(?<R>b)", "(b)(?(R)a)", "(?(R1)a)(?<R1>b)", "(b)(?(R1)a)",
+                    "(?<R2>b)(?(R2)a)", "(?<R00>b)(?(R00)a)", "(?<R65535>b)(?(R65535)a)", "(?<R065535>b)(?(R065535)a)", "(?<R100000>b)(?(R100000)a)",
+                    "(?(R100000)a)(?<R100000>b)", "(?<R0100000>b)(?(R0100000)a)", "(?<R4294967296>b)(?(R4294967296)a)",
+                    "(?<R99999999999999999999>b)(?(R99999999999999999999)a)", "(?<R100000x>b)(?(R100000x)a)", "(?<R>b)(?(<R>)a)", "(?<R>b)(?('R')a)",
+                    "(?<R100000>b)(?(<R100000>)a)", "(?<VERSION>b)(?(VERSION>=10)a)", "(?<R>b)(?&R)", "(?<R>b)\\k<R>", "((?(R1)a+|(?1)b))",
+                    "((?(R1)a+|(?1)b))(?<R1>)", "(?J)(?<R>a)(?<R>b)(?(R)c)", "(?|(?<R>a)|(?<R>b))(?(R)c)", "(?|(a)|(b))(c)(d)(e)(f)(g)(h)(i)(j)\\10",
+                    "(?|(a)|(b)|(c))(d)(e)(f)(g)(h)(i)(j)(k)\\10", "(?|(a)(b)|(c)(d))(e)(f)(g)(h)(i)(j)(k)\\11",
+                    "(?:(?|(a)|(b)))(c)(d)(e)(f)(g)(h)(i)(j)\\10", "(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\\10", "(a)(?(R0)b)", "(?(R0)b)", "(a)(?1(-1))",
+                    "(a)(?1(+1))(b)", "(a)(?1(<n>))(?<n>b)", "(?<n>b)(?1('n'))", "\\g{01}(a)", "(a)\\g{-01}", "(?01)(a)", "(?(01)a)(b)", "\\01(a)",
+                    "(a)\\g{ 1 }", "(a)\\g{ -1 }", "(a)(?(R1)b|c)", "(?(DEFINE)(?<n>a))(?&n)",
+                ],
+                refused: &[
+                    "(*scs:(1)a)", "(?#(fake))\\1", "(a)\\k<n>", "(?#(c))(a)\\1", "(?#(a))\\1", "\\81", "(?&n)", "(?P>n)", "\\g<n>", "\\88", "\\89",
+                    "(\\Qab", "(\\Qab)", "(a\\Q)", "(?:\\Q)b", "(?=\\Q)", "(?(DEFINE)\\Q)\\Q||", "(?(1)\\Q|a)(b)", "(a|\\Qb)", "(?(R&)a)",
+                    "(?<R>b)(?(R&)a)", "(?(VERSION>=x)a)", "(a)(?1(<n>))", "(?(R )a)",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "(?x) ( a ) \\2", "\\Q(a)\\E\\1", "[(a)]\\1", "\\(a\\)\\1", "(a)\\1\\2", "((a))\\3", "(a)(?1)(?2)", "(?2)(a)", "(?-1)(a)",
+                    "(a)(?-2)", "((?-2))", "(a)(?(2)b|c)", "(?(1)b|c)", "(a)(?(-2)b)", "((?(-2)a))", "(a)\\g{2}", "(a)\\g'2'", "(a)\\g-2", "\\g1",
+                    "\\g{1}", "\\g<1>", "(a)(?C\"x\")\\2", "(?<n>a)\\k<n>\\2", "(?J)(?<n>a)(?<n>b)\\3", "(a)(b)(c)(d)(e)(f)(g)(h)\\9", "(a)\\g{10}",
+                    "(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\\g{11}", "(?:(a)|(b))\\3", "(?=(a))(?!(b))\\3", "(a)\\2{0}", "(a)(?:\\2)?", "(a)(?=\\2)",
+                    "(a)(?<=\\2)", "(a)(?2)?", "(?(R1x)a)", "(?(VERSION)a)", "(?(R&Rx)a)", "(?(n1)a)", "(?(<n>)a|c)", "(?<n>b)(?(m)a)",
+                    "(?<abc>b)(?(ab)a)", "(?<ab>b)(?(abc)a)", "^(a)\\g", "^(a)\\g{3", "\\g{A", "(^(a|b\\g<-1'c))", "\\g{4df}", "\\g'3gh'", "\\g<5fg>",
+                    ".>*?\\g'0", "\\g{3", "(?(DEFINE)(?<fn>(?<ret>Sat)urday))\\g<fn('ret')>,\\k<ret>", "\\g", "a\\gb", "\\g{}", "\\g{ }", "\\g<>",
+                    "\\g''", "(a)\\g{1", "(a)\\g<1", "(a)\\g'1", "(a)\\g<1'", "(?<n>a)\\g{n", "(?<n>a)\\g<n", "(?<n>a)\\gn", "(a)\\g{- 1}",
+                    "(?:a)\\1", "(?>a)\\1", "(?=a)\\1", "(?i:a)\\1", "(*atomic:a)\\1", "(?|a)\\1", "(?C1)\\1", "(a)\\2", "\\9", "\\8", "\\g{0}",
+                    "\\g0", "(a)\\g{0}", "\\g{-1}", "(a)\\g{-2}", "(?1)", "(a)(?2)", "(?-1)", "\\g<2>(a)", "\\g<-1>", "(?(1)a)", "(?(2)a)(b)",
+                    "(?(0)a)", "(?(-1)a)", "(?(<n>)a)", "(?('n')a)", "(?(n)a)", "(?(R&n)a)", "(?(Rx)a)", "(?1(1,0))()", "(?1(2))()", "(?2(1))()",
+                    "(b)(?(R100000)a)", "(b)(?(R99999999999999999999)a)", "(?(R100000x)a)", "(a)\\g{-0}", "(a)\\g{+0}(b)", "(a)(?-0)", "(a)(?+0)(b)",
+                    "(a)(?(-0)b)", "(a)(?(+0)b)(c)", "(a)\\g<-0>", "(a)\\g<+0>(b)", "(a)(?1(0))", "(a)(?1(-0))", "(a)(?1(-2))", "(a)\\g{ 2 }",
+                    "(?(DEFINE)(a))\\2",
+                ],
+                accepted_where_pcre2_refuses: &[
+                    "(?|(a)|(b))\\2", "(?n)(a)\\1", "(?n:(a))\\1", "(?|(a)|(b))(c)\\3", "(?|(a)(b)|(c))\\3", "(?|(a)|(b)(c))(d)\\4", "\\g{+1}",
+                    "(a)\\g{+1}", "(a)\\g{+2}(b)", "(?+1)", "(a)(?+1)", "\\g<+1>", "(?(+1)a)", "(a)(?(+1)b)", "(?(R1)a)", "(?(R2)b)(a)",
+                    "(?1(1,+2))()", "(b)(?(R2)a)", "(b)(?(R65535)a)", "(a)(?1(+1))",
+                ],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+        ];
+        let mut wrong: Vec<String> = Vec::new();
+        let mut rows = 0usize;
+        for e in &entries {
+            let entry = e.entry;
+            rows += e.compiles.len() + e.refused.len() + e.refused_and_kept_by_relaxed.len() + e.accepted_where_pcre2_refuses.len();
+            rows += e.refused_where_pcre2_compiles.len() + e.same_tree.len() + e.tree.len();
+            for (list, default_wanted, relaxed_wanted) in [
+                (e.compiles, true, Some(true)),
+                (e.refused, false, Some(false)),
+                (e.refused_and_kept_by_relaxed, false, Some(true)),
+                (e.accepted_where_pcre2_refuses, true, None),
+                (e.refused_where_pcre2_compiles, false, Some(false)),
+            ] {
+                for pattern in list {
+                    if default_reads(pattern) != default_wanted {
+                        wrong.push(format!("{entry}: default profile, wanted accepted={default_wanted}: {pattern:?}"));
+                    }
+                    if let Some(wanted) = relaxed_wanted
+                        && relaxed_reads(pattern) != wanted
+                    {
+                        wrong.push(format!("{entry}: relaxed, wanted accepted={wanted}: {pattern:?}"));
+                    }
+                }
+            }
+            for profile in [None, Some("relaxed")] {
+                for (pattern, twin) in e.same_tree {
+                    let (got, want) = (tree(pattern, profile), tree(twin, profile));
+                    if got.is_none() || got != want {
+                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?} and {twin:?} returns {want:?}"));
+                    }
+                }
+                for (pattern, want) in e.tree {
+                    let want: serde_json::Value = serde_json::from_str(want).expect("the expectation is JSON");
+                    let got = tree(pattern, profile);
+                    if got.as_ref() != Some(&want) {
+                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?}"));
+                    }
+                }
+            }
+        }
+        assert_eq!(entries.len(), 6, "six ledger entries");
+        assert_eq!(rows, 787, "the entries hold 787 rows");
         assert!(wrong.is_empty(), "{} wrong rows:\n{}", wrong.len(), wrong.join("\n"));
     }
 
@@ -2929,9 +3257,9 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// `\N{U+hex}` is read whole, in a pattern, a class, a range and an extended class, with a blank allowed after `{`
     /// and before `}`; its value is at most 10FFFF and no surrogate. Each accepted text compiles in some mode of some
     /// PCRE2 library (`\N{U+…}` in UTF mode; `\x{110000}` in the 32-bit library without it); each refused text
-    /// compiles in none, and `relaxed` reads it as release 1.1.112 did. The third list is what no library compiles
-    /// and this release still accepts (`REGEX-0129`, open: a braced hex or octal value wider than 32 bits): the day
-    /// one is refused, this test says so.
+    /// compiles in none, and `relaxed` reads it as release 1.1.112 did. The third list is a braced hex or octal value
+    /// wider than 32 bits outside a class, which releases up to 1.1.117 accepted (`REGEX-0129`, closed by 1.1.118):
+    /// refused, and kept by `relaxed`.
     #[cfg(has_generated_regex_parser)]
     #[test]
     fn regex_code_point_escape_is_read_whole_and_its_value_is_bounded() {
@@ -2956,11 +3284,16 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             );
         }
         for pattern in [r"\x{100000000}", r"\o{40000000000}"] {
-            assert_eq!(parse_sample("regex", pattern), Some(true), "no PCRE2 library compiles it and this release does not refuse it yet: {pattern}");
+            assert_eq!(parse_sample("regex", pattern), Some(false), "no PCRE2 library compiles it (error 134): {pattern}");
+            assert!(
+                super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok(),
+                "relaxed keeps the reading of 1.1.117: {pattern}"
+            );
         }
         // The same value as a member of a bracket class is refused under both profiles, as in every release since
-        // 1.1.113: by the class walk of the validator until 1.1.116, and since 1.1.117 by the one refusal of that
-        // walk that stayed (`find_class_escape_wider_than_32_bits`), until the grammar bounds the value.
+        // 1.1.113: by the class walk of the validator until 1.1.116, by the one refusal of that walk that stayed
+        // (`find_class_escape_wider_than_32_bits`) in 1.1.117, and since 1.1.118 by the grammar under the default
+        // profile and by that refusal under `relaxed`.
         for pattern in [
             r"[\x{100000000}]", r"[\o{40000000000}]", r"[\o{77777777777}]", r"[a\o{77777777777}]", r"[^\x{100000000}]", r"[\x{ 100000000 }]",
             r"(?[[\x{100000000}]])", r"[[:alpha:]\x{100000000}]",
@@ -4298,7 +4631,9 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         assert_eq!(parse_sample("regex", "(?&name)"), Some(false));
         assert_eq!(parse_sample("regex", "(?R)"), Some(true));
         assert_eq!(parse_sample("regex", "(?R1)"), Some(false));
-        assert_eq!(parse_sample("regex", "\\g{1}"), Some(true));
+        // A reference by number to a group that does not exist: PCRE2 err 115, refused since release 1.1.118.
+        assert_eq!(parse_sample("regex", "\\g{1}"), Some(false));
+        assert_eq!(parse_sample("regex", "(a)\\g{1}"), Some(true));
         assert_eq!(parse_sample("regex", "(A)(\\g{ -2 }B)"), Some(true));
         assert_eq!(
             parse_sample("regex", "(?'name'ab)\\k{ name }(?P=name)"),

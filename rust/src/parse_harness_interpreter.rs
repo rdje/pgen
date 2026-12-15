@@ -343,6 +343,10 @@ pub fn interpret_parse_gen_ast_with_selections(
     )
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.149`: mirror the hosts of a generated parser. A text the requested
+/// profile's reading refuses is read once more under the profile the grammar says it includes
+/// (`@profile_includes`), from a fresh state, as a new generated parser would. The refusal pass
+/// reads the requested profile alone, as the generated `read_refusal` does.
 #[allow(clippy::too_many_arguments)]
 fn interpret_parse_gen_ast_core(
     grammar_name: &str,
@@ -354,6 +358,52 @@ fn interpret_parse_gen_ast_core(
     input: &str,
     selection_recorder: Option<SelectionRecorder>,
     refusal_pass: bool,
+) -> Result<(ParseOutcome, Vec<BranchSelectionLogEntry>), InterpretError> {
+    let record_selections = selection_recorder.is_some();
+    let mut included = None;
+    let first = interpret_parse_gen_ast_once(
+        grammar_name,
+        active_profile,
+        grammar_tree,
+        rule_order,
+        annotations,
+        entry,
+        input,
+        selection_recorder,
+        refusal_pass,
+        &mut included,
+    )?;
+    let Some(included) = included.filter(|_| !first.0.accepted && !refusal_pass) else {
+        return Ok(first);
+    };
+    let mut not_read = None;
+    let second = interpret_parse_gen_ast_once(
+        grammar_name,
+        Some(included.as_str()),
+        grammar_tree,
+        rule_order,
+        annotations,
+        entry,
+        input,
+        record_selections.then(|| SelectionRecorder::for_grammar(grammar_tree)),
+        false,
+        &mut not_read,
+    )?;
+    Ok(if second.0.accepted { second } else { first })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn interpret_parse_gen_ast_once(
+    grammar_name: &str,
+    active_profile: Option<&str>,
+    grammar_tree: &HashMap<String, ASTNode>,
+    rule_order: &[String],
+    annotations: Option<&Annotations>,
+    entry: Option<&str>,
+    input: &str,
+    selection_recorder: Option<SelectionRecorder>,
+    refusal_pass: bool,
+    included_profile: &mut Option<String>,
 ) -> Result<(ParseOutcome, Vec<BranchSelectionLogEntry>), InterpretError> {
     let entry_rule = match entry {
         Some(e) => {
@@ -399,6 +449,9 @@ fn interpret_parse_gen_ast_core(
     let active_profile = active_profile
         .map(|s| compiled_sem.resolve_profile_alias(s).to_string())
         .or_else(|| compiled_sem.default_profile().map(|s| s.to_string()));
+    // `ENGINE-UNIVERSAL-SERVICES.149`: what the caller reads to decide a second reading.
+    *included_profile =
+        crate::ast_pipeline::profile_included_for(active_profile.as_deref(), &compiled_sem);
 
     // STIMULI-SIGNOFF.13.2: the per-rule SC-08 value-constraint sets, resolved through the SAME
     // shared function codegen compiles the emitted atom guards from. Rules without constraints

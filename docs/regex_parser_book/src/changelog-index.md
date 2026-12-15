@@ -35,12 +35,12 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.117` the tuple is `2309/2253/56/0` (see
+release `1.1.118` the tuple is `2309/2277/32/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
 |---|---|---|
-| References and names | 37 | a numbered reference to a group that does not exist `(a)\2`, `(?1)`, `(?(10)a)` (30, one of them the relative call `(?<=\bABQ(3(?+7)))` since release `1.1.117`); two groups of one name where the scope of `J` or a group's number decides `(?J:(?<n>a))(?<n>b)` (4); two names for one number (1) |
+| References and names | 13 | a numbered reference to a group that does not exist, where it is written `+N` `(?+1)`, stands after a branch reset or under the option `n`, or is the recursion test `(?(R1)a)` (6); two groups of one name where the scope of `J` or a group's number decides `(?J:(?<n>a))(?<n>b)` (4); two names for one number (1); a `DEFINE` group with two branches (1); a relative reference whose number is too big (1) |
 | Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
 | Other syntax | 1 | a `(?{` block |
 | PCRE2 compiles, PGEN refuses | 0 | none since release `1.1.109` |
@@ -60,7 +60,15 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 `phase: final` deferred-obligation gate (`.4.11`, ledger `REGEX-0098`); forward
 references stay legal.
 
-**Not on this list (distinct, pre-existing):** the NUMERIC single-digit `\1`…`\9` / `\g1` N<10 Non-Goal (`numeric_backreference_single` is ungated by design — REGEX-0083/0086). PCRE2 rejects `\g1`@0-groups err 115, but that is the numeric family, not the named-reference family above.
+**The numeric family followed in release `1.1.118`** (ledger `REGEX-0163`): `\1`…`\9`, `\g1`, `(?1)` and `(?(1)a)` ask that the group exists. Until `1.1.117` the one-digit reference asked nothing by design (`REGEX-0083`, `REGEX-0086`).
+
+### 1.1.118 / Contract 1.1.121 — REGEX-0129, REGEX-0143, REGEX-0157, REGEX-0158, REGEX-0162, REGEX-0163 in part (`PGEN-REGEX-PCRE2-0096`, 2026-12-15): a reference by number names a group that exists, every spelling of a lookbehind is judged, and `relaxed` includes the default profile
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING (release bump 1.1.117→1.1.118 / contract 1.1.120→1.1.121; **schema stays `1`**, **no tree moves**), PCRE2-convergent (PCRE2 asked in eight readings: 8, 16 and 32 bits, each with and without UTF). (1) **Refused now under the default profile, as PCRE2 refuses it; `relaxed` keeps each**: a reference by number to a group that does not exist, `\1`, `(?1)`, `\g{1}`, `(?(1)a)`, `(a)\g{-2}` (error 115; the group may stand later, `\1(a)`); a lookbehind without a bound written `(*plb:a*)`, `(*nlb:…)`, `(*naplb:…)`, their long names, `(?<*a*)`, and in a conditional `(?(*plb:a*)b)` (error 125); `\x{100000000}` and `\o{40000000000}` (error 134); under `(*UTF)` in the pattern's text, a value above U+10FFFF or a surrogate (errors 134, 173); `[\c;-z]` and its like (error 108). (2) **Accepted now**, as PCRE2 accepts it: `[a-\c?]` and its like, and `(*plb:(?(DEFINE)(?<=a*))b)c`, under both profiles; under `relaxed`, `[\N{U+41}-Z]` and `[\c_-A]`, which the default profile accepted already. (3) `relaxed` refuses nothing that the default profile accepts: the grammar states it and the engine keeps it, by a second reading of a refused text. (4) Still accepted where PCRE2 refuses: `+N`, a branch reset, the option `n` and `(?(R1)a)` (`REGEX-0163`, open). The oracle's tuple moves `2309/2253/56/0` → `2309/2277/32/0`. Nine entries of the family are open in the ledger.
+
+**Speed.** Slower than `1.1.117`, by a decision: functionality comes first and speed has a step of its own (ledger `REGEX-0160`). Instructions retired per parse on the optimized probes, over the PCRE2 oracle's patterns without a backslash and with one: +5.4 % and +7.7 % against `1.1.117`, +22.5 % and +30.7 % against `1.1.116`. Two constructs pay: a reference by number, about 10,000 instructions each (`(a)\1` +40.7 %, `(a)(?(1)b|c)` +21.8 % against `1.1.117`), and a character class, about 1,300 instructions for each member (`[a-z]` +5.5 %; a class of 100 letters +26.6 %). Single letters, groups, named groups, alternatives and inline options stay within 1.3 %. The time of a parse grows with the length of a pattern as it did in `1.1.116`.
+
+**The two profiles are one promise now.** `relaxed` was always described as the profile that refuses nothing the default profile accepts, and two class ranges broke it. The grammar now says `@profile_includes: { relaxed: pcre2 }`: a text is read under `relaxed`; if that reading refuses it, the whole text is read once more as the default profile reads it. A tree that `relaxed` returned before never changes, because the second reading runs only where there was none. A refused text costs two parses under `relaxed`.
 
 ### 1.1.117 / Contract 1.1.120 — REGEX-0137, REGEX-0140, REGEX-0141, REGEX-0142, REGEX-0144, REGEX-0145, REGEX-0147 to REGEX-0150, REGEX-0154 to REGEX-0156, REGEX-0153 in part (`PGEN-REGEX-PCRE2-0083`, 2026-12-14): the options `x` and `xx` are applied, text that PCRE2 ignores is no node, and the class check and the lookbehind check are rules of the grammar
 

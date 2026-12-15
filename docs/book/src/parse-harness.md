@@ -686,7 +686,7 @@ gate uses does not apply because these grammars are synthetic and never register
 Because the corpus is a *fixed curated input set* (not the seeded stimuli generator), the differential is
 `synthetic grammar × curated input` with no randomness — deterministic by construction.
 
-The 37 isolating cases cover the whole structural surface:
+The 39 isolating cases cover the whole structural surface:
 
 | Combinator | Isolating grammar (essence) | What it proves |
 |---|---|---|
@@ -717,6 +717,8 @@ The 37 isolating cases cover the whole structural surface:
 | **profile — `@default_profile` gate** | same grammar + `@default_profile: strict` | an unspecified profile resolves to the declared default: `"R"` **rejects** (the `regex.ebnf`→`pcre2` policy) — since `DEFAULT-PROFILE.2` |
 | **profile — `@profile_alias` resolves** | `@profile_alias: { "old": modern }` + `@profiles: ["modern"]` on `modern_only`, requesting profile `old` | the declared spelling resolves to the canonical profile: the gated branch is ACTIVE, `"R"` **accepts** (the `systemverilog.ebnf` `2017`→`sv_2017` policy) — since `PROFILE-ALIAS.2` |
 | **profile — unknown spelling passes through** | same grammar, requesting profile `unknown` | an undeclared spelling is **not coerced**: it matches no `@profiles` list, the gated branch stays EXCLUDED, `"R"` **rejects** |
+| **profile — `@profile_includes` reads again** | `@profile_includes: { wide: strict }` over `wide_only \| strict_only \| both`, requesting profile `wide` | a text only `strict` reads (`"s"`) is refused by the first reading and **accepted** by a second one under the included profile; `"x"`, refused by both, **rejects** — since `ENGINE-UNIVERSAL-SERVICES.149` |
+| **profile — the inclusion goes one way** | same grammar, requesting profile `strict` | `strict` includes nothing: `"w"`, a text of `wide` alone, **rejects** |
 
 The gate also asserts a **completeness** invariant (every combinator in the enumerated universe has ≥1
 case, and every case name is unique — no silent gap), and folds in the load-bearing **A2.2/A2.3
@@ -988,7 +990,7 @@ which runs against the real SystemVerilog grammar rather than a synthetic.
   `systemverilog_preprocessor` since `.5.1`, `ebnf` since `.5.2`, `return_annotation` since `.5.3`, and
   `rtl_const_expr` since `.5.5` — via a curated corpus for that un-generatable grammar); the DEFERRED
   ratchet is now empty. The combinator-complete corpus has now also landed in full: the **structural**
-  half (`.6.1`, *The structural combinator suite* above — 37 isolating grammars: 16 at landing, plus the
+  half (`.6.1`, *The structural combinator suite* above — 39 isolating cases: 16 at landing, plus the
   four bounded-quantifier cases added when `BOUNDED-QUANT.1` closed that half-wire, the case of a counted
   repetition from zero behind a first-byte guard added by `BOUNDED-QUANT.2`, the three
   layout-policy cases added when `WS-DIRECTIVE.2` made whitespace-sensitivity a declarable,
@@ -1004,7 +1006,8 @@ which runs against the real SystemVerilog grammar rather than a synthetic.
   and the three DIRECT left-recursion cases added by `GRAMMAR-WELLFORMED.A2.5`, which turned that
   shape from a documented divergence into a certified combinator, and the INDIRECT left-recursion
   case added by `ENGINE-UNIVERSAL-SERVICES.13`, which this count had left out until `BOUNDED-QUANT.2`
-  recounted the suite from its source)
+  recounted the suite from its source, and the two profile-inclusion cases added by
+  `ENGINE-UNIVERSAL-SERVICES.149`, a text that only the second reading accepts, and the direction: the included profile is read alone)
   and the
   **semantic-directive orchestration** half (`.6.2`, *The semantic-directive orchestration suite* above —
   38 isolating grammars covering the store-gated-outcome surface (20 at landing, since grown by the

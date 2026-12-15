@@ -429,6 +429,16 @@ const DIRECTIVES: &[SemanticDirectiveSpec] = &[
         name: "profile_alias",
         capability: SemanticDirectiveCapability::ParserSteering,
     },
+    // `ENGINE-UNIVERSAL-SERVICES.149`: grammar-level profile inclusion: which profile's reading a
+    // text is given once more when the requested profile's own reading refuses it
+    // (`@profile_includes: { wide: strict }`). Compiled by
+    // `semantic_runtime::compile_profile_includes`; carried in the compiled annotations of a
+    // parser whose grammar declares it, and read by every host that builds a parser per parse
+    // (`semantic_runtime::read_with_profile_inclusion`).
+    SemanticDirectiveSpec {
+        name: "profile_includes",
+        capability: SemanticDirectiveCapability::ParserSteering,
+    },
     // `STIMULI-SIGNOFF.12`: rule-level stacked-rendering separator cohesion —
     // the literal the stimuli generator inserts between successive quantified
     // renderings of the annotated rule, plus which junction spellings already

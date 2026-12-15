@@ -433,6 +433,8 @@ impl AstBasedGenerator {
                     && normalized
                         != crate::ast_pipeline::semantic_runtime::PROFILE_ALIAS_DIRECTIVE_NAME
                     && normalized
+                        != crate::ast_pipeline::semantic_runtime::PROFILE_INCLUDES_DIRECTIVE_NAME
+                    && normalized
                         != crate::ast_pipeline::semantic_runtime::QUANTIFIED_SEPARATOR_DIRECTIVE_NAME
                     && normalized
                         != crate::ast_pipeline::semantic_runtime::GEN_EMIT_FACT_DIRECTIVE_NAME
@@ -10700,7 +10702,7 @@ impl AstBasedGenerator {
             )
         })?;
 
-        if compiled.is_empty() {
+        if compiled.is_empty() && compiled.profile_includes().is_none() {
             return Ok(quote! {
                 crate::ast_pipeline::CompiledSemanticRuntimeAnnotations::default()
             });
@@ -10782,6 +10784,22 @@ impl AstBasedGenerator {
             }
         };
 
+        // `ENGINE-UNIVERSAL-SERVICES.149`: the `@profile_includes:` map rides in the compiled
+        // annotations, so no uniform emitted surface grows: a grammar without the directive emits
+        // nothing here and its generated parser keeps every byte. A `BTreeMap` iterates in key
+        // order, so the emission is deterministic.
+        let profile_includes_install = match compiled.profile_includes() {
+            Some(includes) => {
+                let entries = includes.iter().map(|(including, included)| {
+                    quote! { (#including.to_string(), #included.to_string()) }
+                });
+                quote! {
+                    compiled.set_profile_includes(std::collections::BTreeMap::from([#(#entries),*]));
+                }
+            }
+            None => quote! {},
+        };
+
         Ok(quote! {
             {
                 let mut directives_by_rule = std::collections::HashMap::new();
@@ -10797,6 +10815,7 @@ impl AstBasedGenerator {
                     );
                 compiled.set_fact_kinds(fact_kinds);
                 #predicate_def_install
+                #profile_includes_install
                 compiled
             }
         })
@@ -14684,6 +14703,42 @@ mod semantic_usage_tests {
             "a grammar without @default_profile keeps the plain permissive setter, got: {}",
             rendered
         );
+    }
+
+    // `ENGINE-UNIVERSAL-SERVICES.149`: the inclusion map rides in the compiled annotations of the grammar that
+    // declares it; a grammar that does not emits no trace of it.
+    #[test]
+    fn generated_parser_carries_profile_includes_only_when_the_grammar_declares_it() {
+        let mut generator = generator_with_named_semantic("entry", vec![]);
+        let mut annotations = Annotations::default();
+        let named = |name: &str, payload: &str| SemanticAnnotation::Named {
+            name: name.to_string(),
+            ast: UnifiedSemanticAST::from_named_payload(name, payload),
+        };
+        annotations.semantic_annotations.insert(
+            "entry".to_string(),
+            vec![
+                named("profile_includes", "{ wide: strict }"),
+                named("profiles", "[\"wide\", \"strict\"]"),
+            ],
+        );
+        generator.annotations = Some(annotations);
+        let mut grammar_tree = HashMap::new();
+        grammar_tree.insert("entry".to_string(), token("quoted_string", "x"));
+        let rendered = generator
+            .generate_parser(
+                &grammar_tree,
+                &["entry".to_string()],
+                "semantic_profile_includes_usage.rs",
+            )
+            .expect("parser generation should succeed");
+        assert!(rendered.contains("set_profile_includes"), "{rendered}");
+        assert!(
+            rendered.contains("(\"wide\".to_string(), \"strict\".to_string())"),
+            "{rendered}"
+        );
+        assert!(!profile_alias_rendered_parser().contains("profile_includes"));
+        assert!(!profile_guard_rendered_parser().contains("profile_includes"));
     }
 
     // `PROFILE-ALIAS.2`: an alias-declaring grammar's parser CARRIES its

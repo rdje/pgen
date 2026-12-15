@@ -1,5 +1,15 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-12-15 — regex `1.1.118` (`PGEN-REGEX-PCRE2-0096`): six items in one release, each read on a candidate before the one build
+
+- **A gate that accepts both sides of a mistake sees neither.** The sample generator of `1.1.117` wrote numeric references to groups that did not exist, and the parser accepted them. 2,000 samples a seed, no refusal, and not one valid numeric back reference among them. The check that refuses a missing group is what showed it.
+- **A stated rule that nothing enforces is broken by the next repair.** "`relaxed` refuses nothing the default profile accepts" was in the contract, two released repairs of the default profile broke it, and a third repair broke it again on a candidate. It is a line of the grammar now, and the engine keeps it.
+- **Before a check is deleted, ask who still needs it.** Two checks of the hand-written validator looked redundant after the grammar took their work. One kept `relaxed` from widening, the other holds the form `+N` that the grammar does not read yet. Both were asked on texts, and both stay for exactly that.
+- **A rule without a return annotation is not a place for directives to follow.** It happened again (63 against 57 in the dual run). The order of the rules moved; the ceiling did not.
+- **A build does not compile the tests.** Seven new unit tests called three functions their module did not import. The debug build, the optimized build, the fixpoint, the certificates and the timing all passed over two hours, and the library suite stopped at its first compile. A slice that adds a unit test compiles the test target once (`cargo test --lib --no-run`, the same features) before its long chain.
+- **A block inserted above a function can land between the function and its comment.** Twice in one file here, once in the code and once in the tests; re-reading the diff found the first, the compile error led to the second.
+- Knowledge card: `docs/knowledge/a-permissive-profile-includes-the-strict-one-by-a-second-reading-of-the-whole-text.md`.
+
 ## 2026-12-15 — the mirror stopped by its guard, the hosted job lost in the same compile (`PGEN-CI-PARITY-GATE-ROT-0139`): a resident peak is not a size
 
 - **I re-ran the stopped step before I looked for a growth.** The guard said 12,432 MB over 12,288, and the first reading of that is "the crate grew". The regex parser was 1.5 MB smaller, and the same step, alone, on the same cache, read 9,705 MB. One re-run, three and a half minutes, and the question changed from "what grew" to "what does this figure measure".

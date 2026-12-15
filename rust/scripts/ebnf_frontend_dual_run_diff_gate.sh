@@ -104,6 +104,10 @@ envelope_divergence_ceiling() {
         # of the repair's new rule `modifier_spec_ahead`, which has no return annotation, right before the
         # `@predicate_def` group of `branch_reset_open` read 61 (two rows of that same class) and was moved, not counted.
         # Both dumps read with one tool build under PGEN_ENVELOPE_DUMP_ALL=1. `ebnf.ebnf` is not repaired by this.
+        # Still 57 at regex release 1.1.118 (PGEN-REGEX-PCRE2-0096, 2026-12-15; 578 rules, 37 witnesses). A first placement of
+        # three directive groups after rules with no return annotation read 63 and was moved, not counted. Rows by
+        # directive: `@witness` 10, `@predicate` 8, `@emit_fact` 6, `@open_scope` 6, `@profiles` 6, `@generate` 6, `@type` 5,
+        # `@transform` 4, `@branch_policy` 2, `@gen_predicate` 2, `@sample` 2. No row of any other class.
         regex) echo 57 ;;
         # SV-CORPUS-GRAD.13c.2i — 150 -> 151, and the extra divergence is NAMED rather than bumped.
         # The ceiling was set at 150/13 880 tokens on 2026-07-31; `019e1739` (2026-08-09,

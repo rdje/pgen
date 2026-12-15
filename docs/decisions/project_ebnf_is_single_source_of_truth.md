@@ -74,6 +74,7 @@ repeatedly, each time retiring an engine-side gate in favour of a declaration:
 | `@whitespace_sensitive` (WS-DIRECTIVE.2) | a grammar-NAME layout gate |
 | `@default_profile` (DEFAULT-PROFILE.2) | `regex`→`pcre2` name literals in the engine |
 | `@profile_alias` (PROFILE-ALIAS.2) | the engine's alias tables (`parser_registry.rs`, `main.rs`) |
+| `@profile_includes` (ENGINE-UNIVERSAL-SERVICES.149) | a promise kept by hand, rule by rule: that a wide profile refuses nothing the strict one accepts |
 | `@quantified_separator` (STIMULI-SIGNOFF.12) | the svpp grammar-name + container-rule name gate |
 | `@lexical_token` (LEX-ADJACENCY.2, in flight) | the hard-coded `string_content_double`/`string_content_single` no-layout allowlist |
 

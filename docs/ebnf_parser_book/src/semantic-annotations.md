@@ -53,6 +53,7 @@ The directives the AST pipeline interprets, grouped by what they do:
 | Layout | `@whitespace_sensitive` | grammar-level layout policy: disable the automatic layout skip (whole grammar or per facet) |
 | Profiles | `@default_profile` | grammar-level default dialect profile: what an *unspecified* requested profile resolves to |
 | Profiles | `@profile_alias` | grammar-level request-spelling map: which requested spellings resolve to which canonical profile names |
+| Profiles | `@profile_includes` | grammar-level inclusion map: which profile's reading a text gets once more when the requested profile refuses it |
 | Pragmas | `@stop_at_rule_boundary` | bound how far a sequence consumes |
 
 The store-backed gating directives are the heart of context-aware parsing — for example, "only treat this
@@ -225,6 +226,44 @@ Rules of the road:
   declared in `grammars/systemverilog.ebnf` itself, and any grammar can declare its own. The
   isolating proof cases live in the structural combinator suite (`profile_alias_resolves`,
   `profile_alias_unknown_passthrough`).
+
+## Profile inclusion — `@profile_includes`
+
+A grammar can state that one of its profiles accepts every text another one accepts, with the
+**grammar-level** map directive (declare it directly above a rule, conventionally the entry rule):
+
+```ebnf
+# `wide` refuses nothing that `strict` accepts
+@profile_includes: { wide: strict }
+start := wide_only | strict_only | both
+@profiles: ["wide"]
+wide_only := "w"
+@profiles: ["strict"]
+strict_only := "s"
+both := "b"
+```
+
+Asked for `wide`, this grammar accepts `w`, `b` **and** `s`: the reading under `wide` refuses `s`, so
+the text is read once more under `strict`, which accepts it. Asked for `strict`, it accepts `s` and
+`b` and refuses `w`: the inclusion goes one way.
+
+Rules of the road:
+
+- **The whole text, at most twice.** The second reading starts from the beginning with a new parser.
+  It runs only when the first one refused, so a text that the requested profile accepts keeps its
+  tree and costs nothing more. When both refuse, the first refusal is reported.
+- **Names are canonical and declared.** Both sides must be profiles the grammar declares (its
+  `@profiles` lists and its `@default_profile`); an alias is not accepted here, and the lookup comes
+  after alias resolution.
+- **One step.** A profile that includes itself, a profile with two different included profiles, and a
+  chain are hard generation errors. Several declarations merge. A malformed payload is linted early
+  (`W_SEM_INVALID_PROFILE_INCLUDES_PAYLOAD`).
+- **Who reads twice.** The hosts that build a parser for each parse: the parser registry, the
+  embedding API and the parse-harness interpreter. A generated parser runs one reading; code that
+  constructs one itself can call `ast_pipeline::read_with_profile_inclusion`.
+- **Provenance.** `ENGINE-UNIVERSAL-SERVICES.149`; declared by `grammars/regex.ebnf`
+  (`{ relaxed: pcre2 }`) since regex release `1.1.118`. The isolating proof cases live in the
+  structural combinator suite (`profile_includes_reads_again`, `profile_includes_one_way`).
 
 ## Quantified separator — `@quantified_separator`
 

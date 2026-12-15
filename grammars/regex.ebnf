@@ -56,6 +56,12 @@
 # ended: the engine holds no check that the scopes are balanced at the end of a parse. The speed repair took the
 # question out.
 @profile_alias: { "regex_default": pcre2, "regex": pcre2 }
+# `relaxed` ACCEPTS EVERY TEXT THE DEFAULT PROFILE ACCEPTS (release 1.1.118, ledger REGEX-0157,
+# ENGINE-UNIVERSAL-SERVICES.149). The two profiles are two selections of rules; where the default profile was given
+# PCRE2's reading of an escape, `relaxed` kept the older reading of the same text and lost patterns the default profile
+# accepts (`[\N{U+41}-A]`). A text that `relaxed` refuses is read once more under `pcre2`, and that reading's tree is
+# returned. A text `relaxed` accepts keeps its tree. The inclusion has one direction.
+@profile_includes: { relaxed: pcre2 }
 @entry: true
 regex          = entry_alternation
 -> {type: "regex", pattern: $1}
@@ -495,9 +501,8 @@ piece_tail_free = quantifier_free -> $1
 # scan-substring group and a `DEFINE` group emit `inside: no`. A lookahead in each of its spellings emits
 # `inside: no` only where the fact says yes (`lookbehind_left?` after its opening rule): outside a lookbehind there
 # is nothing to leave, and a lookahead that emits nothing costs a pattern without a lookbehind no fact. `(?<*` and
-# the alphabetic
-# lookbehinds emit nothing (ledger REGEX-0143, open): they are judged inside a judged lookbehind and not on their
-# own, as in 1.1.116.
+# the alphabetic lookbehinds emit `inside: yes` too (ledger REGEX-0143): PCRE2 judges the seven spellings as it
+# judges `(?<=`. `relaxed` keeps a second reading of them, that of 1.1.117 (see `non_atomic_lookbehind_pos`).
 # `*`, `+` and `{n,}` do not match where the fact says yes (`!in_lookbehind`). The fact is asked AFTER the
 # quantifier's own first character, so the rule keeps one alternative per first character. `?`, `{n}`, `{n,m}`
 # and `{,m}` have a bound and ask nothing.
@@ -611,6 +616,14 @@ counted_quantifier_body = counted_quantifier_range                       -> $1
 # whole-pattern REJECT, err-104-faithful, with NO change to that guard. Migrated from
 # the out-of-band validator `find_invalid_counted_quantifier`; the EBNF is now the
 # single source of truth ([[project_ebnf_is_single_source_of_truth]]).
+# Release 1.1.117, third maintenance update: THE SAMPLE GENERATOR DOES NOT WRITE THIS RANGE. It draws the two numbers
+# one after the other without comparing them, and it does not read the `value_compare` predicate below, which is a
+# parse-time one: asked for this rule alone it wrote 866 of 2,000 ranges out of order (`{65531, 0 }`), each refused
+# rightly, by PCRE2 too (error 104). The gate is the one of `class_initial_range`, on the same kind
+# `regex_gen_orders_range_ends`: generation-side only, the parser and its tree do not see it. The rule is certified
+# by its declared witness (leaf STIMULI-SIGNOFF.16, which owns the capability that removes the gate).
+@witness: "a{2,3}"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_orders_range_ends, 1], phase: pre }
 @predicate: { name: value_compare, args: [$min, le, $max], phase: post, view: shaped }
 counted_quantifier_range = quant_bound_number brace_ws? "," brace_ws? quant_bound_number brace_ws?  -> {min: $1, max: $5}
 
@@ -857,6 +870,7 @@ keep_out       = "\\K" -> {type: "anchor", kind: "keep_out"}
 #     `subroutine_ref` helper cluster).
 backreference  = numeric_backreference                                  -> $1
                | numeric_backreference_single                            -> $1
+               | numeric_backreference_single_any                        -> $1
                | named_backreference                                     -> $1
                | "\\g" "<" group_ref_or_whole ">"                        -> {type: "backreference", kind: "subroutine_numeric",     ref:   $3}
                | "\\g" "'" group_ref_or_whole "'"                        -> {type: "backreference", kind: "subroutine_numeric",     ref:   $3}
@@ -923,7 +937,7 @@ reference_name = name -> $1
 #     never applies"). This is the existing pre-fix behavior and is an
 #     explicit RGX-0084 Non-Goal ("not changing single-digit `\1`
 #     behavior; the bug is exclusively the two+-digit path"). Handled
-#     by the UNGATED `numeric_backreference_single` rule below.
+#     by the `numeric_backreference_single` rule below.
 #
 #   • N ≥ 10 (TWO+ digits `\10`, `\101`, …): a back reference iff there
 #     are ≥ N capturing groups *opened up to this source position*;
@@ -956,9 +970,9 @@ reference_name = name -> $1
 numeric_backreference = "\\" backreference_digits                       -> {type: "backreference", kind: "numeric", index: $2}
 
 # SINGLE-digit `\1`…`\9` — always a numeric back reference (N < 10;
-# the disambiguation rule never applies — RGX-0084 Non-Goal, pre-fix
-# behavior preserved exactly). NO `@predicate`: never gated, never
-# octal. Same `{type,kind,index}` shape as the multi-digit rule.
+# the disambiguation rule never applies: never octal). Until release
+# 1.1.117 the rule asked nothing (RGX-0084 Non-Goal); since 1.1.118
+# its group must exist (ledger REGEX-0163). Same `{type,kind,index}` shape as the multi-digit rule.
 #
 # PGEN-RGX-0087: the trailing `!"0"…!"9"` negative-lookahead guards
 # (proven RGX-0079 `!"string"` idiom; meta-grammar
@@ -977,21 +991,25 @@ numeric_backreference = "\\" backreference_digits                       -> {type
 # PGEN-RGX-0087 guard) ⇒ clean hard REJECT (PCRE2-faithful). The
 # lookaheads occupy positional slots but APPEND after `$2`, so
 # `index: $2` (the matched single digit) is unchanged. A single
-# `\8`/`\1` followed by a non-digit still matches (always-backref,
-# N<10 — RGX-0084 Non-Goal preserved exactly).
+# `\8`/`\1` followed by a non-digit is always a back reference (N<10),
+# and since release 1.1.118 its group must exist somewhere in the
+# pattern (PCRE2's error 115); `relaxed` asks nothing, as before.
+@profiles: ["pcre2"]
+@predicate: { name: fact_count_at_least, args: [regex_capture_group, $index], phase: final }
+@witness: "(a)\\1"
 numeric_backreference_single = "\\" backreference_digits_single !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"  -> {type: "backreference", kind: "numeric", index: $2}
+@profiles: ["relaxed"]
+numeric_backreference_single_any = "\\" backreference_digits_single !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"  -> {type: "backreference", kind: "numeric", index: $2}
 
 # `backreference_digits` (the GATED, N ≥ 10 family) is now TWO+ digits
 # (`[1-9][0-9]+`, so its value is always ≥ 10 — no leading zero;
 # PCRE2 reserves `\0…` for octal, handled by `simple_escape`/
 # `octal_escape`). `backreference_digits_single` is exactly one
-# nonzero digit (the UNGATED N < 10 family). The transform on each
+# nonzero digit (the N < 10 family; the rule stands below `name_ref`). The transform on each
 # parses the matched digit string to a typed integer.
 @transform: str::parse::<usize>().unwrap_or(0)
 backreference_digits = nonzero_digit digit+
 
-@transform: str::parse::<usize>().unwrap_or(0)
-backreference_digits_single = nonzero_digit
 # Named-reference forms — surface the matched name string directly so
 # consumers don't walk the raw `["<", <name>, ">"]` Sequence wrapping.
 # `name_ref` is read by the relaxed profile's `condition` alone since release 1.1.111
@@ -1002,6 +1020,12 @@ backreference_digits_single = nonzero_digit
 # peel (its `{ … }` shape is now inlined in `named_backreference`).
 name_ref       = "<" name ">"  -> $2
                | "'" name "'"  -> $2
+# The digit of `\1` to `\9`. The rule stands here because the older front end binds a directive line to the rule before
+# it when that rule ends without a return annotation (LANG-CAPABILITY-AUDIT.10.14). The sample generator writes the
+# number of a group that exists.
+@gen_predicate: { name: fact_count_at_least, args: [regex_capture_group, $text], phase: post }
+@transform: str::parse::<usize>().unwrap_or(0)
+backreference_digits_single = nonzero_digit
 # GRAMMAR-WELLFORMED.H.10.1: the former `subroutine_ref` /
 # `braced_subroutine_ref` / `signed_digits_or_name` helper cluster was
 # removed as proven-dead (unreachable_from_entry — the `\g…` forms are
@@ -1020,7 +1044,7 @@ signed_digits = sign? digits -> {sign: $1, value: $2}
 #   - zero is the whole pattern in a call (`(?0)`, `\g<0>`, `\g'0'`) and in `(?(R0)` (`group_number_whole`); it names no
 #     group in `\g{0}`, `\g0`, `(?(0)` or a list of groups to return (error 115);
 #   - no more than five significant digits (65535 is PCRE2's highest group; error 161). Leading zeros are read.
-# These are forms, and they cost a parse nothing: no rule here carries a gate, and the strict rules carry no
+# These are forms, and they cost a parse nothing: no rule of a form carries a gate, and the strict ones carry no
 # `@profiles` either (a rule with any directive is entered through the semantic transaction while it is active; a
 # rule tagged for `relaxed` returns at its first line under the default profile). `relaxed` keeps the reading of
 # 1.1.110 through `group_number_unchecked` and `group_digits_unchecked`, which read exactly the texts the strict rules
@@ -1029,17 +1053,32 @@ signed_digits = sign? digits -> {sign: $1, value: $2}
 # returns, with `[]` written for an absent sign: no tree moves. The guard after the digits is written `!"0" … !"9"`,
 # the form the generator's follow restriction reads. A literal lookahead opens each alternative of the composites, so
 # `(?:` and `(?=` fail on one byte.
-# NOT ASKED HERE: that the group a number names EXISTS (PCRE2's error 115 on `\1`, `(a)\2`, `(?1)`, `(?(1)a)`). It
-# was built and measured: a `phase: final` gate on every reference cost 400 to 750 ns per reference, 8.4 % on the
-# oracle's geomean, because an obligation is an effect and every tournament around it captures and replays it.
-# ENGINE-UNIVERSAL-SERVICES.135 owns a way that costs one number per kind, checked once at the end.
+# THAT THE GROUP A NUMBER NAMES EXISTS (PCRE2's error 115 on `\1`, `(a)\2`, `(?1)`, `(?(1)a)`) is asked since release
+# 1.1.118, by the rules below that carry a gate: `group_number_existing` at the end of the parse, because the group
+# may stand after the reference, and `group_number_back` where it stands, because `-N` counts the groups opened
+# before it. Each has a twin for `relaxed` (`…_any`) that asks nothing. The number written `+N` is not asked yet: it
+# counts from where it stands to groups that come after. A gate at the end of the parse is an effect that every
+# tournament around the reference captures and replays: 400 to 750 ns per reference when it was first measured, 8.4 %
+# on the oracle's geomean. ENGINE-UNIVERSAL-SERVICES.135 owns a way that costs one number per kind, checked once.
 @transform: str::parse::<usize>().unwrap_or(0)
 group_number_value = "0"* nonzero_digit digit{0,4}
 group_number       = group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
 @transform: str::parse::<usize>().unwrap_or(0)
 group_number_zeros = "0"+
 group_number_whole = group_number_zeros !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
-group_number_back  = "-" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
+@profiles: ["pcre2"]
+@predicate: { name: fact_count_at_least, args: [regex_capture_group, $value], phase: post }
+@witness: "(a)(?-1)"
+group_number_back  = "-" group_number_drawn !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
+@profiles: ["relaxed"]
+group_number_back_any = "-" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
+@profiles: ["pcre2"]
+@predicate: { name: fact_count_at_least, args: [regex_capture_group, $value], phase: final }
+group_number_existing = group_number_drawn !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
+@profiles: ["relaxed"]
+group_number_any   = group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
+@gen_predicate: { name: fact_count_at_least, args: [regex_capture_group, $text], phase: post }
+group_number_drawn = group_number_value -> $1
 group_number_ahead = "+" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
 @profiles: ["relaxed"]
 group_number_unchecked = sign? group_number_zeros !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"   -> {sign: $1, value: $2}
@@ -1051,8 +1090,8 @@ group_digits_unchecked = group_number_long !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"
 # (LANG-CAPABILITY-AUDIT.10.14), and the dual-run gate counted 40 envelope divergences where its ceiling is 38.
 @transform: str::parse::<usize>().unwrap_or(0)
 group_number_long  = "0"* nonzero_digit digit digit digit digit digit digit*
-group_ref             = &digit group_number -> $2 | &( "-" digit ) group_number_back -> $2 | &( "+" digit ) group_number_ahead -> $2 | group_number_unchecked -> $1
-group_ref_or_whole    = &"0" group_number_whole -> $2 | &digit group_number -> $2 | &( "-" digit ) group_number_back -> $2 | &( "+" digit ) group_number_ahead -> $2 | group_number_unchecked -> $1
+group_ref             = &digit group_number_existing -> $2 | &digit group_number_any -> $2 | &( "-" digit ) group_number_back -> $2 | &( "-" digit ) group_number_back_any -> $2 | &( "+" digit ) group_number_ahead -> $2 | group_number_unchecked -> $1
+group_ref_or_whole    = &"0" group_number_whole -> $2 | &digit group_number_existing -> $2 | &digit group_number_any -> $2 | &( "-" digit ) group_number_back -> $2 | &( "-" digit ) group_number_back_any -> $2 | &( "+" digit ) group_number_ahead -> $2 | group_number_unchecked -> $1
 group_number_or_whole = &"0" group_number_whole -> $2 | &digit group_number -> $2 | group_digits_unchecked -> $1
 # A GROUP NAMED IN A CONDITION (`(?(<n>)…)`, `(?('n')…)`, `(?(n)…)`, `(?(R&n)…)`) must exist, before or after it
 # (PCRE2's error 115; release 1.1.111, ledger REGEX-0123): the rule `\k<n>` and `(?&n)` have followed since 1.1.98.
@@ -1600,6 +1639,22 @@ class_range_endpoint_core = class_range_decodable_atom                          
    | "\\" '\r' -> "\x0d"
    | "\\" '\f' -> "\x0c"
    | "\\" '\v' -> "\x0b"
+# Ledger REGEX-0158: the engine gave a control escape the value `X & 0x1f` until ENGINE-UNIVERSAL-SERVICES.147, and
+# PCRE2's is the upper-case form with bit 6 inverted. The two differ for 37 printable characters after `\c` (the
+# space to `?`, the backtick, `{` to `~`), and PCRE2's is the higher for each. The default profile orders a range
+# by PCRE2's value. `relaxed` refuses no pattern it read before the repair. A higher END refuses nothing more; a
+# higher START does, and a grammar cannot ask for the old value, so under `relaxed` a range that STARTS with such
+# an escape is not ordered: `class_start_judged` fails there and no rule that orders a range forms. The two
+# readings are SIBLINGS, one per profile: a gate under a negative lookahead is honoured only while the body stays
+# satisfiable under each profile (ENGINE-UNIVERSAL-SERVICES.46), and a lone `!rule` with the rule gated to
+# `relaxed` is live under `pcre2` too.
+class_start_judged = class_start_any -> true
+   | class_start_unmoved -> true
+@profiles: ["pcre2"]
+class_start_any = "" -> true
+@profiles: ["relaxed"]
+class_start_unmoved = !class_ctrl_moved -> true
+class_ctrl_moved = "\\c" ( digit | ' ' | '!' | '"' | '#' | '$' | '%' | '&' | "'" | '(' | ')' | '*' | '+' | ',' | '-' | '.' | '/' | ':' | ';' | '<' | '=' | '>' | '?' | '`' | '{' | '|' | '}' | '~' ) -> true
 @profiles: ["pcre2"]
 class_range_space = ' ' !xmode_inclass_on -> $1
 @profiles: ["pcre2"]
@@ -1608,7 +1663,7 @@ class_range_tab = '\t' !xmode_inclass_on -> $1
 class_range_space_relaxed = ' ' !xmode_inclass_on -> $1
 @profiles: ["relaxed"]
 class_range_tab_relaxed = '\t' !xmode_inclass_on -> $1
-class_range_start_value = class_range_endpoint -> $1
+class_range_start_value = class_start_judged class_range_endpoint -> $2
    | class_range_space_relaxed -> "\x20"
    | class_range_tab_relaxed -> "\x09"
    | "\\Q" class_quoted_last_value "\\E" -> $2
@@ -1619,7 +1674,9 @@ class_range_end_value = class_range_endpoint -> $1
 class_trailing_blank_tail = ( ' ' | '\t' | stray_class_end_quote | empty_quoted_class_literal )* "]"
 class_range_decodable_atom = class_range_decodable_escape | letter | digit | class_safe_special | unicode_char | raw_control_char
 class_range_decodable_escape = "\\" hex_escape
+                             | "\\" hex_escape_braced
                              | "\\" octal_escape
+                             | "\\" octal_escape_braced
                              | "\\" control_escape
                              | "\\" codepoint_escape
                              | "\\" !whitespace class_range_simple_escape
@@ -1698,8 +1755,10 @@ class_escape   = "\\" class_escape_unit -> $2
 # `class_simple_escape_*` below, `[\C]` now hard-REJECTs at the grammar layer — the escape-in-class
 # half of `find_invalid_char_class_construct` migrated into the EBNF (behavior-neutral).
 class_escape_unit = hex_escape
+                  | hex_escape_braced
                   | unicode_escape
                   | octal_escape
+                  | octal_escape_braced
                   | control_escape
                   | property_escape
                   | codepoint_escape
@@ -1782,8 +1841,10 @@ quoted_class_range_atom = "\\Q" quoted_single_char "\\E"      -> {type: "class_q
 @witness: "[\\n-z]"
 class_range_escape = "\\" class_range_escape_unit                     -> $2
 class_range_escape_unit = hex_escape
+                        | hex_escape_braced
                         | unicode_escape
                         | octal_escape
+                        | octal_escape_braced
                         | control_escape
                         | codepoint_escape
                         | class_range_simple_escape
@@ -1857,8 +1918,10 @@ escape         = "\\" escape_unit -> $2
 @constraint: "must produce valid character value"
 escape_unit    = single_byte_escape
                | hex_escape
+               | hex_escape_braced
                | unicode_escape
                | octal_escape
+               | octal_escape_braced
                | control_escape
                | property_escape
                | codepoint_escape
@@ -2028,7 +2091,34 @@ codepoint_escape = codepoint_escape_form -> $1
 # transform machinery to support `from_str_radix`-style transforms;
 # saved as a separate codegen-feature slice.
 hex_escape     = "x" hex_escape_short_payload                    -> {type: "escape", kind: "hex", digits: $2}
-               | "x{" brace_ws? hex_digits brace_ws? "}"         -> {type: "escape", kind: "hex", digits: $3}
+# Ledgers REGEX-0162 and REGEX-0129: the braced form is a rule of its own. Its value is a Unicode scalar by its form
+# (`codepoint_scalar`, which asks nothing), or, where no start option states UTF, any other value of at most 32 bits
+# (`braced_wide_strict`); `relaxed` reads any run of digits, as every release before did. The choice is ordered: a
+# scalar value never asks the fact. The forms read digit rules of their own (`form_hex`, `form_oct`), so that
+# `hex_digit` and `octal_digit` gain no reference and are emitted where they were.
+hex_escape_braced = "x{" brace_ws? hex_braced_value brace_ws? "}"  -> {type: "escape", kind: "hex", digits: $3}
+@branch_policy: ordered
+hex_braced_value = codepoint_scalar !form_hex -> $1
+                 | braced_wide_strict hex_value_32 !form_hex -> $2
+                 | braced_wide_relaxed hex_digits -> $2
+@profiles: ["pcre2"]
+@predicate: { name: lacks_fact, args: [regex_utf, mode], phase: pre }
+@witness: "\\x{110000}"
+@witness: "\\o{7777777}"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_no_utf_option, 1], phase: pre }
+braced_wide_strict = "" -> {type: "atom", kind: "mark"}
+@profiles: ["relaxed"]
+@witness: "\\o{7777777}"
+braced_wide_relaxed = "" -> {type: "atom", kind: "mark"}
+form_hex = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
+form_hex_nz = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'a' | 'b' | 'c' | 'd' | 'e' | 'f'
+form_oct = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7'
+form_oct_nz = '1' | '2' | '3' | '4' | '5' | '6' | '7'
+# No PCRE2 library compiles a value of more than 32 bits (its error 134): at most eight digits after the leading
+# zeros, which are free.
+hex_value_32      = hex_value_32_body -> $text
+hex_value_32_body = "0"+ hex_value_32_core? | hex_value_32_core
+hex_value_32_core = form_hex_nz form_hex? form_hex? form_hex? form_hex? form_hex? form_hex? form_hex?
 
 # Short-form payload: 1-2 hex digits (PCRE2 `\xNN` semantics — extras
 # are treated as literal text). `-> $text` emits a clean string Terminal
@@ -2063,8 +2153,28 @@ unicode_escape = "u{" hex_digits "}" -> {type: "escape", kind: "unicode", digits
 # octal_digit? octal_digit?` would otherwise emit a 3-element
 # Sequence that the annotation language can't concat in one
 # expression.
-octal_escape   = "o{" brace_ws? octal_digits brace_ws? "}"  -> {type: "escape", kind: "octal", digits: $3}
-               | octal_escape_short_payload                  -> {type: "escape", kind: "octal", digits: $1}
+octal_escape   = octal_escape_short_payload                  -> {type: "escape", kind: "octal", digits: $1}
+# Ledgers REGEX-0162 and REGEX-0129: the braced form, as `hex_escape_braced`.
+octal_escape_braced = "o{" brace_ws? octal_braced_value brace_ws? "}"  -> {type: "escape", kind: "octal", digits: $3}
+@branch_policy: ordered
+octal_braced_value = scalar_oct !form_oct -> $1
+                   | braced_wide_strict octal_value_32 !form_oct -> $2
+                   | braced_wide_relaxed octal_digits -> $2
+# A Unicode scalar value in octal: at most 4177777 (U+10FFFF), the surrogates 154000 to 157777 left out by positive
+# forms; leading zeros are free.
+scalar_oct      = scalar_oct_body -> $text
+scalar_oct_body = "0"+ scalar_oct_core? | scalar_oct_core
+scalar_oct_core = '4' ( '0' | '1' ) form_oct form_oct form_oct form_oct form_oct
+                | ( '1' | '2' | '3' ) form_oct form_oct form_oct form_oct form_oct form_oct
+                | ( '2' | '3' | '4' | '5' | '6' | '7' ) form_oct form_oct form_oct form_oct form_oct
+                | '1' ( '0' | '1' | '2' | '3' | '4' | '6' | '7' ) form_oct form_oct form_oct form_oct
+                | '1' '5' ( '0' | '1' | '2' | '3' ) form_oct form_oct form_oct
+                | form_oct_nz form_oct? form_oct? form_oct? form_oct?
+# At most 37777777777, the largest value of 32 bits.
+octal_value_32      = octal_value_32_body -> $text
+octal_value_32_body = "0"+ octal_value_32_core? | octal_value_32_core
+octal_value_32_core = ( '1' | '2' | '3' ) form_oct form_oct form_oct form_oct form_oct form_oct form_oct form_oct form_oct form_oct
+                    | form_oct_nz form_oct? form_oct? form_oct? form_oct? form_oct? form_oct? form_oct? form_oct? form_oct?
 # PGEN-RGX-0088: the `PGEN-RGX-0087-FIX2.3` split (3-digit run must
 # be `[0-3]`-led / 1-2-digit must be octal-complete, making an
 # `>0o377` triple a hard parse REJECT) was REVERTED to this single
@@ -2080,7 +2190,14 @@ octal_escape   = "o{" brace_ws? octal_digits brace_ws? "}"  -> {type: "escape", 
 # _parser_agnostic`). RGX-0084/RGX-0087 (`\10`@9g/`\012`/`\199`@0g)
 # stay byte-identical; FIX2.1/.2 + the non-class `[89]`-backref
 # reject are FIX2.3-independent and unchanged.
-octal_escape_short_payload = octal_digit octal_digit? octal_digit? -> $text
+octal_escape_short_payload = octal_escape_short_run  -> $text
+                           | octal_escape_lone_digit -> $text
+@witness: "\\48"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_writes_lookahead_text, 1], phase: pre }
+octal_escape_lone_digit = octal_nonzero_digit
+octal_escape_short_run = "0" octal_digit? octal_digit?
+                       | octal_nonzero_digit octal_digit octal_digit?
+octal_nonzero_digit = '1' | '2' | '3' | '4' | '5' | '6' | '7'
 
 @type: "control_escape"
 @description: "Control character escape \cA"
@@ -2308,18 +2425,39 @@ lookbehind_neg       = lookbehind_neg_open pattern xmode_pop? ")" -> {type: "ato
 non_atomic_lookahead_pos_open  = "(?*"              -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
 non_atomic_lookahead_pos  = non_atomic_lookahead_pos_open lookbehind_left? pattern xmode_pop? ")" -> {type: "atom", kind: "non_atomic_lookahead", positive: true, body: $3}
+# Ledger REGEX-0143: THE SEVEN OTHER SPELLINGS OF A LOOKBEHIND, `(?<*` and the six alphabetic names, at a pattern's
+# level and as a conditional's assertion. Each opening emits `inside: yes` as `(?<=` does, so the group is judged as
+# PCRE2 judges it (error 125) under both profiles. `relaxed` has a second reading, which is that of 1.1.117: the same
+# group with nothing emitted, judged only where it stands inside a judged lookbehind. It is the second alternative of
+# an `ordered` choice and it opens with a rule tagged for `relaxed` alone, which reads a character of the opening and
+# references nothing. So `relaxed` accepts what either reading accepts, with one tree, and is never narrower than the
+# default profile here; the default profile does not have the second alternative.
 @open_scope: { kind: lookaround }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
 non_atomic_lookbehind_pos_open = "(?<*"             -> {type: "atom", kind: "lookaround_open"}
+@profiles: ["relaxed"]
+@open_scope: { kind: lookaround }
+@witness: "(?<*a*)b"
+non_atomic_lookbehind_pos_open_kept = "(?<*"        -> {type: "atom", kind: "lookaround_open"}
 @close_scope: { kind: lookaround }
+@branch_policy: ordered
 non_atomic_lookbehind_pos = non_atomic_lookbehind_pos_open pattern xmode_pop? ")" -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
+                          | non_atomic_lookbehind_pos_open_kept pattern xmode_pop? ")" -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
 @open_scope: { kind: lookaround }
 alpha_lookahead_open      = "(*" alpha_lookahead_name ":"       -> $2
 @close_scope: { kind: lookaround }
 alpha_lookahead      = alpha_lookahead_open lookbehind_left? xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $4}
 @open_scope: { kind: lookaround }
+@emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
 alpha_lookbehind_open     = "(*" alpha_lookbehind_name ":"       -> $2
+@profiles: ["relaxed"]
+@open_scope: { kind: lookaround }
+@witness: "(*plb:a*)b"
+alpha_lookbehind_colon_kept = ":"                   -> true
 @close_scope: { kind: lookaround }
+@branch_policy: ordered
 alpha_lookbehind     = alpha_lookbehind_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $3}
+                     | "(*" alpha_lookbehind_name alpha_lookbehind_colon_kept xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "alpha_lookaround", name: $2, body: $5}
 alpha_lookahead_name = "pla" | "positive_lookahead" | "nla" | "negative_lookahead" | "napla" | "non_atomic_positive_lookahead"
 alpha_lookbehind_name = "plb" | "positive_lookbehind" | "nlb" | "negative_lookbehind" | "naplb" | "non_atomic_positive_lookbehind"
 alpha_lookaround_name = atomic_alpha_lookaround_name | non_atomic_alpha_lookaround_name
@@ -2779,7 +2917,7 @@ condition_assertion = "?=" cond_la_open xmode_push? pattern xmode_pop? cond_asse
 # carries the matched atomic_alpha_lookaround_name string
 # (`"pla"`/`"positive_lookahead"`/etc.).
 alpha_condition_assertion = "*" atomic_alpha_lookahead_name ":" cond_la_open xmode_push? pattern? xmode_pop? cond_assert_close -> {kind: "alpha_lookaround", name: $2, body: $6}
-                          | "*" atomic_alpha_lookbehind_name ":" xmode_push? pattern? xmode_pop? -> {kind: "alpha_lookaround", name: $2, body: $5}
+                          | "*" atomic_alpha_lookbehind_name cond_alpha_lb_body -> {kind: "alpha_lookaround", name: $2, body: $3}
 atomic_alpha_lookahead_name = "pla" | "positive_lookahead" | "nla" | "negative_lookahead"
 atomic_alpha_lookbehind_name = "plb" | "positive_lookbehind" | "nlb" | "negative_lookbehind"
 # A conditional's assertion opens a scope of its own, `regex_cond_assert`, and says whether its body is judged:
@@ -2792,6 +2930,17 @@ cond_lb_open = "" -> {type: "atom", kind: "mark"}
 cond_la_open = "" -> {type: "atom", kind: "mark"}
 @close_scope: { kind: regex_cond_assert }
 cond_assert_close = "" -> {type: "atom", kind: "mark"}
+# The body of a conditional's alphabetic lookbehind (ledger REGEX-0143; see `non_atomic_lookbehind_pos`): judged in a
+# scope of its own as `?<=` is, and under `relaxed` read a second time as 1.1.117 read it, with no scope and nothing
+# emitted. The judged reading ends where the condition closes (`&")"`): the `)` is read by `conditional`, outside
+# this rule, and a judged body that stops before an unbounded quantifier must not be taken for the whole of it.
+@branch_policy: ordered
+@witness: "(?(*plb:a)b)"
+cond_alpha_lb_body = ":" cond_lb_open xmode_push? pattern? xmode_pop? cond_assert_close &")" -> $4
+                   | cond_alpha_lb_colon_kept xmode_push? pattern? xmode_pop? -> $3
+@profiles: ["relaxed"]
+@witness: "(?(*plb:a*)b)"
+cond_alpha_lb_colon_kept = ":" -> true
 # `recursion_condition` per-branch typed `{kind:"recursion", ...}`.
 # `(?(R)...)` matches branch 0 with `group:[]`, written in the annotation.
 # `(?(R3)...)` matches branch 1 with `group:3` (typed int). `(?(R&name)...)`
@@ -2883,6 +3032,7 @@ directive_option_named = newline_option_mark? directive_option_name             
 newline_option_mark = &( "CRLF" ")" ) nl_crlf_emit | &( "CR" ")" ) nl_cr_emit | &( "LF" ")" ) nl_lf_emit
                     | &( "ANYCRLF" ")" ) nl_anycrlf_emit | &( "ANY" ")" ) nl_any_emit
                     | &( "NUL" ")" ) nl_nul_emit
+                    | &( "UTF" ( "8" | "16" | "32" )? ")" ) utf_emit
 @emit_fact: { kind: regex_newline, name: convention, convention: crlf }
 @witness: "(*CRLF)(?x)a # c\r\nb"
 nl_crlf_emit = "" -> {type: "atom", kind: "mark"}
@@ -2901,6 +3051,14 @@ nl_any_emit = "" -> {type: "atom", kind: "mark"}
 @emit_fact: { kind: regex_newline, name: convention, convention: nul }
 @witness: "(*NUL)(?x)a # c"
 nl_nul_emit = "" -> {type: "atom", kind: "mark"}
+# Ledger REGEX-0162: a start option that states UTF (`(*UTF)` and its three other spellings) records the fact
+# `regex_utf`, from the rule that records a newline convention (one more alternative there, no rule level added).
+# A pattern that states the mode is read in UTF mode by every PCRE2 library, and there `\x{...}` and `\o{...}` hold
+# a Unicode scalar value (its errors 134 and 173). `braced_wide_strict` asks the fact.
+@fact_kind: { name: regex_utf, attributes: [stated], description: "A start option stated UTF." }
+@emit_fact: { kind: regex_utf, name: mode, stated: yes }
+@witness: "(*UTF)\\x{41}"
+utf_emit = "" -> {type: "atom", kind: "mark"}
 # The relaxed catch-all re-admits any UNRECOGNIZED name with any `:`/`=`/bare
 # suffix (the original catch-all surface). The inline negative lookahead
 # excludes every RECOGNIZED name at a name boundary (`:`/`=`/`)`), so the
@@ -3192,7 +3350,7 @@ ecw_last_descending = class_quoted_last_value "\\E" ecw_zw* "-" ecw_zw* ecw_end_
 ecw_bracket_descending = class_initial_bracket ecw_zw* "-" ecw_zw* ecw_end_value -> $1
 @predicate: { name: value_compare_codepoint, args: [$2, gt, $8], phase: post }
 ecw_run_first_descending = "\\Q" class_quoted_first_value quoted_class_literal_char* "\\E" ecw_zw* "-" ecw_zw* ecw_end_value -> $2
-ecw_start_value = class_range_endpoint_core -> $1
+ecw_start_value = class_start_judged class_range_endpoint_core -> $2
 ecw_end_value = class_range_endpoint_core -> $1
    | "\\Q" class_quoted_first_value -> $2
 ecw_nonliteral = class_range_nonliteral_atom | posix_class | class_bracket_token
@@ -3257,6 +3415,7 @@ ecs_value = !"\\N" !ecs_bare_x !ecs_bare_o class_range_endpoint_core -> $4
    | " " -> "\x20"
    | "\t" -> "\x09"
    | "\\Q" class_quoted_first_value -> $2
+ecs_start_value = class_start_judged ecs_value -> $2
 ecs_class_m = ecs_zm* ecs_caret_m? ecs_first_m ecs_item_m* "]"
 ecs_caret_m = "^" ecs_zm*
 ecs_first_m = !ecs_bracket_bad_m "]" ( ecs_rest_m | ecs_nohyp_m )
@@ -3272,7 +3431,7 @@ ecs_bracket_bad_m = "]" ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_nonli
                   | ecs_bracket_desc_m
 ecs_nohyp_m = !ecs_hyp_m -> []
 @predicate: { name: value_compare_codepoint, args: [$2, gt, $7], phase: post }
-ecs_desc_m = !( ecs_wide ecs_zm* "-" ecs_zm* ecs_wide_end ) ecs_value ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_value -> $2
+ecs_desc_m = !( ecs_wide ecs_zm* "-" ecs_zm* ecs_wide_end ) ecs_start_value ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_value -> $2
 @predicate: { name: value_compare_codepoint, args: [$1, gt, $6], phase: post }
 ecs_bracket_desc_m = class_initial_bracket ecs_zm* "-" !class_trailing_blank_tail ecs_zm* ecs_value -> $1
 ecs_class_i = ecw_zw* ecs_caret_i? ecs_first_i ecs_item_i* "]"
@@ -3290,7 +3449,7 @@ ecs_bracket_bad_i = "]" ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_nonli
                   | ecs_bracket_desc_i
 ecs_nohyp_i = !ecs_hyp_i -> []
 @predicate: { name: value_compare_codepoint, args: [$2, gt, $7], phase: post }
-ecs_desc_i = !( ecs_wide ecw_zw* "-" ecw_zw* ecs_wide_end ) ecs_value ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_value -> $2
+ecs_desc_i = !( ecs_wide ecw_zw* "-" ecw_zw* ecs_wide_end ) ecs_start_value ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_value -> $2
 @predicate: { name: value_compare_codepoint, args: [$1, gt, $6], phase: post }
 ecs_bracket_desc_i = class_initial_bracket ecw_zw* "-" !class_trailing_blank_tail ecw_zw* ecs_value -> $1
 ecx_leaf_inner = ecx_skip* "^" ecx_skip* "]" ecx_litems{1,1}   -> [$1*, $2, $3*, $4, $5**]

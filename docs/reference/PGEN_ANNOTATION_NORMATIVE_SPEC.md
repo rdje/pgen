@@ -301,6 +301,16 @@ Normative runtime leverage behavior for semantic annotations:
     - compile-time only: it never enters the per-rule runtime directive lists, so declaring it is emit-neutral for the serialized runtime-annotations blob and for the rule it mechanically binds to,
     - declared today by `grammars/systemverilog.ebnf` (the `2017`/`ieee1800-2017`/`ieee_1800_2017` → `sv_2017`, `2023`-group → `sv_2023`, and `1364-2005`-group → `verilog_2005` spellings) — this directive replaced the retired engine-side alias tables (the parser registry's `"systemverilog"` match arm and the global `main.rs` spelling table; the embedding API's typed `GrammarProfile::FromStr` spellings remain as typed-contract convenience, drift-gated against the generated constant),
     - lint surface: `W_SEM_INVALID_PROFILE_ALIAS_PAYLOAD` (validator warning through the SAME payload parser codegen uses).
+  - `@profile_includes` (ENGINE-UNIVERSAL-SERVICES.149) is the grammar-level PROFILE-INCLUSION directive:
+    - payload = an object of `including-profile → included-profile` pairs (both identifier-shaped canonical names; an alias is not accepted),
+    - meaning: the including profile accepts every text the included profile accepts. A host reads a text under the requested profile (after alias and default resolution); when that reading REFUSES and the profile includes another, the host reads the WHOLE text ONCE MORE under the included profile with a NEW parser; an accepting second reading is the answer, with its tree; when both refuse, the FIRST refusal is the answer,
+    - default (directive absent) = one reading,
+    - grammar-level MERGE semantics: multiple declarations merge into one map; the SAME pair twice is allowed,
+    - well-formedness (hard compile errors): a name that is not in the grammar's declared profile UNIVERSE, a profile that includes itself, a profile with two DIFFERENT included profiles, an included profile that itself includes one (no chain), a malformed payload,
+    - compiled by `semantic_runtime::compile_profile_includes`, read through `CompiledSemanticRuntimeAnnotations::profile_included_by`; carried by the generated parser as one `set_profile_includes` call that the generator emits ONLY for a declaring grammar (emit-neutral for every other); applied by the hosts that build a parser per parse (the parser registry, the embedding API, the parse-harness interpreter) through `semantic_runtime::read_with_profile_inclusion`,
+    - a generated parser by itself runs ONE reading; the refusal pass of the interpreter reads the requested profile alone,
+    - declared today by `grammars/regex.ebnf` (`{ relaxed: pcre2 }`, regex release `1.1.118`),
+    - lint surface: `W_SEM_INVALID_PROFILE_INCLUDES_PAYLOAD` (validator warning through the SAME payload parser codegen uses).
   - `Structured` and `Raw` semantic annotations do not alter regex atom parser generation behavior unless a typed directive path consumes them.
 - Stimuli generation (`rust/src/ast_pipeline/stimuli_generator.rs`):
   - Regex sample generation checks semantic hints before regex-HIR sampling.

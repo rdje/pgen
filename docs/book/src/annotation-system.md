@@ -95,6 +95,25 @@ A grammar that gates rules by dialect profile (`@profiles`) can declare what an 
 
 A profiled grammar can also declare which request **spellings** resolve to its canonical profile names, with the grammar-level `@profile_alias: { "<spelling>": <canonical>, … }` map directive. `grammars/systemverilog.ebnf` declares `2017`/`ieee1800-2017`/`ieee_1800_2017` → `sv_2017` (plus the `2023` and `1364-2005` groups), which is why `--profile 2017` works everywhere. Multiple declarations **merge** (an alias table is naturally written in groups); re-declaring a spelling with a different target is a hard error. Every alias target must be a profile the grammar actually declares (the union of its `@profiles` lists and its `@default_profile`), and a spelling may not shadow a canonical name — so typos and alias-chains are compile errors, linted early as `W_SEM_INVALID_PROFILE_ALIAS_PAYLOAD`. The map is carried by the artifact itself — the generated parser embeds a sorted `GRAMMAR_PROFILE_ALIASES` constant and resolves spellings case-insensitively inside `set_grammar_profile` — and the registry's profile oracle, the generation-side profile filter, and the parse-harness interpreter resolve from the same compiled declaration. An undeclared spelling passes through un-coerced (it simply matches no `@profiles` list). This replaced the historical engine alias tables (a `"systemverilog"`-name-gated match in the parser registry and a global spelling table on the generation side) — any grammar can now declare its own request spellings. Grammar-author reference: the ebnf parser book's *Semantic Annotations* chapter (Profile aliases section); proof cases: the structural combinator suite's `profile_alias_resolves` / `profile_alias_unknown_passthrough` pair.
 
+#### One profile that accepts everything another accepts: `@profile_includes` (`ENGINE-UNIVERSAL-SERVICES.149`)
+
+A grammar often has a strict profile and a wide one, and promises that **the wide profile refuses nothing the strict one accepts**. Rule by rule that promise is easy to break: the moment the strict profile learns to read a construct better, and the wide one keeps its older reading of the same text, some text is accepted by the strict profile alone. The grammar-level directive states the promise, and the engine keeps it:
+
+```ebnf
+@profile_includes: { relaxed: pcre2 }
+```
+
+Read it as "`relaxed` includes `pcre2`". A text is read under the profile that was asked for. If that reading accepts, its tree is the answer and nothing else happens. If it refuses, the text is read **once more** under the included profile, by a new parser, and an accepting second reading is the answer, with that profile's tree. If both refuse, the caller gets the first refusal, the one of the profile it asked for.
+
+What follows from that, and is worth knowing before you use it:
+
+- **A tree that the wide profile already returned never changes.** The second reading runs only where there was no tree.
+- **The whole text is read again, never a part of it.** A text that needs the wide reading in one place and the strict one in another is refused by both, and stays refused: `[\N{U+41}-A][\N{U+7F}-~]` under the regex grammar's `relaxed` is such a text, and no PCRE2 library compiles it either.
+- **An accepted text costs nothing more; a refused one costs two readings.** A profile that includes no other, the strict one among them, is never read twice.
+- **It goes one way and one step.** `strict` does not gain what `wide` accepts, and a chain (`a` includes `b`, `b` includes `c`) is a generation error.
+
+The directive is data in the generated parser: the generator writes one line for a grammar that declares it and no byte for one that does not. The hosts act on it: the parser registry and the embedding API, which build a parser for each parse, and the parse-harness interpreter. Code that constructs a generated parser itself gets one reading per parser, as before, and can ask for the second with `ast_pipeline::read_with_profile_inclusion`. The first grammar to declare it is `grammars/regex.ebnf`, with regex release `1.1.118`, which closed ledger `REGEX-0157` by it: `relaxed` refused `[\N{U+41}-Z]`, which the default profile and PCRE2 accept. The two isolating cases of the structural combinator suite are `profile_includes_reads_again` and `profile_includes_one_way`.
+
 #### ⭐ A lookahead occupies a positional slot — the template must count it (`SV-CORPUS-GRAD.3.61`)
 
 A lookahead derives nothing, but it is a **child** of the sequence it stands in: the parse content the
@@ -191,7 +210,7 @@ The certificate (`--report-certificate-coverage`) gives each declared text to th
 
 The directive steers neither the parser nor the sample generator, and it compiles to nothing in the generated parser: the rule keeps the emission it had. A grammar that declares no witness gets the report it got before, byte for byte.
 
-**When to use it.** For a rule that the sample generator does not reach yet, and only then, with the reason written beside the declaration. A declared witness proves that the parser reads the rule; it does not prove that the generator exercises it. The report counts the rules whose only witness is a declared one (`only_declared=`), and that count is the open work on the generator. The regex grammar declares 25: for rules behind a lookahead that the generator writes nothing for, and for the seven rules that a gate closes to the generator (*Closing a rule to the generator*, below). The full description is in [Grammar well-formedness](grammar-wellformedness.md), under *Declared witnesses*.
+**When to use it.** For a rule that the sample generator does not reach yet, and only then, with the reason written beside the declaration. A declared witness proves that the parser reads the rule; it does not prove that the generator exercises it. The report counts the rules whose only witness is a declared one (`only_declared=`), and that count is the open work on the generator. The regex grammar declares 37 (release `1.1.118`): for rules behind a lookahead that the generator writes nothing for, and for the seven rules that a gate closes to the generator (*Closing a rule to the generator*, below). The full description is in [Grammar well-formedness](grammar-wellformedness.md), under *Declared witnesses*.
 
 #### Generation-side store gates: `@gen_emit_fact` / `@gen_predicate` (STIMULI-SIGNOFF.13.4)
 
@@ -209,9 +228,9 @@ The predicate asks the generation-time store for a fact of a kind that no `@gen_
 
 - **The gate needs a rule.** A rule-level directive stands on a named rule; an alternative written inline cannot carry one. Giving an alternative a rule of its own changes the generated parser's bytes (one function more) and neither the language nor the tree, when the new rule returns what the alternative returned.
 - **The kind names the missing capability.** `regex_gen_follows_option_x` says what the generator must learn; the day it can, an emitter of that kind at the right place opens the gate, and nothing else in the grammar changes.
-- **The cost is counted.** The generator writes no text from a closed rule, so the texts it would have produced are missing from every run that reads generated samples. When nothing else certifies the rule, its declared text is its only witness and the certificate counts it in `only_declared=`: five of the regex grammar's seven closed rules at seed 0 (the other two, `unterminated_quoted_literal` and `quoted_run_lone_backslash`, are certified without a declaration: they are not in that count, and with every declaration removed the grammar reads 42 rules `UNKNOWN`, the same number).
+- **The cost is counted.** The generator writes no text from a closed rule, so the texts it would have produced are missing from every run that reads generated samples. When nothing else certifies the rule, its declared text is its only witness and the certificate counts it in `only_declared=`: eight of the regex grammar's ten closed rules at seed 0 under the default profile (the other two, `unterminated_quoted_literal` and `octal_escape_lone_digit`, are certified without a declaration and are not in that count).
 
-Regex release `1.1.117` holds seven such rules under four kinds (`regex_gen_knows_pattern_end`, `regex_gen_orders_range_ends`, `regex_gen_writes_lookahead_text`, `regex_gen_follows_option_x`); the task leaf `STIMULI-SIGNOFF.16` owns the four capabilities. Place the directive group after a rule that ends in a return annotation: the second frontend of the EBNF dual-run binds a directive line to the rule before it otherwise (`LANG-CAPABILITY-AUDIT.10.14`).
+Regex release `1.1.118` holds ten such rules under five kinds (`regex_gen_knows_pattern_end`, `regex_gen_orders_range_ends`, `regex_gen_writes_lookahead_text`, `regex_gen_follows_option_x`, `regex_gen_knows_no_utf_option`); the task leaf `STIMULI-SIGNOFF.16` owns the five capabilities. Place the directive group after a rule that ends in a return annotation: the second frontend of the EBNF dual-run binds a directive line to the rule before it otherwise (`LANG-CAPABILITY-AUDIT.10.14`).
 
 #### Semantic refs resolve against the rule's *produced* structure (SEMREF-SHAPED)
 

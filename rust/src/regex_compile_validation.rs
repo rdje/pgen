@@ -18,7 +18,8 @@ impl RegexCompileValidationError {
 /// The validator runs after a parse that one profile's grammar accepted. Since release 1.1.117 it judges two things.
 /// The capture list of a scan-substring group, for which it counts groups; a parenthesis in a class opens no group, so
 /// it steps over each class to its closing bracket. And a braced hex or octal escape of a class whose value does not
-/// fit 32 bits, which the grammar does not bound yet. The two profiles differ in one place: a class nested in an extended
+/// fit 32 bits, which the grammar bounds since release 1.1.118 under `pcre2` and not under `relaxed`: that one is asked
+/// under `relaxed` alone. Where they read a class, the two profiles differ in one place: a class nested in an extended
 /// class `(?[…])`. Under `pcre2` a space and a tab mean nothing there, as in PCRE2. Under `relaxed` an extended class
 /// that is no PCRE2 expression is the free run of release 1.1.108, where a blank in a nested class is a member:
 /// `(?[[z - a]])` holds `z`, a range from a space to a space, and `a`. The grammar of `relaxed` chooses between the
@@ -125,8 +126,10 @@ pub fn validate_regex_compile_contract_as(
     // force, the profile, and the items of a quote. Two checks are left below. The first counts groups, which the
     // grammar does not do yet. Its reader of items steps over a class to its closing bracket (`class_close`) and gives
     // no verdict on it; under `relaxed` it reads a blank in a nested class as the profile does, as a member. The second
-    // is a refusal that the class walk gave as it decoded a member and that no rule of the grammar gives yet: a braced
-    // hex or octal escape of a class whose value does not fit 32 bits (`find_class_escape_wider_than_32_bits`).
+    // is a refusal that the class walk gave as it decoded a member: a braced hex or octal escape of a class whose value
+    // does not fit 32 bits (`find_class_escape_wider_than_32_bits`). Since release 1.1.118 the grammar gives it under
+    // the default profile, in a class and outside one (ledger `REGEX-0129`); `relaxed` reads any run of digits there,
+    // so the walk is asked under `relaxed` alone, which keeps the verdicts of release 1.1.117.
     // REGEX-PCRE2-FIDELITY.3.13: the quantified-anchor check (`find_invalid_quantified_anchor`)
     // was MIGRATED into `grammars/regex.ebnf` — anchors are their own non-quantifiable `piece`
     // branch (`anchor !quantifier`), so `^*`/`$*` AND the previously-missed escape-anchor forms
@@ -137,7 +140,8 @@ pub fn validate_regex_compile_contract_as(
     {
         return Err(error);
     }
-    if holds_a_braced_value(input.as_bytes())
+    if reading.nested_class_blank_is_member
+        && holds_a_braced_value(input.as_bytes())
         && let Some(error) =
             find_class_escape_wider_than_32_bits(input, reading.nested_class_blanks())
     {
@@ -680,10 +684,10 @@ fn holds_a_braced_value(bytes: &[u8]) -> bool {
 /// A braced hex or octal escape that is a member of a bracket class and whose value does not fit 32 bits:
 /// `[\x{100000000}]`, `[\o{40000000000}]`, `(?[[\x{100000000}]])`. No PCRE2 library compiles one, in any mode (error
 /// 134). The class walk of release 1.1.116 refused it as it decoded the member, under both profiles; that walk left
-/// with release 1.1.117 and this refusal stayed, because the grammar does not bound the value of `\x{…}` and `\o{…}`
-/// yet (ledger `REGEX-0129`, leaf `ENGINE-UNIVERSAL-SERVICES.136`). Outside a class, and as a direct member of an
-/// extended class, such an escape is accepted as before: the open part of that entry. The text of a quote `\Q…\E` is
-/// not read.
+/// with release 1.1.117 and this refusal stayed. Since release 1.1.118 the grammar bounds the value under the default
+/// profile wherever the escape stands (ledger `REGEX-0129`), and the caller asks this walk under `relaxed` alone.
+/// There such an escape stays accepted outside a class and as a direct member of an extended class, as in every
+/// release before. The text of a quote `\Q…\E` is not read.
 fn find_class_escape_wider_than_32_bits(
     input: &str,
     blanks: NestedClassBlanks,
@@ -1243,17 +1247,18 @@ mod tests {
             r"[[:alpha:]\x{100000000}]",
             r"a[b]c[\x{FFFFFFFFF}]",
         ] {
-            for reading in [RegexProfileReading::PCRE2, RegexProfileReading::RELAXED] {
-                let error = validate_regex_compile_contract_as(input, reading)
-                    .expect_err("a value above 32 bits in a class is refused");
-                assert!(
-                    error.message.contains("above 32 bits"),
-                    "{input:?}: {error:?}"
-                );
-            }
+            let error = validate_regex_compile_contract_as(input, RegexProfileReading::RELAXED)
+                .expect_err("a value above 32 bits in a class is refused under `relaxed`");
+            assert!(
+                error.message.contains("above 32 bits"),
+                "{input:?}: {error:?}"
+            );
+            // Under the default profile the grammar refuses the text before this validator is asked.
+            validate_regex_compile_contract_as(input, RegexProfileReading::PCRE2)
+                .expect("the default profile's grammar holds the bound, not this validator");
         }
         // A value that fits, a quote, text that is no pattern, and the places where the escape is no member of a
-        // bracket class pass this validator (the last three lines are the open part of ledger `REGEX-0129`).
+        // bracket class pass this validator (under the default profile the grammar refuses the last three lines).
         passes_this_validator(&[
             r"[\x{FFFFFFFF}]",
             r"[\x{0000000041}]",

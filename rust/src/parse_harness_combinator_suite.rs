@@ -226,6 +226,13 @@ pub enum Combinator {
     /// The alias pass-through contrast: an UNDECLARED spelling passes through unresolved, so a
     /// `@profiles`-gated rule stays EXCLUDED (PROFILE-ALIAS.2 — unknown values are not coerced).
     ProfileAliasUnknownPassthrough,
+    /// The grammar-level `@profile_includes:` directive: a text the requested profile's reading
+    /// refuses is read once more under the profile it includes (ENGINE-UNIVERSAL-SERVICES.149;
+    /// the policy regex declares, `relaxed` includes `pcre2`).
+    ProfileIncludesReadsAgain,
+    /// The contrast on the same grammar: the inclusion has a direction. The INCLUDED profile is
+    /// read alone and still refuses what only the including profile accepts.
+    ProfileIncludesOneWay,
 }
 
 impl Combinator {
@@ -266,6 +273,8 @@ impl Combinator {
         Combinator::ProfileDefaultGate,
         Combinator::ProfileAliasResolves,
         Combinator::ProfileAliasUnknownPassthrough,
+        Combinator::ProfileIncludesReadsAgain,
+        Combinator::ProfileIncludesOneWay,
     ];
 }
 
@@ -847,6 +856,29 @@ pub const COMBINATOR_CASES: &[CombinatorCase] = &[
         entry_rule: None,
         requested_profile: Some("unknown"),
         note: "an undeclared spelling passes through unresolved → the gated rule stays EXCLUDED (no coercion)",
+    },
+    // ── Profile inclusion: the grammar-level `@profile_includes:` directive (ENGINE-UNIVERSAL-SERVICES.149) ──
+    CombinatorCase {
+        name: "profile_includes_reads_again",
+        combinator: Combinator::ProfileIncludesReadsAgain,
+        // `"s"` is a text of profile `strict` alone. Under `wide` the reading refuses it, the
+        // grammar says `wide` includes `strict`, and a second reading under `strict` accepts it.
+        // `"x"` is refused by both readings and stays refused.
+        grammar_body: "@entry: true\n@profile_includes: { wide: strict }\nstart := wide_only | strict_only | both\n@profiles: [\"wide\"]\nwide_only := \"w\"\n@profiles: [\"strict\"]\nstrict_only := \"s\"\nboth := \"b\"\n",
+        inputs: &[("w", true), ("s", true), ("b", true), ("x", false)],
+        entry_rule: None,
+        requested_profile: Some("wide"),
+        note: "a text only the included profile accepts is ACCEPTED under the including profile, by a second reading",
+    },
+    CombinatorCase {
+        name: "profile_includes_one_way",
+        combinator: Combinator::ProfileIncludesOneWay,
+        // The same grammar asked for `strict`: nothing is included by it, so `"w"` is refused.
+        grammar_body: "@entry: true\n@profile_includes: { wide: strict }\nstart := wide_only | strict_only | both\n@profiles: [\"wide\"]\nwide_only := \"w\"\n@profiles: [\"strict\"]\nstrict_only := \"s\"\nboth := \"b\"\n",
+        inputs: &[("w", false), ("s", true), ("b", true), ("x", false)],
+        entry_rule: None,
+        requested_profile: Some("strict"),
+        note: "the included profile is read alone: a text only the including profile accepts stays REFUSED",
     },
 ];
 

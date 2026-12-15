@@ -7032,6 +7032,85 @@ Read after the push of `1.1.117`, with the interpreter of the kept generator on 
 - **Not done.** No build: no certificate, no read on a built probe, no instruction count. The oracle's table, the lock
   tests, the contract's section, the witness of each new rule and the relaxed opt-out rows are the slice's.
 
+#### `ROUTED-IN-5`, part 3, fourteenth slice — regex release `1.1.118`, contract `1.1.121`: a reference by number names a group that exists, every spelling of a lookbehind is judged, a braced code point has a bound, a control escape has PCRE2's value, and `relaxed` includes the default profile (2026-12-15, `PGEN-REGEX-PCRE2-0096`)
+
+Six items in one release, the list of the sixth note above. Each was designed and read on a scratch candidate before
+the build; the notes above hold the designs.
+
+- **What landed.** (1) The interim generation gate on `counted_quantifier_range`. (2) `ENGINE-UNIVERSAL-SERVICES.149`,
+  `@profile_includes: { relaxed: pcre2 }`, with ledger `REGEX-0157`. (3) `ENGINE-UNIVERSAL-SERVICES.147`, the value of
+  `\cX`, with `REGEX-0158`. (4) `REGEX-0143`: the seven other spellings of a lookbehind and the conditional's
+  assertion. (5) `REGEX-0162` and the open part of `REGEX-0129`: the value of `\x{…}` and `\o{…}`. (6) PCRE2's error
+  115 for a reference by number: no ledger entry covered it, `REGEX-0163` is opened and released in part.
+- **The oracle.** `2309/2253/56/0` → `2309/2277/32/0`. 24 cells close, all of error 115; none opens; `relaxed` keeps the
+  24 (opt-out cells 107 → 131). Left: references and names 13, lookbehind length 18, other 1.
+- **Found while building, and repaired in the slice.**
+  1. *The certificate read 6 rules `UNKNOWN` by default and 2 under `relaxed` on the first build.* The generator lost
+     nothing: the rules are new or closed to it. Five declared witnesses were added.
+  2. *The dual run read 63 divergences against the ceiling of 57.* The older front end binds a directive that follows a
+     rule without a return annotation to that rule (`LANG-CAPABILITY-AUDIT.10.14`). Two rule groups moved to stand
+     after a rule with an annotation: 57 again; the ceiling did not move.
+  3. *The validator's walk for a class escape wider than 32 bits would have refused nothing by default any more,* the
+     grammar bounds the value now. Deleting it would have made `relaxed` accept `[\x{100000000}]`, which no profile
+     ever read; it is asked under `relaxed` alone.
+  4. *The validator's count of a capture list was to leave with item (6).* On 694 texts the grammar alone accepts 59
+     that the validator refuses under the default profile, all of them `+N`. The count stays.
+  5. *The library suite did not compile at first:* seven new unit tests called three functions their module did not
+     import. No build before it reads test code. Then one older test failed, 1,530 passing: it named the validator as
+     the author of five refusals that the grammar makes first now under the default profile. The verdicts were right;
+     the test asks each profile for its own author, and three lists with `+N` hold what the validator still does. The
+     contract says that this message changes and the diagnostic code does not.
+- **Read on the built parser** (`generated/regex_parser.rs`, sha256 `e4e657f041568a09`, 82,865,138 bytes; 1,676
+  functions where `1.1.117` has 1,590: 4 gone, 90 new, 49 changed, 1,537 the same). Over 6,638 texts: the default
+  profile newly refuses 68 and PCRE2 refuses each; `relaxed` newly accepts 2. Over the 787 distinct texts of the
+  entries, beside eight PCRE2 readings: the default profile newly refuses 156 and accepts 17, each PCRE2's verdict;
+  `relaxed` newly accepts 44, of which 9 PCRE2 refuses, and refuses none newly. **No text that PCRE2 compiles is newly
+  refused under either profile, none is accepted by the default profile and refused by `relaxed`, and no tree of a
+  text that both releases accept moved.**
+- **Speed, beside the releases before it.** Instructions retired per parse (`docs/tasks/artifacts/regex_pcre2_fidelity/perf_ab/instructions.py`, three optimized whole-crate
+  probes in one run, `preserved_probes/regex_perf_probe_r1116_07c20d0b`, `_r1117s_752e3dbd` and `_r1118_2ec39fec`), on the oracle's
+  patterns without a backslash and with one: +22.5 % and +30.7 % against `1.1.116`, where `1.1.117` reads +16.2 % and
+  +21.3 %; so +5.4 % and +7.7 % against `1.1.117`. Where: (1) a reference by number asks the store, about 10,000
+  instructions each (`(a)\1` +40.7 %, `(a)(?(1)b)` +26.7 %); (2) each member of a character class enters two more rules,
+  about 1,300 instructions (`--dump-rule-entry-counts-json` on a class of 100 letters: `class_start_judged` and
+  `class_start_any`, 0 entries before and 100 each now, the dispatcher of `REGEX-0158`'s half for `relaxed`). Letters,
+  groups, named groups, alternatives and options stay within 1.3 %. The timed A/B with its adjudicator was not run: the
+  counts alone put the release above the gate's +1.0 %. **Decided: not repaired in this slice.** (2) is a change of the
+  grammar's shape with another optimized build behind it and leaves (1), so it does not bring the release back to the
+  bound; the director's order of 2026-12-15 is to postpone such a repair. Both are recorded on `REGEX-0160`, for the
+  task-tree that speed will be given.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — `parseability_probe --parse regex FILE` on the kept probe of release `1.1.117`: `\1`,
+    `(*plb:a*)b`, `\x{100000000}`, `(*UTF)\x{110000}` and `[\c;-z]` are accepted where `pcre2test` 10.47 answers
+    errors 115, 125, 134, 134 and 108; `[a-\c?]` is refused where it compiles; `[\N{U+41}-Z]` is refused under
+    `--profile relaxed`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `grammars/regex.ebnf`, the rules the ledger rows name, and the two engine
+    leaves. WHY, each read with the interpreter (`ast_pipeline GRAMMAR --interpret-parse FILE --grammar-profile P`) on
+    a candidate beside the tree's grammar, before any build: a number asked the store nothing; seven spellings opened no
+    lookbehind fact; a braced value was a run of digits; the decoder's arm for `\cX` held another rule than PCRE2's; no
+    relation between two profiles was stated.
+  - [x] **ADDRESSED (verified)** — the lock test `regex_release_1_1_118_reads_the_rows_of_its_ledger_entries` holds the
+    rows of six ledger entries through the generated parser under both profiles; each row was asked of PCRE2 in eight
+    readings. The oracle gate: 2277 matches, 32 mismatches, all false accepts, every row of the divergence table and every opt-out cell held.
+  - [x] **NO REGRESSION** — the two populations above; certificate, nine runs: `UNKNOWN=0 fully_certified=true` and
+    `sample_parse_failures=0` (spf=0) in each, every declaration held (32 by default, 33 under `relaxed`); six stress runs of
+    1,500 samples without a refused sample; the fixpoint: the fresh whole-crate generator re-emits the parser
+    byte-identically; the other ten generated parsers re-derive byte-identically. Battery on the whole crate: library
+    suite `1531 passed; 0 failed; 38 ignored`, each of the eight regex lock tests ran once; oracle gate `2309/2277/32/0`; shape contract, integration contract, equivalence, family status and book gates passed; formal closure green; the duality hunt refused 0 of 6,300 regex samples; `clippy_on_rust_change` clean; the `ast_pipeline` binary's tests `45 passed; 0 failed; 0 ignored`.
+  - [x] **LOCKSTEP** — the grammar; the regex contract (a section, the identity, the snapshot, the open entries); the
+    regex book (changelog, validator, atoms, escapes, groups, conditions); the platform book (parser families, the
+    annotation system, the semantic store, the harness, well-formedness, diagnosing, the certification page); the user
+    guide; the ledger (`REGEX-0129`, `REGEX-0143`, `REGEX-0153`, `REGEX-0157`, `REGEX-0158`, `REGEX-0162`,
+    `REGEX-0163`); the shape manifest; the oracle's two lists and its baseline; `ENGINE-UNIVERSAL-SERVICES.135`, `.136`,
+    `.147`, `.149`; `STIMULI-SIGNOFF.16`; `CHANGES.md`, `docs/TASK_TREE.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`.
+  - [x] **NEUTRALITY TIER** — forms and existing predicates in the grammar; two neutral engine services, each with a
+    leaf and a checklist of its own. No fast path, no name of a regex rule in the engine.
+- **Left open in part 3.** 32 rows of the oracle. Ledger: `REGEX-0125`, `REGEX-0133`, `REGEX-0136`, `REGEX-0151`,
+  `REGEX-0152`, `REGEX-0153` for `+N`, `REGEX-0160` (speed), `REGEX-0161`, `REGEX-0163` for four forms: nine entries. The regex
+  family stays `In Progress`. Next: `REGEX-0161` (a candidate exists, `g20/apply_0161.py`), then what
+  `ENGINE-UNIVERSAL-SERVICES.135` and `.139` build. The release is committed and NOT pushed; the push is agreed with RGX
+  after the full CI mirror.
+
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 
 - **Status: `in progress`** — opened 2026-12-08 (`PGEN-REGEX-PCRE2-0078`) on RGX's request by mail of 17:21 UTC. The

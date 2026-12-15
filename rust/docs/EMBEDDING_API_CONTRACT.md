@@ -270,6 +270,11 @@ Grammar parser API:
   alias of `pcre2`; a family declaring no profiles has one unprofiled dialect, serialised as `null`).
   Since `2.2.0` `systemverilog_preprocessor` declares the SystemVerilog editions too (`sv_2017` default, `sv_2023`,
   `sv_2023_tolerant`, `verilog_2005`, the same aliases), so a profile is resolved WITHIN its family.
+  A grammar may state that one profile includes another (`@profile_includes`,
+  `ENGINE-UNIVERSAL-SERVICES.149`; today `relaxed` includes `pcre2` for regex). The API then reads a text
+  that the requested profile refuses once more under the included one: an accepting second reading is the
+  outcome, and when both refuse the diagnostics are those of the requested profile. No signature and no
+  type changes; a refused text costs two parses under such a profile and an accepted one costs one.
 - `FamilyContract`: a family's published downstream contract identity (`family_contracts`).
   - `verilog_2005` (aliases `1364-2005` / `ieee1364-2005` / `ieee_1364_2005`) is a strict IEEE
     1364-2005 (Verilog) parsing profile on the SystemVerilog grammar: it rides the `sv_2017` baseline

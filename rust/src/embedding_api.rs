@@ -4570,18 +4570,19 @@ mod tests {
     #[test]
     #[ignore = "trace-of-parse-path test: walks post-parse JSON for inner rule_names (e.g. backreference, octal_escape) which are erased by the codegen-fix's ParseContent::to_json_value() flattening. Reformulate onto typed-AST shape or enrich the grammar with annotations on those rules; tracked separately from the auto-gate generator."]
     fn regex_parser_integration_contract_classifies_returned_capture_subroutine() {
-        let input = "(?1(1))";
+        // Since regex release 1.1.118 the group a number names must exist (PCRE2's error 115): the text was `(?1(1))`.
+        let input = "()(?1(1))";
         let parsed = regex_ast_dump_json(input);
 
-        assert_eq!(regex_rule_spans(&parsed, "subroutine_call"), vec![(0, 7)]);
+        assert_eq!(regex_rule_spans(&parsed, "subroutine_call"), vec![(2, 9)]);
         assert_eq!(
             regex_rule_spans(&parsed, "returned_capture_subroutine"),
-            vec![(2, 6)]
+            vec![(4, 8)]
         );
-        assert_eq!(regex_rule_spans(&parsed, "subroutine_target"), vec![(2, 3)]);
+        assert_eq!(regex_rule_spans(&parsed, "subroutine_target"), vec![(4, 5)]);
         assert_eq!(
             regex_rule_spans(&parsed, "returned_capture_group_list"),
-            vec![(3, 6)]
+            vec![(5, 8)]
         );
         assert_eq!(
             regex_rule_texts(input, &parsed, "returned_capture_group"),
@@ -4652,11 +4653,12 @@ mod tests {
     #[test]
     #[ignore = "trace-of-parse-path test: walks post-parse JSON for inner rule_names (e.g. backreference, octal_escape) which are erased by the codegen-fix's ParseContent::to_json_value() flattening. Reformulate onto typed-AST shape or enrich the grammar with annotations on those rules; tracked separately from the auto-gate generator."]
     fn regex_parser_integration_contract_classifies_numeric_angle_subroutine_ref() {
-        let parsed = regex_ast_dump_json("\\g<1>");
+        // Since regex release 1.1.118 the group a number names must exist (PCRE2's error 115): the text was `\g<1>`.
+        let parsed = regex_ast_dump_json("()\\g<1>");
 
-        assert_eq!(regex_rule_spans(&parsed, "backreference"), vec![(0, 5)]);
-        assert_eq!(regex_rule_spans(&parsed, "subroutine_ref"), vec![(2, 5)]);
-        assert_eq!(regex_rule_spans(&parsed, "signed_digits"), vec![(3, 4)]);
+        assert_eq!(regex_rule_spans(&parsed, "backreference"), vec![(2, 7)]);
+        assert_eq!(regex_rule_spans(&parsed, "subroutine_ref"), vec![(4, 7)]);
+        assert_eq!(regex_rule_spans(&parsed, "signed_digits"), vec![(5, 6)]);
         assert!(
             regex_rule_spans(&parsed, "escape").is_empty(),
             "numeric angle subroutine ref must not degrade into a generic escape"
@@ -4738,11 +4740,12 @@ mod tests {
     #[test]
     #[ignore = "trace-of-parse-path test: walks post-parse JSON for inner rule_names (e.g. backreference, octal_escape) which are erased by the codegen-fix's ParseContent::to_json_value() flattening. Reformulate onto typed-AST shape or enrich the grammar with annotations on those rules; tracked separately from the auto-gate generator."]
     fn regex_parser_integration_contract_preserves_conditional_false_branch() {
-        let parsed = regex_ast_dump_json("(?(1)a|b)");
+        // Since regex release 1.1.118 the group a number names must exist (PCRE2's error 115): the text was `(?(1)a|b)`.
+        let parsed = regex_ast_dump_json("()(?(1)a|b)");
 
-        assert_eq!(regex_rule_spans(&parsed, "conditional"), vec![(0, 9)]);
-        assert_eq!(regex_rule_spans(&parsed, "yes_branch"), vec![(5, 6)]);
-        assert_eq!(regex_rule_spans(&parsed, "no_branch"), vec![(7, 8)]);
+        assert_eq!(regex_rule_spans(&parsed, "conditional"), vec![(2, 11)]);
+        assert_eq!(regex_rule_spans(&parsed, "yes_branch"), vec![(7, 8)]);
+        assert_eq!(regex_rule_spans(&parsed, "no_branch"), vec![(9, 10)]);
     }
 
     #[cfg(all(feature = "generated_parsers", has_generated_regex_parser))]
@@ -5155,6 +5158,7 @@ mod tests {
             // PCRE2 10.47 = REJECT, NOT "literal 89")
             "\\80".to_string(),      // 0 groups
             "(x)\\81".to_string(),   // 1 group
+            "\\8".to_string(),       // 0 groups: one digit, refused since release 1.1.118
         ];
         for input in must_reject {
             let outcome =
@@ -5171,17 +5175,17 @@ mod tests {
         }
 
         // Regression guards — must stay byte-identical / accepted
-        // (RGX-0084 octal path + single-digit N<10 Non-Goal + `[1-7]`
-        // -led octal degrade). PCRE2 10.47: all ACCEPT.
+        // (RGX-0084 octal path + `[1-7]`-led octal degrade).
+        // PCRE2 10.47: all ACCEPT.
         //   \10@9g  -> octal 0o10 (RGX-0084, byte-identical)
         //   \199@0g -> octal 0o1 + literal "99" (PCRE2-faithful;
         //              the RGX unit test's spec-correct 2nd assertion)
         //   \8@8g   -> backref grp8 ; (x)\1@1g -> backref grp1
         //   \12@15g -> valid multi-digit backref
         //   \012/\07 -> octal (\0-led, untouched)
-        //   \8@0g   -> single-digit Non-Goal: grammar emits backref-8
-        //              (the missing-group rejection is the consumer's
-        //              semantic step, unchanged by this fix).
+        //   \8@0g   -> was accepted here up to release 1.1.117 as a
+        //              Non-Goal (the missing group was the consumer's
+        //              check); refused since 1.1.118, as PCRE2 does.
         let must_accept: &[String] = &[
             format!("{}\\10", g(9)),
             "\\199".to_string(),
@@ -5190,7 +5194,6 @@ mod tests {
             format!("{}\\12", g(15)),
             "\\012".to_string(),
             "\\07".to_string(),
-            "\\8".to_string(),
         ];
         for input in must_accept {
             let outcome =
@@ -5198,8 +5201,8 @@ mod tests {
             assert_eq!(
                 outcome.status,
                 ParseStatus::Success,
-                "input {:?} expected PARSE-SUCCESS (RGX-0084 / N<10 \
-                 Non-Goal / [1-7]-led octal degrade must stay \
+                "input {:?} expected PARSE-SUCCESS (RGX-0084 / \
+                 [1-7]-led octal degrade must stay \
                  byte-identical) — PGEN-RGX-0087 fix over-rejected?\n\
                  outcome: {:#?}",
                 input,

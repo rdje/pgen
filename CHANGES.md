@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0096 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fourteenth slice: regex parser release 1.1.118, integration contract 1.1.121: a reference by number names a group that exists, every spelling of a lookbehind is judged, a braced code point has a bound, `\cX` has PCRE2's value, and `relaxed` includes the default profile)
+
+- **Refused now by the default profile, as PCRE2 refuses it**; `relaxed` keeps each: `\1`, `(?1)`, `\g{1}`, `(?(1)a)` without the group (error 115); `(*plb:a*)b`, `(?<*a*)b` and the like (125); `\x{100000000}` (134); `(*UTF)\x{110000}`, `(*UTF)\x{d800}` (134, 173); `[\c;-z]` (108).
+- **Accepted now**: `[a-\c?]` and `(*plb:(?(DEFINE)(?<=a*))b)c` under both profiles; `[\N{U+41}-Z]` and `[\c_-A]` under `relaxed`.
+- **The engine**: `@profile_includes` (`ENGINE-UNIVERSAL-SERVICES.149`, done) and the decoder's control escape (`.147`, done). The other ten generated parsers are byte-identical.
+- **The oracle**: `2309/2253/56/0` → `2309/2277/32/0`. No tree moves. No text that PCRE2 compiles is newly refused, over 6,638 texts and the release's 787.
+- **Ledger**: `REGEX-0129`, `REGEX-0143`, `REGEX-0157`, `REGEX-0158`, `REGEX-0162` released; `REGEX-0163` opened and released in part; nine entries of the family open.
+- **Speed**: its speed is +5.4 % and +7.7 % instructions per parse against `1.1.117` on the oracle's patterns without and with a backslash (+22.5 % and +30.7 % against `1.1.116`), so the bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`; functionality comes first, speed is a later step).
+- **Not pushed.** The published release stays `1.1.117`.
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0095 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, read ahead of the fourteenth slice, sixth note: the next release's list decided again after the director's instruction on speed; a candidate that refuses a reference by number to a group that does not exist closes 24 of the oracle's 56 open rows, read on four lists beside eight PCRE2 readings; what the sample generator writes for an octal escape; documents only, no parser byte)
 
 - **The list.** The runtime part of `ENGINE-UNIVERSAL-SERVICES.136` leaves the next regex release (a cost, not a reading); the rows of PCRE2's error 115 join it.

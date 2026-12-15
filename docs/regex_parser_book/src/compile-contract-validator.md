@@ -63,7 +63,7 @@ values (a gain passes, a loss stops it), and holds every mismatch by case agains
 table. The real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**;
 mismatches = false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
 `2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` → `2309/2143/162/4` →
-`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → `2309/2217/92/0` → `2309/2254/55/0` (release `1.1.114`, 2026-12-02) → **`2309/2253/56/0`** (current since release `1.1.117`, 2026-12-14: one cell opened, line 4615, a relative call of a group that does not exist, which earlier releases refused for a wrong reason).
+`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → `2309/2217/92/0` → `2309/2254/55/0` (release `1.1.114`, 2026-12-02) → `2309/2253/56/0` (release `1.1.117`, 2026-12-14: one cell opened, line 4615, a relative call of a group that does not exist, which earlier releases refused for a wrong reason) → **`2309/2277/32/0`** (current since release `1.1.118`, 2026-12-15: 24 cells closed, a reference by number to a group that does not exist).
 
 The steps to `2256/…` and to `2309/2143/…` changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY`
 `ROUTED-IN-5`); one build of release `1.1.107` reads those three tuples, each on its oracle. The
@@ -114,7 +114,7 @@ PCRE2 refuses and a `-` after `(?^`), and release `1.1.114` closed 37 (two group
 > parser: 4,686 patterns of the thirty inputs. The parser refuses none that PCRE2 compiles. It agrees with
 > both 8-bit modes on 4,597, accepts 50 that one mode refuses and 39 that both refuse. Of the 39, 13 compile
 > in a 16-bit or 32-bit library, 10 are rows already recorded for their text alone, and 16 are new: they
-> opened the entries `REGEX-0161` and `REGEX-0162` (*Still open*, below). 810 patterns carry an option that
+> opened the entries `REGEX-0161` (*Still open*, below) and `REGEX-0162` (released in `1.1.118`, below). 810 patterns carry an option that
 > has no form inside a pattern and are not asked this way.
 
 - **The reader.** The oracle's reader took a pattern only on a line that begins with `/` and
@@ -145,22 +145,23 @@ further down this chapter cite the tuple **at their own era**: that is historica
 drift; only the value in this section is maintained as current
 (`REGEX-PCRE2-FIDELITY.DOCSYNC.1`, 2026-07-17).
 
-## The two checks that remain (release `1.1.117`)
+## The two checks that remain (release `1.1.118`)
 
-Since release `1.1.117` the validator judges two things, and the grammar judges the rest:
+Since release `1.1.117` the validator judges two things, and the grammar judges the rest. Release `1.1.118` took one
+of the two away from the default profile:
 
 | Check | What it refuses | Why it is still here |
 |---|---|---|
-| The capture list of a scan-substring group | `(*scs:(1)a)` where the pattern has no group 1, `(*scs:(0)a)`, a relative reference of value zero | it counts groups, and the grammar does not count groups yet (`ENGINE-UNIVERSAL-SERVICES.135`) |
-| A braced hex or octal escape of a class whose value does not fit 32 bits | `[\x{100000000}]`, `[\o{40000000000}]` (PCRE2's error 134) | the grammar does not bound that value yet (ledger `REGEX-0129`, `ENGINE-UNIVERSAL-SERVICES.136`) |
+| The capture list of a scan-substring group | `(*scs:(+1)a)` where no group follows; under `relaxed`, also `(*scs:(1)a)` where the pattern has no group 1, `(*scs:(0)a)` and a relative reference of value zero | it counts groups. Under the default profile the grammar asks since `1.1.118` that a group named `N` or `-N` exists; `+N` is left (`ENGINE-UNIVERSAL-SERVICES.135`) |
+| A braced hex or octal escape of a class whose value does not fit 32 bits, **under `relaxed` alone** | `[\x{100000000}]`, `[\o{40000000000}]` (PCRE2's error 134) | the default profile's grammar bounds the value wherever the escape stands (ledger `REGEX-0129`, released in `1.1.118`); `relaxed` reads any run of digits there, and the check keeps its verdicts of `1.1.117` |
 
-The order of a class range and the length of a lookbehind are rules of the grammar since this
-release (ledgers `REGEX-0137`, `REGEX-0141`, `REGEX-0142`, `REGEX-0147`, `REGEX-0149`, `REGEX-0156`,
+The order of a class range and the length of a lookbehind are rules of the grammar since
+release `1.1.117` (ledgers `REGEX-0137`, `REGEX-0141`, `REGEX-0142`, `REGEX-0147`, `REGEX-0149`, `REGEX-0156`,
 and `REGEX-0153` in part). The grammar knows what the validator could not know: the options in force
 at each position, the profile, and the items of a quote. A caller of the generated entry alone
 therefore gets those two verdicts without the validator. One gap of the kept check is known: under
-the option `x` it counts a parenthesis that stands in a `#` comment as a group (ledger `REGEX-0153`,
-second part, open).
+the option `x` it counts a parenthesis that stands in a `#` comment as a group. Since `1.1.118` the
+default profile shows it only where the list writes `+N` (ledger `REGEX-0153`, open for that form).
 
 ## The remaining check families
 
@@ -400,23 +401,30 @@ Closed in release `1.1.117` (each stood here as open):
 - `REGEX-0137`: a range out of order whose end is a blank written bare, `[!- ]`, is refused under
   the default profile (the page on [character classes](rules-char-class.md)).
 
+Closed in release `1.1.118` (each stood here as open):
+
+- `REGEX-0143`: an unbounded quantifier is refused under the default profile in the seven other
+  spellings of a lookbehind too, `(*plb:a*)b`, `(*nlb:a+)b`, `(*positive_lookbehind:a*)b`,
+  `(*negative_lookbehind:a{2,})b`, `(*naplb:a*)b`, `(*non_atomic_positive_lookbehind:a+)b`,
+  `(?<*a*)b`, and in the conditional's assertion, `(?(*plb:a*)b)`. A `DEFINE` group in the length of
+  one is skipped, as PCRE2 skips it: `(*plb:(?(DEFINE)(?<=a*))b)c` is accepted. `relaxed` keeps each
+  form it accepted.
+- `REGEX-0129`: `\x{…}` and `\o{…}` with a value wider than 32 bits are refused under the default
+  profile outside a class too.
+- `REGEX-0162`: in a pattern whose own text states UTF, with `(*UTF)` or one of its three other
+  spellings, `\x{…}` and `\o{…}` are refused above U+10FFFF and in the surrogate range:
+  `(*UTF)\x{110000}`, `(*UTF)[\x{d800}]`. Without the option in the text the parser keeps such a
+  value on purpose, because a 16-bit or 32-bit library compiles it; a caller that sets UTF mode from
+  outside the pattern checks the value itself.
+
 Still open:
 
-- `REGEX-0143`: an unbounded quantifier in a lookbehind is refused in the spellings `(?<=` and `(?<!`
-  only. PCRE2 refuses it in seven more, which are accepted here: `(*plb:a*)b`, `(*nlb:a+)b`,
-  `(*positive_lookbehind:a*)b`, `(*negative_lookbehind:a{2,})b`, `(*naplb:a*)b`,
-  `(*non_atomic_positive_lookbehind:a+)b`, `(?<*a*)b`. RGX asked on 2026-12-07 to review that
-  refusal first: on its pin the alphabetic forms compile and return results. Two more consequences
-  of the same cause were found on 2026-12-15, in every release from `1.1.113` to `1.1.117` and
-  under both profiles. The conditional's alphabetic assertion is not judged: `(?(*plb:a*)b)` is
-  accepted where PCRE2 refuses it. And a `DEFINE` group in the length of one of the seven spellings
-  is not skipped as PCRE2 skips it: `(*plb:(?(DEFINE)(?<=a*))b)c` and `(?<*(?(DEFINE)(?<=a*))b)c`
-  are refused where PCRE2 compiles them; write the `DEFINE` group outside the lookbehind. RGX
-  replayed both on its pin, `1.1.106`: it reads them the same way. The repair is scheduled for
-  the release after `1.1.117`.
-- `REGEX-0153`, second part: under the option `x` the capture-list check counts a parenthesis that
-  stands in a `#` comment, so `(?x) # (x) ⏎ (b)(*scs:(2)a)` is accepted where PCRE2 refuses it.
-- `REGEX-0129`: `\x{…}` and `\o{…}` with a value wider than 32 bits are accepted outside a class.
+- `REGEX-0153`, second part, for one form: under the option `x` the capture-list check counts a
+  parenthesis that stands in a `#` comment, so `(?x)(*scs:(+1)a) # (x)` is accepted where PCRE2
+  refuses it. With a number or `-N` the grammar refuses it since `1.1.118`.
+- `REGEX-0163`: a reference by number to a group that does not exist is refused since `1.1.118`,
+  except in four forms: `+N`, a number that a branch reset takes away (`(?|(a)|(b))\2`), a group
+  that the option `n` makes plain (`(?n)(a)\1`), and the recursion test `(?(R1)a)`.
 - `REGEX-0161` (opened 2026-12-15): a back reference inside a lookbehind is accepted in two cases
   where no PCRE2 library compiles the pattern (its error 125). PCRE2 allows such a reference only
   when the pattern uses no `(?|` anywhere, and, for a reference by name, when one group alone
@@ -429,12 +437,6 @@ Still open:
   of bounded length, `(a{2,3})(?<=\1)z`, compiles and is accepted. The reference counts anywhere
   in the lookbehind's body and in a group the lookbehind calls; it does not count in a lookahead
   or a `DEFINE` group inside the lookbehind.
-- `REGEX-0162` (opened 2026-12-15): in a pattern whose own text states UTF, with `(*UTF)` or one of
-  its three other spellings, `\x{…}` and `\o{…}` are accepted with a value above U+10FFFF or in the
-  surrogate range: `(*UTF)\x{110000}`, `(*UTF)\x{d800}`, `(*UTF)[\x{d800}]`. Every PCRE2 library
-  refuses these (its errors 134 and 173). Without the option in the text the parser keeps such a
-  value on purpose, because a 16-bit or 32-bit library compiles it; a caller that sets UTF mode from
-  outside the pattern checks the value itself.
 
 **Release `1.1.117`: two of the three checks left this validator** (decided on 2026-12-08). The
 validator reads a pattern's bytes and knows no option. The grammar knows which of `x` and `xx` is in

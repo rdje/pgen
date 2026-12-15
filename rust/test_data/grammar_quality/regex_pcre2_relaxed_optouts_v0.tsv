@@ -116,3 +116,27 @@ line	pcre2_code	since_release	note
 6921	143	1.1.114	two groups of one name
 6923	143	1.1.114	two groups of one name
 8105	143	1.1.114	two groups of one name
+106	115	1.1.118	a reference by number to a group that does not exist
+136	115	1.1.118	a reference by number to a group that does not exist
+355	115	1.1.118	a reference by number to a group that does not exist
+357	115	1.1.118	a reference by number to a group that does not exist
+359	115	1.1.118	a reference by number to a group that does not exist
+1171	115	1.1.118	a reference by number to a group that does not exist
+2086	115	1.1.118	a reference by number to a group that does not exist
+2157	115	1.1.118	a reference by number to a group that does not exist
+2175	115	1.1.118	a reference by number to a group that does not exist
+2179	115	1.1.118	a reference by number to a group that does not exist
+2294	115	1.1.118	a reference by number to a group that does not exist
+2445	115	1.1.118	a reference by number to a group that does not exist
+2449	115	1.1.118	a reference by number to a group that does not exist
+2511	115	1.1.118	a reference by number to a group that does not exist
+2514	115	1.1.118	a reference by number to a group that does not exist
+2901	115	1.1.118	a reference by number to a group that does not exist
+4111	115	1.1.118	a reference by number to a group that does not exist
+4113	115	1.1.118	a reference by number to a group that does not exist
+4613	115	1.1.118	a reference by number to a group that does not exist
+4679	115	1.1.118	a reference by number to a group that does not exist
+4697	115	1.1.118	a reference by number to a group that does not exist
+4699	115	1.1.118	a reference by number to a group that does not exist
+6983	115	1.1.118	a reference by number to a group that does not exist
+6996	115	1.1.118	a reference by number to a group that does not exist

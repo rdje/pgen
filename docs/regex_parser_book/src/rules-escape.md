@@ -130,12 +130,12 @@ parseability_probe --parse regex pattern.re --profile relaxed
 ## `hex_escape`
 
 ```ebnf
-hex_escape = "x" hex_digit hex_digit?
-           | "x{" brace_ws? hex_digits brace_ws? "}"
+hex_escape        = "x" hex_escape_short_payload
+hex_escape_braced = "x{" brace_ws? hex_braced_value brace_ws? "}"
 ```
 
-2 branches (the two PCRE2 syntactic forms) — both emit the SAME typed object with the
-digit string joined:
+Two rules since release `1.1.118`, one for each syntactic form (two alternatives of one rule
+before). Both emit the SAME typed object with the digit string joined:
 
 ```json
 { "type": "escape", "kind": "hex", "digits": <hex-digit-string> }
@@ -145,6 +145,20 @@ Live-verified: `\xF` → `digits:"F"`; `\xFF` → `digits:"FF"`; `\x{1F}` →
 `digits:"1F"` (the braced form's whitespace and delimiters are folded away).
 Consumers parse `digits` as a hex integer; the source spelling (short vs braced) is
 not preserved.
+
+**The value of a braced escape has a bound** (release `1.1.118`, ledgers `REGEX-0129` and
+`REGEX-0162`; the same for `\o{…}`):
+
+| Text | PCRE2 | Default profile |
+|---|---|---|
+| `\x{10ffff}`, `\x{0000000000041}` | a character; leading zeros are free | ACCEPT |
+| `\x{110000}`, `\x{d800}`, `\x{ffffffff}` | no Unicode scalar value: a 16-bit or a 32-bit library compiles it without UTF | ACCEPT |
+| `(*UTF)\x{110000}`, `(*UTF)\x{d800}`, `(*UTF)[\x{d800}]` | errors 134 and 173 in every library | REJECT: the pattern's own text states UTF |
+| `\x{100000000}`, `\o{40000000000}` | error 134: wider than 32 bits | REJECT |
+
+`(*UTF8)`, `(*UTF16)` and `(*UTF32)` count as `(*UTF)` does. The parser does not see an option set
+from outside the pattern: a caller that compiles in UTF mode checks the value itself. `relaxed`
+reads any run of digits, as before, except that a value wider than 32 bits is refused in a class.
 
 ## `unicode_escape`
 
@@ -180,19 +194,20 @@ The shorthand `\N` is a different thing and keeps its rules (`simple_escape_lett
 ## `octal_escape`
 
 ```ebnf
-octal_escape = "o{" brace_ws? octal_digits brace_ws? "}"
-             | octal_digit octal_digit? octal_digit?
+octal_escape        = octal_escape_short_payload
+octal_escape_braced = "o{" brace_ws? octal_braced_value brace_ws? "}"
 ```
 
-2 branches (braced and bare 1-3-digit) — both emit the SAME typed object with the
-digit string joined and leading zeros preserved:
+Two rules since release `1.1.118`, bare (1 to 3 digits) and braced (two alternatives of one rule
+before). Both emit the SAME typed object with the digit string joined and leading zeros preserved:
 
 ```json
 { "type": "escape", "kind": "octal", "digits": <octal-digit-string> }
 ```
 
-Live-verified: `\o{101}` → `digits:"101"`; `\0` → `digits:"0"`. (The `octal_digits`
-helper folds into the joined `digits` string — no per-char walking.)
+Live-verified: `\o{101}` → `digits:"101"`; `\0` → `digits:"0"`. (The digits
+fold into the joined `digits` string — no per-char walking.) The braced value has the bound of
+[`hex_escape`](#hex_escape)'s.
 
 ## `control_escape`
 

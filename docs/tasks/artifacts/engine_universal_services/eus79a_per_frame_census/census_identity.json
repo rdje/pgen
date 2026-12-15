@@ -3,12 +3,12 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "PGEN-ENGINE-UNIVERSAL-SERVICES-0217 pre-flight, 2026-12-02: derive_margins.sh re-run on both census files (separation 5.55x debug, 7.32x release), every published anchor held by check_per_frame_census_currency.sh; rust/src/ast_pipeline/mod.rs moved by one trace line of the grammar loader that is no longer evaluated while tracing is off, no frame-shaping code",
-    "verified_at_commit": "37dc34fddd687d49bf70fd5faaa1519b5ecea3cc",
+    "confirmed_by": "PGEN-REGEX-PCRE2-0096 pre-flight, 2026-12-15: derive_margins.sh re-run on both census files, every published anchor held by check_per_frame_census_currency.sh; rust/src/ast_pipeline/mod.rs moved by one re-export line (compile_profile_includes, profile_included_for, read_with_profile_inclusion), no frame-shaping code",
+    "verified_at_commit": "aa19e9ea8ad88e55db75aef1cb805bcb0afb4c1f",
     "inputs": {
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt": "c59db06daa8f67559c0c1145790d4b69de7d45f0d666bb80ddc2db1bd6d9689b",
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_release_96MiB.txt": "9e0af14d880a68a704e59e50f55db16ee494c43996a51faa56243d094b926713",
-      "rust/src/ast_pipeline/mod.rs": "09a86c2829fde6ec5d195df466720ddc73c2c842b6f7c63acadd0508955651da",
+      "rust/src/ast_pipeline/mod.rs": "445ed9d944228ed94793dc8c141fd6ce6d4068c96720bce745d383902c063596",
       "rust/src/dedicated_parse_stack.rs": "29b0bb47045f7badf08c308b8d4f28336c421c09d34a83bcdef35eefd2df9b70"
     }
   },

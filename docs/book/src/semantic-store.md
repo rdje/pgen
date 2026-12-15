@@ -618,7 +618,11 @@ octal `\o{O..}` / `\NNN`, control `\cX`, the named escapes `\a \b \e \f \n \r
 \t`, or a backslash-escaped literal `\X`) — to its code point, and the two code
 points are compared numerically. This is essential where a textual comparison
 misleads: `"\x{100}"` sorts textually *before* `"\x{FF}"` (because `'1' < 'F'`),
-but the code points are `256 > 255`. An operand that is not a single decodable
+but the code points are `256 > 255`. A control escape `\cX` is the character that PCRE2
+and Perl define: the upper-case form of `X` with bit 6 (hex 40) inverted, so `\cA` is 01,
+`\c?` is 7F and `\c;` is 7B. (Until 2026-12-15 the engine took `X & 0x1f`, which is the
+same value for `@`, the letters and the five characters from `[` to `_`, and a wrong one for
+the 37 other printable characters: `ENGINE-UNIVERSAL-SERVICES.147`.) An operand that is not a single decodable
 character literal makes the comparison *inapplicable* (non-blocking), the same
 convention `value_compare` follows. It decodes character literals, not grammar
 constructs, so it is fully parser-agnostic.

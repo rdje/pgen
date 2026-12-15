@@ -621,32 +621,44 @@ fn main() {{
         .expect("read input file")
         .text;
 
-    let node_arena = pgen::NodeArena::new();
-    let mut parser = generated::{struct_name}::new(&input, &node_arena, Box::new(pgen::NoOpLogger));
-    if let Some(requested) = profile {{
-        parser.set_grammar_profile(Some(requested));
-    }}
-    let result = match entry {{
-        Some(e) => parser.parse_full_from(e),
-        None => parser.parse_full(),
-    }};
-    let furthest = parser.furthest_position();
-    let refusal = {refusal_expr};
-    let outcome = match result {{
-        Ok(node) => serde_json::json!({{
-            "accepted": true,
-            "furthest_position": furthest,
-            "error": serde_json::Value::Null,
-            "ast": serde_json::to_value(&node).expect("serialize typed AST"),
-            "refusal": refusal,
-        }}),
-        Err(err) => serde_json::json!({{
-            "accepted": false,
-            "furthest_position": furthest,
-            "error": err.to_string(),
-            "ast": serde_json::Value::Null,
-            "refusal": refusal,
-        }}),
+    // ENGINE-UNIVERSAL-SERVICES.149: one reading per parser; a second one, by a new parser, when the
+    // grammar states that the profile includes another. The function every host calls.
+    let read = pgen::ast_pipeline::read_with_profile_inclusion(profile, |profile: Option<&str>| {{
+        let node_arena = pgen::NodeArena::new();
+        let mut parser = generated::{struct_name}::new(&input, &node_arena, Box::new(pgen::NoOpLogger));
+        if let Some(requested) = profile {{
+            parser.set_grammar_profile(Some(requested));
+        }}
+        let included = pgen::ast_pipeline::profile_included_for(
+            parser.grammar_profile(),
+            parser.semantic_runtime_annotations(),
+        );
+        let result = match entry {{
+            Some(e) => parser.parse_full_from(e),
+            None => parser.parse_full(),
+        }};
+        let furthest = parser.furthest_position();
+        let refusal = {refusal_expr};
+        let reading = match result {{
+            Ok(node) => Ok(serde_json::json!({{
+                "accepted": true,
+                "furthest_position": furthest,
+                "error": serde_json::Value::Null,
+                "ast": serde_json::to_value(&node).expect("serialize typed AST"),
+                "refusal": refusal,
+            }})),
+            Err(err) => Err(serde_json::json!({{
+                "accepted": false,
+                "furthest_position": furthest,
+                "error": err.to_string(),
+                "ast": serde_json::Value::Null,
+                "refusal": refusal,
+            }})),
+        }};
+        (reading, included)
+    }});
+    let outcome = match read {{
+        Ok(outcome) | Err(outcome) => outcome,
     }};
 
     println!("{begin}");
