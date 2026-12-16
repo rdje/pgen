@@ -105,3 +105,14 @@ and full book/contract lockstep.
 - `2026-07-22` (same session, director, verbatim): "Do not switch to the JSON
   full support yet. Log the decision in a task-tree then move on." ⇒ tree
   PARKED at creation; no leaf opened; resumes only on an explicit director GO.
+- `2026-12-16` (`PGEN-JSON-RFC8259-0002`): the director raised the full-standard parser again and asked for a view. The view given: worth doing, right after the release of regex
+  `1.1.121`, before a new language. The tree stays PARKED until an explicit GO. Read for the answer, on the released parsers (`parseability_probe --parse json`):
+  - 37 small texts whose verdict RFC 8259 fixes: 25 right, 12 wrong. Refused: an exponent, alone (`1E+2`) and in an object (`2.5e-3`), and a string with escapes. Accepted: `01`, a raw tab
+    and a raw newline in a string, `"\x41"`, `"\u12"`, a block comment, a line comment, a form feed and a no-break space as white space.
+  - ⚠️ **Time grows with the square of the length of an array, not recorded before.** Records of one shape: 61 kB 0.23 s, 125 kB 0.84 s, 254 kB 3.17 s, 513 kB 13.13 s. A flat array of 1,000, 4,000
+    and 16,000 ones: 0.04, 0.43 and 6.12 s. Nested arrays: 10,000 in 7.18 s, 20,000 in 33.8 s, and 100,000 opening brackets (two
+    must-reject shapes of the suite) gave no verdict in 50 s; none ended the process. The cause is not attributed: the list rules recur (`elements := value "," elements`) and their
+    annotation copies the rest of the list at each item, which is the first thing to test. It is a step of its own AFTER `.4`: the director, the same day, *"For all PGEN parsers, it is functionality
+    first, and speed second with functionality locked."* The standard first (`.2`, `.3`), held by the conformance gate in both directions (`.4`), then the time, with every verdict and tree unchanged.
+  - An RFC 8259 form of the grammar exists in the history: `050b4cb2e` (2026-06-08), 95 of 95 must-accept and 181 of 188 must-reject files of `json_corpus_bundle/`, taken back the same day by
+    `580601673` so that the full parser be done later. `.2` starts from it. Its list rules are the same ones.

@@ -39,9 +39,10 @@ These are **deliberate simplifications**, each confirmed by the external corpus
 4. **Loose trailing/whitespace.** The regex `\s` class includes form-feed (which JSON whitespace does
    not), and trailing-content handling is looser than a strict full-input requirement, so a few
    trailing-garbage / trailing-comment documents are **wrongly accepted**.
-5. **No recursion/stack guard.** Deeply nested input (hundreds–thousands of `[`) **crashes** the
-   recursive-descent parser instead of being rejected. (The regex family solved this class with a
-   dedicated worker stack; the json parser has no equivalent yet.)
+5. **Slow on long and on deep documents.** The time grows with the square of an array's length. Read on
+   2026-12-16 on an optimized build: 61 kB in 0.23 s, 254 kB in 3.2 s, 513 kB in 13 s. Deep nesting no
+   longer ends the process: 10,000 nested arrays parse in 7 s and 20,000 in 34 s, and 100,000 opening
+   brackets gave no verdict in 50 s.
 
-The planned, evidence-gated **`EXTERNAL-CORPUS.2a`** upgrade closes #1–#4 (and **`.2b`** addresses #5),
-using the `json_corpus_bundle/` characterization as the acceptance metric.
+The planned full-standard parser (tree `JSON-RFC8259`) closes #1–#4 first, with the `json_corpus_bundle/`
+suite as the measure in both directions, and takes #5 when the functionality is locked.

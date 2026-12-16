@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-JSON-RFC8259-0002 (tree JSON-RFC8259, still parked: the JSON parser of today read against the standard; documents, nothing released)
+
+- **Read**: of 37 small texts whose verdict the standard fixes, the built-in JSON parser gets 12 wrong. Its book says that it reads a simplified subset.
+- **Found**: its time grows with the square of an array's length: 0.23 s for 61 kB, 13 s for 513 kB. Recorded, not yet attributed: the standard comes first, the time when the functionality is locked.
+
 ## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0226 (leaf ENGINE-UNIVERSAL-SERVICES.142: how to read the AST dump of a deep input; documents, nothing released)
 
 - **Found**: `serde_json::from_str` refuses a text nested 128 levels deep, and the AST dump of an input reaches that early: a regex with 24 nested groups, a SystemVerilog expression with 18 nested parentheses. The parsers accept both and the dump is whole.
