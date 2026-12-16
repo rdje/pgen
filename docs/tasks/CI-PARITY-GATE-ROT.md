@@ -7371,7 +7371,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   One job on the runner is not set: it is the next lever if (e) reads a loss, and it costs a third more time on
   every job that regenerates.
 
-### `.131` — one compiler process holds more than half of the development host, and most of a runner (`todo`, opened 2026-12-15 by `PGEN-CI-PARITY-GATE-ROT-0139`)
+### `.131` — one compiler process holds more than half of the development host, and most of a runner (`todo`, opened 2026-12-15 by `PGEN-CI-PARITY-GATE-ROT-0139`; (b) measured and the hosted jobs put on one compiler job 2026-12-16, `PGEN-CI-PARITY-GATE-ROT-0142`; the smaller compile is owed)
 
 **Owner: this tree, the agent.** Opened by leaf `.130`'s measurement.
 
@@ -7395,3 +7395,64 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   those rows; and it is done BEFORE the next push, because the hosted job passed with 177 MB available and the next
   regex release adds rules to the largest-but-one generated parser. If the hosted job is lost at a push all the same,
   the unit job goes to one compiler job that day (leaf `.130`, measured) and (b) comes first.
+- **(b) done 2026-12-16 (`PGEN-CI-PARITY-GATE-ROT-0142`), before the push of regex `1.1.118` to `1.1.120`.** On `5f58c0bc7`, in an
+  export of the index with a `generated/` of its own: the three files every build needs (the EBNF seed and the two
+  annotation parsers), then one family's parser beside them, then all. Built as leaf `.130` built them: `cargo build
+  --features "generated_parsers ebnf_dual_run" --bin ast_pipeline`, the dev profile, `CARGO_INCREMENTAL=0`, no debug
+  information, from nothing, one build at a time under the guard; the compiler's footprint read every 2 s with the
+  `footprint` tool (scratch `rust/target/routed_in_5/g24/share.sh`).
+
+  | parsers beside the three | generated Rust | footprint | above the first line | time |
+  | --- | --- | --- | --- | --- |
+  | none | 25.3 MiB | 2,605 MB | | 60 s |
+  | VHDL | 36.6 MiB | 3,344 MB | 739 MB | 60 s |
+  | RTL front end and its constant expressions | 37.1 MiB | 3,371 MB | 766 MB | 64 s |
+  | SystemVerilog preprocessor | 65.8 MiB | 4,462 MB | 1,857 MB | 81 s |
+  | regex (`1.1.120`) | 105.9 MiB | 6,615 MB | 4,010 MB | 136 s |
+  | SystemVerilog | 163.2 MiB | 9,598 MB | 6,993 MB | 178 s |
+  | all, 4 jobs | 307.9 MiB | 16,370 MB | 13,765 MB | 280 s |
+  | all, 1 job | 307.9 MiB | 14,652 MB | 12,047 MB | 391 s |
+
+  - *The crate grew by more than its text did.* 15,652 MB the day before and 16,370 now: 718 MB for the 6.7 MiB that the regex
+    parser gained from `1.1.117` to `1.1.120`, where its average is 50 MB for a MiB.
+  - *Regex is the dear one.* A MiB of its parser costs what a MiB of SystemVerilog costs (50 and 51 MB). Read in its generated file: 71.6 of 80.5 MiB are the 604 `parse_` functions, and one of
+    them, `parse_directive_limit_value_core`, is 2.7 MiB: 19 alternatives of digits, each element written out.
+- **Decided 2026-12-16: the lever of `.130` is taken BEFORE the push, not after a loss.** The hosted job passed with 177 MB
+  available, and the crate holds 718 MB more. One compiler job takes 1,718 MB off, 1,000 MB under what passed. It is set in
+  the two workflows that run on a push and compile the crate: `lib-unit-test-gate` (for the job, whose limit goes from 60 to
+  90 minutes) and `books-site` (from the regeneration step on). The manual workflows keep their jobs: several have
+  a limit of 30 minutes, which a compile 40 % longer would pass. The mirror does not replay the setting: it changes no output.
+- **(c) decided: candidate (2) first, for the regex parser.** Two parsers hold three quarters of what the families add (11,003 of 14,365 MB),
+  and the regex one holds functions of megabytes for rules of a few lines. Less emitted code for the same grammar also serves the consumer (RGX reads a binary of
+  23.9 MB where `1.1.106` gave 8.8) and the release build that ends the compiler (`ENGINE-UNIVERSAL-SERVICES.153`). It is worked there:
+  `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7` part 5 and `.153` (3), after regex `1.1.121`. Candidate (1), a crate per family, stays with `PARSER-PUBLISH`:
+  the largest unit would still be 9.6 GB.
+- **Owed.** The hosted reading of one job at this push (the trace's lowest available memory and the job's time). Then this table again
+  once part 5 has landed.
+
+### `.132` — an audit of the mirror held one spelling of a call that the parser registry makes in two places, and the spelling moved (✅ `done` 2026-12-16, `PGEN-CI-PARITY-GATE-ROT-0142`)
+
+**Owner: this tree, the agent.** Found by the pre-flight of mirror run 19 (the mirror script filtered to its light jobs, 3 minutes), not
+by the run.
+
+- **What stopped.** `error: file content drift detected in rust/src/parser_registry.rs: expected '(hooks.post_parse)(&owned_sample,
+  profile.as_deref())'`, in the audit of the regex compile-oracle surface.
+- **Why.** The audit holds that an accepted regex parse is handed to the family's check on every public path. Since
+  `ENGINE-UNIVERSAL-SERVICES.149` (`PGEN-REGEX-PCRE2-0096`, 2026-12-15) the registry's template reads a text under a profile that is already a
+  `&str`, so the argument is `profile`. The call stands where it stood, in both paths; the audit knew its old spelling. The mirror is
+  the only runner of these 33 audits, and run 18 was made before that commit.
+- **What the audit did not see.** The template makes the call at two places, the parse that answers a verdict and the one that answers a tree.
+  One pattern stood for both, so either could have gone without a word.
+
+**TASK-ACCEPTANCE (`PGEN-CI-PARITY-GATE-ROT-0142`, leaves `.131` (b) and `.132`).**
+
+- [x] **ROOT CAUSE** — `.132`: WHERE `rust/scripts/ci_workflow_local_gate.sh`, the regex compile-oracle audit; WHY a literal of one spelling, run by the
+  mirror alone: `git log -S'(hooks.post_parse)(&owned_sample, profile.as_deref())' -- rust/src/parser_registry.rs` names `cd9e715e9` as the commit
+  that changed it, after run 18's `afbe37500`. `.131`: WHERE the one compiler process of the crate; WHY 308 MiB of generated Rust in one unit, the table above.
+- [x] **FIX** — two assertions, one for each call; one compiler job in two workflows, and two assertions that hold it.
+- [x] **ADDRESSED (verified)** — the mirror script in a scratch clone with a `generated/`: the control passes, and four mutants each stop on their own line: the call taken out of
+  the verdict path, out of the tree path, the unit job's setting changed, the books job's line gone. Both workflow files parse (Ruby's YAML reader) with the steps and the
+  environment meant.
+- [x] **NO REGRESSION** — no grammar, no `rust/src` file, no emission source and no generated file is among the seven files changed; the eleven generated
+  parsers re-derived byte-identically on the commit before it (`byte-identical: 11 of 11`, 2026-12-16 06:14 UTC); `bash -n` clean; the 33 audits pass on the changed tree; the full mirror on
+  this commit is the whole reading and is recorded under `.125`.

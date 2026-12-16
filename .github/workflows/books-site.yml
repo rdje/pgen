@@ -52,6 +52,11 @@ jobs:
       - name: Install mdBook
         run: cargo install mdbook --version 0.5.2 --locked
 
+      # CI-PARITY-GATE-ROT.131: one compiler job from here on, so that the crate's compile fits a runner of 16 GB
+      # (14,652 MB with one job on the measuring host, 16,370 MB with four). `cargo install` above keeps them all.
+      - name: Compile with one job
+        run: echo "CARGO_BUILD_JOBS=1" >> "$GITHUB_ENV"
+
       # The Grammar Reference of every parser book is rendered through the debug ast_pipeline (REPO-HYGIENE.3 item 9).
       - name: Regenerate the generated parsers
         uses: ./.github/actions/regenerate-parsers

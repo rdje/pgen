@@ -63,6 +63,10 @@ name: lib-unit-test-gate
 # Whether 16 GB is now enough is what the first run after that change reads; the trace is there so that it is
 # read either way. Nothing here was measured on a runner.
 #
+# READ ON 2026-12-15 (push of `5b86e2934`): the job passed with 177 MB of memory available at its lowest sample and
+# 2,364 MB in swap. SINCE CI-PARITY-GATE-ROT.131 (2026-12-16) IT COMPILES WITH ONE JOB: the crate grew, the same compile
+# holds 16,370 MB on the measuring host with four jobs and 14,652 MB with one, for 40 % more time (280 s, 391 s).
+#
 # ⚠️ `pull_request:` is deliberately OMITTED for the reason the three existing automatic lanes give
 # verbatim: this repository has 0 merge commits in its entire history, so a PR trigger would fire
 # never, and wiring that makes nothing run is theatre.
@@ -77,8 +81,13 @@ jobs:
     runs-on: ubuntu-latest
     # 60 per `.49`'s ruling. The regeneration-surface audit enforces a FLOOR of 30 for any job
     # carrying the regeneration step (`ci_workflow_local_gate.sh`), and the measured cost above
-    # sits well inside this budget.
-    timeout-minutes: 60
+    # sits well inside this budget. 90 since `.131`: the job took 40.1 minutes on 2026-12-15, and its
+    # compiles, about half of it, take 40 % longer with one job.
+    timeout-minutes: 90
+
+    # CI-PARITY-GATE-ROT.131: one compiler job, so that the largest compile fits a runner of 16 GB. The header says why.
+    env:
+      CARGO_BUILD_JOBS: "1"
 
     steps:
       - name: Checkout

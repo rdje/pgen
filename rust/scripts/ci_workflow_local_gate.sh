@@ -939,6 +939,12 @@ audit_workflow_regeneration_surface() {
   assert_file_contains "$REGENERATION_ACTION_PATH" \
     "bash $MEMORY_TRACE_SCRIPT -- make -C rust SHELL=/bin/bash $REGENERATION_MAKE_TARGET"
 
+  # (a3) CI-PARITY-GATE-ROT.131 — the two workflows that run on a push AND compile the crate do it with one compiler
+  #      job: 14,652 MB where four hold 16,370 MB (2026-12-16), on a runner of 15,982 MB. This gate does not replay
+  #      the setting: the number of jobs changes how long a compile takes and what it holds, never what it makes.
+  assert_file_contains ".github/workflows/lib-unit-test-gate.yml" '      CARGO_BUILD_JOBS: "1"'
+  assert_file_contains ".github/workflows/books-site.yml" 'run: echo "CARGO_BUILD_JOBS=1" >> "$GITHUB_ENV"'
+
   # (b) The local parity gate must call the SAME target, so its preparation and the hosted side
   #     cannot diverge. Before `.4` the sequence was written out twice and wiring ten more
   #     workflows would have made twelve copies whose drift nothing could detect.
@@ -2997,9 +3003,14 @@ audit_regex_pcre2_compile_oracle_surface() {
   assert_file_contains \
     "rust/src/families/regex.rs" \
     '    post_parse,'
+  # CI-PARITY-GATE-ROT.132 (2026-12-16): the template calls the hook at two places, the parse that answers a
+  # verdict and the one that answers a tree, and the two lines differ. Until this leaf one pattern stood for both.
   assert_file_contains \
     "rust/src/parser_registry.rs" \
-    '(hooks.post_parse)(&owned_sample, profile.as_deref())'
+    'result.and_then(|()| (hooks.post_parse)(&owned_sample, profile))'
+  assert_file_contains \
+    "rust/src/parser_registry.rs" \
+    '                    (hooks.post_parse)(&owned_sample, profile)?;'
 
   assert_file_contains \
     "PGEN_USER_GUIDE.md" \

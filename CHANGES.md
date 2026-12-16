@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-CI-PARITY-GATE-ROT-0142 (leaves CI-PARITY-GATE-ROT.131 (b) and .132: each family's share of the crate's compile measured, the two hosted jobs that compile it on a push put on one compiler job, and an audit of the CI mirror repaired)
+
+- **Measured**: the crate with every family's parser holds 16,370 MB in one compiler process, 718 MB more than at the last push; SystemVerilog adds 6,993 MB of it and regex 4,010.
+- **Hosted jobs**: `lib-unit-test-gate` and `books-site` compile with one compiler job (14,652 MB, 40 % longer); the first had passed with 177 MB of memory available.
+- **The mirror's audit** of the regex compile check holds both places where an accepted parse is checked; it had held one spelling, which moved on 2026-12-15.
+- No parser byte moves.
+
 ## 2026-12-16 - PGEN-REGEX-PCRE2-0100 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-7, parts 1 and 4: regex parser release 1.1.120, integration contract 1.1.123: an `\E` is never a character of a quote, and no pattern ends the host process)
 
 - **Refused again, as PCRE2 refuses it** (ledger `REGEX-0167`, reported by RGX): a quantifier after an empty quote and a stray `\E`, `\Q\E\E+`. Releases `1.1.117` to `1.1.119` accepted it with a wrong tree.

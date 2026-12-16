@@ -457,6 +457,22 @@ defaults: the largest compile took 328 s and held about 19 GB where it now takes
 about 15 GB, and the export's build directory held 18 GB after 27 minutes where it now holds
 1 675 MB after two jobs. A developer's own build is not changed.
 
+Since 2026-12-16 the two hosted jobs that run on a push and compile the crate (`lib-unit-test-gate` and
+`books-site`) do it with **one compiler job** (`CI-PARITY-GATE-ROT.131`). All families' parsers are compiled by one
+process, and that process holds what a runner has: with four jobs it holds 16 370 MB, with one 14 652 MB,
+and takes 40 % longer. The mirror does not replay this setting, because the number of jobs changes no output.
+Most of that memory is two parsers:
+
+| What is compiled | Generated Rust | Memory of the compile |
+| --- | ---: | ---: |
+| the crate with no family's parser | 25.3 MiB | 2 605 MB |
+| with VHDL alone | 36.6 MiB | 3 344 MB |
+| with the RTL front end alone | 37.1 MiB | 3 371 MB |
+| with the SystemVerilog preprocessor alone | 65.8 MiB | 4 462 MB |
+| with regex alone | 105.9 MiB | 6 615 MB |
+| with SystemVerilog alone | 163.2 MiB | 9 598 MB |
+| with all of them | 307.9 MiB | 16 370 MB |
+
 The regeneration and the unit-test job run under a **memory trace**
 (`rust/scripts/ci_memory_trace.sh`), on GitHub and in the mirror alike. Every 30 seconds it prints
 one line, for example `memory-trace: 06:39:52 total_mb=24576 available_mb=18923 swap_used_mb=2794
