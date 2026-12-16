@@ -24,7 +24,8 @@ USAGE
     python3 scripts/build_books_site.py --out rust/target/books_site     # build the site (exit 0, 1 a book failed, 2 refused)
     python3 scripts/build_books_site.py --list                           # the derived roster, one book per line
     python3 scripts/build_books_site.py --self-test                      # no mdbook needed: the builder is a stub
-The last line of a build is `BOOKS-SITE: books=N pages=N out=<path>`. `<out>` is a local output (ignored under
+A build ends with `BOOKS-SITE: books=N pages=N out=<path>`, then `OUT-LINKS-RENDERED: …`, the reading of every link of the site
+(scripts/mdbook_out_links.py); a link that leads to no page or to no anchor fails it. `<out>` is a local output (ignored under
 `rust/target/`); it is never staged.
 """
 import argparse, html, os, shutil, subprocess, sys, tomllib
@@ -252,7 +253,13 @@ def main() -> int:
         if args.out is None:
             ap.error("--out DIR, --list or --self-test")
         out = args.out if args.out.is_absolute() else ROOT / args.out
-        return build_site(ROOT, out)
+        rc = build_site(ROOT, out)
+        if rc != 0:
+            return rc
+        # BOOK-PARAGRAPH-SHAPE.3: the site is the one place that holds every book as a reader meets it: each link of each page
+        # leads to a page that is there and to an anchor that the page holds.
+        links = subprocess.run([sys.executable, "-I", str(ROOT / "scripts" / "mdbook_out_links.py"), "rendered", str(out)])
+        return 1 if links.returncode else 0
     except Refused as why:
         print(f"books-site: REFUSED: {why}", file=sys.stderr)
         return 2

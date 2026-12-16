@@ -283,6 +283,23 @@ corpus run's local outputs (`systemverilog`, `vhdl`, the cross-family view): cla
 shows a notice there. The pages whose blocks
 still carry their body are counted by `python3 scripts/tracked_inventory.py --list derived-block-page`.
 
+### A link that leaves its book
+
+Write a link to a contract, a task or another book by its relative path, as you would for a reader of the repository:
+
+```text
+[the regex contract](../../contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md#known-gaps)
+```
+
+The published site holds the rendered books alone, so that path leads nowhere there. When a book is built,
+`scripts/mdbook_out_links.py` gives such a link its address: a page of another book, or a document that a book includes whole, on
+the site; any other file or directory that Git tracks, in the repository on GitHub. The tracked page keeps the relative path.
+
+**A link that leads nowhere stops the build**, and the message names the page and the link. A file that Git does not track counts
+as nothing, because no reader of the site can open it: name a local output as code, without a link.
+`python3 -I scripts/mdbook_out_links.py check` reads every page of the eleven books in a second. `… rendered` reads the built pages
+and asks of each link that its page is there and holds its anchor, so a renamed heading is found. `mdbook_docs_gate` runs both.
+
 ## Coverage Closure Rule
 
 The target state is not “a nice overview plus many scattered docs.”

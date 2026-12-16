@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-BOOK-PARAGRAPH-SHAPE-0003 (leaf BOOK-PARAGRAPH-SHAPE.3 done: every link of the published books leads somewhere; no parser byte)
+
+- **Repaired**: the 254 links from the books to contracts, tasks and other books, which led to a missing page on the published site. The built page now carries the site's or the repository's address; the sources keep their relative paths.
+- **Repaired**: 17 links that led nowhere in the repository either, and the platform book's *edit this page* address.
+- **New check**: `scripts/mdbook_out_links.py`. A link with no target stops a book's build; the docs gate and the books site then ask of every link of every built page that its page is there and holds its anchor.
+
 ## 2026-12-16 - PGEN-CI-PARITY-GATE-ROT-0143 (leaf CI-PARITY-GATE-ROT.125: CI mirror run 19 green; leaves ENGINE-UNIVERSAL-SERVICES.144 designed, .158, .159, .160 and LANG-CAPABILITY-AUDIT.10.21 opened; documents, nothing released)
 
 - **Verified**: the full CI mirror is green on `64c4b8e83`, 13 jobs and 34 exit checks, for regex `1.1.118` to `1.1.120`. No push follows: RGX can wait for `1.1.120` and takes it with `1.1.121`, which it needs for `[\t-z]`.

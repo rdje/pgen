@@ -13,7 +13,7 @@ create-missing = false
 default-theme = "rust"
 preferred-dark-theme = "navy"
 git-repository-url = "https://github.com/rdje/pgen"
-edit-url-template = "https://github.com/rdje/pgen/edit/main/{path}"
+edit-url-template = "https://github.com/rdje/pgen/edit/main/docs/book/{path}"
 smart-punctuation = true
 
 [output.html.fold]
@@ -26,3 +26,9 @@ level = 2
 command = "python3 -I ../../scripts/mdbook_derived_blocks.py"
 # after mdBook's own `links` preprocessor, so a block inside an `{{#include}}`d document is rendered too
 after = ["links"]
+
+# BOOK-PARAGRAPH-SHAPE.3: a link that leaves this book leads to the site or to the repository in the built page, and one
+# that leads nowhere stops the build (scripts/mdbook_out_links.py).
+[preprocessor.out-links]
+command = "python3 -I ../../scripts/mdbook_out_links.py"
+after = ["links", "derived-blocks"]

@@ -938,8 +938,8 @@ def render_markdown(d):
                    f"to the tracked ratchet bounds.")
     elif corpus and corpus["kind"] == "raw_parse":
         out.append(f"**Corpus.** Denominator: {corpus['denominator']} — **{fmt(corpus['total'])} "
-                   f"files**, counted by `{corpus['instrument']}`, published in "
-                   f"[`{corpus['report']}`](../../../{corpus['report']}) and held current by "
+                   f"files**, counted by `{corpus['instrument']}`, which writes "
+                   f"`{corpus['report']}` (a local output, not kept in Git), and held current by "
                    f"`{corpus['gate']}`.")
         out.append("")
         out.append("| Outcome | Files | Share of the corpus |")
