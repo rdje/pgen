@@ -23659,6 +23659,37 @@ cross) and a new blocking doctrine.
     *Embedding and Downstream Integration* and services register, the regex book, `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`.
   - [x] **NEUTRALITY TIER** — an engine service for every family, with no family named; regex alone names its need, in its own module.
 
+### ⚠️ `.154` — `doing` (ENGINE (runtime; the template passes the finished tree to the final phase) tier; opened 2026-12-16 by `REGEX-PCRE2-FIDELITY.4.9`, `PGEN-REGEX-PCRE2-0101`) — a grammar declares a measure over the tree it returns, and a rule can ask at the end of the parse that it stays within bounds
+
+- **The need.** Some rules of a language bound the SIZE of what a construct can stand for, through references: PCRE2 refuses a lookbehind whose
+  text has no longest length, and the length goes through groups called by number or by name, anywhere in the text. A grammar rule cannot say it and
+  a question to the fact store cannot either: it is a value computed over a sub-tree. The same shape has the width of a constant
+  expression, the size of a packed type or a bound on an unrolled repetition.
+- **The service.** A grammar-level directive `@tree_measure` holds a name and a table. A row names a node by the values of its fields, the first row that fits
+  counts, and it gives an interval: a constant, no limit, the sum of the items of a list (the widest and the narrowest of its alternatives), a multiple by the
+  node's own repetition, or the measure of the group that a reference names. The table also says which nodes ask, and the bounds. A rule asks
+  with `@predicate: { name: tree_measure_holds, args: [NAME], phase: final }`.
+- **What it costs.** Nothing where no rule asks: the question is an obligation of the final phase, which is empty for such a text. The
+  table rides in the parser's compiled annotations, as `@profile_includes` does (`.149`). A grammar without a
+  table gets a parser with the bytes it had: the generator hands the finished tree to the final phase only where a table is declared.
+- **Engine-neutral.** No language is named: which shapes are groups, what a reference looks like and which numbers they have are rows.
+- **Scheduled** with the emission change of regex `1.1.121` (`.140`, `.150`, `.151`, `.135` part 5, `MEMO-STORE-SOUNDNESS.4` to `.6`), so the parsers are re-derived once.
+- **Built in a scratch copy, 2026-12-16** (`rust/target/routed_in_5/g24/apply_measure.py`, ignored storage; nothing of it is in the tree while the CI mirror replays).
+  - The evaluator (`tree_measure.rs`) follows references on a stack of its own: a chain of 2,000 groups is read on a thread with 192 KiB of stack.
+    Ten unit tests pass: each kind of row, references by number, sign and name, the limits, 17 malformed tables with their reasons, a table that does not fit the tree.
+  - The generated parser and the interpreter give the expected answer on the 26 texts of a small language with no regex in it (`sem_tree_measure`), and the
+    whole semantic suite passes with it.
+  - *Two findings on the way.* (1) The parsers already generated call `discharge_deferred_obligations()`; giving it arguments would have stopped the generator
+    from compiling, since it contains three generated parsers. The old call stays, and a declaring grammar's parser makes a second one. (2) A bare `no`, `on` or `none`
+    in a directive's payload is read as a truth value or null and its spelling is lost, so a row that names a field `no` would have matched nothing in
+    silence: the table is refused and says to quote the word.
+  - Not done: the cost on the regex corpora, the code in the tree. The sample generator does not know a measure; `REGEX-PCRE2-FIDELITY.4.9` has the count and
+    `STIMULI-SIGNOFF.15` owns it.
+- **Done when.** The interpreter and the generated parsers answer alike (cases of the semantic suite for each kind of row); a malformed table is refused when the
+  grammar compiles; the platform book has the directive with an example that runs; the 18 rows of the oracle and the texts of `REGEX-0161` read as PCRE2 reads
+  them.
+- **Tier.** ENGINE.
+
 ### ⛔ `.153` — `todo` (ROUTED — ENGINE (code generator, emission) tier; opened 2026-12-16 by `.152`) — a release build with Cargo's default settings ends the compiler
 
 - **Seen once, 2026-12-16 02:52 UTC:** a scratch package that depends on the crate with `generated_parsers`, `cargo build --release` with no profile of its

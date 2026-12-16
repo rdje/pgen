@@ -1331,8 +1331,30 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
     pattern would pay, lookbehind or not.
   - *Open:* how a group's number reaches its node. Decided after the prototype was read beside PCRE2.
   - *First step:* the prototype of the rule over returned trees, beside `pcre2test`, on every stored text. It exists
-    (`rust/target/routed_in_5/g24/length.py`, ignored storage) and agrees on 14 forms built by hand; it has not been
-    run on a parser's tree that holds a lookbehind yet.
+    (`rust/target/routed_in_5/g24/length.py`, ignored storage) and agrees on 14 forms built by hand.
+  - **Read on returned trees, 2026-12-16** (`g24/length_read.py`: the interpreter on the candidate grammar of `1.1.121`, the prototype on its
+    tree, and `pcre2test` 10.47 on the same text). All 435 stored texts that hold a lookbehind (the oracle's list and the 5,001 other tracked
+    texts): 264 compile on both sides, 24 are refused by both with the same code, 147 the parser refuses already and PCRE2 too; none
+    is refused that PCRE2 compiles and none is missed. The private lists of `REGEX-0161`, 170 texts: 84 the same code, 68 compile, 18 refused already.
+    So the rule is PCRE2's, on every text stored here.
+  - **Read on 3,000 generated patterns** (`g24/lb_gen.py 1 3000`: groups, names, references, options, repetitions and nested assertions in and
+    around a lookbehind). The candidate grammar returns a tree for 687, and on each the code is PCRE2's but for three classes that are none of the
+    rule's: 41 texts write `\N{U+…}` without UTF (its error 193, which the parser does not judge), 13 are too large for PCRE2's link size (its error 120), and 25
+    hold the extended class of the next line.
+  - *One thing the rule does not copy, decided.* PCRE2 10.47 refuses any extended class `(?[…])` in a lookbehind, as having no limit, though it
+    matches one character (in a lookahead inside one it answers its own internal error 170, "unknown meta code in check_lookbehinds()"); the host's PCRE2 10.48 and Perl 5.34 compile `(?<=(?[[a-z]-[b]]))z`, and 10.48 matches with it. It is a
+    defect of 10.47 that 10.48 does not have, so the parser keeps accepting it.
+  - *How a group's number reaches its node, the open question: it does not have to.* The prototype counts the groups of the tree as PCRE2 counts
+    them (by order, anew in each alternative of a branch reset, none for a plain group under the option `n`), and every text above reads right.
+  - **What carries it, decided: `ENGINE-UNIVERSAL-SERVICES.154`,** a measure over the returned tree that the grammar declares as a table, asked by a question of
+    the final phase that the lookbehind rules leave. A pattern without a lookbehind leaves no question and pays nothing.
+  - **Written in the scratch copy the same day** (`g24/apply_measure.py`, `g24/apply_length.py`): the engine's evaluator gives the prototype's verdict on all 433 stored
+    trees and all 687 generated ones, at 3 to 5 microseconds a tree. The table has 32 rows; the openings of the lookbehinds leave the
+    question under the default profile alone, so `relaxed` keeps its reading; `uncounted_open` records a fact of its own kind, which says which plain
+    groups have no number.
+  - *The sample generator does not know the measure, and the release does not wait for it.* Of 30,000 generated patterns 724 hold a lookbehind and
+    the measure refuses none of them: at the default depth the body of a group is empty or nearly so. Asked for the lookbehind rules themselves, 5 of about
+    700 samples draw a reference the measure refuses, beside the hundreds with `*` or `+` that the rules of today refuse. Both are `STIMULI-SIGNOFF.15`.
 - ID: `.4.10` Status: **`done`** (`PGEN-REGEX-PCRE2-0038`, session #84; release `1.1.100`→`1.1.101`, contract
   `1.1.102`→`1.1.103`, schema `1`, ledger `REGEX-0111`; see the `.4.10` implementation section + Acceptance
   Checklist below) Goal: encode `\K`-in-lookaround — `\K` inside any lookaround body rejects

@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-REGEX-PCRE2-0101 (leaf REGEX-PCRE2-FIDELITY.4.9 settled, leaf ENGINE-UNIVERSAL-SERVICES.154 opened: the length of a lookbehind as a measure over the finished tree; documents, nothing released)
+
+- **Planned for regex `1.1.121`**: `(a*)(?<=\1)b` and the other lookbehinds whose length goes through a reference will be refused, as PCRE2 refuses them. A grammar declares the measure as a table (`@tree_measure`) and the engine reads it at the end of a parse that asks; no other parser changes for it.
+- **Tested in a scratch copy**: the verdict is PCRE2 10.47's on 433 stored patterns and on 687 generated ones, but for three classes that have nothing to do with the length.
+- **A defect of PCRE2 10.47 that stays a difference**: it refuses any extended class `(?[...])` in a lookbehind; 10.48 and Perl accept it, and so does the parser.
+- **`MEMO-STORE-SOUNDNESS`**: no file of the VHDL and preprocessor corpora (30,740 files), nor one of a SystemVerilog sample of 283, reads differently with the three memo repairs planned for the same release.
+
 ## 2026-12-16 - PGEN-CI-PARITY-GATE-ROT-0142 (leaves CI-PARITY-GATE-ROT.131 (b) and .132: each family's share of the crate's compile measured, the two hosted jobs that compile it on a push put on one compiler job, and an audit of the CI mirror repaired)
 
 - **Measured**: the crate with every family's parser holds 16,370 MB in one compiler process, 718 MB more than at the last push; SystemVerilog adds 6,993 MB of it and regex 4,010.

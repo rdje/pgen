@@ -7,7 +7,7 @@
   ⚠️ **REOPENED 2026-12-08 by `.4`**: a result that depends on the store and is reached through a
   memo hit is cached without its stamp. Three forms on the interpreter (a wrong value, an invalid
   text accepted, a valid text refused), the two verdicts on a generated parser too (2026-12-16);
-  exposure not measured. `.5` and `.6`, opened 2026-12-16, are two more defects of the same memo.
+  no file of the VHDL and preprocessor corpora meets one, nor a sample of SystemVerilog. `.5` and `.6`, opened 2026-12-16, are two more defects of the same memo.
 
 ## 1. The finding (tool-established, PARSE-HARNESS.6.2 session #47)
 
@@ -446,7 +446,20 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
     evidence directories comes out right on the interpreter and on a generated parser, with the same
     tree; the semantic suite with the new pins and the combinator suite pass (`every_semantic_construct_is_byte_identical`,
     `every_structural_combinator_is_byte_identical`). Not in the tree: it moves every generated parser.
-  - **NOT DONE.** The exposure of the released parsers, the cost, and the repair in the tree.
+  - **EXPOSURE, read another way than step 2 planned (2026-12-16).** Two interpreters that differ in the three repairs alone read the same files with the
+    released grammars, and verdict, furthest position and tree are compared (`rust/target/routed_in_5/g24/expo.py`, ignored storage). The question it answers is the
+    consumer's, does any text of the corpus change, and not how many entries went without a stamp.
+
+    | Grammar | Files | Profiles | Readings that differ |
+    | --- | --- | --- | --- |
+    | `vhdl.ebnf` | 13,720 | the one it has | 0 (4,370 accepted, 9,350 refused, as the released parser) |
+    | `systemverilog_preprocessor.ebnf` | 17,020 | `sv_2017`, `sv_2023`, `verilog_2005` | 0 of 51,060 |
+    | `systemverilog.ebnf` | a sample, every 60th file, 283 | `sv_2017`, `sv_2023` | 0 of 566 (158 accepted, 125 refused under each) |
+
+    The regex grammar was read with the whole candidate of `1.1.121`: no tree of an accepted text moved. No ledger entry is opened for a family:
+    the defects are real in the engine and no file read here meets one. For SystemVerilog that is a sample and not the corpus; the chain of the release reads the
+    whole corpus with the repaired parser, and its verdicts and trees are compared with those of `1.0.254` there.
+  - **NOT DONE.** The cost, and the repair in the tree.
 
 ## 5. Current Frontier
 
@@ -455,8 +468,8 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
 | 1 | `.1` (success-side probe + design check + perf baseline) | `done` | Success-side staleness CONFIRMED (both observables × both implementations); hook points + monotonicity audited; corpus baseline locked. |
 | 2 | `.2` (taint-gated memo fix, both implementations) | `done` | Epoch-stamped VALIDATION (pivoted from exclusion — 117× measured). Probe ABSENT×4; suite 22/22; full battery GREEN; perf +15% uvm accepted (correctness-before-speed), headroom → `.3`. |
 | 3 | `.3` (memo taint-validation perf headroom) | `not-started` | OPTIONAL follow-up, after `.4`: single-probe hit path; finer-grained epoch scoping (stop cross-region eviction — the friscv_pipeline 4× outlier); re-measure vs the `.2` after-table. |
-| 4 | `.4` (a store-dependent result reached through a memo hit is cached without its stamp) | `open` (**frontier**) | Found 2026-12-08. Three forms reproduced on the interpreter beside controls, two of them on a generated parser too (2026-12-16); exposure not measured. Its first schedule was missed; with `.5` in the slot of regex release `1.1.121`. |
-| 5 | `.5` (a remembered reading replays the scopes of the place where it was first read) | `open` (**frontier**, with `.4`) | Found 2026-12-16. A fact outlives its scope and a count of open scopes starts again; reproduced on the interpreter and on a generated parser; exposure not measured. One emission batch with `.4`. |
+| 4 | `.4` (a store-dependent result reached through a memo hit is cached without its stamp) | `open` (**frontier**) | Found 2026-12-08. Three forms reproduced on the interpreter beside controls, two of them on a generated parser too (2026-12-16); no file of the VHDL and preprocessor corpora meets it (with `.5` and `.6`), nor one of 283 SystemVerilog files. Its first schedule was missed; with `.5` in the slot of regex release `1.1.121`. |
+| 5 | `.5` (a remembered reading replays the scopes of the place where it was first read) | `open` (**frontier**, with `.4`) | Found 2026-12-16. A fact outlives its scope and a count of open scopes starts again; reproduced on the interpreter and on a generated parser. One emission batch with `.4`. |
 | 6 | `.6` (the stamp names the store after the reading, not the one it was read under) | `open` (**frontier**, with `.4` and `.5`) | Found 2026-12-16. A wrong verdict on the interpreter and on a generated parser; and a reading taken back is not found again, so nested alternatives can double the time with each level. |
 
 ## 6. Relationships
