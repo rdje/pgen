@@ -435,6 +435,10 @@ Grammar parser API:
   - `pretty=true` emits canonical pretty JSON.
   - `max_ast_bytes=None` is unbounded.
   - `max_ast_bytes=Some(N)` enforces bounded AST dump output (`N >= 1`).
+- **The dump is as deep as the tree, and the tree as deep as the input.** A JSON reader with a depth limit refuses a deep one:
+  `serde_json::from_str` stops at 128 levels, which a regex reaches at 24 nested groups and a SystemVerilog expression at 18 nested
+  parentheses. Read it with `serde_json::Deserializer::disable_recursion_limit` (feature `unbounded_depth`); the book's chapter
+  on embedding has the code and each family's number.
 - If encoded AST payload exceeds `max_ast_bytes`, AST payload is replaced by deterministic truncation diagnostics JSON envelope:
   - `kind = "pgen_ast_dump_truncation"`
   - `dump_kind = "parser_return_ast"`

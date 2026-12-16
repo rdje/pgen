@@ -150,6 +150,41 @@ if !decoded.encoding.preserves_disk_byte_offsets() {
 - ⛔ **Only for user source.** Do not route JSON manifests, generated Rust or reports through it —
   those are UTF-8 by construction, and a decode failure there is corruption that must stay loud.
 
+### Reading an AST dump back: turn the reader's depth limit off
+
+An AST dump is JSON text, and a tree is as deep as its input. `serde_json::from_str` refuses a text nested 128 levels deep, with
+`recursion limit exceeded`. The parser has no such limit, so an input can parse, its dump can be whole, and the plain call still
+fails. One level of the input is several levels of the dump. The first depth that the plain call refuses, read on 2026-12-16:
+
+| family | nested | levels of the input |
+| --- | --- | ---: |
+| `regex` | groups, `((…a…))` | 24 |
+| `systemverilog` | parentheses in an expression | 18 |
+| `systemverilog` | `if (a) if (a) …` | 20 |
+| `vhdl` | parentheses in an expression | 19 |
+| `systemverilog_preprocessor` | `` `ifdef `` in `` `ifdef `` | 30 |
+| `rtl_const_expr` | parentheses | 12 |
+| `rtl_frontend` | parentheses in an expression | 10 |
+
+Ordinary sources stay far below it: 306 real SystemVerilog files drawn at random were all read by the plain call. Generated
+sources and hostile patterns do not. Read the dump with the limit turned off:
+
+```rust
+use serde::Deserialize;
+
+// Cargo.toml: serde_json = { version = "1.0", features = ["unbounded_depth"] }
+fn read_dump(dump_json: &str) -> serde_json::Result<serde_json::Value> {
+    let mut reader = serde_json::Deserializer::from_str(dump_json);
+    reader.disable_recursion_limit();
+    let node = serde_json::Value::deserialize(&mut reader)?;
+    reader.end()?;
+    Ok(node)
+}
+```
+
+Reading and freeing a deep value recurse as well, so do both on a thread with a large stack when you do not know how deep your
+inputs go.
+
 ### Stack robustness at the embedding boundary (`1.3.1`, `1.3.2`, `1.3.4`, `1.3.5`)
 
 A host process embedding a recursive-descent parser must never be aborted by that parser's

@@ -32,6 +32,23 @@ itself: the AST-dump schema version is the `2` tracked in
 correctness-fix schema); the grammar/profile are fixed
 (`rtl_const_expr` / `default`).
 
+**A deep input needs a reader without a depth limit.** `serde_json::from_str`
+stops at 128 levels of JSON (`recursion limit exceeded`), and a dump reaches
+them at 12 nested parentheses, which the parser accepts. Turn the limit off:
+
+```rust
+use serde::Deserialize;
+
+// Cargo.toml: serde_json = { version = "1.0", features = ["unbounded_depth"] }
+fn read_dump(dump_json: &str) -> serde_json::Result<serde_json::Value> {
+    let mut reader = serde_json::Deserializer::from_str(dump_json);
+    reader.disable_recursion_limit();
+    let node = serde_json::Value::deserialize(&mut reader)?;
+    reader.end()?;
+    Ok(node)
+}
+```
+
 When `truncated` is `true`, `dump_json` is **not** the AST — it is a
 deterministic truncation diagnostic envelope carrying
 `pgen_dump_contract_version` (currently `1`),

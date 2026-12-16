@@ -23955,7 +23955,12 @@ cross) and a new blocking doctrine.
 - **Engine-neutral.** The call serves every grammar of the registry; the regex family is the first consumer. An additive entry beside the existing one: no existing signature moves, and the embedding API version moves as its own rules say.
 - **Not measured.** What the second parse of the dump costs RGX (its own number), and whether a value built once can serve the string form as well.
 - **Done when.** The call exists for every registered grammar, returns the same tree as the dump parsed back (a test per family on its contract samples), refuses what the dump call refuses with the same diagnostics, and the regex contract and book name it.
-- **Scheduled** after regex release `1.1.116`. RGX is told when it lands.
+- ➕ **Found 2026-12-16 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0226`): a dump of a deep input is not read back by `serde_json` as it comes.** `serde_json::from_str` refuses a text nested 128 levels deep (`recursion limit exceeded`). One level of
+  an input is several levels of its dump, so the first depth refused is, on the released parsers: regex 24 nested groups, SystemVerilog 18 nested parentheses or 20 nested `if`, VHDL 19 parentheses, the preprocessor 30 nested
+  conditionals, `rtl_const_expr` 12 and `rtl_frontend` 10 parentheses. The parsers accept each of them, the dump is whole, and a reader with the limit turned off reads every one (read up to 250 nested groups). Read with a program of
+  three calls beside `parseability_probe --parse-dump-ast`. Ordinary files are far from it: of 400 accepted files drawn from the corpus, the 306 that parse without the preprocessor and hold at most 200 kB are all read by the default reader.
+  No document said so, and five family books advise `serde_json::from_str` for the dump: each names its own number now, with the reader that works. This call is the real answer: it hands over a value, and no text is read back.
+- **Scheduled**: the first slice after the release of regex `1.1.121`. The call and its test are written in a scratch copy; the test needs the parsers of a whole build. It moves the embedding API to `2.5.0` and no parser. RGX is told when it lands.
 
 ### ⛔ `.141` — `todo` (ROUTED — ENGINE (sample generator) tier; opened 2026-12-07 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, ninth slice, `PGEN-REGEX-PCRE2-0070`) — a forced witness of a rule that stands above a name that must exist writes the declaration's opening where the name goes
 

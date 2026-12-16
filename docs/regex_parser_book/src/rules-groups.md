@@ -31,6 +31,12 @@ invoked:
   `2.4.1` a parse and its AST dump always run on a stack that suffices
   (until then a deep one could overflow a small calling thread, ledger
   `REGEX-0169`).
+- **The AST dump of a deep pattern needs a reader without a depth
+  limit.** `serde_json::from_str` stops at 128 levels of JSON, and a
+  dump reaches them at 24 nested groups. Use
+  `serde_json::Deserializer::from_str(text)` with
+  `disable_recursion_limit()` (feature `unbounded_depth` of
+  `serde_json`); it reads all 250 levels.
 - Escaped parentheses (`\(`, `\)`) and parentheses inside a `[...]`
   character class are literals and do **not** count toward the
   nesting depth.

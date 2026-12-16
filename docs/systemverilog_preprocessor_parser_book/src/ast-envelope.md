@@ -41,6 +41,13 @@ compiled and run, see [Walking the AST](walking-the-ast.md).) There is no
 contract ([Schema Versioning](schema-versioning.md)), and the grammar and
 the profile are the ones the caller named.
 
+**A deep input needs a reader without a depth limit.** `serde_json::from_str`
+stops at 128 levels of JSON (`recursion limit exceeded`), and a dump reaches
+them at 30 nested conditionals, which the parser
+accepts. Make a `serde_json::Deserializer::from_str(&dump_json)`, call
+`disable_recursion_limit()` on it (feature `unbounded_depth` of
+`serde_json`) and read the value with `serde_json::Value::deserialize`.
+
 When `truncated` is `true`, `dump_json` is **not** the AST — it is a
 deterministic truncation diagnostic envelope carrying
 `pgen_dump_contract_version` (currently `1`),

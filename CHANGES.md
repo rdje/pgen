@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0226 (leaf ENGINE-UNIVERSAL-SERVICES.142: how to read the AST dump of a deep input; documents, nothing released)
+
+- **Found**: `serde_json::from_str` refuses a text nested 128 levels deep, and the AST dump of an input reaches that early: a regex with 24 nested groups, a SystemVerilog expression with 18 nested parentheses. The parsers accept both and the dump is whole.
+- **What to do**: read the dump with `serde_json::Deserializer` and `disable_recursion_limit()` (feature `unbounded_depth`). The book and each parser book have the code and the family's own number. Ordinary files are not concerned: 306 of 306 read as they come.
+- **Next**: a call that hands over the tree itself, with no text in between, right after regex `1.1.121`.
+
 ## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0225 (leaf ENGINE-UNIVERSAL-SERVICES.68: its figures corrected; documents, nothing released)
 
 - **Corrected**: the entry of `PGEN-REGEX-PCRE2-0102` below says that 681 nested parentheses of VHDL take 3.4 s today. That was an unoptimized test program. The released parser takes 0.03 s, and 0.46 s for 3,200.
