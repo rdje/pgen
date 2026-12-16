@@ -5399,9 +5399,10 @@ regex_family_status_regex_primary_unmet_closure_criterion:
   `REGEX-0148` (a lazy or possessive mark after a stray `\E` is refused; opened 2026-12-08, below);
   `REGEX-0149` (the `]` that opens a class never starts a range; opened 2026-12-08, below);
   `REGEX-0150` (a raw control character is refused; opened 2026-12-08 by `ROUTED-IN-6`, below; the next release);
-  `REGEX-0151` (any braced property name is accepted; opened the same way; after RGX's answer);
+  `REGEX-0151` (any braced property name is accepted; opened the same way; ➕ 2026-12-16: PCRE2's verdict decides, as for
+  `REGEX-0154`, and RGX is told before the release; it goes with `1.1.121`, through `ENGINE-UNIVERSAL-SERVICES.158`);
   `REGEX-0152` (any character above U+007F is accepted in a group name; opened the same way;
-  `ENGINE-UNIVERSAL-SERVICES.144` first); `REGEX-0142` also for a quantifier after a nested lookahead.
+  through `ENGINE-UNIVERSAL-SERVICES.144`; it goes with `1.1.121`); `REGEX-0142` also for a quantifier after a nested lookahead.
 - **Found on 2026-12-08, reading for the eleventh slice (`PGEN-REGEX-PCRE2-0073`; documents only, no parser byte).**
   - *A wrong tree under `x`, added to `REGEX-0140`.* Under `x` PCRE2 ignores white space outside a class, also between
     an item and its quantifier and between a quantifier and its mark. The kept probe of `1.1.116` returns `(?x)a +` as

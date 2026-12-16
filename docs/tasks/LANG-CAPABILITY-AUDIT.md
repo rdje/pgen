@@ -2997,6 +2997,16 @@ assumed here.
   `REGEX-SELF-HOSTING`, the dual-run's `ebnf` row, the bootstrap reproducibility rows). Same family as `.10.14`
   and `.10.19`: a construct that the two frontends read differently.
 
+### `.10.21` — a bare word as a value in a return annotation, `{kind: times}`, is read by the Rust frontend and refused by the meta-grammar (`todo`, found 2026-12-16 by `ENGINE-UNIVERSAL-SERVICES.158`, `PGEN-CI-PARITY-GATE-ROT-0143`)
+
+- **Measured 2026-12-16.** `a := b -> {kind: times, of: $1}`: the generated parser and the interpreter return `{"kind": "times", …}`, and every command prints `warning: Rust EBNF generated-parser verification skipped for '<grammar>': Parser
+  did not consume full input at position N`, where N is the arrow. `{kind: "times"}`, `{kind: null}` and `{least: $2.x}` are read by both.
+- **Why.** `grammars/return_annotation.ebnf` lists `identifier` among its primary expressions, and the return-annotation book documents it. `literal_return` in `grammars/ebnf.ebnf` lists a quoted string, a number, a truth value and `null`.
+- **Consequence.** The check that the two frontends agree is skipped for the whole grammar, as in `.10.20`. No tracked grammar writes the form (`git grep` over `grammars/`); two test grammars of the semantic suite that go with regex `1.1.121` do
+  (`sem_late_choice`, `sem_tree_measure`), and their verdicts and trees are compared all the same, by the suite itself.
+- **Owed.** The bare word as the last alternative of `literal_return`, with the gates that `.10.19` lists for a change of the meta-grammar; then the skipped verification is counted by a gate, as `.10.20` asks.
+- **Schedule:** with `.10.19` and `.10.20`, one change of the meta-grammar.
+
 ### `.10.17` — the PROJECTION flattens arm 1's inline/before-rule annotation distinction, and it is the single largest divergence class on SystemVerilog (`todo`, routed in 2026-08-18 by `SV-CORPUS-GRAD.13c.2i`)
 
 > ⚠️ **RENUMBERED `.10.16` → `.10.17` on 2026-08-18 (`PGEN-SV-CORPUS-GRAD-0227`) — the id was

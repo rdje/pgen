@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-CI-PARITY-GATE-ROT-0143 (leaf CI-PARITY-GATE-ROT.125: CI mirror run 19 green; leaves ENGINE-UNIVERSAL-SERVICES.144 designed, .158, .159, .160 and LANG-CAPABILITY-AUDIT.10.21 opened; documents, nothing released)
+
+- **Verified**: the full CI mirror is green on `64c4b8e83`, 13 jobs and 34 exit checks, for regex `1.1.118` to `1.1.120`. No push follows: RGX can wait for `1.1.120` and takes it with `1.1.121`, which it needs for `[\t-z]`.
+- **Planned with regex `1.1.121`**: property names and group names are read as PCRE2 10.48 reads them, Unicode 17.0 included (ledger `REGEX-0151`, `REGEX-0152`).
+- **Found**: the interpreter accepts three undefined names that every generated parser refuses; `\f` and `\v` in an annotation's string are read as letters; a bare word as a value in a return annotation is refused by the self-hosted EBNF parser, so one check is skipped with a warning.
+
 ## 2026-12-16 - PGEN-JSON-RFC8259-0002 (tree JSON-RFC8259, still parked: the JSON parser of today read against the standard; documents, nothing released)
 
 - **Read**: of 37 small texts whose verdict the standard fixes, the built-in JSON parser gets 12 wrong. Its book says that it reads a simplified subset.
