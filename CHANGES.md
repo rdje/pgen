@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-REGEX-PCRE2-0102 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-7: regex 1.1.121 rehearsed, ledger REGEX-0172 opened; leaf ENGINE-UNIVERSAL-SERVICES.68 designed and measured; documents, nothing released)
+
+- **Found** (ledger `REGEX-0172`, planned for `1.1.121`): `\19999999999999999999` is a valid octal escape and returns a back reference to group 0; `(a)\99999999999999999999` and `(?(VERSION>=1001)a)` are accepted where PCRE2 refuses them.
+- **Regex `1.1.121` is rehearsed in a scratch copy**: its parser agrees with PCRE2 on the 341 texts of the five entries it closes, on 332 texts at the nesting limit (32 apart today), and no form of `relaxed` doubles its time any more (35 today).
+- **Planned with it, for every parser** (`ENGINE-UNIVERSAL-SERVICES.68`): the time of a deeply nested input no longer grows with the square of its depth. A VHDL expression of 681 nested parentheses takes 0.06 s where it took 3.4. Ordinary files take what they took.
+- **The smaller emission** (`.153`): SystemVerilog's parser source falls by 36.3 %, and the machine code of the VHDL parser by 14.5 % at the same speed.
+
 ## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0223 (leaf ENGINE-UNIVERSAL-SERVICES.139 designed, .153 (3) attributed, .155 opened: a node chosen by a fact written later in the text, and what fills an emitted parser; documents, nothing released)
 
 - **Planned for regex `1.1.121`, two wrong trees become right** (ledger `REGEX-0133`, `REGEX-0136`): `(?(R)a)(?<R>b)` will return the test of the group named `R`, as PCRE2 reads it, and `[\t-z]` a range that starts at the tab and not at the letter `t`.

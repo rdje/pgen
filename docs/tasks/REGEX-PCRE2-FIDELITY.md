@@ -7828,6 +7828,25 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
   from now on:* no two alternatives of one rule read the same nested pattern. *The candidate, read on the interpreter the same day:* `DEFINE`
   is no name for `relaxed`, the judged lookbehinds belong to the default profile and the kept ones to `relaxed`, and a verb does not begin `(*scs:(`.
   The sweep at 7 and 13 levels finds 35 growing forms in today's grammar, the same as on the built parser, and none in the candidate.
+- **The rehearsal of `1.1.121`** (2026-12-16, a scratch copy of the tree with every script of the release applied, `g24/rc`):
+  - *The scan of the text goes* (`REGEX-0170`), and with it the hook `pre_check`, which no other family used: a limit belongs to the grammar. `MAX_NESTING_DEPTH` stays as a fact, and a test holds it equal to what the
+    parser does, in ten forms under both profiles. PCRE2 draws the line at the same place in all ten; a conditional counts for itself and once more for its assertion.
+  - *The stack a pattern names* counts no more than 251 openings (without an extended class), so ten thousand groups side by side name about 4 MiB in release and stay on a main thread. *One message changes:* the refusal of the 251st
+    group no longer says "nesting exceeds": it is the parser's own diagnostic, at its position. `PARSE-DIAGNOSTICS.4` and `.6` own the words.
+  - *The rows of five entries*, 341 texts, read in eight PCRE2 readings, which agree on each row: `REGEX-0133` (48), `-0136` (36), `-0161` (190), `-0166` (28) and `-0172` (39). Today's grammar gives 126 of them another verdict than PCRE2, the
+    candidate none. Three lists are new: the lookbehinds, the ends of a range and the numbers.
+  - *The moves the release plans and no other,* read on the interpreter: of the oracle's 1,938 patterns two trees differ under the default profile and three under `relaxed`, each with `(?(R)…)` beside a group named `R`. Of the 5,001 other
+    texts the trees that move hold such a condition, or a range that ends in a letter escape; four texts more are refused, `(?(R1)a)` and its kind, the last form of `REGEX-0163`.
+  - *The generated parser,* built alone (a debug build, at most 6.8 GB in the compiler): the sweep for growing forms finds none of 637 at 18 and at 120 levels, the sweep at the limit none of 332 apart from PCRE2, and 49
+    constructs nested up to 5,000 deep end no process. `relaxed` accepts 251 levels of an alphabetic group, `(*plb:`: it takes the last for a verb whose name it does not know, as it did. 252 are refused.
+  - *The library suite on it:* 1,383 tests pass and 18 fail. Seventeen need what this copy does not have, the other families' parsers and this release's version and manifest. One held a wrong value under `relaxed`, a group number of twenty digits
+    read as 0 (part 7). Before that run, the 23 rows that older tests kept as "PCRE2 refuses it and this release does not yet" had been found refused, each with PCRE2's reason, and stand now among the refused. No such row is left.
+  - *Owed:* the same readings on the release's own probe, the speed, and the certificate.
+- **Part 7, `REGEX-0172`, `todo`, with `1.1.121`: a number that does not fit its field becomes 0.** Found 2026-12-16 reading the trees of `(?(R99999999999999999999)a)`. `\19999999999999999999` is a valid
+  octal escape and returns a back reference to group 0; `(a)\99999999999999999999` is accepted; a `VERSION` condition has no limit, where PCRE2 reads at most 1000. *Cause:* the grammar's own directive,
+  `str::parse::<usize>().unwrap_or(0)`, on three rules that take any run of digits. *The candidate:* at most nine digits for `\NN` and for the long numbers of `relaxed` (they fit in a 32-bit build too), and a rule for "at most 1000".
+  39 texts in eight PCRE2 readings: seven verdicts and five trees were wrong, none is. `relaxed` refuses 13 texts that it kept; each held the number 0 for another one, or a version above 1000. *Asked of the other grammars:* only `grammars/return_annotation.ebnf` has the directive
+  with a default, and there `-> $99999999999999999999` would mean `$1`: to be read with `ENGINE-UNIVERSAL-SERVICES.155`, which owns arguments that fail without a word.
 - **Part 5, `todo`: the size of the built parser.** RGX reads its release binary at 8.8 MB with `1.1.106` and 23.9 MB with `1.1.117`, machine
   code 7.6 and 21.8 MB, `regex_parser.rs` 43.5 and 77.5 MB. Our records of the source: 79.0 MB at `1.1.116`, 77.5 at `1.1.117`, 82.9 at
   `1.1.118`, 84.5 at `1.1.119`; so what RGX sees came between `1.1.106` and `1.1.116`. Not attributed: owed is the machine code
