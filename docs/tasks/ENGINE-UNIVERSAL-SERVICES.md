@@ -23599,7 +23599,7 @@ cross) and a new blocking doctrine.
 - [x] **LOCKSTEP** — the main book's *Embedding and Downstream Integration* (*One parser, one whole parse*), *The Parse Harness* and glossary (*whole parse*); `TOOLBOX.md` §1.4b and the vocabulary (`PARSER-REUSE:`); the knowledge card; `docs/TASK_TREE.md`; `CHANGES.md`; `DEVELOPMENT_NOTES.md`; `MEMORY.md`. No contract moved.
 - [x] **NEUTRALITY TIER** — N/A: no capability added. A guard in every grammar's emission, with no language, rule or profile named; held on grammars shaped after a regex group and a VHDL entity header.
 
-### ⛔ `.152` — `todo` (ROUTED — ENGINE (registry and embedding API) tier; opened 2026-12-16 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, part 4, `PGEN-REGEX-PCRE2-0099`) — an AST dump is encoded and freed on the calling thread, for every family
+### ✅ `.152` — DONE 2026-12-16 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; ROUTED — ENGINE (registry and embedding API) tier; opened 2026-12-16 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, part 4, `PGEN-REGEX-PCRE2-0099`) — an AST dump is encoded and freed on the calling thread, for every family
 
 - **The defect.** The Stack-Robustness Contract (`rust/docs/EMBEDDING_API_CONTRACT.md`) says that a deep input never ends the host
   process. The parse keeps it, on its own thread. `parse_grammar_profile_ast_dump*` does not: `ast_json` (`parser_registry.rs`)
@@ -23625,7 +23625,53 @@ cross) and a new blocking doctrine.
   2 or 8 MiB holds. With the extent read from the system, a family may stay on the caller's stack when the need fits what is
   left, and the guard refuses cleanly where it does not. The regex family's own threshold (`INLINE_DEPTH_THRESHOLD`) goes with it.
 - **No generated parser moves:** the registry, the embedding API and the stack service are library code.
-- **Schedule:** with regex `1.1.120`, next.
+- **Landed** (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`, embedding API `2.4.1`). `parser_registry::read_sample_ast_json` hands the tree to a reader on the parse's own
+  stack, and the dump goes through it. `dedicated_parse_stack::{calling_thread_stack_left, run_where_the_stack_suffices}`: the system's answer for
+  the calling thread (macOS, Linux), and work that stays there while its need fits. A family's hook names a need (`StackNeed`) in
+  place of a thread. Regex names 64 KiB and 16 KiB for each opening (256 and 128 in debug).
+- **Measured for the bound**, by painting the stack of a scratch program that depends on the crate as a consumer does
+  (`rust/target/routed_in_5/g24/stack/`; 6,881 texts and 422 nested forms, the dump included; fat LTO for release):
+
+  | Build | Most used without a `(` | Most added by one more `(` | Texts beyond the stated need |
+  |---|---|---|---|
+  | release | 28 KB | 9 KB (`(*plb:` nested) | 0 |
+  | debug | 170 KB | 84 KB (the same) | 0 |
+
+- **Found while building:** the pad that the engine adds to a dedicated thread's base, 64 KiB, would have spent the whole need of
+  a flat pattern on a small caller's thread, and the guard would have refused valid text. The caller's route has a pad of 1 KiB.
+- **What was looked for and not found:** another public call that hands a tree to the host's thread. The registry's `parse_sample_ast_json*`
+  do, for the CLIs (which run on a dedicated stack) and the tests; their doc comment says so.
+  - [x] **REPRODUCE / ISSUE** — the two tables above, one child process per text: SIGABRT on 2 MiB for four families.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `run_grammar_parse_ast_dump` and `encode_ast_dump_payload` (`rust/src/embedding_api.rs`), on the
+    caller's thread; `dedicated_stack` (`rust/src/families/regex.rs`), which chose that thread from a scan that loses count. SEEN in the
+    crash report of the old library on VHDL's 3,000 parentheses (8 MiB): `serde_json::value::to_value` and `SerializeMap::serialize_entry` in
+    turn, the first copy of the tree; this library returns the dump. WHY: `git log -S'encode_ast_dump_payload(&ast_json'` gives `44f172347`
+    (2026-02-28), the dump on the caller's thread from its first day; `a49061655` (2026-07-22) gave the parse a stack of its own and left the dump.
+    Unseen since: the contract's tests were of the parse, and the one test of a deep dump nested 64 groups.
+  - [x] **ADDRESSED (verified)** — `a_deep_ast_dump_does_not_end_the_host_process`, `no_nesting_ends_the_host_process`,
+    `a_parse_stays_within_the_stack_it_names` and `work_stays_on_the_callers_thread_while_its_need_fits`, GREEN; the first two on texts
+    that ended the process before.
+  - [x] **NO REGRESSION** — byte-identical outcomes (status, diagnostic, payload) of 28,836 published dump calls, through the debug library of
+    `4a8d68c2a` and this one: 9,612 texts of four families (7,303 patterns, 900 SystemVerilog files read by two parsers, 509 VHDL files),
+    compact, pretty and cut at 300 bytes. Library suite: 1,545 passed and 2 stopped on the pinned generator of 2026-11-22, which
+    lacks later features; both pass with the tree's generator in its place, so 1,547 of 1,547. `clippy_on_rust_change` clean.
+  - [x] **LOCKSTEP** — `rust/docs/EMBEDDING_API_CONTRACT.md` (the bound and its formula), four family contracts, the ledger, the platform book's
+    *Embedding and Downstream Integration* and services register, the regex book, `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`.
+  - [x] **NEUTRALITY TIER** — an engine service for every family, with no family named; regex alone names its need, in its own module.
+
+### ⛔ `.153` — `todo` (ROUTED — ENGINE (code generator, emission) tier; opened 2026-12-16 by `.152`) — a release build with Cargo's default settings ends the compiler
+
+- **Seen once, 2026-12-16 02:52 UTC:** a scratch package that depends on the crate with `generated_parsers`, `cargo build --release` with no profile of its
+  own (16 codegen units, no LTO), rustc 1.95.0 on macOS arm64: `rustc interrupted by SIGBUS`. The backtrace is LLVM's
+  `MachineLICMImpl::InitRegPressure` calling itself without end in sight: a stack overflow of the compiler over one very long chain of
+  blocks, so over one very large generated function. With `lto = "fat"` and `codegen-units = 1`, the profile of this crate
+  and of RGX, the same package builds.
+- **Why it matters:** a consumer's first `cargo build --release` may fail, and nothing we publish says what to set.
+- **Said (2026-12-16):** the platform book's *Building your program in release* and the four quickstarts give the two lines.
+- **To do:** (1) done, as said; (2) reproduce on the published commit and find the
+  function; try `RUST_MIN_STACK`; (3) bound the size of an emitted function, which is the generator's work for every grammar. Beside the
+  size question of `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, part 5.
+- **Schedule:** (2) and (3) with part 5, after regex `1.1.121`.
 
 ### ⛔ `.151` — `todo` (ROUTED — ENGINE (code generator, emission; the interpreter) tier; opened 2026-12-15 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, fifteenth slice, `PGEN-REGEX-PCRE2-0098`; ledger `REGEX-0166` and `SV-0140`) — a name captured from the text is taken for a truth value when it reads `true` or `false`, so its spelling is lost
 

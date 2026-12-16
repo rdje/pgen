@@ -2,8 +2,9 @@
 //! own family and nothing else; the engine reaches it only through `HOOKS`.
 //!
 //! Two facts of this family the registry's template used to carry as a hand-copied helper set:
-//! (1) every regex parse runs on a dedicated-stack worker thread of [`STACK_BYTES`] — the regex
-//! grammar's recursion depth on nested groups exceeds a default thread stack; (2) an ACCEPTED parse
+//! (1) a regex parse names the stack it may need and runs on the caller's thread where that much is
+//! left, on a thread of [`STACK_BYTES`] otherwise (`stack_need`) — the regex grammar's recursion
+//! depth on nested groups exceeds a default thread stack; (2) an ACCEPTED parse
 //! is then held to the PCRE2 compile contract (`regex_compile_validation`,
 //! `REGEX-PCRE2-FIDELITY`): a contract failure is an oracle disagreement reported with the
 //! family's own message and no invented byte offset (`CORPUS-GRAD-ALL.2.0`). Since release
@@ -11,10 +12,10 @@
 //! the resolved profile, and this module, which may name it, hands the validator its reading.
 //!
 //! Slice 3 moved the rest of the family's facts here from the embedding API: the nesting ceiling
-//! (`PGEN-RGX-0085`), the inline threshold below which a parse needs no dedicated stack, the
+//! (`PGEN-RGX-0085`), the stack a parse needs on its caller's thread, the
 //! downstream contract identity (`CONTRACT`) and the convenience entry points (`embed`).
 
-use super::{FamilyContract, FamilyHooks};
+use super::{FamilyContract, FamilyHooks, StackNeed};
 use crate::regex_compile_validation::{RegexProfileReading, validate_regex_compile_contract_as};
 
 /// The dedicated worker stack a deep regex parse runs on (the value the registry and the embedding
@@ -23,9 +24,12 @@ pub const STACK_BYTES: usize = 64 * 1024 * 1024;
 /// `PGEN-RGX-0085`: the parenthesis nesting depth PCRE2 and Rust-`regex` both refuse beyond; an
 /// input past it is refused BEFORE a parser is built.
 pub const MAX_NESTING_DEPTH: usize = 250;
-/// Up to this grouping depth a parse runs inline on the caller's stack (RGX's hot path: no thread
-/// per small pattern); deeper inputs take the dedicated worker.
-pub const INLINE_DEPTH_THRESHOLD: usize = 4;
+/// The most a parse of a flat pattern uses on its thread, its AST dump included, and the most each further opening
+/// adds: MEASURED (`ENGINE-UNIVERSAL-SERVICES.152`), published in `rust/docs/EMBEDDING_API_CONTRACT.md` and held by the
+/// test `a_parse_stays_within_the_stack_it_names`. A build without optimisation needs far more. Read on 2026-12-16 over 6,881
+/// texts and 422 nested forms: 28 KB and 9 KB in release, 170 KB and 84 KB in debug; each constant leaves half as much again.
+pub const CALLER_STACK_BASE_BYTES: usize = if cfg!(debug_assertions) { 256 * 1024 } else { 64 * 1024 };
+pub const CALLER_STACK_BYTES_PER_OPENING: usize = if cfg!(debug_assertions) { 128 * 1024 } else { 16 * 1024 };
 
 /// This family's downstream contract identity (`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`
 /// carries the same pair; the ledger drift test holds them equal).
@@ -89,32 +93,6 @@ pub fn nesting_violation_offset(input: &str) -> Option<usize> {
     None
 }
 
-/// The maximum grouping nesting of `input` (parentheses and classes alike, escapes skipped) — the
-/// cheap estimate that decides inline vs dedicated stack.
-pub fn estimate_max_grouping_nesting(input: &str) -> usize {
-    let mut depth = 0usize;
-    let mut max_depth = 0usize;
-    let mut bytes = input.bytes();
-    while let Some(b) = bytes.next() {
-        match b {
-            b'\\' => {
-                let _ = bytes.next();
-            }
-            b'(' | b'[' => {
-                depth += 1;
-                if depth > max_depth {
-                    max_depth = depth;
-                }
-            }
-            b')' | b']' => {
-                depth = depth.saturating_sub(1);
-            }
-            _ => {}
-        }
-    }
-    max_depth
-}
-
 fn pre_check(sample: &str) -> Result<(), String> {
     match nesting_violation_offset(sample) {
         Some(offset) => Err(format!(
@@ -125,8 +103,17 @@ fn pre_check(sample: &str) -> Result<(), String> {
     }
 }
 
-fn dedicated_stack(sample: &str) -> Option<usize> {
-    if estimate_max_grouping_nesting(sample) <= INLINE_DEPTH_THRESHOLD { None } else { Some(STACK_BYTES) }
+/// The most `sample` can need. Every construct that nests opens with a `(`, and inside an extended class `(?[…])` with a
+/// `[` too, so the count of those characters, wherever they stand and whatever they mean there, is never below the real
+/// nesting. (Until release 1.1.119 a scan of the text followed the closings as well: it took a `)` in a quote, a class or
+/// a comment for the end of a group, read `(\Q)\E` repeated as one level, and the parse overflowed the caller's stack;
+/// ledger REGEX-0169.) The need is never more than the thread it would get instead: groups side by side count too, and a
+/// caller with that much left is no worse off than that thread.
+fn stack_need(sample: &str) -> StackNeed {
+    let classes_nest = sample.contains("(?[");
+    let openings = sample.bytes().filter(|byte| *byte == b'(' || (classes_nest && *byte == b'[')).count();
+    let need = CALLER_STACK_BASE_BYTES.saturating_add(openings.saturating_mul(CALLER_STACK_BYTES_PER_OPENING));
+    StackNeed { on_the_caller: Some(need.min(STACK_BYTES)), reservation: STACK_BYTES }
 }
 
 /// The compile contract's reading under the profile a parse ran under. `relaxed` reads a class
@@ -144,11 +131,11 @@ fn post_parse(sample: &str, profile: Option<&str>) -> Result<(), String> {
         .map_err(|err| err.message)
 }
 
-/// This family's hooks: the dedicated stack for every parse, the PCRE2 compile contract after an
+/// This family's hooks: the stack a parse needs, the PCRE2 compile contract after an
 /// accepted one.
 pub const HOOKS: FamilyHooks = FamilyHooks {
     pre_check,
-    dedicated_stack,
+    stack_need,
     post_parse,
     contract,
     ..FamilyHooks::NONE
@@ -167,6 +154,85 @@ pub mod embed {
     pub fn parse_regex_default_with_limits_result(input: &str, limits: &ParseLimits) -> Result<(), ParseDiagnostic> { api::parse_grammar_profile_named_with_limits_result(FAMILY, PROFILE, input, limits) }
     pub fn parse_regex_default_ast_dump(input: &str, options: &AstDumpOptions) -> GrammarAstDumpOutcome { api::parse_grammar_profile_ast_dump_named_typed(FAMILY, PROFILE, input, &ParseLimits::default(), options) }
     pub fn parse_regex_default_ast_dump_with_limits(input: &str, limits: &ParseLimits, options: &AstDumpOptions) -> GrammarAstDumpOutcome { api::parse_grammar_profile_ast_dump_named_typed(FAMILY, PROFILE, input, limits, options) }
+}
+
+/// `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, part 4 (ledger REGEX-0169): no pattern ends the host process, on any stack.
+#[cfg(all(test, feature = "generated_parsers", has_generated_regex_parser))]
+mod caller_stack {
+    use super::{embed::parse_regex_default_ast_dump, stack_need};
+    use crate::embedding_api::{AstDumpOptions, ParseStatus};
+
+    fn nested(prefix: &str, opening: &str, levels: usize) -> String {
+        format!("{prefix}{}a{}", opening.repeat(levels), ")".repeat(levels))
+    }
+
+    /// The verdict of the published dump call on a host's thread of `kilobytes`. An overflow ends this test process.
+    fn accepted_on(kilobytes: usize, pattern: String) -> bool {
+        let host = std::thread::Builder::new().stack_size(kilobytes * 1024);
+        let call = move || parse_regex_default_ast_dump(&pattern, &AstDumpOptions::default()).status == ParseStatus::Success;
+        host.spawn(call).expect("a host thread").join().expect("the call returns")
+    }
+
+    /// Texts whose closings a scan of the text miscounts: a `)` in a class, a quote, a comment.
+    const MISCOUNTED: [(&str, &str); 8] = [
+        ("", "([)]"),
+        ("", r"(\Q)\E"),
+        ("(?x)", "(#)\n"),
+        ("", r"(?<=\Q)\E"),
+        ("", r"(?=\Q)\E"),
+        ("", r"(?>\Q)\Ea(?i)b"),
+        ("", r"(?(?=a)\Q)\E|"),
+        ("", r"((?#\)"),
+    ];
+
+    /// RED on release 1.1.119 at 100 levels on 2 MiB (SIGABRT, read 2026-12-16 with a program linked to it).
+    #[test]
+    fn no_nesting_ends_the_host_process() {
+        for kilobytes in [512, 2048, 8192] {
+            for (prefix, opening) in MISCOUNTED {
+                for levels in [30, 100, 250, 300, 1500, 5000] {
+                    accepted_on(kilobytes, nested(prefix, opening, levels));
+                }
+                assert!(accepted_on(kilobytes, nested(prefix, opening, 100)), "{opening} 100 times is a valid pattern");
+            }
+            assert!(accepted_on(kilobytes, nested("", "(", 250)), "250 plain groups are within the limit, their dump included");
+            assert!(!accepted_on(kilobytes, nested("", "(", 251)), "251 are not");
+        }
+    }
+
+    /// Ten thousand groups side by side name no more than the thread that they would get instead.
+    #[test]
+    fn a_need_is_never_more_than_a_thread_of_its_own() {
+        let need = |pattern: &str| stack_need(pattern).on_the_caller.expect("a regex parse names its need");
+        assert_eq!(need(&"()".repeat(10_001)), super::STACK_BYTES);
+        assert_eq!(need("a"), super::CALLER_STACK_BASE_BYTES);
+        assert_eq!(need("(a)[b]"), super::CALLER_STACK_BASE_BYTES + super::CALLER_STACK_BYTES_PER_OPENING);
+        assert_eq!(need("(?[[a]&[b]])"), super::CALLER_STACK_BASE_BYTES + 4 * super::CALLER_STACK_BYTES_PER_OPENING);
+    }
+
+    /// The forms that used the most in the measurement; the last is the widest of the 422.
+    const WIDEST: [&str; 10] = ["(", "(?:", "(?i:", "(?>", "(?=", "(?<=", "(?|", "(?<!", "(?(?=a)", "(*plb:"];
+
+    /// The stack named by `stack_need` is enough: each form runs on a host thread that has little more than that, so it
+    /// runs there, and the recursion guard, which measures that thread, does not refuse it. A long pattern without a group
+    /// needs no more than a short one.
+    #[test]
+    fn a_parse_stays_within_the_stack_it_names() {
+        let long = ["[a-z]", "a|", r"\Qab\E", "a{2,3}?", "[[:alpha:]]"].map(|item| item.repeat(3000));
+        let nested = WIDEST.iter().flat_map(|opening| [1, 2, 3, 4, 8, 16, 32].map(|levels| nested("", opening, levels)));
+        for pattern in nested.chain(long) {
+            let need = stack_need(&pattern).on_the_caller.expect("a regex parse names its need");
+            let start: String = pattern.chars().take(24).collect();
+            let host = std::thread::Builder::new().stack_size(need + 64 * 1024);
+            let call = move || {
+                let left = crate::dedicated_parse_stack::calling_thread_stack_left().expect("the system knows this thread's stack");
+                assert!(left > need + 32 * 1024, "the call finds its need left, so it runs on this thread ({left} of {need})");
+                parse_regex_default_ast_dump(&pattern, &AstDumpOptions::default()).status == ParseStatus::Success
+            };
+            let accepted = host.spawn(call).expect("a host thread").join().expect("the call returns");
+            assert!(accepted, "{start:?}… does not fit in {need} bytes");
+        }
+    }
 }
 
 /// The Rust that the regex contract and the regex book show for the embedding API, compiled and run

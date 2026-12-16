@@ -639,7 +639,9 @@ thread_local! {
 
     // `ENGINE-UNIVERSAL-SERVICES.65` — the dedicated parse thread's stack
     // extent as `(base_address, reserved_bytes)`, recorded once at thread
-    // entry. `None` on every thread this module did not create, which is the
+    // entry, and for the length of one call on a host's thread whose size the
+    // system told (`run_where_the_stack_suffices`, `.152`). `None` on every
+    // other thread this module did not create, which is the
     // whole point: a caller that cannot prove how much stack it owns must not
     // be told a number.
     static PARSE_STACK_EXTENT: std::cell::Cell<Option<(usize, usize)>> =
@@ -948,6 +950,101 @@ where
     Ok(value)
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.152` — the bytes of stack the calling thread still has below the caller's frame, or
+/// `None` where nobody can say.
+///
+/// On a thread with a recorded extent this is arithmetic. On any other it is the operating system's own answer for
+/// the calling thread (macOS and Linux), asked once per thread. An unknown is never a licence: a caller that reads
+/// `None` takes a stack of its own.
+pub fn calling_thread_stack_left() -> Option<usize> {
+    let here = approximate_stack_pointer();
+    if let Some((base, reservation)) = current_parse_stack_extent() {
+        return Some(reservation.saturating_sub(base.checked_sub(here)?));
+    }
+    thread_local! {
+        static LOWEST_STACK_ADDRESS: std::cell::OnceCell<Option<usize>> = const { std::cell::OnceCell::new() };
+    }
+    let lowest = LOWEST_STACK_ADDRESS.with(|cell| *cell.get_or_init(query_lowest_stack_address))?;
+    here.checked_sub(lowest)
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn query_lowest_stack_address() -> Option<usize> {
+    // SAFETY: both functions read facts of the calling thread, which is alive, through its own handle; neither
+    // takes another pointer nor writes memory. The address is the stack's HIGH end on these targets.
+    let (high, size) = unsafe {
+        let thread = libc::pthread_self();
+        (libc::pthread_get_stackaddr_np(thread) as usize, libc::pthread_get_stacksize_np(thread))
+    };
+    if high == 0 || size == 0 { None } else { high.checked_sub(size) }
+}
+
+#[cfg(target_os = "linux")]
+fn query_lowest_stack_address() -> Option<usize> {
+    // SAFETY: `pthread_getattr_np` initialises the attribute object it is given when it returns 0, and only then
+    // is the object read and destroyed. The three out-parameters are live locals. The address is the LOW end; the
+    // guard area may lie inside the reported size (glibc before 2.27), so it is never counted as usable.
+    unsafe {
+        let mut attributes = std::mem::MaybeUninit::<libc::pthread_attr_t>::uninit();
+        if libc::pthread_getattr_np(libc::pthread_self(), attributes.as_mut_ptr()) != 0 {
+            return None;
+        }
+        let mut attributes = attributes.assume_init();
+        let (mut low, mut size, mut guard) = (std::ptr::null_mut::<libc::c_void>(), 0usize, 0usize);
+        let stack = libc::pthread_attr_getstack(&raw const attributes, &raw mut low, &raw mut size);
+        let guarded = libc::pthread_attr_getguardsize(&raw const attributes, &raw mut guard);
+        libc::pthread_attr_destroy(&raw mut attributes);
+        if stack != 0 || guarded != 0 || low.is_null() || size == 0 {
+            return None;
+        }
+        (low as usize).checked_add(guard)
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+fn query_lowest_stack_address() -> Option<usize> {
+    None
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.152` — run `f` on the calling thread when that thread has `needed_bytes` of stack left,
+/// and on a dedicated parse stack of `reservation_bytes` otherwise.
+///
+/// A thread for every call costs a stack mapping, which a family with many small inputs must not pay; a stack that is
+/// too small ends the host process. So the caller names what the work needs, and the choice rests on what is left. On
+/// the calling thread the extent is recorded for the length of the call: the recursion guard then measures this stack
+/// as it measures a dedicated one, and a need that was named too small ends in a diagnosed refusal, not in an overflow.
+pub fn run_where_the_stack_suffices<T, F>(
+    thread_name: &str,
+    needed_bytes: usize,
+    reservation_bytes: usize,
+    f: F,
+) -> Result<T, DedicatedParseStackError>
+where
+    T: Send + 'static,
+    F: FnOnce() -> T + Send + 'static,
+{
+    match calling_thread_stack_left() {
+        Some(left) if left >= needed_bytes => {
+            struct Recorded(Option<(usize, usize)>);
+            impl Drop for Recorded {
+                fn drop(&mut self) {
+                    PARSE_STACK_EXTENT.with(|c| c.set(self.0));
+                }
+            }
+            let restored = Recorded(current_parse_stack_extent());
+            if restored.0.is_none() {
+                // The pad of a dedicated thread (64 KiB) would spend a small stack before the parse has begun. Every probe
+                // of the guard stands in a deeper frame than this one, so what can lie above the anchor is this frame alone.
+                const CALLER_ANCHOR_PAD_BYTES: usize = 1024;
+                PARSE_STACK_EXTENT.with(|c| c.set(Some((approximate_stack_pointer() + CALLER_ANCHOR_PAD_BYTES, left))));
+            }
+            // As on the dedicated routes: a panic is the callee's failure, reported and not passed through the host.
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(DedicatedParseStackError::Panic)
+        }
+        _ => run_on_dedicated_parse_stack_with_reservation(thread_name, reservation_bytes, f),
+    }
+}
+
 /// CLI-main wrapper: runs `f` on a dedicated parse stack and preserves CLI
 /// crash semantics exactly — a panic in the body resumes unwinding on the
 /// caller (same abort + backtrace surface as an unwrapped `main`), and a
@@ -1245,6 +1342,36 @@ mod tests {
             scale_sample_depth_to_reservation(4096, reservation),
             "a dedicated parse thread scales against ITS OWN reservation"
         );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.152`: on a thread this module did not create the system says what is left, the work
+    /// stays there while its need fits, the extent is recorded for that call alone, and a panic is reported.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[test]
+    fn work_stays_on_the_callers_thread_while_its_need_fits() {
+        let host = std::thread::Builder::new().stack_size(1024 * 1024);
+        host.spawn(|| {
+            let left = calling_thread_stack_left().expect("the system knows this thread's stack");
+            assert!((900 * 1024..=1100 * 1024).contains(&left), "a thread of 1 MiB has just begun and reads {left} bytes left");
+            let me = std::thread::current().id();
+            let where_it_ran = |need: usize| {
+                run_where_the_stack_suffices("eus152", need, MIN_DEDICATED_PARSE_STACK_BYTES, || (std::thread::current().id(), current_parse_stack_extent()))
+                    .unwrap_or_else(|_| panic!("the work runs"))
+            };
+            let (thread, extent) = where_it_ran(512 * 1024);
+            assert_eq!(thread, me, "half of what is left fits");
+            assert!(extent.is_some_and(|(_, bytes)| bytes <= left), "the guard is told what this thread has left");
+            assert_eq!(current_parse_stack_extent(), None, "and only for that call");
+            let (thread, extent) = where_it_ran(2 * 1024 * 1024);
+            assert_ne!(thread, me, "more than is left takes a stack of its own");
+            assert_eq!(extent.map(|(_, bytes)| bytes), Some(MIN_DEDICATED_PARSE_STACK_BYTES));
+            let panicked = run_where_the_stack_suffices("eus152", 1, MIN_DEDICATED_PARSE_STACK_BYTES, || panic!("eus152: expected"));
+            assert!(matches!(panicked, Err::<(), _>(DedicatedParseStackError::Panic(_))));
+            assert_eq!(current_parse_stack_extent(), None, "a panic restores the extent too");
+        })
+        .expect("a host thread")
+        .join()
+        .expect("every assertion holds");
     }
 
     /// ⭐⭐ `ENGINE-UNIVERSAL-SERVICES.79` — THE PROPERTY THE BYTE FLOOR COULD NOT

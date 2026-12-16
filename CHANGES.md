@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0222 (leaf ENGINE-UNIVERSAL-SERVICES.152 DONE: no input ends the host process through an AST dump, for every family, and the regex parser states the stack it may use on its caller's thread; embedding API 2.4.1; no parser byte)
+
+- **Repaired** (ledger `SV-0141`, `SVPP-0076`, `VHDL-0009`, `REGEX-0169`): the dump of a deep input overflowed a calling thread of 2 MiB (SystemVerilog and VHDL at 400 nested parentheses, the preprocessor at 800 nested `` `ifdef ``, regex at 250 groups). It is written where the parse ran now; only its text crosses over.
+- **Regex**: a crafted pattern such as `(\Q)\E` repeated 100 times could overflow the caller's stack in the parse itself. The stack is chosen by a count that is never too small, against what the thread has left.
+- **The bound, measured and stated**: release 64 KiB and 16 KiB for each `(`; debug 256 KiB and 128 KiB. `rust/docs/EMBEDDING_API_CONTRACT.md`.
+- **Opened**: `REGEX-0170`, the limit of 250 levels miscounts (no process ends by it); `ENGINE-UNIVERSAL-SERVICES.153`, a release build with Cargo's default settings ended rustc 1.95.0.
+
 ## 2026-12-16 - PGEN-REGEX-PCRE2-0099 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-7: two reports of RGX on regex 1.1.117; the documents name the embedding API that exists, and the regex contract's example is compiled; documents, one gate and tests, no parser byte)
 
 - **`REGEX-0167`, open**: `\Q\E\E+` is accepted since `1.1.117`, with a wrong tree; PCRE2 refuses it (error 109). The repair is planned for regex `1.1.120`.

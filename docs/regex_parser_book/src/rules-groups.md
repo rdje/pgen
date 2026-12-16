@@ -21,15 +21,16 @@ invoked:
   that crossed the limit — exactly PCRE2's "parentheses are too
   deeply nested" behaviour. The recursive-descent parser is **never
   invoked** on input that this check finds over-nested.
-- **Known gap, open (ledger `REGEX-0169`, 2026-12-16).** The check reads
+- **Known gap, open (ledger `REGEX-0170`, 2026-12-16).** The check reads
   the text before the parse and takes a `)` inside `\Q…\E` or a comment
   for the end of a group. A pattern such as `(\Q)\E` repeated many
   times, with as many `)` after it, is nested deeply and passes the
-  check: at 300 levels it is accepted, where PCRE2 refuses it. On a
-  small stack it overflows the calling thread's stack, which ends the
-  process (seen on `1.1.119`, debug: 100 levels on 2 MiB, 250 on 8 MiB).
-  An AST dump of 250 plain groups, inside the limit, does so on 2 MiB. For untrusted patterns, parse on a thread with a large stack
-  and keep a nesting limit of your own until the entry is released.
+  check: at 300 levels it is accepted, where PCRE2 refuses it. The
+  other way, a comment that holds `\)` counts as a level, so `((?#\)`
+  249 times is refused. Neither ends the process: since embedding API
+  `2.4.1` a parse and its AST dump always run on a stack that suffices
+  (until then a deep one could overflow a small calling thread, ledger
+  `REGEX-0169`).
 - Escaped parentheses (`\(`, `\)`) and parentheses inside a `[...]`
   character class are literals and do **not** count toward the
   nesting depth.

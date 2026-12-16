@@ -7649,7 +7649,7 @@ The list of the note above, with `REGEX-0153`'s rest and the scope of `J`, which
     kind was written, is the one `STIMULI-SIGNOFF.16` holds since `PGEN-REGEX-PCRE2-0092`. Owner and schedule
     unchanged: part 3, with its 56 rows.
 
-### `ROUTED-IN-7` — two reports of RGX on release `1.1.117` (`in progress`, opened 2026-12-16; ledger `REGEX-0167`, `REGEX-0168`, `REGEX-0169`)
+### `ROUTED-IN-7` — two reports of RGX on release `1.1.117` (`in progress`, opened 2026-12-16; ledger `REGEX-0167` to `REGEX-0170`)
 
 RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16, 01:10 UTC): 75 of its 77 controls agree with
 `pcre2test` 10.48, the other two being its own check, and of 17,220 patterns it generated one differs because of the parser.
@@ -7682,7 +7682,8 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
   `UnexpectedToken`'s `found` is a character, and two variants of `ParseError` are missing. Owed: every block either rendered from a
   file that the tests compile or marked as no code to copy, and each wrong page corrected. After the sixteenth slice: a
   wrong page misleads a consumer, a wrong verdict is worse.
-- **Part 4, `REGEX-0169`, `todo`, with the sixteenth slice: the nesting ceiling can be passed, and the caller's stack has no bound.**
+- **Part 4, `REGEX-0169` repaired 2026-12-16 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`), released with `1.1.120`; `REGEX-0170` `todo`, with `1.1.121`: the nesting ceiling
+  can be passed, and the caller's stack had no bound.**
   RGX asked (01:33 UTC) how much of the calling thread's stack a parse may use. Read in `rust/src/families/regex.rs`: two
   scans of the pattern's text decide before the parse, and both lose count of groups. `([)]` repeated reads as 2 levels at any
   depth, so the parse stays on the caller's stack; `(\Q)\E` repeated, or `(#)` and a line end under `x`, reads as 1 in both
@@ -7740,6 +7741,19 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
      `extended_class_nested` reads `[` inside `[` with no bound, all behind one `(?[`. A repair by counting has to count `[` too.
   4. *Beside it:* a deeper pattern starts a thread of 64 MiB for each call since embedding API `2.0.0`, where one worker was kept
      before. RGX measured about 15 microseconds for such a stack on its side. To be read when the repair is designed.
+  5. *Repaired (2026-12-16):* the abort and the bound, steps 1 to 3 and (a) and (b) above, as `ENGINE-UNIVERSAL-SERVICES.152` records. *Owed:* (c),
+     the limit as the grammar's own count, split off as `REGEX-0170`: it changes every group's rule, the release after does that
+     anyway, and no process ends by it. RGX lists both verdicts as known differences until then.
+  6. *With (c), from RGX (2026-12-16):* the stack a call names counts groups side by side, so `()` 10,001 times named 156 MiB, which
+     it does not need. It is limited to 64 MiB, the thread it would get instead. When the grammar refuses the 251st open group,
+     the count can be limited near 250: about 4 MiB in release, and such a pattern stays on a main thread of 8 MiB.
+  7. *Design for (c), read in the grammar on 2026-12-16, nothing built:* one scope of one kind for each group, opened at its parenthesis and
+     closed at its end, with `scope_kind_depth_below` on the opening. A second scope beside today's would break the option `x`: a
+     group pushes and pops the option's scope when one is ON TOP (`current_scope_is`), and a group's own scope would stand there. So the
+     two become one: the group's scope holds the facts of `x`, `n` and `J`, and `xmode_push?` and `xmode_pop?` leave some 25 rules. A
+     conditional opens one for itself and its assertion another, as PCRE2 counts them; a setting `(?i)`, a comment and a class open none. The
+     depth is asked where PCRE2 asks it, at the item AFTER the opening, so `(` 250 times and then `()` is refused although the last
+     group is empty. Read before it is chosen: the instructions for each group against `1.1.120`, beside the two attempts that go.
 - **Part 5, `todo`: the size of the built parser.** RGX reads its release binary at 8.8 MB with `1.1.106` and 23.9 MB with `1.1.117`, machine
   code 7.6 and 21.8 MB, `regex_parser.rs` 43.5 and 77.5 MB. Our records of the source: 79.0 MB at `1.1.116`, 77.5 at `1.1.117`, 82.9 at
   `1.1.118`, 84.5 at `1.1.119`; so what RGX sees came between `1.1.106` and `1.1.116`. Not attributed: owed is the machine code
@@ -7747,6 +7761,8 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
 - **RGX's timing of `Regex::compile` (its message of 01:33 UTC, its own figures):** with nothing mapped per call, `1.1.117` against `1.1.106`
   reads -0.9 % and -0.6 % over 8 patterns and 12 rounds; its parse phase +0.8 %. The 13.7 % and 15.6 % it reads as shipped come
   from two stacks of 64 MB that RGX maps per compile, which it repairs on its side.
+- **RGX adopted `1.1.117`** on 2026-12-16 (its commit `9b55e74`, its message of about 02:55 UTC): its PCRE2 corpus reads 12,881 of 12,890, the rows it
+  read before; no wrong match caused by the parser. It skips `1.1.118` and `1.1.119` and waits for `1.1.120`.
 - **Asked by RGX, answered the same hour:** the regex grammar declares no refusal clause; `PARSE-DIAGNOSTICS.4` and `.6` own it. RGX
   words its common cases itself and does not read our message text.
 - **Tier.** FAMILY.

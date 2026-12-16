@@ -28,7 +28,7 @@ pub trait ParseTarget {
 pub use crate::embedding_api::FamilyContract;
 
 /// The hook points a family may fill. Every field defaults to a no-op; the template calls them in
-/// this order around a parse: `pre_check(sample)` → (`dedicated_stack(sample)` decides where the
+/// this order around a parse: `pre_check(sample)` → (`stack_need(sample)` decides where the
 /// parse runs) → `pre_parse(&mut parser, resolved_profile)` → the parse →
 /// `post_parse(sample, resolved_profile)`.
 #[derive(Clone, Copy)]
@@ -36,9 +36,9 @@ pub struct FamilyHooks {
     /// Refuse an input BEFORE any parser is built (the regex nesting ceiling): `Err(message)` is
     /// the parse's error, positioned by the family's own text.
     pub pre_check: fn(&str) -> Result<(), String>,
-    /// `Some(stack_bytes)` when this input must run on a dedicated-stack thread of that size
-    /// rather than inline on the caller's stack.
-    pub dedicated_stack: fn(&str) -> Option<usize>,
+    /// The stack this input's parse needs: it runs on the caller's thread when that much is left there, on a
+    /// thread of its own otherwise ([`StackNeed`]).
+    pub stack_need: fn(&str) -> StackNeed,
     /// Touch the parser before the parse begins (the SV stdlib preload), through [`ParseTarget`];
     /// the template calls a family's hook only on that family's own rows.
     pub pre_parse: fn(&mut dyn ParseTarget, Option<&str>) -> Result<(), String>,
@@ -54,15 +54,24 @@ pub struct FamilyHooks {
     pub preprocessing: Option<&'static crate::preprocessing_stage::PreprocessingStage>,
 }
 
+/// Where a parse may run, the reading of its tree included (`ENGINE-UNIVERSAL-SERVICES.152`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StackNeed {
+    /// The bytes the work may use at most on the caller's thread. `None`: it always takes a thread of its own.
+    pub on_the_caller: Option<usize>,
+    /// The stack of that thread, where the caller's does not suffice.
+    pub reservation: usize,
+}
+
 fn no_pre_check(_: &str) -> Result<(), String> {
     Ok(())
 }
 /// The NEUTRAL default: every parse runs on a dedicated thread whose stack is the host-derived
 /// reservation (`dedicated_parse_stack`) — the Stack-Robustness Contract the embedding API
-/// publishes, now for every registry caller; a family may narrow it (regex runs shallow inputs
-/// inline and deep ones on its own 64 MiB worker).
-fn host_dedicated(_: &str) -> Option<usize> {
-    Some(crate::dedicated_parse_stack::dedicated_parse_stack_bytes())
+/// publishes, now for every registry caller; a family whose inputs are small and many may name a
+/// need instead, and stays on the caller's thread where that is left (regex).
+fn host_dedicated(_: &str) -> StackNeed {
+    StackNeed { on_the_caller: None, reservation: crate::dedicated_parse_stack::dedicated_parse_stack_bytes() }
 }
 fn no_contract() -> Option<FamilyContract> {
     None
@@ -78,7 +87,7 @@ impl FamilyHooks {
     /// The hooks of a family that declares none.
     pub const NONE: FamilyHooks = FamilyHooks {
         pre_check: no_pre_check,
-        dedicated_stack: host_dedicated,
+        stack_need: host_dedicated,
         pre_parse: no_pre_parse,
         post_parse: no_post_parse,
         contract: no_contract,

@@ -473,6 +473,9 @@ use crate::families::FamilyHooks;
 
 type DetailFn = fn(&str, Option<&str>, Option<&str>, &LibraryOptions) -> Result<(), String>;
 type AstJsonFn = fn(&str, Option<&str>, Option<&str>, bool) -> Result<JsonValue, String>;
+/// What a caller does with a tree, on the stack the tree was read on. It ends with the tree freed there.
+type AstReader = Box<dyn FnOnce(JsonValue) + Send>;
+type ReadAstFn = fn(&str, Option<&str>, AstReader) -> Result<(), String>;
 type CoverFn = fn(&str, Option<&str>, Option<&str>) -> (bool, std::collections::HashSet<String>);
 
 /// One registered generated parser: its grammar's own facts (read from the artifact) and the
@@ -486,6 +489,8 @@ pub struct GeneratedParserRegistryEntry {
     resolve_alias: fn(&str) -> &str,
     detail: DetailFn,
     ast_json: AstJsonFn,
+    /// `ENGINE-UNIVERSAL-SERVICES.152`: the same reading, its tree handed to a reader on the parse's own stack.
+    read_ast: ReadAstFn,
     /// GRAMMAR-WELLFORMED.H.15 — the witness-verification hook; every derived row carries it.
     cover: Option<CoverFn>,
     hooks: &'static FamilyHooks,
@@ -555,27 +560,28 @@ pub fn parse_full_at<'input, P: FullParse<'input>>(
     }
 }
 
-/// Run `f` inline, or on a dedicated-stack thread when the family asks for one on this input.
+/// Run `f` where this input's stack need is met: the caller's thread or a thread of its own.
 fn run_for_family<T, F>(hooks: &FamilyHooks, sample: &str, f: F) -> Result<T, String>
 where
     T: Send + 'static,
     F: FnOnce(String) -> Result<T, String> + Send + 'static,
 {
-    match (hooks.dedicated_stack)(sample) {
-        None => f(sample.to_string()),
-        Some(stack_bytes) => {
-            // The engine's dedicated-stack service: it records the thread's stack extent for the
-            // recursion guard (the host-derived ceiling the Stack-Robustness Contract publishes)
-            // and runs INLINE when the caller is already on a dedicated parse stack (the CLI's
-            // main is), so a parse never nests a second thread for nothing.
-            use crate::dedicated_parse_stack::{run_on_dedicated_parse_stack_with_reservation, DedicatedParseStackError};
-            let owned_sample = sample.to_string();
-            match run_on_dedicated_parse_stack_with_reservation("pgen-generated-parse", stack_bytes, move || f(owned_sample)) {
-                Ok(result) => result,
-                Err(DedicatedParseStackError::Spawn(err)) => Err(format!("failed to spawn the generated parser's worker thread: {}", err)),
-                Err(DedicatedParseStackError::Panic(_)) => Err("the generated parser's worker thread panicked".to_string()),
-            }
-        }
+    // The engine's stack service: it records the thread's stack extent for the recursion guard (the
+    // host-derived ceiling the Stack-Robustness Contract publishes) and runs INLINE when the caller is
+    // already on a dedicated parse stack (the CLI's main is), so a parse never nests a second thread
+    // for nothing. A family that names a need stays on the host's thread where that much is left.
+    use crate::dedicated_parse_stack::{run_on_dedicated_parse_stack_with_reservation, run_where_the_stack_suffices, DedicatedParseStackError};
+    const THREAD: &str = "pgen-generated-parse";
+    let need = (hooks.stack_need)(sample);
+    let owned_sample = sample.to_string();
+    let run = match need.on_the_caller {
+        Some(bytes) => run_where_the_stack_suffices(THREAD, bytes, need.reservation, move || f(owned_sample)),
+        None => run_on_dedicated_parse_stack_with_reservation(THREAD, need.reservation, move || f(owned_sample)),
+    };
+    match run {
+        Ok(result) => result,
+        Err(DedicatedParseStackError::Spawn(err)) => Err(format!("failed to spawn the generated parser's worker thread: {}", err)),
+        Err(DedicatedParseStackError::Panic(_)) => Err("the generated parser panicked while processing the input".to_string()),
     }
 }
 
@@ -692,12 +698,22 @@ macro_rules! generated_parser_row {
                 })
             }
 
-            pub(super) fn ast_json(
+            pub(super) fn ast_json(sample: &str, grammar_profile: Option<&str>, entry: Option<&str>, enable_coverage: bool) -> Result<JsonValue, String> {
+                ast_tree(sample, grammar_profile, entry, enable_coverage, |tree| tree)
+            }
+
+            pub(super) fn read_ast(sample: &str, grammar_profile: Option<&str>, reader: AstReader) -> Result<(), String> {
+                ast_tree(sample, grammar_profile, None, false, reader)
+            }
+
+            /// The one reading behind both: `finish` takes the tree on the thread that parsed it.
+            pub(super) fn ast_tree<T: Send + 'static>(
                 sample: &str,
                 grammar_profile: Option<&str>,
                 entry: Option<&str>,
                 enable_coverage: bool,
-            ) -> Result<JsonValue, String> {
+                finish: impl FnOnce(JsonValue) -> T + Send + 'static,
+            ) -> Result<T, String> {
                 let hooks: &'static FamilyHooks = $hooks;
                 (hooks.pre_check)(sample)?;
                 let profile = resolved_profile(grammar_profile);
@@ -744,6 +760,7 @@ macro_rules! generated_parser_row {
                     })();
                     (reading, included)
                     })
+                    .map(finish)
                 })
             }
 
@@ -797,6 +814,7 @@ macro_rules! generated_parser_row {
             resolve_alias: $module::resolve_alias,
             detail: $module::detail,
             ast_json: $module::ast_json,
+            read_ast: $module::read_ast,
             cover: Some($module::cover),
             hooks: $hooks,
             fingerprint: option_env!($fingerprint_env),
@@ -838,6 +856,9 @@ fn builtin_semantic_detail(sample: &str, _profile: Option<&str>, _entry: Option<
 fn builtin_semantic_ast_json(sample: &str, _profile: Option<&str>, _entry: Option<&str>, _coverage: bool) -> Result<JsonValue, String> {
     parse_with_builtin_semantic_annotation_ast_json(sample)
 }
+fn builtin_semantic_read_ast(sample: &str, _profile: Option<&str>, reader: AstReader) -> Result<(), String> {
+    parse_with_builtin_semantic_annotation_ast_json(sample).map(reader)
+}
 fn no_default_profile() -> Option<&'static str> {
     None
 }
@@ -864,6 +885,7 @@ fn registry() -> &'static [GeneratedParserRegistryEntry] {
             resolve_alias: identity_alias,
             detail: builtin_semantic_detail,
             ast_json: builtin_semantic_ast_json,
+            read_ast: builtin_semantic_read_ast,
             cover: None,
             hooks: &crate::families::FamilyHooks::NONE,
             fingerprint: None,
@@ -1052,6 +1074,22 @@ pub fn parse_sample_ast_json_with_profile(
     find_entry(grammar_name).map(|entry| (entry.ast_json)(sample, grammar_profile, None, false))
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.152` — read a parse's tree where it was parsed: `read` runs on the stack the parse had, and
+/// the tree is freed there before this returns. A tree is as deep as its input, and copying, writing or freeing one
+/// recurses to that depth; [`parse_sample_ast_json_with_profile`] hands the tree to the caller's thread, which is for a
+/// caller that knows its stack (the CLIs, the tests).
+pub fn read_sample_ast_json<T, R>(grammar_name: &str, sample: &str, grammar_profile: Option<&str>, read: R) -> Option<Result<T, String>>
+where
+    T: Send + 'static,
+    R: FnOnce(JsonValue) -> T + Send + 'static,
+{
+    find_entry(grammar_name).map(|row| {
+        let (answer, answered) = std::sync::mpsc::sync_channel(1);
+        (row.read_ast)(sample, grammar_profile, Box::new(move |tree| drop(answer.send(read(tree)))))?;
+        answered.recv().map_err(|_| "the reader of the parser's tree gave no answer".to_string())
+    })
+}
+
 pub fn parse_sample_ast_json_with_coverage(
     grammar_name: &str,
     sample: &str,
@@ -1154,8 +1192,8 @@ mod tests {
         let mut detail_missing: Vec<&str> = Vec::new();
         let mut detail_ok = 0usize;
         let mut unwired_other = 0usize;
-        for lane in ["detail", "ast_json", "cover"] {
-            let head = format!("pub(super) fn {lane}(");
+        for lane in ["detail", "ast_tree", "cover"] {
+            let head = format!("pub(super) fn {lane}");
             let start = template.find(&head).unwrap_or_else(|| panic!("the template has a `{lane}` lane"));
             let end = template[start..].find("\n            }\n").map(|i| start + i).unwrap_or(template.len());
             let body = &template[start..end];
@@ -1175,7 +1213,7 @@ mod tests {
         assert_eq!(detail_ok, 1, "exactly one detail lane, and it reports");
         assert_eq!(
             unwired_other, 2,
-            "the DECLARED gap (the ast_json and cover lanes carry no footprint report) moved from 2 \
+            "the DECLARED gap (the ast_tree and cover lanes carry no footprint report) moved from 2 \
              to {unwired_other}; a new unwired parse lane must be a decision, not a drift"
         );
     }
@@ -1195,7 +1233,7 @@ mod tests {
         use crate::generated_parsers::return_annotation::ReturnAnnotationParser as Parser;
 
         // The parse runs where every registry parse runs — on the engine's dedicated parse stack
-        // (`run_for_family`'s default, `FamilyHooks::NONE.dedicated_stack`): a libtest thread's 2 MiB
+        // (`run_for_family`'s default, `FamilyHooks::NONE.stack_need`): a libtest thread's 2 MiB
         // stack is a thread this module did not create, which the guard leaves at the depth the parser
         // asked for (`.79`(b)(c)), and 64 nesting levels of the debug parser overflow it (SIGABRT,
         // measured on this test's first run).
@@ -1251,8 +1289,8 @@ mod tests {
         let src = include_str!("parser_registry.rs");
         let template_start = src.find("macro_rules! generated_parser_row").expect("the template exists");
         let template = &src[template_start..];
-        for lane in ["detail", "ast_json", "cover"] {
-            let head = format!("pub(super) fn {lane}(");
+        for lane in ["detail", "ast_tree", "cover"] {
+            let head = format!("pub(super) fn {lane}");
             let start = template.find(&head).unwrap_or_else(|| panic!("the template has a `{lane}` lane"));
             let end = template[start..].find("\n            }\n").map(|i| start + i).unwrap_or(template.len());
             let body = &template[start..end];

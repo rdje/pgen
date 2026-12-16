@@ -27,6 +27,14 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 - Per-family ast-shape-contract manifest:
   - `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json`
 
+## Maintenance Update — an AST dump of a deep input no longer ends the host process (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; release/contract/schema versions UNCHANGED)
+
+- **What was wrong (ledger `SVPP-0076`).** A parse runs on a thread of its own and refuses what is too deep for it. Its AST dump did not:
+  the tree went back to the calling thread and was copied, written and freed there by recursion. `` `ifdef `` nested 800 times ended the process on a
+  thread of 2 MiB (debug build, the ledger entry has the date and the reading). Without a dump nothing of the kind was found.
+- **Now** the dump is encoded where the parse ran. No verdict, tree or dump byte changes, and no call changes its form.
+- **For a consumer:** nothing to do. A thread of 2 MiB is enough to ask for a dump; `rust/docs/EMBEDDING_API_CONTRACT.md` states it.
+
 ## Schema Versioning
 
 The systemverilog_preprocessor parser carries two version axes:

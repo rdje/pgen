@@ -52,8 +52,12 @@ Root-level parser-family handoff docs (`PGEN_*_PARSER_INTEGRATION_CONTRACT.md`) 
   - default via `AstDumpOptions::default()`
 
 ## Versioning
-- Contract version constant: `EMBEDDING_API_VERSION = "2.4.0"` (this line read `2.0.0` through `2.1.0` — corrected
+- Contract version constant: `EMBEDDING_API_VERSION = "2.4.1"` (this line read `2.0.0` through `2.1.0` — corrected
   forward 2026-10-18)
+  - `2.4.1` (2026-12-16, `ENGINE-UNIVERSAL-SERVICES.152`): a deep AST dump no longer ends the host process (ledger
+    `SV-0141`, `SVPP-0076`, `VHDL-0009`, `REGEX-0169`). The dump is encoded on the stack the parse ran on; until `2.4.0` the
+    tree was handed to the calling thread and copied, written and freed there by recursion. No signature, verdict, tree or
+    dump byte changes.
   - `2.4.0` (2026-11-11, `SV-CORPUS-GRAD.13c.2v.39`): additive. `systemverilog` and `systemverilog_preprocessor` publish
     their contract identity in `parser_embedding_api_contract().family_contracts`, as `regex` has since `2.0.0`: the
     integration contract version, the parser release, the AST-dump schema, the generated artifact and its environment
@@ -400,12 +404,30 @@ Grammar parser API:
   VHDL twin (over the ceiling: clean diagnostic within a wall-clock budget) plus
   `parser_embedding_systemverilog_under_ceiling_nesting_still_parses` (under it: still accepted,
   so bounded time cannot be bought by lowering the ceiling).
-- The regex family has its own defense: a pattern whose text nests more than 250 groups is refused
-  before the parse, one read as at most 4 levels is parsed on the CALLER's stack, and a deeper one
-  on a new thread of 64 MiB, made for that call (until `2.0.0` it was one long-lived worker).
-  ⛔ The guarantee above does not hold for this family today (ledger `REGEX-0169`): both readings of
-  the text miss some groups, so a crafted pattern can nest deeply on the caller's stack. No bound
-  on the caller's stack is stated; give an untrusted pattern a large one.
+- **An AST dump has the same guarantee since `2.4.1`** (`ENGINE-UNIVERSAL-SERVICES.152`): it is encoded, and the tree is freed,
+  where the parse ran. Only text crosses to the calling thread.
+- **The regex family may use the CALLER's stack, and states how much** (since `2.4.1`). A thread for every call costs more than
+  a small parse. So a parse and its dump run on the calling thread when that thread has at least
+
+  ```text
+  need = min(64 MiB, base + openings x step)        release: base 64 KiB, step 16 KiB      debug: base 256 KiB, step 128 KiB
+  ```
+
+  left, and on a new thread of 64 MiB otherwise. `openings` counts every `(` of the pattern, wherever it stands, and every `[`
+  too when the pattern holds `(?[`; it is never below the real nesting. The limit of 64 MiB is the thread that the
+  parse would get instead, so many groups side by side do not name more than that. What is left is the system's own answer (macOS and
+  Linux); elsewhere the parse takes its own thread. `need` is the most that is ever used on the calling thread, and a thread
+  with less loses nothing but the time of starting one.
+  - The constants are `pgen::families::regex::CALLER_STACK_BASE_BYTES` and `CALLER_STACK_BYTES_PER_OPENING`; debug means a
+    build with `debug_assertions`. The outcome does not say which way a parse went; the formula does.
+  - Measured 2026-12-16 over 6,879 pattern texts and 421 nested forms, the dump included (macOS, arm64, rustc 1.95.0): a
+    pattern without `(` uses at most 28 KB in release and 170 KB in debug, each further `(` at most 9 KB and 84 KB. The test
+    `a_parse_stays_within_the_stack_it_names` runs the widest forms on a thread that has little more than the stated need. The length of a
+    pattern does not matter: 30,000 items in a row use what ten use.
+  - "Release" here is an optimised build without `debug_assertions`. A build that has neither optimisation nor `debug_assertions`
+    has large frames and the release constants: give its calling thread 8 MiB.
+  - While a parse runs there, the recursion guard measures the caller's stack as it measures its own: a pattern beyond
+    it is refused with `E_PARSE_FAILURE`, never by the end of the process.
 
 ## AST Dump Contract
 - AST dump options are provided by `AstDumpOptions`.

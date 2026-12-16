@@ -102,7 +102,11 @@ use std::str::FromStr;
 /// [`ParserEmbeddingApiContract::family_contracts`] (through `2.3.0` one family did), so a consumer can
 /// compare the AST-dump schema its walker was written for with the one the linked parser writes.
 /// No parse, verdict or AST changes.
-pub const EMBEDDING_API_VERSION: &str = "2.4.0";
+///
+/// `2.4.1` (`ENGINE-UNIVERSAL-SERVICES.152`): an AST dump is encoded on the stack its parse ran on, so a deep input no longer
+/// ends the host process on the way out (ledger `SV-0141`, `SVPP-0076`, `VHDL-0009`, `REGEX-0169`). No signature, verdict or
+/// dump byte changes.
+pub const EMBEDDING_API_VERSION: &str = "2.4.1";
 
 /// Stable schema version for serialized embedding API metadata.
 pub const EMBEDDING_API_SCHEMA_VERSION: u32 = 3;
@@ -325,7 +329,7 @@ mod registry {
     pub fn family_contract(_: &str) -> Option<super::FamilyContract> { None }
     pub fn read_grammar_refusal(_: &str, _: Option<&str>, _: &str) -> Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal> { None }
     pub fn parse_sample_detail_with_profile(_: &str, _: &str, _: Option<&str>) -> Option<Result<(), String>> { None }
-    pub fn parse_sample_ast_json_with_profile(_: &str, _: &str, _: Option<&str>) -> Option<Result<serde_json::Value, String>> { None }
+    pub fn read_sample_ast_json<T, R: FnOnce(serde_json::Value) -> T>(_: &str, _: &str, _: Option<&str>, _: R) -> Option<Result<T, String>> { None }
 }
 
 /// The engine's own languages: registered like any artifact, but not a downstream parser family.
@@ -1140,9 +1144,14 @@ fn serialize_canonical_json<T: Serialize>(
     value: &T,
     pretty: bool,
 ) -> Result<String, ParseDiagnostic> {
-    let normalized = canonicalize_json_value(serde_json::to_value(value).map_err(|err| {
+    let value = serde_json::to_value(value).map_err(|err| {
         parse_failure_diagnostic(format!("failed to serialize parser AST payload: {}", err))
-    })?);
+    })?;
+    encode_canonical_json(value, pretty)
+}
+
+fn encode_canonical_json(value: JsonValue, pretty: bool) -> Result<String, ParseDiagnostic> {
+    let normalized = canonicalize_json_value(value);
     if pretty {
         serde_json::to_string_pretty(&normalized).map_err(|err| {
             parse_failure_diagnostic(format!("failed to encode parser AST payload: {}", err))
@@ -1154,11 +1163,12 @@ fn serialize_canonical_json<T: Serialize>(
     }
 }
 
+/// Takes the tree, so that it is freed where it is encoded: on the stack it was parsed on.
 fn encode_ast_dump_payload(
-    ast_json: &JsonValue,
+    ast_json: JsonValue,
     options: &AstDumpOptions,
 ) -> Result<AstDumpPayload, ParseDiagnostic> {
-    let encoded = serialize_canonical_json(ast_json, options.pretty)?;
+    let encoded = encode_canonical_json(ast_json, options.pretty)?;
     let full_bytes = encoded.len();
     let max_ast_bytes = options.max_ast_bytes;
     if let Some(max_bytes) = max_ast_bytes
@@ -1408,17 +1418,17 @@ fn run_grammar_parse_ast_dump(
         return Err(unsupported_profile_diagnostic(grammar.as_str(), profile.as_str()));
     }
     validate_ast_dump_options(options)?;
-    let ast_json = match registry::parse_sample_ast_json_with_profile(grammar.as_str(), input, profile.name) {
-        Some(Ok(json)) => json,
-        Some(Err(message)) => return Err(registry_parse_failure_diagnostic(grammar, input, message)),
-        None => {
-            return Err(backend_unavailable_diagnostic(format!(
-                "{} parser backend is not registered in this build (the `generated_parsers` feature and the family's generated artifact are required)",
-                grammar
-            )))
-        }
-    };
-    encode_ast_dump_payload(&ast_json, options)
+    // `ENGINE-UNIVERSAL-SERVICES.152`: the dump is encoded where the parse ran. A tree is as deep as its input, and the
+    // caller's stack is the caller's (the Stack-Robustness Contract): only text crosses to it.
+    let encoding = options.clone();
+    match registry::read_sample_ast_json(grammar.as_str(), input, profile.name, move |tree| encode_ast_dump_payload(tree, &encoding)) {
+        Some(Ok(payload)) => payload,
+        Some(Err(message)) => Err(registry_parse_failure_diagnostic(grammar, input, message)),
+        None => Err(backend_unavailable_diagnostic(format!(
+            "{} parser backend is not registered in this build (the `generated_parsers` feature and the family's generated artifact are required)",
+            grammar
+        ))),
+    }
 }
 
 fn unsupported_profile_diagnostic(grammar: &str, profile: &str) -> ParseDiagnostic {
@@ -2725,7 +2735,7 @@ mod tests {
             "payload": "x".repeat(4096),
         });
         let ast_dump = encode_ast_dump_payload(
-            &payload,
+            payload,
             &AstDumpOptions {
                 pretty: false,
                 max_ast_bytes: Some(256),
@@ -5009,6 +5019,30 @@ mod tests {
             let parsed: serde_json::Value =
                 serde_json::from_str(&ast_dump.dump_json).expect("dump json");
             assert!(parsed.is_object());
+        }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.152`: a tree is as deep as its input, and encoding and freeing one recurse to that depth,
+    /// so the dump is made where the parse ran and only its text crosses to the host's thread. RED on `4a8d68c2a`: each of
+    /// the three texts ended the process on a thread of 2 MiB (SIGABRT, read 2026-12-16 in child processes).
+    #[cfg(all(feature = "generated_parsers", has_generated_systemverilog_parser, has_generated_systemverilog_preprocessor_parser, has_generated_vhdl_parser))]
+    #[test]
+    fn a_deep_ast_dump_does_not_end_the_host_process() {
+        let deep = |levels: usize| format!("{}1{}", "(".repeat(levels), ")".repeat(levels));
+        let texts = [
+            ("systemverilog", "sv_2017", format!("module m; assign x = {}; endmodule\n", deep(400))),
+            ("vhdl", "vhdl_1076_2019", format!("entity e is end e;\narchitecture a of e is constant c : integer := {}; begin end a;\n", deep(1600))),
+            ("systemverilog_preprocessor", "sv_2017", format!("{}x\n{}", "`ifdef A\n".repeat(1600), "`endif\n".repeat(1600))),
+        ];
+        for (grammar, profile, text) in texts {
+            let host = std::thread::Builder::new().stack_size(2 * 1024 * 1024);
+            let outcome = host
+                .spawn(move || parse_grammar_profile_ast_dump_named(grammar, profile, &text, &AstDumpOptions::default()))
+                .expect("a host thread")
+                .join()
+                .expect("the call returns");
+            assert_eq!(outcome.status, ParseStatus::Success, "{grammar}: {:?}", outcome.diagnostic);
+            assert!(outcome.ast_dump.is_some_and(|dump| dump.full_bytes > 1000 && !dump.truncated), "{grammar}: the dump is whole");
         }
     }
 

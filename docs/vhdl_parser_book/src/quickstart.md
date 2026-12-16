@@ -23,6 +23,10 @@ export PGEN_VHDL_PARSER_PATH=/absolute/path/to/pgen/generated/vhdl_parser.rs
 cargo build --release --features generated_parsers
 ```
 
+Your own program needs `lto = "fat"` and `codegen-units = 1` under `[profile.release]` in its root `Cargo.toml`: Cargo does not take them
+from PGEN, and with its defaults a release build has ended the compiler. The platform book's *Building your program in release*
+(`docs/book/src/embedding-and-downstream-integration.md`) has the reading.
+
 `rust/build.rs` discovers the parser via that environment variable. Absolute paths are safest.
 
 ## 3. Parse and walk

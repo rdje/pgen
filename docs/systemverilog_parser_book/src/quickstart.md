@@ -21,6 +21,10 @@ the step the project's CI runs on a cold clone.
 cd rust && cargo build --release --features generated_parsers
 ```
 
+Your own program needs `lto = "fat"` and `codegen-units = 1` under `[profile.release]` in its root `Cargo.toml`: Cargo does not take them
+from PGEN, and with its defaults a release build has ended the compiler. The platform book's *Building your program in release*
+(`docs/book/src/embedding-and-downstream-integration.md`) has the reading.
+
 A build with that feature compiles in the parsers under `generated/`. The profile is an argument of the call, not a
 feature. `PGEN_SYSTEMVERILOG_PARSER_PATH` names another file for the build to compile in place of
 `generated/systemverilog_parser.rs` ([Build Recipe](build-recipe.md)).

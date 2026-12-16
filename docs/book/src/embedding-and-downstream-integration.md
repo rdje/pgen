@@ -26,7 +26,8 @@ This matters especially for:
 
 ### Current API surface
 
-The embedding API version is **`2.4.0`**. `2.4.0` makes the SystemVerilog parser and its preprocessor report their
+The embedding API version is **`2.4.1`**. `2.4.1` keeps the promise below for an AST dump too: a deep input no longer ends
+the host process while its tree is written out. `2.4.0` makes the SystemVerilog parser and its preprocessor report their
 release and AST schema number through the API, so a consumer can check at start-up that its tree-walking code was
 written for the schema the linked parser writes (the regex parser already reported its own). `2.3.0` added
 `read_grammar_refusal_named`, the clause a grammar names for an input it refused; see
@@ -78,6 +79,22 @@ on the fused graph, and the default-graph probe under
 node count on a shipped binary. What is genuinely per-family —
 the SystemVerilog standard-library preload, the regex worker stack and PCRE2 compile contract — lives
 in `rust/src/families/<name>.rs`, reached only through a hook table keyed on `GRAMMAR_NAME`.
+
+### Building your program in release
+
+Cargo takes the release profile from the **root** `Cargo.toml` of your build, never from a dependency. PGEN's own settings
+therefore do not reach your program. Put these lines in your root manifest:
+
+```toml
+[profile.release]
+lto = "fat"
+codegen-units = 1
+```
+
+They are the settings PGEN's own release gates use. With Cargo's defaults (no such lines) a release build of a program that
+links the generated parsers ended the compiler itself on 2026-12-16 (`rustc interrupted by SIGBUS`, rustc 1.95.0, macOS on
+arm64), where the same program built with them. The cause is the size of some generated functions, and bounding it is open work
+(`ENGINE-UNIVERSAL-SERVICES.153`). Plan for memory: compiling the parsers takes 8 to 12 GB at its peak. A debug build needs no setting.
 
 ### The SystemVerilog standard-library bundle is IN the binary (embedding API `2.1.0`)
 
@@ -296,6 +313,23 @@ parser work on a dedicated **256 MiB-stack** thread (virtual reservation, lazily
 short-lived thread per call, so concurrent host threads never serialize), which guarantees the
 ceiling fires as a clean `E_PARSE_FAILURE` diagnostic before the OS guard page can kill the
 process — in both build modes.
+
+**An AST dump keeps the same promise since `2.4.1`** (`ENGINE-UNIVERSAL-SERVICES.152`). A tree is as deep as its input, and
+copying, writing and freeing one recurse to that depth. Until `2.4.0` the finished tree was handed to the calling thread for
+that, so a *parse* of 400 nested parentheses was safe and a *dump* of the same text ended the process on a thread of 2 MiB
+(debug build; SystemVerilog and VHDL at 400 levels, the preprocessor at 800). Now the dump is written where the parse ran,
+and only its text crosses over.
+
+**The regex parser may stay on your thread, and says what it needs there.** A pattern is small, and a thread for each would
+cost more than the parse. So it asks the system how much stack the calling thread has left, and stays when that covers
+
+```text
+need = min(64 MiB, base + openings x step)        release: base 64 KiB, step 16 KiB      debug: base 256 KiB, step 128 KiB
+```
+
+where `openings` is the number of `(` in the pattern (and of `[`, when it holds an extended class `(?[…])`). Example, release
+build: `\d+-(\w+)` has one opening and needs 80 KiB, so it runs on your thread even where that thread has 512 KiB in all.
+A pattern that needs more than is left takes a thread of its own, 64 MiB, for that call.
 
 ⭐ **Since `ENGINE-UNIVERSAL-SERVICES.65` that reservation is also what SETS the ceiling**, rather
 than merely being large enough for it: the guard measures how much of this thread's stack the parse
@@ -824,7 +858,8 @@ floored at 96 MiB — which is what made the proportionality table above possibl
 
 ⚠️ **Scope.** The derived bound applies to threads PGEN creates for parsing, which is every
 embedding-API entry and every CLI instrument. A parse driven on some other thread keeps a HARD
-ceiling at the first-sample depth, deliberately: this process cannot know that thread's stack size,
+ceiling at the first-sample depth, deliberately (except where `2.4.1` asks the system for that thread's
+extent, for a regex parse on the caller's stack): this process does not know that thread's stack size,
 and guessing it is how a diagnosed rejection becomes a `SIGSEGV` in someone else's host. ⭐ Since
 `ENGINE-UNIVERSAL-SERVICES.79` that hard ceiling is 4 096 frames at the default reservation and
 proportionally LOWER when the operator has asked for a smaller one — never higher, because raising

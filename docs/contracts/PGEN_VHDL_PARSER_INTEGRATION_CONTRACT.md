@@ -68,6 +68,14 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash vhdl_parser_book_gate`
 
+## Maintenance Update 2026-12-16 — an AST dump of a deep input no longer ends the host process (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; release/contract/schema versions UNCHANGED)
+
+- **What was wrong (ledger `VHDL-0009`).** A parse runs on a thread of its own and refuses what is too deep for it. Its AST dump did not:
+  the tree went back to the calling thread and was copied, written and freed there by recursion. An expression in 400 nested parentheses ended the process on a
+  thread of 2 MiB (debug build, read on the tree of 2026-12-16). Without a dump nothing of the kind was found.
+- **Now** the dump is encoded where the parse ran. No verdict, tree or dump byte changes, and no call changes its form.
+- **For a consumer:** nothing to do. A thread of 2 MiB is enough to ask for a dump; `rust/docs/EMBEDDING_API_CONTRACT.md` states it.
+
 ## Release 1.0.9 / Contract 1.0.7 — ENGINE-UNIVERSAL-SERVICES.129 (2026-11-22): the separators are the standard's (ledger `VHDL-0008`)
 
 - **The standard.** IEEE 1076-2019 §15.3: "A separator is either a space character (SPACE or NBSP), a format effector, or the end of a

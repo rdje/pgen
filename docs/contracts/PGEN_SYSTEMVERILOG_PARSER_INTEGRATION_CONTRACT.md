@@ -1919,6 +1919,14 @@ This is the document downstream projects such as Nexsim should read first when d
 > UNKNOWN 0 unchanged), while `verilog_2005_conformance_gate` needed **no** re-baseline — its cert
 > census is 1122/329/779/14, unchanged, because the new rule is gated out of that profile.
 
+## Maintenance Update 2026-12-16 — an AST dump of a deep input no longer ends the host process (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; release/contract/schema versions UNCHANGED)
+
+- **What was wrong (ledger `SV-0141`).** A parse runs on a thread of its own and refuses what is too deep for it. Its AST dump did not:
+  the tree went back to the calling thread and was copied, written and freed there by recursion. An expression in 400 nested parentheses ended the process on a
+  thread of 2 MiB (debug build, read on the tree of 2026-12-16). Without a dump nothing of the kind was found.
+- **Now** the dump is encoded where the parse ran. No verdict, tree or dump byte changes, and no call changes its form.
+- **For a consumer:** nothing to do. A thread of 2 MiB is enough to ask for a dump; `rust/docs/EMBEDDING_API_CONTRACT.md` states it.
+
 ## Contract Identity
 - Contract version:
   - `1.0.254`

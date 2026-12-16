@@ -55,6 +55,12 @@ cat /tmp/sample_ast.json
 
 For plain typed-JSON output use `parse_full_regex()?.content.to_json_value()` — see [Public API Surface](public-api.md). (The former opt-in `parse_regex_typed()` fast path was removed 2026-07-20; that call returns byte-identical output.)
 
+## Before your first release build
+
+Your own program needs `lto = "fat"` and `codegen-units = 1` under `[profile.release]` in its root `Cargo.toml`. Cargo does not take them
+from PGEN, and with its defaults a release build has ended the compiler. The platform book's *Building your program in release*
+(`docs/book/src/embedding-and-downstream-integration.md`) has the reading.
+
 ## Pulling new PGEN
 
 When you bump the PGEN submodule pin to a newer commit, just rerun:
