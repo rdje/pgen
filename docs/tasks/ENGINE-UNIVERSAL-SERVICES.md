@@ -23714,6 +23714,17 @@ cross) and a new blocking doctrine.
 - **Goes with** regex `1.1.121`. `PARSE-DIAGNOSTICS.4` and `.6` own the words of refusals in general.
 - **Tier.** ENGINE.
 
+### ⚠️ `.157` — `doing` (ENGINE (command-line tool) tier; opened 2026-12-16 by `SV-CORPUS-GRAD.13c.2v.73`, `PGEN-ENGINE-UNIVERSAL-SERVICES-0224`) — `--preprocess` with no `--output` ends the text it writes with a line of its own
+
+- **Observed 2026-12-16** on the released tool: `` `define W 7 `` and `` wire [`W:0] a; `` in `a.sv`, then `ast_pipeline a.sv --preprocess systemverilog > out.sv`. `out.sv` holds `wire [7:0] a;` and a second line, `preprocess summary: family=systemverilog output_bytes=14 …`, which is no SystemVerilog. Exit code 0.
+- **Root cause.** `rust/src/main.rs` prints the expanded text with `print!` where no `--output` is given, and the notes (`Wrote …`, the summary) with `println!` on the same stream, since the first form of the command (`636f35c0d`, 2026-02-27).
+- **How it was found.** The corpus comparison of svpp `1.0.29` listed four files as differing "inside block comments only": the summary counts events, the new build has more of them, and the text was the same. `scripts/sv_corpus_text_same.py` removed the line in one of its two comparisons.
+- **Who meets it.** A consumer that redirects the output. Every gate and lane of this repository passes `--output`.
+- **The change.** With no `--output`, the notes go to standard error; with it, they stay where they are. `scripts/sv_corpus_text_same.py` takes the line away before any comparison. The curated preprocessing gate runs each case both ways and compares standard output with the file.
+- **In a scratch copy, 2026-12-16** (`rust/target/routed_in_5/g24/apply_157.py`): written; the comparison tool's self-test reads 24 of 24. Owed: the build, the reproducer and the gate.
+- **Goes with** svpp `1.0.29`. Way round until then: `--output FILE`.
+- **Tier.** ENGINE: the command is neutral and the line is the same for every family.
+
 ### ⛔ `.155` — `todo` (ENGINE (grammar compiler, diagnostics) tier; opened 2026-12-16 by `.139`, `PGEN-ENGINE-UNIVERSAL-SERVICES-0223`) — a directive argument that can never resolve makes the rule refuse every text, and nothing says so
 
 - **Measured 2026-12-16** (the tree's engine; `ast_pipeline GRAMMAR --interpret-parse FILE`). Five small grammars, each with `@emit_fact: { kind: word, name: ARGUMENT }` on `item` and a start rule `item+`:

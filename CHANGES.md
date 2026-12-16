@@ -1,5 +1,9 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0224 (leaf ENGINE-UNIVERSAL-SERVICES.157 opened; documents, nothing released)
+
+- **Found**: `ast_pipeline FILE --preprocess systemverilog > out.sv` ends `out.sv` with the tool's summary line, which is no SystemVerilog. Until the next release, write the text with `--output FILE`. The book says so.
+
 ## 2026-12-16 - PGEN-BOOK-PARAGRAPH-SHAPE-0002 (leaf BOOK-PARAGRAPH-SHAPE.3 opened, part (a) done: links inside the published books that led nowhere; documents only)
 
 - **Repaired**: 15 links of the regex and preprocessor books that named a section under an older title.
