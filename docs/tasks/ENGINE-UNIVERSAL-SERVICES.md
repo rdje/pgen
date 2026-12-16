@@ -16899,6 +16899,22 @@ STRENGTH I attributed to my own evidence.
   - *Why now:* the director's order puts speed second and allows a quick repair. This one is 40 lines; it goes with regex `1.1.121`, whose cycle reads and times every parser again anyway.
   - *Owed at the release:* the ladder of this leaf and the regex form on the release probes, and the bound "cost is quadratic in depth" wherever we publish it, each with its new reading: the contracts of SystemVerilog (two places) and VHDL, the
     embedding contract, the platform book's embedding chapter, and the changelog chapters of both parser books. Other terms may remain: the census of a refused deep parse has its own cost.
+  - ⚠️ **Corrected on 2026-12-16 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0225`): the seconds of this bullet are not the released parser's.** The comparison program was
+    an unoptimized build and parsed on a thread of its own, so `3.41 s`, `3.6 s`, `0.090 s`, the 13.5 s of `(?[` and the refusal at 1,024 parentheses are that
+    program's, and so are the ratios between them. The equal verdicts over the 938 files stand. Read on the release probe of SystemVerilog `1.0.254` / VHDL `1.0.9` the same day:
+
+    | Text | Depth: time |
+    |---|---|
+    | SystemVerilog, nested casts | 250: 0.055 s; 500: 0.18 s; 1 000: 0.58 s; 2 000: 2.2 s; 4 000: 8.5 s; 6 000: 17.9 s; 7 000: 23.0 s; all accepted |
+    | the same, one step further | 7 500 and 8 000: no verdict in 90 s and 130 s |
+    | VHDL, nested parentheses | 681: 0.03 s; 3 200: 0.46 s; both accepted |
+    | regex under `relaxed`, `(?[` with nested brackets | 2 000: 0.03 s; 4 000: 0.07 s; 8 000: 0.24 s; 16 000: 1.2 s |
+
+    The growth with the square of the depth is there (4 000 casts cost 3.9 times 2 000). The figures at the head of this leaf (22.24 s at 4 000) are of 2026-08-28, on an
+    older parser: the release documents will compare two releases in one run, not these.
+  - **Owed at the release, added by that reading:** the time of a *refusal* past the boundary. The boundary stands between 7 000 and 7 500 casts on this host, and past it the
+    released parser gave no verdict in 130 s. Whether the repair of this leaf is the whole cure is read on the new release probe (`rust/target/routed_in_5/g24/ladders_121.py`);
+    what is left becomes a leaf of its own.
 
 ### ✅✅✅ `.69` — **THE PARSE-STACK RESERVATION'S DEFAULT WAS A COMPILED-IN 256 MiB, THE LAST LITERAL `.65` LEFT STANDING — IT IS NOW `min(reference, max(floor, physical_memory / 64))`** (`done` 2026-08-31 / `PGEN-ENGINE-UNIVERSAL-SERVICES-0157`: ✅ (a) slice 1 `-0152` the overshoot census + slice 2 the derivation itself; ✅ (b) RULED yes, implementation routed to `.87`; ✅ (c) `libc` priced at ZERO new crates, measured; ✅ (d) `-0138` the spend at refusal. ⭐ The share is the one for which the shipped literal is EXACTLY what a 16 GiB host derives, so the law explains the constant rather than replacing it; opened 2026-08-28 by `.65` / `PGEN-ENGINE-UNIVERSAL-SERVICES-0117`)
 

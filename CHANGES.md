@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0225 (leaf ENGINE-UNIVERSAL-SERVICES.68: its figures corrected; documents, nothing released)
+
+- **Corrected**: the entry of `PGEN-REGEX-PCRE2-0102` below says that 681 nested parentheses of VHDL take 3.4 s today. That was an unoptimized test program. The released parser takes 0.03 s, and 0.46 s for 3,200.
+- **What stands**: the time grows with the square of the depth. The released SystemVerilog parser takes 0.58 s for 1,000 nested casts and 8.5 s for 4,000; past about 7,000 it gave no verdict in 130 s. Planned with regex `1.1.121`.
+
 ## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0224 (leaf ENGINE-UNIVERSAL-SERVICES.157 opened; documents, nothing released)
 
 - **Found**: `ast_pipeline FILE --preprocess systemverilog > out.sv` ends `out.sv` with the tool's summary line, which is no SystemVerilog. Until the next release, write the text with `--output FILE`. The book says so.
