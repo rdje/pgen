@@ -63,11 +63,11 @@ values (a gain passes, a loss stops it), and holds every mismatch by case agains
 table. The real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**;
 mismatches = false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
 `2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` → `2309/2143/162/4` →
-`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → `2309/2217/92/0` → `2309/2254/55/0` (release `1.1.114`, 2026-12-02) → `2309/2253/56/0` (release `1.1.117`, 2026-12-14: one cell opened, line 4615, a relative call of a group that does not exist, which earlier releases refused for a wrong reason) → **`2309/2277/32/0`** (current since release `1.1.118`, 2026-12-15: 24 cells closed, a reference by number to a group that does not exist).
+`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → `2309/2217/92/0` → `2309/2254/55/0` (release `1.1.114`, 2026-12-02) → `2309/2253/56/0` (release `1.1.117`, 2026-12-14: one cell opened, line 4615, a relative call of a group that does not exist, which earlier releases refused for a wrong reason) → `2309/2277/32/0` (release `1.1.118`, 2026-12-15: 24 cells closed, a reference by number to a group that does not exist) → **`2309/2285/24/0`** (current since release `1.1.119`, 2026-12-15: 8 cells closed, the number of a group as PCRE2 counts it, and the scope of the option `J`).
 
 The steps to `2256/…` and to `2309/2143/…` changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY`
 `ROUTED-IN-5`); one build of release `1.1.107` reads those three tuples, each on its oracle. The
-last six steps are the parser's: release `1.1.108` closed four cells (a POSIX token's boundary, `[:x:]`
+last seven steps are the parser's: release `1.1.108` closed four cells (a POSIX token's boundary, `[:x:]`
 where a class would open, the invisible items of a condition), release `1.1.109` closed 23 (the
 extended class `(?[…])` read as PCRE2's expression, and a nested class that begins with `]`), and release
 `1.1.110` closed 3 (that class nests no deeper than PCRE2's 15 levels), release `1.1.111` closed 23 (the syntax
@@ -145,28 +145,41 @@ further down this chapter cite the tuple **at their own era**: that is historica
 drift; only the value in this section is maintained as current
 (`REGEX-PCRE2-FIDELITY.DOCSYNC.1`, 2026-07-17).
 
-## The two checks that remain (release `1.1.118`)
+## The default profile has no check left here (release `1.1.119`)
 
-Since release `1.1.117` the validator judges two things, and the grammar judges the rest. Release `1.1.118` took one
-of the two away from the default profile:
+Under the default profile the validator judges nothing: every verdict is the grammar's, so a caller
+of the generated entry alone gets the verdict of the parser registry. The last check that the
+default profile had here was a capture list with `+N`, `(*scs:(+1)a)`; the grammar asks it since
+`1.1.119` (`ENGINE-UNIVERSAL-SERVICES.135`, leaf `REGEX-PCRE2-FIDELITY.4.7.c`).
 
-| Check | What it refuses | Why it is still here |
-|---|---|---|
-| The capture list of a scan-substring group | `(*scs:(+1)a)` where no group follows; under `relaxed`, also `(*scs:(1)a)` where the pattern has no group 1, `(*scs:(0)a)` and a relative reference of value zero | it counts groups. Under the default profile the grammar asks since `1.1.118` that a group named `N` or `-N` exists; `+N` is left (`ENGINE-UNIVERSAL-SERVICES.135`) |
-| A braced hex or octal escape of a class whose value does not fit 32 bits, **under `relaxed` alone** | `[\x{100000000}]`, `[\o{40000000000}]` (PCRE2's error 134) | the default profile's grammar bounds the value wherever the escape stands (ledger `REGEX-0129`, released in `1.1.118`); `relaxed` reads any run of digits there, and the check keeps its verdicts of `1.1.117` |
+Two checks remain, **under `relaxed` alone**. They keep the verdicts `relaxed` has had, for what its
+grammar reads without asking:
+
+| Check | What it refuses under `relaxed` |
+|---|---|
+| The capture list of a scan-substring group | `(*scs:(1)a)` where the pattern has no group 1, `(*scs:(+1)a)` where no group follows, `(*scs:(0)a)` and a relative reference of value zero |
+| A braced hex or octal escape of a class whose value does not fit 32 bits | `[\x{100000000}]`, `[\o{40000000000}]` (PCRE2's error 134) |
+
+A text that `relaxed` refuses is read once more as the default profile reads it, so `relaxed` still
+refuses nothing that the default profile accepts. The first check counts every parenthesis the
+pattern writes: under the option `x` it counts one that stands in a `#` comment, so
+`(?x)(*scs:(+1)a) # (x)` is accepted under `relaxed`. The default profile refuses it, as PCRE2 does
+(ledger `REGEX-0153`, released in `1.1.119`).
+
+**What the check got wrong until `1.1.118`** (ledger `REGEX-0164`). It counted the parentheses of a
+branch reset one after the other, where PCRE2 starts each alternative again. So `(?|(a)(b)|(*scs:(+1)x))`
+was refused under both profiles, and PCRE2 compiles it: in the second alternative the next group is
+number 1. Both profiles accept it now.
 
 The order of a class range and the length of a lookbehind are rules of the grammar since
 release `1.1.117` (ledgers `REGEX-0137`, `REGEX-0141`, `REGEX-0142`, `REGEX-0147`, `REGEX-0149`, `REGEX-0156`,
 and `REGEX-0153` in part). The grammar knows what the validator could not know: the options in force
-at each position, the profile, and the items of a quote. A caller of the generated entry alone
-therefore gets those two verdicts without the validator. One gap of the kept check is known: under
-the option `x` it counts a parenthesis that stands in a `#` comment as a group. Since `1.1.118` the
-default profile shows it only where the list writes `+N` (ledger `REGEX-0153`, open for that form).
+at each position, the profile, the items of a quote, and the number of each group.
 
 ## The remaining check families
 
 > **A record of release `1.1.106`.** Of the rows below, the scan-substring row alone still describes a
-> check of the validator; the section above says what release `1.1.117` keeps.
+> check of the validator; the section above says what is kept today.
 
 As of regex release `1.1.106`, the validator dispatches these families (each row is a
 `find_*` check in `regex_compile_validation.rs`, and each maps to the
@@ -417,14 +430,22 @@ Closed in release `1.1.118` (each stood here as open):
   value on purpose, because a 16-bit or 32-bit library compiles it; a caller that sets UTF mode from
   outside the pattern checks the value itself.
 
+Closed in release `1.1.119` (each stood here as open):
+
+- `REGEX-0163`: a reference by number is judged against the numbers PCRE2 gives. `(?+1)` with no
+  group after it, `(?|(a)|(b))\2` and `(?n)(a)\1` are refused under the default profile. One form is
+  left, below.
+- `REGEX-0153`, second part: `(?x)(*scs:(+1)a) # (x)` is refused under the default profile.
+- `REGEX-0125`: a two-digit `\N` after a branch reset or under the option `n` is an octal escape where
+  PCRE2 numbers fewer than N groups, under both profiles (a tree that changes; [Atom](rules-atom.md)).
+- `REGEX-0164`: a capture list inside a branch reset, `(?|(a)(b)|(*scs:(+1)x))`, is accepted.
+- `REGEX-0165`: the option `J` ends with its group and with `(?-J)`.
+
 Still open:
 
-- `REGEX-0153`, second part, for one form: under the option `x` the capture-list check counts a
-  parenthesis that stands in a `#` comment, so `(?x)(*scs:(+1)a) # (x)` is accepted where PCRE2
-  refuses it. With a number or `-N` the grammar refuses it since `1.1.118`.
-- `REGEX-0163`: a reference by number to a group that does not exist is refused since `1.1.118`,
-  except in four forms: `+N`, a number that a branch reset takes away (`(?|(a)|(b))\2`), a group
-  that the option `n` makes plain (`(?n)(a)\1`), and the recursion test `(?(R1)a)`.
+- `REGEX-0163`, for one form: the recursion test of a group that does not exist, `(?(R1)a)`, is
+  accepted. Whether `R1` is a recursion test or a group's name is decided by a name that may stand
+  later in the text (`ENGINE-UNIVERSAL-SERVICES.139`, with `REGEX-0133`).
 - `REGEX-0161` (opened 2026-12-15): a back reference inside a lookbehind is accepted in two cases
   where no PCRE2 library compiles the pattern (its error 125). PCRE2 allows such a reference only
   when the pattern uses no `(?|` anywhere, and, for a reference by name, when one group alone

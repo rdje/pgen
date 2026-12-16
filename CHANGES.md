@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-12-15 - PGEN-REGEX-PCRE2-0098 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fifteenth slice: regex parser release 1.1.119, integration contract 1.1.122: a group has the number PCRE2 gives it, `+N` is asked, and the option `J` ends where PCRE2 ends it)
+
+- **Refused now by the default profile, as PCRE2 refuses it**; `relaxed` keeps each: `(?+1)`, `(a)\g{+1}` and every other `+N` without its group; `(?|(a)|(b))\2`; `(?n)(a)\1` (error 115); `(?J:(?<a>x))(?<a>y)` (143); `(?x)(*scs:(+1)a) # (x)`.
+- **Accepted now under both profiles**: `(?|(a)(b)|(*scs:(+1)x))` (`REGEX-0164`).
+- **One tree changes, under both profiles** (`REGEX-0125`): a two-digit `\NN` after a branch reset or under the option `n` is the octal escape that PCRE2 compiles.
+- **The oracle** reads `2309/2285/24/0` where it read `2309/2277/32/0`. Ledger: `REGEX-0125`, `REGEX-0153`, `REGEX-0164`, `REGEX-0165` released, `REGEX-0163` but for one form.
+- **Engine** (`ENGINE-UNIVERSAL-SERVICES.135`, parts 2 and 3): two built-in questions, `fact_number_at_least` and `fact_number_from_here_at_least`, over the number a thing has among its kind, with regions whose alternatives number alike. The ten other generated parsers are byte-identical.
+- **The compile-contract validator judges nothing under the default profile any more**; `relaxed` keeps it.
+- **A sample of the regex contract was no valid pattern** and is corrected (`returned_capture_named_subroutine`).
+- Its speed is +3.5 % instructions per parse against `1.1.118` on the oracle's patterns, without a backslash and with one (+26.7 % and +35.3 % against `1.1.116`), so the bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`; functionality comes first, speed is a later step).
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0097 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, read ahead of the fifteenth slice; documents only)
 
 - **The option `n`** on a candidate grammar: 45 of 46 new texts read as PCRE2 reads them (the released grammar: 22), no text that PCRE2 compiles is refused, and the half of `REGEX-0125` that the option makes has PCRE2's tree. No engine work is needed for it.

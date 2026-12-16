@@ -19,4 +19,12 @@ Releases up to `1.1.113` read 22 of 41 as PCRE2 does: they accept all 41, and PC
 of 41 and refuses nothing PCRE2 accepts. The nine it still accepts where PCRE2 refuses: five where `J` has ended (with
 its group, or by `(?-J)`), two where a group's number under a branch reset decides, two with two names for one number.
 
+`option_j.txt` (2026-12-15, release `1.1.119`, ledger `REGEX-0165`) holds 43 patterns on where `J` is in force: set in a
+group and read after it, unset by `(?-J)`, kept through a reset `(?^)`, set in a lookahead, a branch or a conditional.
+Release `1.1.119` reads the 43 as PCRE2 does, and 37 of the 41 of `dupnames.txt`: the four left are two groups of one name
+at two numbers under a branch reset, and two names for one number.
+
+`truth_word_names.txt` (2026-12-15, ledger `REGEX-0166`, open) holds 28 patterns on groups named `true` and `false`: one name
+declared twice, one spelling referred to by another, and controls.
+
 The interpreter reads a list with `ast_pipeline grammars/regex.ebnf --interpret-parse FILE`, one pattern per file.

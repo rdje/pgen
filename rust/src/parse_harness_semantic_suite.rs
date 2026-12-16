@@ -112,6 +112,12 @@ pub enum SemanticConstruct {
     /// open. A nesting bound is the second on the construct's opener; scopes side by side do not
     /// count, because a closed scope is not on the chain.
     ScopeKindDepth,
+    /// ENGINE-UNIVERSAL-SERVICES.135: `fact_number_at_least`, the number a thing has among its kind, where the
+    /// alternatives of a region number alike (facts `open`, `next`, `close` of the region kind).
+    FactNumber,
+    /// ENGINE-UNIVERSAL-SERVICES.135: `fact_number_from_here_at_least` at `phase: final`: N more than the number where
+    /// the rule stands, judged at the end. Registering it reads the store, so it stamps the memo entries around it.
+    FactNumberFromHere,
     /// ENGINE-UNIVERSAL-SERVICES.133: a COMPOSED PREDICATE with arguments — a `@predicate_def`
     /// whose body joins two primitive calls with `&&` and `!` and reads its two arguments
     /// (`$low`, `$high`), attached as a `post` gate. The generated parser must carry the
@@ -291,6 +297,8 @@ impl SemanticConstruct {
         SemanticConstruct::LexicalScopeVisibility,
         SemanticConstruct::NestingBound,
         SemanticConstruct::ScopeKindDepth,
+        SemanticConstruct::FactNumber,
+        SemanticConstruct::FactNumberFromHere,
         SemanticConstruct::ComposedPredicate,
         SemanticConstruct::ScopeIs,
         SemanticConstruct::RollbackLoserBranch,
@@ -664,6 +672,86 @@ pub const SEMANTIC_CASES: &[SemanticCase] = &[
                open around it, and a group opens only while fewer than three are open: three levels \
                nest, a fourth is refused at its opener, and groups side by side never add up (a closed \
                scope is not on the chain)",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.135: the number a thing has, with regions that restart it ─────────
+    SemanticCase {
+        name: "sem_fact_number",
+        construct: SemanticConstruct::FactNumber,
+        grammar_body: "@entry: true\n\
+                       program := item+\n\
+                       item := thing | marked | region | back\n\
+                       marked := region \"!\"\n\
+                       region := region_open item* ( region_bar item* )* region_close\n\
+                       @emit_fact: { kind: thing, name: t }\n\
+                       thing := \"a\"\n\
+                       @emit_fact: { kind: numbering, name: open }\n\
+                       region_open := \"[\"\n\
+                       @emit_fact: { kind: numbering, name: next }\n\
+                       region_bar := \"|\"\n\
+                       @emit_fact: { kind: numbering, name: close }\n\
+                       region_close := \"]\"\n\
+                       @predicate: { name: fact_number_at_least, args: [thing, $2, numbering], phase: post }\n\
+                       back := \"<\" digit\n\
+                       digit := /[0-9]/\n",
+        inputs: &[
+            ("a<1", true),
+            ("a<2", false),
+            ("<1a", false),
+            ("[a|a]<1", true),
+            ("[a|a]<2", false),
+            ("[aa|a]<2", true),
+            ("[aa|<1]", false),
+            ("a[aa|<1]", true),
+            ("a[aa|<2]", false),
+            ("[a[a|aa]|a]<3", true),
+            ("[a[a|aa]|a]<4", false),
+            ("[a[a|aa]|a<2]", false),
+            ("[a|a]![a|a]<2", true),
+            ("[a|a]![a|a]<3", false),
+        ],
+        entry_rule: None,
+        note: "fact_number_at_least(thing, N, numbering) — the things of a region's alternatives number alike, and what \
+               follows goes on from the highest. `marked` and `region` both read a region, so each region is read, \
+               abandoned (its markers with it) and read again from its memo entry",
+    },
+    SemanticCase {
+        name: "sem_fact_number_from_here",
+        construct: SemanticConstruct::FactNumberFromHere,
+        grammar_body: "@entry: true\n\
+                       program := item+\n\
+                       item := thing | unnumbered | region | ahead\n\
+                       unnumbered := \"a\" item \".\"\n\
+                       region := region_open item* ( region_bar item* )* region_close\n\
+                       @emit_fact: { kind: thing, name: t }\n\
+                       thing := \"a\"\n\
+                       @emit_fact: { kind: numbering, name: open }\n\
+                       region_open := \"[\"\n\
+                       @emit_fact: { kind: numbering, name: next }\n\
+                       region_bar := \"|\"\n\
+                       @emit_fact: { kind: numbering, name: close }\n\
+                       region_close := \"]\"\n\
+                       @predicate: { name: fact_number_from_here_at_least, args: [thing, $2, numbering], phase: final }\n\
+                       ahead := \">\" digit\n\
+                       digit := /[0-9]/\n",
+        inputs: &[
+            (">1a", true),
+            (">1", false),
+            ("a>1", false),
+            ("a>1a", true),
+            ("a>2a", false),
+            (">1[a|a]", true),
+            (">2[a|a]", false),
+            ("[aa|>2]", true),
+            ("[aa|>3]", false),
+            ("[aa|>3]a", true),
+            ("a>1.", false),
+            ("a>1.a", true),
+        ],
+        entry_rule: None,
+        note: "fact_number_from_here_at_least(thing, N, numbering) at phase final — N more than the number where the \
+               rule stands. `unnumbered` reads `a` without numbering it and then an item: on `a>1` that item is read \
+               first with the number 0 and, after the reading fails at `.`, again with the number 1; a memo entry \
+               replayed across the two would accept the text",
     },
     // ── ENGINE-UNIVERSAL-SERVICES.133: a composed predicate with arguments, as a post gate ──────────
     SemanticCase {

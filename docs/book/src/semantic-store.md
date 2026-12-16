@@ -257,6 +257,65 @@ declaring or not, two allocations for each rule that carries a directive (a rege
 group read +270 instructions); it was repaired the same day: a registry with nothing declared
 holds no pointer. The scope count is still the shorter way to state a bound.
 
+⭐ **The number a thing has, when a region numbers its alternatives alike**
+(`ENGINE-UNIVERSAL-SERVICES.135`, 2026-12-15). Some languages refer to a thing by its number: the
+third group, the second argument. `fact_count_at_least` answers that while every thing counts.
+In a *numbering region* it does not: each alternative of the region starts again from the number
+the region opened at, and what follows the region goes on from the highest number any alternative
+reached. PCRE2's branch reset is such a region: in `(?|(a)|(b))(c)` both `(a)` and `(b)` are
+group 1, and `(c)` is group 2.
+
+The grammar says where the region is with three facts of a kind of its own. Their names are fixed:
+`open`, `next` at each further alternative, `close`.
+
+```ebnf
+program := item+
+item := thing | region | back | ahead
+region := region_open item* ( region_bar item* )* region_close
+@emit_fact: { kind: thing, name: t }
+thing := "a"
+@emit_fact: { kind: numbering, name: open }
+region_open := "["
+@emit_fact: { kind: numbering, name: next }
+region_bar := "|"
+@emit_fact: { kind: numbering, name: close }
+region_close := "]"
+@predicate: { name: fact_number_at_least, args: [thing, $2, numbering], phase: post }
+back := "<" digit
+@predicate: { name: fact_number_from_here_at_least, args: [thing, $2, numbering], phase: final }
+ahead := ">" digit
+digit := /[0-9]/
+```
+
+`fact_number_at_least(kind, N, regions)` holds when the number in force, the number of the latest
+`kind`, is at least N. At `phase: post` that is the number where the rule stands; at
+`phase: final` it is the number at the end of the text, which is the highest.
+`fact_number_from_here_at_least(kind, N, regions)` is for a reference that counts *forward*
+("the Nth thing after this point"): it takes the number where the rule stands, adds N, and is
+judged at the end. It is refused at any other phase when the grammar is compiled.
+
+| input | verdict | why |
+|---|---|---|
+| `[a\|a]<1` | ACCEPT | the two things have one number, 1 |
+| `[a\|a]<2` | **REJECT** | two things were counted, and no thing has the number 2 |
+| `[aa\|a]<2` | ACCEPT | the region closed at its highest number |
+| `[aa\|<1]` | **REJECT** | the second alternative starts again: no thing has a number there yet |
+| `[a[a\|aa]\|a]<3` | ACCEPT | regions nest |
+| `a>1` | **REJECT** | one more than here, and nothing follows |
+| `a>1a` | ACCEPT | the thing that follows has the number asked |
+| `[aa\|>2]` | ACCEPT | in the second alternative here is 0, and the text reaches 2 |
+
+The number is derived from the order of the facts and stored nowhere, so an alternative that is
+tried and abandoned takes its things and its markers with it. A marker that is none of the three
+words, or whose name is computed, is refused when the grammar is compiled; a region kind that
+nothing emits is an unbound fact kind for `ast_pipeline GRAMMAR.ebnf --lint-grammar`, which reads
+both kinds of the question. Without a third argument, or in a text that holds no region, the answer is
+`fact_count_at_least`'s and costs what it costs; a text that holds a region pays one walk over its
+facts per question. The suite cases `sem_fact_number` and `sem_fact_number_from_here` pin the
+table on the interpreter and on the generated parser. A `@gen_predicate` with the same name makes
+the sample generator draw a number that exists (*Stimuli and quality*). `grammars/regex.ebnf`
+asks both questions for every reference to a group by number.
+
 **What a rule that carries a directive costs.** A rule whose directive asks or records is entered
 through a transaction: a checkpoint before its body, its effects and questions after, a rollback
 if it fails. Until `ENGINE-UNIVERSAL-SERVICES.136`'s first slice (2026-12-02) each such entry also made
@@ -403,9 +462,10 @@ compose primitives into a named predicate.
 
 ### Built-in primitives
 
-The engine provides seventeen — `has_fact`, `lacks_fact`, `has_fact_attribute`,
+The engine provides nineteen — `has_fact`, `lacks_fact`, `has_fact_attribute`,
 `fact_attribute_equals`, `lacks_fact_attribute_equals`, `latest_fact_attribute_equals`,
-`fact_count_at_least`, `has_fact_in_current_scope`, `current_scope_is`, `scope_depth_at_least`,
+`fact_count_at_least`, `fact_number_at_least`, `fact_number_from_here_at_least`,
+`has_fact_in_current_scope`, `current_scope_is`, `scope_depth_at_least`,
 `in_scope_kind`, `not_in_scope_kind`, `scope_kind_depth_at_least`, `scope_kind_depth_below`,
 `resolve_path`, `value_compare` and
 `value_compare_codepoint` (the roster is the `match` in

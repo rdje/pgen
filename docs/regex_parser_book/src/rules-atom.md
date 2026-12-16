@@ -234,10 +234,12 @@ above are unchanged, and `relaxed` reads every row as release `1.1.110` did.
 ```ebnf
 @transform: str::parse::<usize>().unwrap_or(0)
 group_number_value = "0"* nonzero_digit digit{0,4}
-@predicate: { name: fact_count_at_least, args: [regex_capture_group, $value], phase: final }
+@predicate: { name: fact_number_at_least, args: [regex_capture_group, $value, regex_group_numbering], phase: final }
 group_number_existing = group_number_drawn !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
-@predicate: { name: fact_count_at_least, args: [regex_capture_group, $value], phase: post }
+@predicate: { name: fact_number_at_least, args: [regex_capture_group, $value, regex_group_numbering], phase: post }
 group_number_back  = "-" group_number_drawn !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
+@predicate: { name: fact_number_from_here_at_least, args: [regex_capture_group, $value, regex_group_numbering], phase: final }
+group_number_ahead = "+" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
 ```
 
 The same rules read the number of a call `(?N)`, of a condition `(?(N)…)` and `(?(RN)…)`, and of
@@ -249,15 +251,29 @@ checked when the whole pattern has been read, because the group may stand after 
 `\1(a)` and `(?1)(a)` are accepted. `-N` counts the groups opened before it and is checked where it
 stands. `relaxed` asks neither, as before. The tree is the same: the check returns nothing.
 
-Four forms are not checked yet and are accepted where PCRE2 refuses them: `+N` (`(a)(?+1)`), a
-number above what a branch reset leaves (`(?|(a)|(b))\2`), a group that the option `n` makes plain
-(`(?n)(a)\1`), and the recursion test of a missing group (`(?(R1)a)`). PCRE2 numbers fewer groups
-than the pattern writes in the second and the third, and the parser does not number groups yet. A
-consumer that compiles the pattern keeps its own check for them.
+**Since release `1.1.119` the number is the one PCRE2 gives** (ledgers `REGEX-0163` and `REGEX-0125`).
+PCRE2 does not number every parenthesis that captures. Three rules decide, and the parser follows them:
+
+| What is written | What PCRE2 numbers | Accepted | Refused (error 115) |
+|---|---|---|---|
+| a branch reset, `(?\|…\|…)` | each alternative starts again from the number the group opened at; after the group the highest one counts | `(?\|(a)\|(b))\1`, `(?\|(a)(b)\|(c))\2` | `(?\|(a)\|(b))\2` |
+| the option `n`, `(?n)` or `(?n:…)` | a plain `(…)` has no number; a named group has one | `(?n)(a)(?<x>b)\1` | `(?n)(a)\1` |
+| `+N` | the Nth group opened after this point, counted as above | `(?+1)(a)`, `(a)(?+1)(b)` | `(?+1)`, `(a)(?+1)`, `(?\|(a)(b)\|(?+3))` |
+
+The option `n` ends with the group it was set in, and `(?-n)` and `(?^)` unset it. One form is left
+that the parser accepts and PCRE2 refuses: the recursion test of a missing group, `(?(R1)a)`.
 
 `backreference_digits` is itself annotated (`@transform: str::parse::<usize>`), so branch 0's `index` is a typed integer directly. Named-ref branches (1, 2, 3, 5, 7) carry a clean `name` string. Numeric-ref branches (4, 6, 8, 9) carry a `{sign, value}` object from the typed `signed_digits` rule.
 
-**A known wrong tree, open since 2026-11-30 (ledger `REGEX-0125`).** Whether a two-digit `\N` is a backreference or an octal escape depends on how many groups stand before it. The grammar counts every capturing parenthesis written; PCRE2 numbers fewer groups where a branch reset's alternatives share their numbers and where the option `n` is in effect. There this parser returns a `backreference` node and PCRE2 compiles an octal escape (`(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10`: index 10 here, `\x08` in PCRE2). The pattern is accepted either way, a one-digit `\N` is not affected, and the fix waits for the engine to give a group its number as PCRE2 counts it (`ENGINE-UNIVERSAL-SERVICES.135`).
+**A two-digit `\N`: a reference or an octal escape** (ledger `REGEX-0125`, released in `1.1.119`). Whether `\10` is a backreference or an octal escape depends on how many groups stand before it, and the parser now counts them as PCRE2 does. Until `1.1.118` it counted every capturing parenthesis written, and returned a `backreference` node where PCRE2 compiles an octal escape. **This changes the tree of such a pattern, under both profiles:**
+
+| Pattern | Groups PCRE2 numbers | The last atom since `1.1.119` (before: `"kind": "numeric"`) |
+|---|---|---|
+| `(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10` | 0 | `{"type":"escape","kind":"octal","digits":"10"}` |
+| `(?\|(a)\|(b))(c)(d)(e)(f)(g)(h)(i)(j)\10` | 9 | `{"type":"escape","kind":"octal","digits":"10"}` |
+| `(?\|(a)\|(b))(c)(d)(e)(f)(g)(h)(i)(j)(k)\10` | 10 | `{"type":"backreference","kind":"numeric","index":10}`, as before |
+
+A one-digit `\N` is always a reference.
 
 ### Consumer extraction
 
@@ -477,7 +493,7 @@ object ⇒ read `type` then `kind`.** The complete live-verified signature table
 | `scan_substring_group` | `{"type":"atom","kind":"scan_substring_group","name":<str>,"captures":[…],"body":<pattern>}` | `(*scs:(1)ab)` |
 | `script_run_group` | `{"type":"atom","kind":"script_run_group","name":<str>,"body":<pattern>}` | `(*sr:ab)` |
 
-**Two groups of one name (release `1.1.114`, ledger `REGEX-0130`).** Under the default profile a named group whose name another group already has is refused, as PCRE2 refuses it (error 143): `(?<a>x)(?<a>y)`, `(?<a>(?<a>x))`, `(?<a>x)(?P<a>y)`. Two things lift the refusal, as in PCRE2: the option `J` set before the second group, and a branch reset open around it (the alternatives of `(?|…)` share their numbers, so `(?|(?<a>x)|(?<a>y))` names one group). The grammar states it at the name: `capture_name` asks the composed predicate `regex_group_name_is_free` before the group's open marker records the name. PCRE2 also ends `J` with the group it was set in and with `(?-J)`, compares the groups' numbers inside a branch reset, and refuses two names for one number (its error 165); this release asks none of the three, so `(?J:(?<a>x))(?<a>y)`, `(?J)(?<a>x)(?-J)(?<a>y)`, `(?|(?<a>x)|(b)(?<a>y))` and `(?|(?<a>x)|(?<b>y))` are still accepted (five cells of the oracle, kept in the table as defects; a group's number as PCRE2 counts it is `ENGINE-UNIVERSAL-SERVICES.135`). `relaxed` reads a group's name unchecked, as release `1.1.113` did. The tree of a named group is what it was.
+**Two groups of one name (release `1.1.114`, ledger `REGEX-0130`).** Under the default profile a named group whose name another group already has is refused, as PCRE2 refuses it (error 143): `(?<a>x)(?<a>y)`, `(?<a>(?<a>x))`, `(?<a>x)(?P<a>y)`. Two things lift the refusal, as in PCRE2: the option `J` set before the second group, and a branch reset open around it (the alternatives of `(?|…)` share their numbers, so `(?|(?<a>x)|(?<a>y))` names one group). The grammar states it at the name: `capture_name` asks the composed predicate `regex_group_name_is_free` before the group's open marker records the name. Since release `1.1.119` (ledger `REGEX-0165`) the option `J` ends with the group it was set in and with `(?-J)`, as in PCRE2: `(?J:(?<a>x))(?<a>y)` and `(?J)(?<a>x)(?-J)(?<a>y)` are refused, and `(?^)` leaves `J` as it was. PCRE2 also compares the groups' numbers inside a branch reset, and refuses two names for one number (its error 165); the parser asks neither, so `(?|(?<a>x)|(b)(?<a>y))` and `(?|(?<a>x)|(?<b>y))` are still accepted (four cells of the oracle, kept in the table as defects: the fact that holds a group's name does not hold its number yet). `relaxed` reads a group's name unchecked, as release `1.1.113` did. The tree of a named group is what it was.
 
 A robust consumer-side discriminator is now a `kind` lookup:
 

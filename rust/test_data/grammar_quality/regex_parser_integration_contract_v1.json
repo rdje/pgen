@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "integration_contract_version": "1.1.121",
-  "parser_release_version": "1.1.118",
+  "integration_contract_version": "1.1.122",
+  "parser_release_version": "1.1.119",
   "grammar": "regex",
   "profile": "regex_default",
   "required_generated_backend_flag": "generated_backends[\"regex\"]",
@@ -651,7 +651,7 @@
     },
     {
       "name": "returned_capture_named_subroutine",
-      "input": "(?<callee>(?<cap>x)(?<alt>y))(?&callee(+1,<cap>,'alt'))",
+      "input": "(?<callee>(?<cap>x)(?<alt>y))(?&callee(+1,<cap>,'alt'))(z)",
       "required_rule_names": [
         "subroutine_call",
         "returned_capture_subroutine",

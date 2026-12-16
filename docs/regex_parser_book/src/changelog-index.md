@@ -35,12 +35,12 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.118` the tuple is `2309/2277/32/0` (see
+release `1.1.119` the tuple is `2309/2285/24/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
 |---|---|---|
-| References and names | 13 | a numbered reference to a group that does not exist, where it is written `+N` `(?+1)`, stands after a branch reset or under the option `n`, or is the recursion test `(?(R1)a)` (6); two groups of one name where the scope of `J` or a group's number decides `(?J:(?<n>a))(?<n>b)` (4); two names for one number (1); a `DEFINE` group with two branches (1); a relative reference whose number is too big (1) |
+| References and names | 5 | two groups of one name where the number of a group decides, `(?\|(?<a>x)\|(b)(?<a>y))` (3); two names for one number, `(?\|(?<a>x)\|(?<b>y))` (1); a `DEFINE` group with two branches (1) |
 | Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
 | Other syntax | 1 | a `(?{` block |
 | PCRE2 compiles, PGEN refuses | 0 | none since release `1.1.109` |
@@ -61,6 +61,14 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **The numeric family followed in release `1.1.118`** (ledger `REGEX-0163`): `\1`…`\9`, `\g1`, `(?1)` and `(?(1)a)` ask that the group exists. Until `1.1.117` the one-digit reference asked nothing by design (`REGEX-0083`, `REGEX-0086`).
+
+### 1.1.119 / Contract 1.1.122 — REGEX-0125, REGEX-0153, REGEX-0163 (all forms but one), REGEX-0164, REGEX-0165 (`PGEN-REGEX-PCRE2-0098`, 2026-12-15): a group has the number PCRE2 gives it
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING (release bump 1.1.118→1.1.119 / contract 1.1.121→1.1.122; **schema stays `1`**), PCRE2-convergent (PCRE2 asked in eight readings: 8, 16 and 32 bits, each with and without UTF). (1) **Refused now under the default profile, as PCRE2 refuses it; `relaxed` keeps each**: a reference to a group that PCRE2 does not number, `(?+1)` with no group after it, `(a)(?+1)`, `(?|(a)|(b))\2`, `(?n)(a)\1`, `(a)(?1(+1))` (error 115); a second group of a name after the option `J` has ended, `(?J:(?<a>x))(?<a>y)` and `(?J)(?<a>x)(?-J)(?<a>y)` (error 143). (2) **Accepted now under both profiles**, as PCRE2 accepts it: a capture list inside a branch reset, `(?|(a)(b)|(*scs:(+1)x))`. (3) **One tree changes, under both profiles**: a two-digit `\N` after a branch reset or under the option `n` is an octal escape where PCRE2 numbers fewer than N groups, `(?|(a)|(b))(c)(d)(e)(f)(g)(h)(i)(j)\10`. (4) One published sample of the integration contract was no valid PCRE2 pattern and is corrected: `(?<callee>(?<cap>x)(?<alt>y))(?&callee(+1,<cap>,'alt'))` names a fourth group and had three; it ends in `(z)` now. (5) Still accepted where PCRE2 refuses: `(?(R1)a)`, `(?|(?<a>x)|(b)(?<a>y))`, `(?|(?<a>x)|(?<b>y))`. The oracle's tuple moves `2309/2277/32/0` → `2309/2285/24/0`. Seven entries of the family are open in the ledger.
+
+**Speed.** Its speed is +3.5 % instructions per parse against `1.1.118` on the oracle's patterns, without a backslash and with one (+26.7 % and +35.3 % against `1.1.116`), so the bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`; functionality comes first, speed is a later step).
+
+**The validator has nothing left to judge under the default profile.** Until this release one check after the parse was needed for it, a capture list with `+N`. A caller of the generated entry alone now gets the same verdicts as a caller of the parser registry ([The Compile-Contract Validator](compile-contract-validator.md)).
 
 ### 1.1.118 / Contract 1.1.121 — REGEX-0129, REGEX-0143, REGEX-0157, REGEX-0158, REGEX-0162, REGEX-0163 in part (`PGEN-REGEX-PCRE2-0096`, 2026-12-15): a reference by number names a group that exists, every spelling of a lookbehind is judged, and `relaxed` includes the default profile
 

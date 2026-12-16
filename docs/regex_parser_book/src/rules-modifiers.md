@@ -64,9 +64,11 @@ Produced by `modifier_spec` and folded into the parent atom — consumers never 
 `modifier_spec`/`modifier_seq`/`modifier_group`/`modifier_item` sub-rules raw:
 
 ```ebnf
-modifier_spec = "^" ( &dupnames_option_ahead dupnames_option_mark )? modifier_reset_seq?
-              | ( &dupnames_option_ahead dupnames_option_mark )? modifier_seq
-dupnames_option_mark   = ""                      # emits the fact that `J` was set; builds nothing
+modifier_spec = "^" jmode_mark? xmode_reset_mark nmode_reset_mark modifier_reset_seq?
+              | jmode_mark? xmode_mark? nmode_mark? modifier_seq
+# The marks look ahead over the letters, record the options `J`, `x` and `n`, and build nothing.
+jmode_mark    = &dupnames_unset_ahead … | &dupnames_option_ahead …        # `(?-J)`, `(?J)`
+nmode_mark    = &nmode_unset_ahead … | &nmode_set_ahead …                  # `(?-n)`, `(?n)`
 dupnames_option_ahead  = dupnames_option_before* "J"
 dupnames_option_before = "i" | "m" | "s" | "U" | "n" | "r" | "x" | "a" ascii_restrict_modifier?
 modifier_reset_seq = modifier_group !"-"      # the default profile
@@ -79,8 +81,9 @@ modifier_item  = "a" ascii_restrict_modifier?
                | modifier_char
 modifier_extended = "xx" | "x"                # a rule of its own since the maintenance update of 2026-12-14
 ascii_restrict_modifier = "D" | "S" | "W" | "P" | "T"
-modifier_char = "i" | "m" | "s" | "U" | modifier_dupnames_letter | "n" | "r"
+modifier_char = "i" | "m" | "s" | "U" | modifier_dupnames_letter | modifier_no_auto_capture | "r"
 modifier_dupnames_letter = "J"
+modifier_no_auto_capture = "n"                # a rule of its own since release 1.1.119
 ```
 
 **The letters `xx` and `x` are read by a rule of their own (maintenance update of 2026-12-14, release `1.1.117`
@@ -96,7 +99,9 @@ reads `(?x)` and `(?xx)` as before, and the rule is certified by a *declared wit
 rule in the grammar (`@witness: "(?xx)a"`) that the certificate parses and checks for the rule in place of a
 generated sample.
 
-**The option `J` leaves a fact (release `1.1.114`, ledger `REGEX-0130`).** Before it reads the options, `modifier_spec` looks ahead for a `J` among the options to set (before any `-`). If there is one it enters the empty rule `dupnames_option_mark`, which records that `J` was set; a later named group may then take a name already used, as PCRE2 allows (see [Atom](rules-atom.md), *Two groups of one name*). The options are then read as before: `spec` and its items are what release `1.1.113` built, `J` among them as the string `"J"`. The record is not undone by `(?-J)` or by the end of the group the option was set in (PCRE2 ends it there; `ENGINE-UNIVERSAL-SERVICES.135`). `J` is a rule of its own (`modifier_dupnames_letter`) so that the grammar's certificate has a sample that sets it.
+**The option `J` leaves a fact (release `1.1.114`, ledger `REGEX-0130`).** Before it reads the options, `modifier_spec` looks ahead for a `J` among the options to set (before any `-`). If there is one it enters the empty rule `dupnames_option_mark`, which records that `J` was set; a later named group may then take a name already used, as PCRE2 allows (see [Atom](rules-atom.md), *Two groups of one name*). The options are then read as before: `spec` and its items are what release `1.1.113` built, `J` among them as the string `"J"`. Since release `1.1.119` (ledger `REGEX-0165`) the record ends where PCRE2 ends it: with the group the option was set in, `(?J:(?<a>x))(?<a>y)`, and with `(?-J)`, `(?J)(?<a>x)(?-J)(?<a>y)`; both are refused (error 143). A reset leaves `J` as it was, because `(?^` unsets `imnrsx` and nothing else: `(?J)(?^)(?<a>x)(?<a>y)` is accepted. `J` is a rule of its own (`modifier_dupnames_letter`) so that the grammar's certificate has a sample that sets it.
+
+**The option `n` takes the number from a plain group (release `1.1.119`, ledgers `REGEX-0163` and `REGEX-0125`).** Under `n` a parenthesis written `(…)` groups and captures nothing; only a named group captures. `nmode_mark` records the option the way `x` is recorded, so it ends with the group it was set in, `(?-n)` unsets it, and `(?^)` unsets it unless its letters set it again. The tree does not say it: the group is still a `capturing_group` node, as it is written, and the option stands in `spec` as the string `"n"`. **A consumer that numbers groups skips a `capturing_group` that stands under `n`.** What the parser does with the option is judge a reference: `(?n)(a)\1` is refused as PCRE2 refuses it (error 115), `(?n)(a)(?<x>b)\1` is accepted, and `(?n:(a))(b)\1` names `(b)`. The letter is a rule of its own, with the same string in the tree, so that PGEN's sample generator can leave it out: it does not know yet that its own plain groups lose their numbers.
 
 | Field | Value | Meaning |
 |---|---|---|

@@ -41,7 +41,7 @@ The directives the AST pipeline interprets, grouped by what they do:
 | Entry | `@entry` | mark the rule where parsing begins — **required, exactly once per main EBNF file** |
 | Store: declare | `@fact_kind` | declare a fact kind and its attributes (exportable, …) |
 | Store: emit | `@emit_fact`, `@open_scope` | record a fact / open a lexical scope as the parser matches |
-| Store: query (gate) | `@predicate` (+ `has_fact` / `lacks_fact` / `fact_attribute_equals` / `len_bounds` / `numeric_bounds` / `fact_count_at_least` / …) | accept or reject a rule based on the store |
+| Store: query (gate) | `@predicate` (+ `has_fact` / `lacks_fact` / `fact_attribute_equals` / `len_bounds` / `numeric_bounds` / `fact_count_at_least` / `fact_number_at_least` / …) | accept or reject a rule based on the store |
 | Store: compose | `@predicate_def` | name a reusable composed predicate |
 | Cross-file | `@export_to_library`, `@import_from_library` | publish / consume facts across compilation artifacts |
 | Profiles | `@profiles` | restrict a rule to a grammar profile (e.g. `sv_2017` vs `sv_2023`) |
@@ -352,7 +352,8 @@ Semantics:
 
 - **The draw.** A `has_fact(K, $ref)` gate makes the annotated rule's whole render a
   seeded-deterministic draw from the live `K`-fact **names**; a `fact_count_at_least(K, $ref)`
-  gate draws an integer in `1..=count(K)`; a literal `fact_count_at_least(K, N)` is a plain
+  gate draws an integer in `1..=count(K)`, and a `fact_number_at_least(K, $ref, R)` gate one up to the number in
+  force, where the alternatives of a region of kind `R` number alike; a literal `fact_count_at_least(K, N)` is a plain
   fixed-count generation gate (no draw). Bind a draw-gated directive to a **dedicated value
   rule** whose whole render is the constrained value.
 - **Zero live facts backtrack.** When no `K` fact exists yet, the rule is cleanly

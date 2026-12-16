@@ -40,6 +40,8 @@ compiles, and the texts below hold both digits.
 | `groups_counted.txt` | 59 patterns: every form that opens a numbered group, with a reference to it, and the forms that open none |
 | `quote_to_end.txt` | 31 patterns: an unterminated `\Q` at the top level, inside a group, beside a terminated one (since the release the top level alone reads the form, where alone it is valid; no verdict moves) |
 | `option_n.txt` | 46 patterns: the option `n` set, unset, reset and scoped, before a reference by number in each form (2026-12-15, read ahead of the release that gives it a rule) |
+| `branch_reset_numbers.txt` | 88 patterns: a reference by number beside a branch reset: the alternatives, what follows the group, one inside another, and the constructs that may stand between (2026-12-15, regex release `1.1.119`) |
+| `numbers_ahead.txt` | 104 patterns: the number written `+N` in each form, before its group, without one, in and around a branch reset, under the option `n`, and beside texts that hold a parenthesis and no group (the same day) |
 
 No file here is written by a command. Read them with the two-grammar harness of the extended class, which asks
 `pcre2test` on every run and stores no verdict:

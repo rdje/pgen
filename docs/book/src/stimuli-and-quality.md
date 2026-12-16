@@ -1408,6 +1408,10 @@ capture_open = "("                       # each capture group emits a fact at gr
 numeric_backreference = "\" backreference_digits   # \NN is valid only if ≥ NN capture groups exist
 ```
 
+(The grammar of regex release `1.1.119` asks `fact_number_at_least` here, the number the last group has, because the
+alternatives of a branch reset share their numbers: [the semantic store](semantic-store.md), *The number a thing has*. What
+follows holds for both questions: the generator draws from the number in force, and prunes on it.)
+
 The parser accepts `\3` only when group 3 exists. A predicate-**blind** generator would happily emit
 `\98495` in a pattern with no groups — which the parser correctly rejects (PCRE2: error 115, reference
 to a non-existent subpattern).

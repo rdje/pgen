@@ -140,3 +140,11 @@ line	pcre2_code	since_release	note
 4699	115	1.1.118	a reference by number to a group that does not exist
 6983	115	1.1.118	a reference by number to a group that does not exist
 6996	115	1.1.118	a reference by number to a group that does not exist
+1520	143	1.1.119	a second group of a name after the option J has ended
+2161	115	1.1.119	a reference by number to a group that does not exist
+2447	115	1.1.119	a reference by number to a group that does not exist
+2607	115	1.1.119	a reference by number to a group that does not exist
+4615	115	1.1.119	a reference by number to a group that does not exist
+5392	161	1.1.119	a reference by number to a group that does not exist
+5394	115	1.1.119	a reference by number to a group that does not exist
+8061	115	1.1.119	a reference by number to a group that does not exist

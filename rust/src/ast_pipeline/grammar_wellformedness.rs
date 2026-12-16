@@ -22,6 +22,7 @@ use super::semantic_directive_registry::{
     effective_rule_deterministic_partition_policy, parse_semantic_string_list,
 };
 use super::semantic_runtime::{
+    FACT_NUMBER_AT_LEAST, FACT_NUMBER_FROM_HERE_AT_LEAST,
     SemanticPredicatePhase, SemanticRuntimeDirective, parse_semantic_runtime_directive,
 };
 use super::{ASTNode, ASTValue, Annotations, SemanticAnnotation, TokenValue, parse_quantifier_bounds};
@@ -2276,12 +2277,14 @@ fn collect_profile_gated_lookaheads(
 /// The fact-query primitives whose FIRST argument is a fact-KIND and which read the store that
 /// `@emit_fact` populates (`semantic_runtime.rs`: each does `self.fact_index...(args[0])`). A kind
 /// consulted via any of these but emitted by nothing can never be established.
-const FACT_QUERY_PRIMITIVES: [&str; 5] = [
+const FACT_QUERY_PRIMITIVES: [&str; 7] = [
     "has_fact",
     "lacks_fact",
     "fact_attribute_equals",
     "latest_fact_attribute_equals",
     "fact_count_at_least",
+    FACT_NUMBER_AT_LEAST,
+    FACT_NUMBER_FROM_HERE_AT_LEAST,
 ];
 
 /// A literal (statically-known) fact-kind value, or `None` for a dynamic/arg-ref value (which we
@@ -2342,13 +2345,21 @@ fn consulted_kinds_in_predicate(spec_name: &str, args: &[super::UnifiedSemanticV
     // Structured form: the directive IS a bare fact-query primitive named in `spec_name` with the
     // kind in args[0]. (Covers payloads where the expression isn't a parseable inline string.)
     if FACT_QUERY_PRIMITIVES.contains(&spec_name) {
-        if let Some(kind) = args.first().and_then(|v| match v {
+        let kind_of = |argument: &super::UnifiedSemanticValue| match argument {
             super::UnifiedSemanticValue::String(s) | super::UnifiedSemanticValue::Identifier(s) => {
                 Some(s.clone())
             }
             _ => None,
-        }) {
+        };
+        if let Some(kind) = args.first().and_then(kind_of) {
             out.push((kind, spec_name.to_string()));
+        }
+        // ENGINE-UNIVERSAL-SERVICES.135: the number questions read a second kind, the markers of the regions that
+        // restart the numbering. A region kind nothing emits (a misspelt one) would turn the number into a plain count.
+        if matches!(spec_name, FACT_NUMBER_AT_LEAST | FACT_NUMBER_FROM_HERE_AT_LEAST) {
+            if let Some(region_kind) = args.get(2).and_then(kind_of) {
+                out.push((region_kind, spec_name.to_string()));
+            }
         }
     }
     out
@@ -3953,7 +3964,8 @@ fn library_import_rules(annotations: &Annotations) -> HashSet<String> {
 fn positive_call_required_kind(call: &PrimitiveCall) -> Option<String> {
     match call.name.as_str() {
         "has_fact" | "fact_attribute_equals" | "latest_fact_attribute_equals" => call.args.first().and_then(literal_fact_kind),
-        "fact_count_at_least" => match call.args.get(1) {
+        // A number of a kind is at least 1 only where a fact of the kind stands (`.135`), as a count is.
+        "fact_count_at_least" | FACT_NUMBER_AT_LEAST => match call.args.get(1) {
             Some(PredicateValue::IntLit(n)) if *n >= 1 => {
                 call.args.first().and_then(literal_fact_kind)
             }
@@ -4014,7 +4026,7 @@ fn rule_level_required_positive_gate_kinds(
                 "has_fact" | "fact_attribute_equals" | "latest_fact_attribute_equals" => {
                     kinds.extend(spec.args.first().and_then(scalar_arg));
                 }
-                "fact_count_at_least" => {
+                "fact_count_at_least" | FACT_NUMBER_AT_LEAST => {
                     let literal_min_one = matches!(
                         spec.args.get(1),
                         Some(super::UnifiedSemanticValue::Number(n))
@@ -4678,6 +4690,53 @@ mod tests {
             !issues.iter().any(|i| matches!(i,
                 WellformednessIssue::UnboundFactKind { kind, .. } if kind == "type_name")),
             "must NOT flag a kind that IS emitted by some @emit_fact: {issues:?}"
+        );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: a number question reads two kinds, and a region kind that nothing emits is as
+    /// unbound as a fact kind that nothing emits: the number would silently be a plain count.
+    #[test]
+    fn a_number_question_consults_its_region_kind_too() {
+        use crate::ast_pipeline::{UnifiedSemanticProperty as P, UnifiedSemanticValue as V};
+        let question = |name: &str, region: &str, phase: &str| {
+            sem_named(
+                "predicate",
+                V::Object(vec![
+                    P { key: "name".into(), value: V::Identifier(name.into()) },
+                    P {
+                        key: "args".into(),
+                        value: V::Array(vec![
+                            V::Identifier("thing".into()),
+                            V::RuleReference("value".into()),
+                            V::Identifier(region.into()),
+                        ]),
+                    },
+                    P { key: "phase".into(), value: V::Identifier(phase.into()) },
+                ]),
+            )
+        };
+        let mut ann = Annotations::default();
+        ann.semantic_annotations
+            .insert("producer".into(), vec![emit_fact_ann("thing"), emit_fact_ann("other")]);
+        ann.semantic_annotations
+            .insert("good".into(), vec![question("fact_number_at_least", "other", "post")]);
+        ann.semantic_annotations
+            .insert("bad".into(), vec![question("fact_number_at_least", "numbring", "post")]);
+        ann.semantic_annotations
+            .insert("bad_ahead".into(), vec![question("fact_number_from_here_at_least", "numbring", "final")]);
+        let flagged: Vec<(String, String)> = detect_unbound_fact_kinds(&ann)
+            .into_iter()
+            .filter_map(|issue| match issue {
+                WellformednessIssue::UnboundFactKind { rule, kind, .. } => Some((rule, kind)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            flagged,
+            vec![
+                ("bad".to_string(), "numbring".to_string()),
+                ("bad_ahead".to_string(), "numbring".to_string()),
+            ]
         );
     }
 

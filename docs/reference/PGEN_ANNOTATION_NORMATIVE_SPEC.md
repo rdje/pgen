@@ -204,6 +204,30 @@ Source contract references:
 - `rust/src/ast_pipeline/unified_semantic_ast.rs` (`StructuredSemanticValueParser::parse_rule_reference`)
 - `rust/src/ast_pipeline/ast_based_generator.rs` (resolver helpers: `lex_semantic_reference_segments_suffix`, `lex_semantic_reference_segments_named`, `parse_bracketed_index`, `find_semantic_indexed_child`, `resolve_positional_semantic_reference`, `resolve_named_semantic_reference`)
 
+## The Number of a Fact (Normative)
+
+`ENGINE-UNIVERSAL-SERVICES.135` (2026-12-15). Two built-in predicates ask for the number a fact of a kind has, where
+`fact_count_at_least` asks how many there are.
+
+1. **`fact_number_at_least(kind, N[, region_kind])`**, at any phase: is the number in force at least N? The facts of `kind` are
+   numbered in the order they are emitted. A fact of `region_kind` moves the number by its NAME: `open` opens a region,
+   `next` begins a further alternative and puts the number back to the one the region opened at, `close` goes on from the
+   highest that an alternative reached. Regions nest. Without a region kind, or in a text that holds no region, the answer is
+   `fact_count_at_least`'s.
+2. **`fact_number_from_here_at_least(kind, N[, region_kind])`**, at `phase: final` alone: will the number reach N more than it is
+   where the rule stands? The number at the rule is fixed when its obligation is registered. Another phase is a compile
+   error.
+3. **A marker's name is literal.** An `@emit_fact` of a region kind whose name is not `open`, `next` or `close`, or is computed,
+   is a compile error.
+4. **Both kinds have a producer.** A kind or a region kind that no rule emits is an unbound fact kind of the well-formedness
+   pass.
+5. The number is derived from the facts: it rolls back and is replayed with them.
+
+Source contract references: `rust/src/ast_pipeline/semantic_runtime.rs` (`SemanticRuntimeState::fact_number`,
+`question_from_here_as_absolute`, `check_numbering_region_markers`); the cases `sem_fact_number` and
+`sem_fact_number_from_here` of `rust/src/parse_harness_semantic_suite.rs`. Worked example: the platform book,
+*The semantic store*.
+
 ## Fact & Scope Name Matching (Normative)
 
 How the semantic store compares NAMES in queries (`has_fact`, `lacks_fact`,
@@ -352,9 +376,11 @@ Normative runtime leverage behavior for semantic annotations:
       - `has_fact(K, $ref)` — the rule's whole render is drawn seeded-deterministically from the live `K`-fact names,
       - `fact_count_at_least(K, $ref)` — drawn from `1..=count(K)` (absolute in-range indices only),
       - `fact_count_at_least(K, N)` — prune/prelude at the literal threshold, no draw,
+      - `fact_number_at_least(K, $ref, R)` — drawn from `1..=` the number in force of `K` with the numbering regions of `R`
+        (`ENGINE-UNIVERSAL-SERVICES.135`); with a literal `N`, prune/prelude on that number,
     - the draw enforces the SOUND already-generated-prefix subset: a forward-referencing-ONLY position (e.g. an scs group as the generation entry, whose capture list renders before its body) is honestly ungeneratable; the parseable language is unchanged,
     - draws key ONLY off `@gen_predicate` — parse-time `@predicate` generation behavior is byte-identical to the pre-13.4 engine,
-    - declared today by `grammars/regex.ebnf`: `capture_name` (`@gen_emit_fact { kind: regex_capture_name, name: $name }`), `scs_capture_name` (`@gen_predicate has_fact(regex_capture_name, $text)`), `scs_capture_number` (`@gen_predicate fact_count_at_least(regex_capture_group, $value)`),
+    - declared today by `grammars/regex.ebnf`: `capture_name` (`@gen_emit_fact { kind: regex_capture_name, name: $name }`), `scs_capture_name` (`@gen_predicate has_fact(regex_capture_name, $text)`), `scs_capture_number` (`@gen_predicate fact_number_at_least(regex_capture_group, $value, regex_group_numbering)`),
     - lint surfaces: `W_SEM_INVALID_GEN_EMIT_FACT_PAYLOAD` / `W_SEM_INVALID_GEN_PREDICATE_PAYLOAD` (validator warnings through the SAME payload parsers).
 - Shared canonical-transform parser utility:
   - `rust/src/ast_pipeline/semantic_transform.rs`

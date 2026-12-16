@@ -14,7 +14,9 @@ use super::{
     parse_semantic_reference_list, parse_semantic_string_list, parse_semantic_token_class,
     stimuli_hint_for_target_type,
 };
-use super::semantic_runtime::{QuantifiedSeparatorPolicy, compile_quantified_separators};
+use super::semantic_runtime::{
+    FACT_NUMBER_AT_LEAST, QuantifiedSeparatorPolicy, compile_quantified_separators, numbering_region_kind,
+};
 use anyhow::{Context, Result, anyhow};
 use rand::distributions::{Distribution, WeightedIndex};
 use rand::rngs::StdRng;
@@ -1667,13 +1669,15 @@ fn semantic_scalar_text(value: &UnifiedSemanticValue) -> Option<&str> {
 /// parse-time evaluation is unsound (forward references legal). The annotated rule's WHOLE
 /// render is replaced by a value drawn from the live generation store:
 ///   * `NameOf(K)`    — a fact NAME of kind `K` (`has_fact(K, $ref)` payload shape);
-///   * `IndexUpTo(K)` — an integer in `1..=count(K)` (`fact_count_at_least(K, $ref)` shape).
+///   * `IndexUpTo { K, region }` — an integer in `1..=count(K)` (`fact_count_at_least(K, $ref)` shape), or in
+///     `1..=number of K in force` where the directive is `fact_number_at_least(K, $ref, region)`
+///     (`ENGINE-UNIVERSAL-SERVICES.135`): the draw asks the store the question the parser will ask.
 /// Zero live `K` facts never reach the draw: the same directive registers `K` into
 /// `gen_count_kinds` (threshold 1), so the `.3` count-prune backtracks first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum GenValueDraw {
     NameOf(String),
-    IndexUpTo(String),
+    IndexUpTo { kind: String, region_kind: Option<String> },
 }
 
 /// GRAMMAR-WELLFORMED.C2.2: hard cap on the armed prelude size. The captured value is
@@ -2194,6 +2198,10 @@ pub struct StimuliGenerator<'a> {
     // draw enforces the sound already-generated-prefix subset. Draws key ONLY off `@gen_predicate`
     // (never parse-time `@predicate`), so every existing grammar's generation is byte-identical.
     gen_value_draws: HashMap<String, GenValueDraw>,
+    // ENGINE-UNIVERSAL-SERVICES.135: rule → (fact kind, region kind) of its `fact_number_at_least(K, …, region)` gates,
+    // so that the count-prune asks the number in force and not the count. Empty for every grammar without the
+    // question ⇒ the prune asks `fact_count_at_least`, byte-identical.
+    gen_number_regions: HashMap<String, Vec<(String, String)>>,
     // GRAMMAR-WELLFORMED.H.12.5.6.2.2.2 (M2a reach-honesty): rule → the fact-KINDS it consults via a
     // kind-first fact-query `@predicate` (`has_fact`/`lacks_fact`/`fact_attribute_equals`/
     // `lacks_fact_attribute_equals`/`fact_count_at_least`). A rule with entries is "store-gated" on
@@ -2378,6 +2386,7 @@ impl<'a> StimuliGenerator<'a> {
         // parse) that drive the declare-then-use witness prelude. Empty for grammars without
         // `has_fact`/`fact_attribute_equals` predicates ⇒ the name-prelude path is inert there.
         let gen_name_gate = Self::compute_name_gates(annotations);
+        let gen_number_regions = Self::compute_gen_number_regions(annotations);
         // The store-aware path activates when the grammar has EITHER a generative `fact_count_at_least`
         // count predicate (regex) OR a name-matching store gate (SV) — capability-gated on the
         // predicates' presence, never grammar-name-gated. Off ⇒ byte-identical generation
@@ -2477,6 +2486,7 @@ impl<'a> StimuliGenerator<'a> {
             gen_count_kinds,
             gen_count_literal_thresholds,
             gen_value_draws,
+            gen_number_regions,
             reach_gate_kinds,
             gen_name_gate,
             quantified_separators,
@@ -10386,13 +10396,14 @@ impl<'a> StimuliGenerator<'a> {
     /// no statically-extractable kind) — keeping the gate set tight so the pass-1 edge deprioritization
     /// never over-excludes. Parser-agnostic; keyed only on annotations.
     fn compute_reach_gate_kinds(annotations: Option<&Annotations>) -> HashMap<String, Vec<String>> {
-        const REACH_FACT_QUERY_PRIMITIVES: [&str; 6] = [
+        const REACH_FACT_QUERY_PRIMITIVES: [&str; 7] = [
             "has_fact",
             "lacks_fact",
             "fact_attribute_equals",
             "latest_fact_attribute_equals",
             "lacks_fact_attribute_equals",
             "fact_count_at_least",
+            FACT_NUMBER_AT_LEAST,
         ];
         let mut gate_kinds: HashMap<String, Vec<String>> = HashMap::new();
         let Some(annotations) = annotations else {
@@ -12210,13 +12221,18 @@ impl<'a> StimuliGenerator<'a> {
                         }
                         pool[self.rng.gen_range(0..pool.len())].clone()
                     }
-                    GenValueDraw::IndexUpTo(kind) => {
-                        let count = self
-                            .gen_semantic_state
-                            .facts()
-                            .iter()
-                            .filter(|fact| fact.kind.eq_ignore_ascii_case(kind))
-                            .count();
+                    GenValueDraw::IndexUpTo { kind, region_kind } => {
+                        let count = match region_kind {
+                            Some(region_kind) => {
+                                self.gen_semantic_state.fact_number(kind, Some(region_kind))
+                            }
+                            None => self
+                                .gen_semantic_state
+                                .facts()
+                                .iter()
+                                .filter(|fact| fact.kind.eq_ignore_ascii_case(kind))
+                                .count(),
+                        };
                         if count == 0 {
                             return Err(anyhow!(
                                 "STORE-AWARE-GEN: rule '{}' gen_predicate index draw has zero live '{}' facts — backtracking",
@@ -16094,6 +16110,56 @@ impl<'a> StimuliGenerator<'a> {
         lexical
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: rule → the (fact kind, region kind) pairs of its `fact_number_at_least` gates,
+    /// parse-time (`@predicate:`) and generation-side (`@gen_predicate:`), read with the parse every other store-side
+    /// precompute here uses. A question with no region kind is a count and has no entry.
+    fn compute_gen_number_regions(
+        annotations: Option<&Annotations>,
+    ) -> HashMap<String, Vec<(String, String)>> {
+        let mut regions: HashMap<String, Vec<(String, String)>> = HashMap::new();
+        let Some(annotations) = annotations else {
+            return regions;
+        };
+        let rule_level = annotations
+            .semantic_annotations
+            .iter()
+            .flat_map(|(rule, anns)| anns.iter().map(move |annotation| (rule, annotation)));
+        let branch_level = annotations
+            .branch_semantic_annotations
+            .iter()
+            .flat_map(|(rule, branches)| branches.iter().flatten().map(move |annotation| (rule, annotation)));
+        for (rule, annotation) in rule_level.chain(branch_level) {
+            let is_gen_predicate = annotation.name().is_some_and(|name| {
+                name.trim().eq_ignore_ascii_case(
+                    crate::ast_pipeline::semantic_runtime::GEN_PREDICATE_DIRECTIVE_NAME,
+                )
+            });
+            let spec = if is_gen_predicate {
+                crate::ast_pipeline::semantic_runtime::parse_gen_predicate_payload(annotation.ast()).ok()
+            } else {
+                match parse_semantic_runtime_directives(std::iter::once(annotation)) {
+                    Ok(directives) => directives.into_iter().find_map(|directive| match directive {
+                        SemanticRuntimeDirective::Predicate(spec) => Some(spec),
+                        _ => None,
+                    }),
+                    Err(_) => None,
+                }
+            };
+            let Some(spec) = spec.filter(|spec| spec.name.trim() == FACT_NUMBER_AT_LEAST) else {
+                continue;
+            };
+            if let (Some(UnifiedSemanticValue::Identifier(kind)), Some(region_kind)) =
+                (spec.args.first(), numbering_region_kind(&spec))
+            {
+                regions
+                    .entry(rule.clone())
+                    .or_default()
+                    .push((kind.clone(), region_kind));
+            }
+        }
+        regions
+    }
+
     fn compute_store_aware_gen_directives(
         annotations: Option<&Annotations>,
     ) -> (
@@ -16181,7 +16247,7 @@ impl<'a> StimuliGenerator<'a> {
                             // `1..=count(K)`. Threshold 1 for the same reason: the draw never
                             // renders above the live count, so one armed producer suffices.
                             (
-                                "fact_count_at_least",
+                                "fact_count_at_least" | FACT_NUMBER_AT_LEAST,
                                 Some(UnifiedSemanticValue::RuleReference(_)),
                             ) => {
                                 count_kinds
@@ -16189,12 +16255,20 @@ impl<'a> StimuliGenerator<'a> {
                                     .or_default()
                                     .push(kind.clone());
                                 count_literal_thresholds.insert(rule.clone(), 1);
-                                value_draws
-                                    .insert(rule.clone(), GenValueDraw::IndexUpTo(kind.clone()));
+                                value_draws.insert(
+                                    rule.clone(),
+                                    GenValueDraw::IndexUpTo {
+                                        kind: kind.clone(),
+                                        region_kind: numbering_region_kind(&spec),
+                                    },
+                                );
                             }
                             // `fact_count_at_least(K, N)` — a fixed-count generation gate:
                             // prune + N-iteration prelude, no draw (nothing value-shaped to render).
-                            ("fact_count_at_least", Some(UnifiedSemanticValue::Number(n))) => {
+                            (
+                                "fact_count_at_least" | FACT_NUMBER_AT_LEAST,
+                                Some(UnifiedSemanticValue::Number(n)),
+                            ) => {
                                 if let Ok(threshold) = n.trim().parse::<usize>() {
                                     if threshold >= 1 {
                                         count_kinds
@@ -16220,7 +16294,7 @@ impl<'a> StimuliGenerator<'a> {
                         emit_facts.entry(rule.clone()).or_default().push(spec);
                     }
                     SemanticRuntimeDirective::Predicate(spec)
-                        if spec.name.trim() == "fact_count_at_least" =>
+                        if matches!(spec.name.trim(), "fact_count_at_least" | FACT_NUMBER_AT_LEAST) =>
                     {
                         // arg[0] = the fact KIND; arg[1] = the threshold — EITHER a generated `$ref`
                         // (the regex `fact_count_at_least(regex_capture_group, $index)` shape, captured
@@ -16283,13 +16357,23 @@ impl<'a> StimuliGenerator<'a> {
             .get(rule_name)
             .copied()
             .unwrap_or(1);
+        let regions = self.gen_number_regions.get(rule_name);
         kinds.iter().all(|kind| {
+            let mut name = "fact_count_at_least";
+            let mut args = vec![
+                UnifiedSemanticValue::Identifier(kind.clone()),
+                UnifiedSemanticValue::Number(threshold.to_string()),
+            ];
+            // ENGINE-UNIVERSAL-SERVICES.135: a kind whose number the rule asks is pruned on its number.
+            if let Some((_, region_kind)) =
+                regions.and_then(|regions| regions.iter().find(|(numbered, _)| numbered == kind))
+            {
+                name = FACT_NUMBER_AT_LEAST;
+                args.push(UnifiedSemanticValue::Identifier(region_kind.clone()));
+            }
             let spec = SemanticPredicateSpec {
-                name: "fact_count_at_least".to_string(),
-                args: vec![
-                    UnifiedSemanticValue::Identifier(kind.clone()),
-                    UnifiedSemanticValue::Number(threshold.to_string()),
-                ],
+                name: name.to_string(),
+                args,
                 phase: SemanticPredicatePhase::Post,
                 view: SemanticPredicateContentView::Raw,
             };
@@ -20227,6 +20311,65 @@ mod tests {
         );
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: a draw under `fact_number_at_least` writes a NUMBER of the kind, not an index in
+    /// its count: after a region whose two alternatives hold one thing each, the only number there is 1. A question
+    /// with a literal minimum is pruned on the number too.
+    #[test]
+    fn gen_value_draw_of_a_number_counts_a_regions_alternatives_once() {
+        let mut g = HashMap::new();
+        g.insert(
+            "file".to_string(),
+            ASTNode::Sequence {
+                elements: vec![
+                    rule_ref("region_open"),
+                    rule_ref("decl"),
+                    rule_ref("region_bar"),
+                    rule_ref("decl"),
+                    rule_ref("region_close"),
+                    rule_ref("use_site"),
+                ],
+            },
+        );
+        for (rule, text) in [("region_open", "["), ("region_bar", "|"), ("region_close", "]"), ("decl", "a"), ("two", "!")] {
+            g.insert(rule.to_string(), token("quoted_string", text));
+        }
+        g.insert(
+            "use_site".to_string(),
+            ASTNode::Or {
+                alternatives: vec![
+                    rule_ref("two"),
+                    ASTNode::Sequence {
+                        elements: vec![token("quoted_string", "#"), rule_ref("inum")],
+                    },
+                ],
+            },
+        );
+        g.insert("inum".to_string(), token("regex", "[5-9]"));
+        let rule_order: Vec<String> =
+            ["file", "region_open", "region_bar", "region_close", "decl", "use_site", "two", "inum"]
+                .iter()
+                .map(|rule| rule.to_string())
+                .collect();
+        let annotations = gen_store_annotations(&[
+            gen_store_annotation("decl", "gen_emit_fact", "{ kind: grp, name: g }"),
+            gen_store_annotation("region_open", "gen_emit_fact", "{ kind: numbering, name: open }"),
+            gen_store_annotation("region_bar", "gen_emit_fact", "{ kind: numbering, name: next }"),
+            gen_store_annotation("region_close", "gen_emit_fact", "{ kind: numbering, name: close }"),
+            gen_store_annotation("inum", "gen_predicate", "{ name: fact_number_at_least, args: [grp, $value, numbering], phase: post }"),
+            gen_store_annotation("two", "gen_predicate", "{ name: fact_number_at_least, args: [grp, 2, numbering], phase: pre }"),
+        ]);
+        for seed in [0u64, 7, 42, 99] {
+            let mut generator =
+                generator_with_annotations(&g, &rule_order, Some(&annotations), seed);
+            for sample in generator
+                .generate_many(8, Some("file"))
+                .expect("a number of the kind exists, so the draw succeeds")
+            {
+                assert_eq!(sample, "[a|a]#1", "two things, one number (seed {seed})");
+            }
+        }
+    }
+
     #[test]
     fn gen_value_draw_with_an_empty_pool_backtracks_to_a_sibling_branch() {
         // NO producer exists, so the has_fact-gated branch is ungeneratable —
@@ -20308,7 +20451,7 @@ mod tests {
         assert_eq!(thresholds.get("inum"), Some(&1));
         assert_eq!(
             draws.get("inum"),
-            Some(&GenValueDraw::IndexUpTo("grp".to_string()))
+            Some(&GenValueDraw::IndexUpTo { kind: "grp".to_string(), region_kind: None })
         );
     }
 

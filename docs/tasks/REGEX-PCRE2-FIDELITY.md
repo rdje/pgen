@@ -1194,7 +1194,7 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
   `[` literal for the `[:…:]` posix-token shape — the `literal_open_brace` `!(…) X -> $2` precedent).
   Behavior-NEUTRAL migration (scans to first `:]` like the deleted validator); oracle byte-identical. See the
   `.4.6` implementation section + Acceptance Checklist below.
-- ID: `.4.7` Status: `in_progress` (decomposed into `.4.7.a`/`.4.7.b`/`.4.7.c`) Goal: encode scan-substring
+- ID: `.4.7` Status: **`done`** (2026-12-15, `PGEN-REGEX-PCRE2-0098`, with `.4.7.c`; decomposed into `.4.7.a`/`.4.7.b`/`.4.7.c`) Goal: encode scan-substring
   capture inventory — `(*scs:(N))`/`(*scs:(<name>))` must reference an AVAILABLE capture (`(*scs:(1)…)`@0-groups,
   `(*scs:(0)…)`, `(*scs:(<name>)…)`@unknown reject; forward refs LEGAL). Owns
   `find_invalid_scan_substring_capture_list`. **WHOLE-PATTERN two-pass** (capture count + name inventory) — the
@@ -1224,7 +1224,10 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
     WITNESSING WALL (below) makes it not-cleanly-achievable now, and it carries ZERO correctness value (the
     validator already handles absolute/backward correctly), so only the real bug is fixed.** See the `.4.7.b`
     implementation section + Acceptance Checklist below.
-  - ID: `.4.7.c` Status: `pending` (BLOCKED on a new primitive) Goal: migrate the scan-substring NUMERIC refs
+  - ID: `.4.7.c` Status: **`done`** (2026-12-15, `PGEN-REGEX-PCRE2-0098`, regex release `1.1.119`): the three forms are the grammar's under the
+    default profile, through `fact_number_at_least` and `fact_number_from_here_at_least` (`ENGINE-UNIVERSAL-SERVICES.135`), and the
+    validator judges nothing there. Its check was NOT deleted: it runs under `relaxed` alone, which keeps the older count. The
+    text below is the plan as it stood. Goal: migrate the scan-substring NUMERIC refs
     (ABSOLUTE `(*scs:(N))`, BACKWARD `(*scs:(-N))`, FORWARD `(*scs:(+N))`) into the grammar → final
     `find_invalid_scan_substring_capture_list` deletion. **🧱 WITNESSING WALL (discovered `PGEN-REGEX-PCRE2-0047`,
     tools-first cert-coverage):** sound scs generation is ABSOLUTE-ONLY — the `@gen_predicate
@@ -7131,6 +7134,82 @@ the build; the notes above hold the designs.
   `ENGINE-UNIVERSAL-SERVICES.139`; `\777` and `\400`, 2, which PCRE2 refuses without UTF mode (its error 151) and the contract reads in
   UTF mode. The engine part for the first two is designed in `ENGINE-UNIVERSAL-SERVICES.135`.
 - **Not read yet**: the oracle's rows, the validator's own count of groups (`regex_compile_validation.rs`, the capture list), the certificate.
+
+#### `ROUTED-IN-5`, part 3, fifteenth slice — regex release `1.1.119`, contract `1.1.122`: a group has the number PCRE2 gives it, a reference written `+N` is asked too, and the option `J` ends where PCRE2 ends it (2026-12-15, `PGEN-REGEX-PCRE2-0098`)
+
+The list of the note above, with `REGEX-0153`'s rest and the scope of `J`, which were found to be the same work.
+
+- **What landed.** (1) `ENGINE-UNIVERSAL-SERVICES.135`, parts 2 and 3: the number a thing has among its kind, with regions whose
+  alternatives number alike, and N more than the number here. (2) The option `n` in the grammar, with the facts of `x`. (3) Every
+  question about a group's number asks the new one: a back reference, a call, a condition, a capture list, and the choice between
+  `\NN` and an octal escape. (4) `+N` is asked (`group_number_ahead`). (5) `REGEX-0165`, the scope of `J`. (6) Under the default
+  profile the validator judges nothing more (`.4.7.c`); under `relaxed` it runs as before.
+- **Ledger.** `REGEX-0125`, `REGEX-0153`, `REGEX-0164` and `REGEX-0165` released; `REGEX-0163` but for the recursion test.
+- **The oracle.** `2309/2277/32/0` → `2309/2285/24/0`. Eight cells close: lines 2161, 2447, 2607, 4615, 5394 and 8061 (error 115), 5392
+  (161) and 1520 (143); none opens; `relaxed` keeps the eight (opt-out cells 131 → 139). Left: references and names 5, lookbehind length 18,
+  other 1. No cell is left of error 115.
+- **Found while building, and what was done.**
+  1. *The dual run read 60 against the ceiling of 57.* Three directives stood after rules with no return annotation
+     (`LANG-CAPABILITY-AUDIT.10.14`, the third slice in a row). The block of the option `n` moved, and one rule's two branches were
+     made exclusive instead of `ordered`: 57 again, the ceiling unmoved.
+  2. *A sample of the published contract was no valid pattern.* `returned_capture_named_subroutine` names the next group after its
+     call and the pattern had none: PCRE2's error 115. Corrected to end in `(z)`. Every other success sample was then asked of PCRE2:
+     it compiles each but the six embedded code blocks, a documented extension.
+  3. *The validator refused what PCRE2 compiles,* `(?|(a)(b)|(*scs:(+1)x))`, under both profiles since `1.1.104`: opened and
+     released here as `REGEX-0164`. No oracle cell shows it.
+  4. *A composed question compared with `yes` is false without a word said.* Opened as `ENGINE-UNIVERSAL-SERVICES.150`; the grammar
+     says `names: shared` and `names: distinct`, which no reader takes for a truth value. Reading ahead of that leaf showed that
+     released parsers are hit by its other half: two groups named `true` are accepted, and `true` and `TRUE` are one name.
+     Opened as `REGEX-0166`, with the engine leaf `.151`. Not repaired here: it changes what the generator writes into every
+     parser that stores names, and the SystemVerilog parser has to be made and proven again with it.
+  5. *Two more rules are closed to the sample generator,* twelve under seven kinds: it writes neither the letter `n`, after which its
+     count of groups would not be the parser's, nor a `+N`, because it knows the groups it has written and not those it will write
+     (`STIMULI-SIGNOFF.16`).
+- **Read on the built parser** (`generated/regex_parser.rs`, sha256 `00452d6cb66855fb`, 84,461,758 bytes), beside the kept probe of `1.1.118`,
+  over 6,882 distinct texts under both profiles: the default profile newly refuses 134, PCRE2 each of them, and newly accepts 3, which
+  PCRE2 compiles; `relaxed` newly refuses none and newly accepts the same 3. **No text that PCRE2 compiles is newly refused under
+  either profile, and none is accepted by the default profile and refused by `relaxed`.** Eight trees move under each profile, all of
+  them a two-digit `\NN` (`REGEX-0125`): each is the character that PCRE2's own listing of the compiled pattern shows. The 306 texts of
+  the entries read as PCRE2 reads them, in eight readings each.
+- **Speed.** Instructions retired per parse (`docs/tasks/artifacts/regex_pcre2_fidelity/perf_ab/instructions.py`, three optimized whole-crate
+  probes in one run, `preserved_probes/regex_perf_probe_r1116_07c20d0b`, `_r1118_2ec39fec` and `_r1119_08adadd9`), on the oracle's patterns
+  without a backslash and with one: +26.7 % and +35.3 % against `1.1.116`, where `1.1.118` reads +22.5 % and +30.7 %; +3.5 % and
+  +3.5 % against `1.1.118`. Where, against `1.1.118`: `(a)` +5.1 % and six groups +7.1 % (the question of the option `n` at each plain
+  parenthesis, about 1,200 instructions); `(?i)a` +9.8 %, `(?J)a` +44.5 % (the marks of `n` and `J` at each setting); `(?|(a)|(b))` +23.1 %;
+  `(a)\1` +6.5 %. `a`, `[a-z]`, `(?:a)` and `(?<n>a)` stay within 1.3 %. The timed A/B with its adjudicator was not run: the counts
+  alone put the release above the gate's +1.0 %. Not repaired here, by the director's order of 2026-12-15; recorded on `REGEX-0160`.
+- **TOOLBOX acceptance checklist:**
+  - [x] **REPRODUCE / ISSUE** — `parseability_probe --parse regex FILE` on the kept probe of release `1.1.118`: `(?+1)`, `(?|(a)|(b))\2`,
+    `(?n)(a)\1` and `(?J:(?<a>x))(?<a>y)` are accepted where `pcre2test` 10.47 answers errors 115, 115, 115 and 143;
+    `(?|(a)(b)|(*scs:(+1)x))` is refused where it compiles; `--parse-dump-ast` of `(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10` holds a
+    back reference where `pcre2test` with the modifier `B` lists `\x08`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `grammars/regex.ebnf`, the rules that ask `fact_count_at_least(regex_capture_group, …)`,
+    `modifier_spec`, `branch_reset_group`; `rust/src/regex_compile_validation.rs`, the capture list. WHY, read with the interpreter
+    (`ast_pipeline GRAMMAR --interpret-parse FILE --grammar-profile P`) on candidates beside the tree's grammar: the store could answer how
+    many facts of a kind there are, and not which number the last one has; nothing could say "N more than here"; the option `J` was a
+    fact of the whole text.
+  - [x] **ADDRESSED (verified)** — the lock test `regex_release_1_1_119_reads_the_rows_of_its_ledger_entries` holds 306 rows of five ledger
+    entries through the generated parser under both profiles, with the node each text of `REGEX-0125` returns. The oracle gate: 2285
+    matches, 24 mismatches, all false accepts, every row of the divergence table and every opt-out cell held.
+  - [x] **NO REGRESSION** — the two populations above; certificate, nine runs: `UNKNOWN=0 fully_certified=true` and
+    `sample_parse_failures=0` (spf=0) in each, each of the 37 declarations held in every run; six stress runs of 1,500 samples
+    without a refused sample; the fixpoint: the fresh whole-crate generator re-emits the parser byte-identically; the other ten
+    generated parsers re-derive byte-identically. Battery on the whole crate: library
+    suite `1539 passed; 0 failed; 38 ignored`, each of the nine regex lock tests ran once; oracle gate `2309/2285/24/0`; shape contract,
+    integration contract, equivalence, family status and book gates passed; formal closure green; the duality hunt refused 0 of 6,300
+    regex samples; `clippy_on_rust_change` clean; the `ast_pipeline` binary's tests `45 passed; 0 failed; 0 ignored`.
+  - [x] **LOCKSTEP** — the grammar; the regex contract (a section, the identity, the snapshot, the open entries, one sample); the regex
+    book (changelog, validator, atoms, groups, modifiers, the other rules); the platform book (the semantic store, the harness, the
+    annotation system, diagnosing, parser families, well-formedness, the certification page); the EBNF book; the annotation
+    specification; the store's API contract; `TOOLBOX.md`; the user guide; the ledger; the shape manifest; the oracle's two lists and its
+    baseline; three lists of texts with their READMEs; `ENGINE-UNIVERSAL-SERVICES.135` and `.150`; `STIMULI-SIGNOFF.16`; `CHANGES.md`,
+    `docs/TASK_TREE.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`.
+  - [x] **NEUTRALITY TIER** — forms and existing predicates in the grammar; one neutral engine service with its own leaf and checklist. No
+    fast path, no name of a regex rule in the engine.
+- **Left open in part 3.** 24 rows of the oracle. Ledger: `REGEX-0133`, `REGEX-0136`, `REGEX-0151`, `REGEX-0152`, `REGEX-0160` (speed),
+  `REGEX-0161`, `REGEX-0163` for one form, `REGEX-0166` (opened here): eight entries. The regex family stays `In Progress`. Next:
+  `ENGINE-UNIVERSAL-SERVICES.150` and `.151`, then `REGEX-0161` (a candidate exists, `g20/apply_0161.py`), the number of a name (`.135`, part 5)
+  and `.139`. The release is committed and NOT pushed; it is published with `1.1.118` after the full CI mirror.
 
 ### `ROUTED-IN-6` — the PCRE2 oracle reads one of PCRE2's thirty test inputs; RGX asks for all of them, case by case (`in progress`)
 

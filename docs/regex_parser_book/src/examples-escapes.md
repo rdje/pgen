@@ -187,7 +187,12 @@ carries `@predicate: {name: fact_count_at_least, args:
 predicate (a strict generalization of `has_fact`) true iff the
 running `regex_capture_group` fact count ≥ the matched digit value.
 `$index` reads `numeric_backreference`'s own `->` output field (the
-`SEMREF-SHAPED` shaped-structure semantic-ref resolution). When false
+`SEMREF-SHAPED` shaped-structure semantic-ref resolution). Since release
+`1.1.119` the predicate is `fact_number_at_least`, which asks for the
+NUMBER of the last group and not for how many were opened: the two
+differ after a branch reset and under the option `n`, so
+`(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10` ends in the octal escape that
+PCRE2 compiles (ledger `REGEX-0125`). When false
 the rule backtracks and `atom` falls through to `escape` →
 `octal_escape`/`simple_escape` — PCRE2's octal/literal fallback,
 automatic via PEG ordered choice (`numeric_backreference` is tried

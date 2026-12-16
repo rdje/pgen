@@ -395,6 +395,25 @@ xmode_push     = "" -> {type: "atom", kind: "mark"}
 @predicate: { name: current_scope_is, args: [regex_xmode_scope], phase: pre }
 @close_scope: { kind: regex_xmode_scope }
 xmode_pop      = "" -> {type: "atom", kind: "mark"}
+# THE OPTION `n` (release 1.1.119, ledger REGEX-0163) lives as `x` does: the fact `regex_nmode` is written into the scope
+# that `x` opens, so it ends with the group it was set in, and the setting outside governs again. `nmode_on` matches
+# where the latest visible fact says that a plain parenthesis captures nothing. An `n` after the `-` unsets, and a
+# reset `(?^` unsets unless its letters set the option again.
+@fact_kind: { name: regex_nmode, attributes: [plain], visibility: lexical, description: "Whether a plain parenthesis captures at this point: the option n says no." }
+@predicate: { name: latest_fact_attribute_equals, args: [regex_nmode, plain, no], phase: pre }
+nmode_on       = "" -> {type: "atom", kind: "mark"}
+@emit_fact: { kind: regex_nmode, name: mode, plain: no }
+nmode_on_emit  = "" -> {type: "atom", kind: "mark"}
+@witness: "(?-n)a"
+@emit_fact: { kind: regex_nmode, name: mode, plain: yes }
+nmode_off_emit = "" -> {type: "atom", kind: "mark"}
+@branch_policy: ordered
+nmode_mark     = &nmode_unset_ahead xmode_tail nmode_off_emit
+               | &nmode_set_ahead xmode_tail nmode_on_emit
+nmode_reset_mark = &nmode_set_ahead xmode_tail nmode_on_emit | !nmode_set_ahead xmode_tail nmode_off_emit
+nmode_other    = "a" ascii_restrict_modifier? | "i" | "m" | "s" | "U" | "J" | "r" | "x"
+nmode_unset_ahead = ( nmode_other | "n" )* "-" nmode_other* "n"
+nmode_set_ahead = nmode_other* "n"
 # The body of a group is written out in the group's own rule: `xmode_push? pattern? xmode_pop?`, the option's scope
 # pushed before the body and popped after it. A group whose opening rule opens a scope of another kind (the
 # lookarounds) writes `pattern xmode_pop?`: no scope of the option is on top at its start, so nothing is pushed, and
@@ -953,6 +972,12 @@ reference_name = name -> $1
 # `numeric_backreference_single` in `backreference` so PCRE2's
 # "longest digit run" is honored.
 #
+# Since release 1.1.119 the question is `fact_number_at_least`, the NUMBER the last group
+# opened has and not how many were opened: the two differ after a branch reset, whose
+# alternatives number alike, and under the option `n`, where a plain parenthesis has no
+# number (ledger REGEX-0125; see THE NUMBER OF A GROUP at `capture_open`). What follows was
+# written for the count and holds for the number.
+#
 # `fact_count_at_least` is the GENERIC parser-agnostic engine
 # predicate (a strict generalization of `has_fact` = count ≥ 1): it
 # counts `regex_capture_group` facts emitted by the `capture_open`
@@ -966,7 +991,7 @@ reference_name = name -> $1
 # matched digit value, `@transform`-typed). That shaped-structure
 # resolution is the `SEMREF-SHAPED` engine capability. Phase `post`:
 # `index` is only bound after the body parses.
-@predicate: { name: fact_count_at_least, args: [regex_capture_group, $index], phase: post }
+@predicate: { name: fact_number_at_least, args: [regex_capture_group, $index, regex_group_numbering], phase: post }
 numeric_backreference = "\\" backreference_digits                       -> {type: "backreference", kind: "numeric", index: $2}
 
 # SINGLE-digit `\1`…`\9` — always a numeric back reference (N < 10;
@@ -995,7 +1020,7 @@ numeric_backreference = "\\" backreference_digits                       -> {type
 # and since release 1.1.118 its group must exist somewhere in the
 # pattern (PCRE2's error 115); `relaxed` asks nothing, as before.
 @profiles: ["pcre2"]
-@predicate: { name: fact_count_at_least, args: [regex_capture_group, $index], phase: final }
+@predicate: { name: fact_number_at_least, args: [regex_capture_group, $index, regex_group_numbering], phase: final }
 @witness: "(a)\\1"
 numeric_backreference_single = "\\" backreference_digits_single !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"  -> {type: "backreference", kind: "numeric", index: $2}
 @profiles: ["relaxed"]
@@ -1023,7 +1048,7 @@ name_ref       = "<" name ">"  -> $2
 # The digit of `\1` to `\9`. The rule stands here because the older front end binds a directive line to the rule before
 # it when that rule ends without a return annotation (LANG-CAPABILITY-AUDIT.10.14). The sample generator writes the
 # number of a group that exists.
-@gen_predicate: { name: fact_count_at_least, args: [regex_capture_group, $text], phase: post }
+@gen_predicate: { name: fact_number_at_least, args: [regex_capture_group, $text, regex_group_numbering], phase: post }
 @transform: str::parse::<usize>().unwrap_or(0)
 backreference_digits_single = nonzero_digit
 # GRAMMAR-WELLFORMED.H.10.1: the former `subroutine_ref` /
@@ -1056,8 +1081,11 @@ signed_digits = sign? digits -> {sign: $1, value: $2}
 # THAT THE GROUP A NUMBER NAMES EXISTS (PCRE2's error 115 on `\1`, `(a)\2`, `(?1)`, `(?(1)a)`) is asked since release
 # 1.1.118, by the rules below that carry a gate: `group_number_existing` at the end of the parse, because the group
 # may stand after the reference, and `group_number_back` where it stands, because `-N` counts the groups opened
-# before it. Each has a twin for `relaxed` (`…_any`) that asks nothing. The number written `+N` is not asked yet: it
-# counts from where it stands to groups that come after. A gate at the end of the parse is an effect that every
+# before it. Since release 1.1.119 `group_number_ahead` asks it for `+N`, which counts from where it stands to groups
+# that come after: `fact_number_from_here_at_least` takes the number in force where the reference stands, adds N, and
+# is judged at the end of the parse. Each rule has a twin for `relaxed` (`…_any`) that asks nothing. The sample
+# generator does not write a `+N`: it knows the groups it has written, not those it will write
+# (`regex_gen_counts_groups_ahead`, a fact nothing emits, as at `modifier_extended`). A gate at the end of the parse is an effect that every
 # tournament around the reference captures and replays: 400 to 750 ns per reference when it was first measured, 8.4 %
 # on the oracle's geomean. ENGINE-UNIVERSAL-SERVICES.135 owns a way that costs one number per kind, checked once.
 @transform: str::parse::<usize>().unwrap_or(0)
@@ -1067,19 +1095,25 @@ group_number       = group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" 
 group_number_zeros = "0"+
 group_number_whole = group_number_zeros !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
 @profiles: ["pcre2"]
-@predicate: { name: fact_count_at_least, args: [regex_capture_group, $value], phase: post }
+@predicate: { name: fact_number_at_least, args: [regex_capture_group, $value, regex_group_numbering], phase: post }
 @witness: "(a)(?-1)"
 group_number_back  = "-" group_number_drawn !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
 @profiles: ["relaxed"]
 group_number_back_any = "-" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
 @profiles: ["pcre2"]
-@predicate: { name: fact_count_at_least, args: [regex_capture_group, $value], phase: final }
+@predicate: { name: fact_number_at_least, args: [regex_capture_group, $value, regex_group_numbering], phase: final }
 group_number_existing = group_number_drawn !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
 @profiles: ["relaxed"]
 group_number_any   = group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"          -> {sign: [], value: $1}
-@gen_predicate: { name: fact_count_at_least, args: [regex_capture_group, $text], phase: post }
+@gen_predicate: { name: fact_number_at_least, args: [regex_capture_group, $text, regex_group_numbering], phase: post }
 group_number_drawn = group_number_value -> $1
+@profiles: ["pcre2"]
+@predicate: { name: fact_number_from_here_at_least, args: [regex_capture_group, $value, regex_group_numbering], phase: final }
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_counts_groups_ahead, 1], phase: pre }
+@witness: "(?+1)(a)"
 group_number_ahead = "+" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
+@profiles: ["relaxed"]
+group_number_ahead_any = "+" group_number_value !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"      -> {sign: $1, value: $2}
 @profiles: ["relaxed"]
 group_number_unchecked = sign? group_number_zeros !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"   -> {sign: $1, value: $2}
                        | sign? group_number_long !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"    -> {sign: $1, value: $2}
@@ -1090,8 +1124,8 @@ group_digits_unchecked = group_number_long !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"
 # (LANG-CAPABILITY-AUDIT.10.14), and the dual-run gate counted 40 envelope divergences where its ceiling is 38.
 @transform: str::parse::<usize>().unwrap_or(0)
 group_number_long  = "0"* nonzero_digit digit digit digit digit digit digit*
-group_ref             = &digit group_number_existing -> $2 | &digit group_number_any -> $2 | &( "-" digit ) group_number_back -> $2 | &( "-" digit ) group_number_back_any -> $2 | &( "+" digit ) group_number_ahead -> $2 | group_number_unchecked -> $1
-group_ref_or_whole    = &"0" group_number_whole -> $2 | &digit group_number_existing -> $2 | &digit group_number_any -> $2 | &( "-" digit ) group_number_back -> $2 | &( "-" digit ) group_number_back_any -> $2 | &( "+" digit ) group_number_ahead -> $2 | group_number_unchecked -> $1
+group_ref             = &digit group_number_existing -> $2 | &digit group_number_any -> $2 | &( "-" digit ) group_number_back -> $2 | &( "-" digit ) group_number_back_any -> $2 | &( "+" digit ) group_number_ahead -> $2 | &( "+" digit ) group_number_ahead_any -> $2 | group_number_unchecked -> $1
+group_ref_or_whole    = &"0" group_number_whole -> $2 | &digit group_number_existing -> $2 | &digit group_number_any -> $2 | &( "-" digit ) group_number_back -> $2 | &( "-" digit ) group_number_back_any -> $2 | &( "+" digit ) group_number_ahead -> $2 | &( "+" digit ) group_number_ahead_any -> $2 | group_number_unchecked -> $1
 group_number_or_whole = &"0" group_number_whole -> $2 | &digit group_number -> $2 | group_digits_unchecked -> $1
 # A GROUP NAMED IN A CONDITION (`(?(<n>)…)`, `(?('n')…)`, `(?(n)…)`, `(?(R&n)…)`) must exist, before or after it
 # (PCRE2's error 115; release 1.1.111, ledger REGEX-0123): the rule `\k<n>` and `(?&n)` have followed since 1.1.98.
@@ -2277,7 +2311,20 @@ group          = capturing_group | noncapturing_group | named_group | python_nam
 # fact; the regex-specific knowledge lives only here.
 @emit_fact: { kind: regex_capture_group, name: capture }
 capture_open         = "(" !"?" !"*"                  -> {type: "atom", kind: "capture_open"}
-capturing_group      = capture_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "capturing_group", body: $3}
+# THE NUMBER OF A GROUP (release 1.1.119, ledger REGEX-0163 and REGEX-0125). PCRE2 numbers the groups that capture in the
+# order their parentheses open, with two exceptions, and a reference by number asks for that number:
+#  - Under the option `n` (`nmode_on`) a plain parenthesis captures nothing and has no number: `(?n)(a)\1` is error 115.
+#    `uncounted_open` reads it and emits no fact. A group with a name keeps its number. The node stays
+#    `capturing_group`: the text is a plain parenthesis, and the option in the tree says what it does.
+#  - The alternatives of a branch reset `(?|…|…)` number alike, and what follows goes on from the highest:
+#    `(?|(a)|(b))(c)\2` names `(c)`. Three facts of the kind `regex_group_numbering` say so to the store: `open` where
+#    the group opens, `next` at each bar of its own (`branch_reset_bar`), `close` at its end.
+# The choice is `ordered`, the form that asks first: both forms read the same byte.
+@witness: "(?n)(a)"
+uncounted_open       = "(" !"?" !"*" nmode_on         -> {type: "atom", kind: "capture_open"}
+@branch_policy: ordered
+plain_group_open     = uncounted_open | capture_open
+capturing_group      = plain_group_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "capturing_group", body: $3}
 noncapturing_group   = "(?:" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "noncapturing_group", body: $3}
 # Both `(?<name>...)` (angle) and `(?'name'...)` (quote) syntactic
 # forms produce the same `kind:"named_group"` typed shape; PCRE2
@@ -2311,10 +2358,10 @@ noncapturing_group   = "(?:" xmode_push? pattern? xmode_pop? ")" -> {type: "atom
 #
 # TWO GROUPS OF ONE NAME (PCRE2's error 143; release 1.1.114, ledger REGEX-0130). `capture_name` asks
 # `regex_group_name_is_free` when the name is read, BEFORE the open marker emits it: no group has that name yet, or a
-# branch reset is open around this point, or the option `J` was written before it, or the profile is `relaxed`.
-# PCRE2 refuses a superset of what this refuses: it also ends `J` with its group and with `(?-J)`, and inside a
-# branch reset it compares the groups' numbers. Lines 1489, 1520, 2969 and 4686 of the oracle and its one row of
-# error 165 (two names for one number) are still accepted: ENGINE-UNIVERSAL-SERVICES.135 owns a group's number.
+# branch reset is open around this point, or the option `J` is in force here, or the profile is `relaxed`.
+# PCRE2 refuses a superset of what this refuses: inside a branch reset it compares the groups' numbers. Lines 1489,
+# 2969 and 4686 of the oracle and its one row of error 165 (two names for one number) are still accepted:
+# ENGINE-UNIVERSAL-SERVICES.135 owns a group's number as a value that two groups can be compared by.
 # The question stands HERE and not on the marker: a rule's effects are applied before its own `phase: post`
 # question, so a question on the marker would find the name the marker has just emitted. Its argument is `$1`:
 # `$text` does not resolve on this rule at `phase: post`, and an argument that does not resolve blocks.
@@ -2543,7 +2590,7 @@ returned_capture_group_list = "(" returned_capture_group ("," returned_capture_g
 # Since release 1.1.111 the number is read by `group_ref`, the default profile's syntax of a group number (no zero, no
 # signed zero, five significant digits at most). That the group exists is still the validator's question here.
 returned_capture_group = scs_capture_number | scs_capture_name_ref
-@gen_predicate: { name: fact_count_at_least, args: [regex_capture_group, $value], phase: post }
+@gen_predicate: { name: fact_number_at_least, args: [regex_capture_group, $value, regex_group_numbering], phase: post }
 scs_capture_number = group_ref -> $1
 # Mirrors `name_ref`'s two syntactic forms. Surfaces the name via `$2.name` (was
 # `$2`) because REGEX-PCRE2-FIDELITY.4.7 reshaped `scs_capture_name` to a `{name}`
@@ -2637,14 +2684,23 @@ scoped_inline_modifiers    = "(?" &modifier_spec_ahead xmode_push? modifier_spec
 @predicate_def: {
   name: regex_group_name_is_free,
   args: [n],
-  body: "!has_fact(regex_defined_capture_name, $n) || has_fact(regex_branch_reset_open, open) || has_fact(regex_option_seen, dupnames) || has_fact(regex_profile, relaxed)"
+  body: "!has_fact(regex_defined_capture_name, $n) || has_fact(regex_branch_reset_open, open) || latest_fact_attribute_equals(regex_jmode, names, shared) || has_fact(regex_profile, relaxed)"
 }
 @fact_kind: { name: regex_branch_reset_open, attributes: [state], visibility: lexical, description: "A branch reset is open around this point." }
 @open_scope: { kind: regex_branch_reset }
 @emit_fact: { kind: regex_branch_reset_open, name: open }
+@emit_fact: { kind: regex_group_numbering, name: open }
 branch_reset_open          = "(?|"                                  -> {type: "atom", kind: "branch_reset_open"}
+# Its bars are read by a rule of their own since release 1.1.119: at each the numbering goes back to where the group
+# opened (THE NUMBER OF A GROUP, at `capture_open`). `branch_reset_body` has the shape of `alternation`, so the tree is
+# the one that `pattern` gave. It stands below the rules with directives: it has no return annotation
+# (LANG-CAPABILITY-AUDIT.10.14).
+@emit_fact: { kind: regex_group_numbering, name: next }
+branch_reset_bar           = "|" -> $1
 @close_scope: { kind: regex_branch_reset }
-branch_reset_group         = branch_reset_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "branch_reset_group", body: $3}
+@emit_fact: { kind: regex_group_numbering, name: close }
+branch_reset_group         = branch_reset_open xmode_push? branch_reset_body? xmode_pop? ")" -> {type: "atom", kind: "branch_reset_group", body: $3}
+branch_reset_body          = alternative (branch_reset_bar alternative)*
 # `arg` carries the raw callout_arg shape (Or of callout_number | callout_string).
 # Consumer dispatches on inner shape: integer → numeric callout-arg;
 # string-shaped → string callout-arg.
@@ -2739,9 +2795,12 @@ modifier_reset_seq         = modifier_reset_seq_strict -> $1 | modifier_reset_se
 # (`regex_group_name_is_free`), so an option group that sets `J` leaves a fact. Before the options of each of its two
 # forms, `modifier_spec` looks for a `J` among the options to set (`dupnames_option_ahead`: before any `-`) and, if
 # there is one, enters the empty rule `dupnames_option_mark`, which emits the fact. The options are then read as
-# they always were, so the tree is the one release 1.1.113 built. The fact is store-wide: it ends neither with the
-# group the option was set in nor with `(?-J)`, which is why `(?J:(?<a>x))(?<a>y)` is still accepted (see
-# `capture_name`). Four things about the shape, each read in the generated parser or in the certificate's samples:
+# they always were, so the tree is the one release 1.1.113 built. Since release 1.1.119 (ledger REGEX-0165) the fact,
+# `regex_jmode`, is written into the scope that the option `x` opens (`jmode_mark`), and a `J` after the `-` writes its
+# opposite (`dupnames_unset_mark`): the option ends with the group it was set in and with `(?-J)`, so
+# `(?J:(?<a>x))(?<a>y)` and `(?J)(?<a>x)(?-J)(?<a>y)` are PCRE2's error 143. A reset `(?^` leaves `J` as it was, as in
+# PCRE2, where it unsets `imnrsx` alone. Four things about the shape, each read in the generated parser or in the
+# certificate's samples:
 #  - The mark stands OUTSIDE `modifier_seq`: an effect below its three alternatives is captured and replayed by each
 #    of them (ENGINE-UNIVERSAL-SERVICES.136).
 #  - It stands INSIDE `modifier_spec` and not before it in the two option groups. Those read `modifier_spec` as one
@@ -2756,11 +2815,19 @@ modifier_reset_seq         = modifier_reset_seq_strict -> $1 | modifier_reset_se
 # The two rules that only the lookahead reads stand after `modifier_spec`: a directive line after a rule without a
 # return annotation is read as part of that rule by the parser generated from the meta-grammar
 # (LANG-CAPABILITY-AUDIT.10.14).
-@emit_fact: { kind: regex_option_seen, name: dupnames }
+@fact_kind: { name: regex_jmode, attributes: [names], visibility: lexical, description: "Whether two groups may have one name at this point: the option J says that names are shared." }
+@emit_fact: { kind: regex_jmode, name: mode, names: shared }
 dupnames_option_mark       = ""    -> {type: "atom", kind: "dupnames_option_mark"}
-modifier_spec              = "^" ( &dupnames_option_ahead dupnames_option_mark )? xmode_reset_mark modifier_reset_seq?   -> {reset: true, seq: $4}
-                           | ( &dupnames_option_ahead dupnames_option_mark )? xmode_mark? modifier_seq               -> {reset: false, seq: $3}
+@witness: "(?-J)a"
+@emit_fact: { kind: regex_jmode, name: mode, names: distinct }
+dupnames_unset_mark        = ""    -> {type: "atom", kind: "dupnames_unset_mark"}
+@branch_policy: ordered
+jmode_mark                 = &dupnames_unset_ahead xmode_tail dupnames_unset_mark
+                           | &dupnames_option_ahead xmode_tail dupnames_option_mark
+modifier_spec              = "^" jmode_mark? xmode_reset_mark nmode_reset_mark modifier_reset_seq?   -> {reset: true, seq: $5}
+                           | jmode_mark? xmode_mark? nmode_mark? modifier_seq               -> {reset: false, seq: $4}
 dupnames_option_ahead      = dupnames_option_before* "J"
+dupnames_unset_ahead       = ( dupnames_option_before | "J" )* "-" dupnames_option_before* "J"
 dupnames_option_before     = "i" | "m" | "s" | "U" | "n" | "r" | "x" | "a" ascii_restrict_modifier?
 # `modifier_seq` split from 2 branches `modifier_group
 # ("-" modifier_group)? | "-" modifier_group` into 3 explicit
@@ -2809,11 +2876,17 @@ ascii_restrict_modifier    = ( "D" | "S" | "W" | "P" | "T" ) -> $text
 @witness: "(?xx)a"
 @gen_predicate: { name: fact_count_at_least, args: [regex_gen_follows_option_x, 1], phase: pre }
 modifier_extended          = "xx" -> "xx" | "x" -> "x"
+# Nor the letter `n` (release 1.1.119), for the same reason: the letter decides which parenthesis has a number, the
+# generator's store would count every one, and the number it draws for a reference could name a group that the parser
+# does not have.
+@witness: "(?n)a"
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_follows_option_n, 1], phase: pre }
+modifier_no_auto_capture   = "n" -> "n"
 # `J` is a rule of its own since release 1.1.114, with no directive: it is what gives `dupnames_option_mark` a
 # witness. The sample generator writes nothing for a lookahead, so a text generated to reach the mark holds a `J`
 # only by chance; a text generated to reach THIS rule holds one (`(?J)`), and the parser that reads it enters the
 # mark. `modifier_char` still chooses on the first byte.
-modifier_char              = "i" | "m" | "s" | "U" | modifier_dupnames_letter | "n" | "r"
+modifier_char              = "i" | "m" | "s" | "U" | modifier_dupnames_letter | modifier_no_auto_capture | "r"
 modifier_dupnames_letter   = "J"
 
 # Conditionals: (?(cond)yes|no)

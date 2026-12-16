@@ -13,17 +13,12 @@
 line	kind	pcre2_code	class	disposition	note
 389	false_accept	111	other_syntax	defect	
 1489	false_accept	143	references_and_names	defect	
-1520	false_accept	143	references_and_names	defect	
 1906	false_accept	154	references_and_names	defect	
-2161	false_accept	115	references_and_names	defect	
-2447	false_accept	115	references_and_names	defect	
-2607	false_accept	115	references_and_names	defect	
 2897	false_accept	125	lookbehind_length	defect	
 2899	false_accept	125	lookbehind_length	defect	
 2903	false_accept	125	lookbehind_length	defect	
 2951	false_accept	165	references_and_names	defect	
 2969	false_accept	143	references_and_names	defect	
-4615	false_accept	115	references_and_names	defect	
 4617	false_accept	125	lookbehind_length	defect	
 4686	false_accept	143	references_and_names	defect	
 4709	false_accept	125	lookbehind_length	defect	
@@ -32,8 +27,6 @@ line	kind	pcre2_code	class	disposition	note
 5278	false_accept	125	lookbehind_length	defect	
 5283	false_accept	125	lookbehind_length	defect	
 5321	false_accept	125	lookbehind_length	defect	
-5392	false_accept	161	references_and_names	defect	
-5394	false_accept	115	references_and_names	defect	
 6132	false_accept	187	lookbehind_length	defect	
 6135	false_accept	187	lookbehind_length	defect	
 6210	false_accept	125	lookbehind_length	defect	
@@ -42,4 +35,3 @@ line	kind	pcre2_code	class	disposition	note
 6509	false_accept	200	lookbehind_length	defect	
 6516	false_accept	187	lookbehind_length	defect	
 6528	false_accept	187	lookbehind_length	defect	
-8061	false_accept	115	references_and_names	defect	

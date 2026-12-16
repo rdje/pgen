@@ -1,5 +1,13 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-12-15 — regex `1.1.119` (`PGEN-REGEX-PCRE2-0098`): the number of a group
+
+- **Derive a value from what already rolls back, and it needs no rollback of its own.** The number in force is read from the order of the facts. A counter in the state would have been faster and would have needed a place in every checkpoint, delta and replay.
+- **A published sample is a claim about the oracle, so ask the oracle.** One success sample of the contract had been accepted by the parser and refused by PCRE2 since it was written, because the parser had the same hole. It was found only when the hole closed. All 92 were then asked.
+- **Two readers of one notation agree only where somebody asked them both.** A word that a directive reads as a truth value is a plain name inside a composed question. The grammar compiled, parsed and answered "no" (`ENGINE-UNIVERSAL-SERVICES.150`).
+- **A finding in a notation is a question to every released parser.** The truth word looked like a trap for grammar authors alone. Nine names asked of the released parser showed a defect: two groups named `true` are accepted. Then one SystemVerilog text showed that it is not regex's alone (`.151`).
+- **A count in a report may be a count of the first forty.** The dual run lists 40 of its 57 rows unless it is told otherwise. I nearly wrote the 40 as the tally.
+
 ## 2026-12-15 — the artifact cleanup (`PGEN-OPS-MEMSAFE-0059`): a prohibition in prose is read by whoever reads that far
 
 - **A permission flag answers one question, and I used it as if it answered two.** `--allow-cited` says "I have read what cites this entry". I had read it for the caches, and the same command carried files that records name one by one. The tool now asks about each path.

@@ -4819,11 +4819,16 @@ impl SemanticRuntimeState {
     /// the tournament delta path captures/replays it). Does NOT bump
     /// `write_epoch` — no predicate reads the worklist during the pass, so an
     /// enqueue can never taint a memoized store-consulting body.
+    ///
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: one question does read the store here, `fact_number_from_here_at_least`, and
+    /// that read is counted as a predicate evaluation (`question_from_here_as_absolute`), so every enclosing memo
+    /// entry is stamped with the epoch it was made in.
     pub fn enqueue_deferred_obligation(
         &mut self,
         spec: SemanticPredicateSpec,
         source_position: usize,
     ) {
+        let spec = self.question_from_here_as_absolute(&spec).unwrap_or(spec);
         crate::pgen_trace_high!(
             "⏳ enqueue phase:final obligation — predicate '{}' at position {} caller={}",
             spec.name,
@@ -5369,6 +5374,31 @@ impl SemanticRuntimeState {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
                 self.question_fact_count_at_least(expected_kind, scalar_text(predicate.args.get(1)?)?)
             }
+            // `ENGINE-UNIVERSAL-SERVICES.135`: the NUMBER a thing has among its kind. Facts of a kind are numbered in
+            // the order they are emitted, as `fact_count_at_least` counts them, except that a grammar may name a
+            // REGION kind whose facts restart the numbering: `open`, `next` at each further alternative, `close`
+            // (see `fact_number`). The question is "is the number in force here at least N?". With no region kind,
+            // or with a text that holds no region, it is `fact_count_at_least` at that question's price.
+            "fact_number_at_least" => {
+                let expected_kind = scalar_text(predicate.args.first()?)?;
+                let minimum = scalar_text(predicate.args.get(1)?)?.trim().parse::<usize>().ok()?;
+                let region_kind = match predicate.args.get(2) {
+                    Some(argument) => Some(scalar_text(argument)?),
+                    None => None,
+                };
+                let number = self.fact_number(expected_kind, region_kind);
+                let result = number >= minimum;
+                crate::pgen_trace_high!(
+                    "🔎 fact_number_at_least(kind={}, minimum={}, regions={:?}) → {} (number={}) caller={}",
+                    expected_kind,
+                    minimum,
+                    region_kind,
+                    result,
+                    number,
+                    self.rule_context_path_shown(),
+                );
+                Some(result)
+            }
             // `SV-EXH-PROOF.3.3.4.b.5.1.4`: built-in `resolve_path` predicate.
             // Walks the supplied dotted path through the scope tree (per the
             // algorithm documented on `resolve_path`). Returns true iff
@@ -5752,18 +5782,101 @@ impl SemanticRuntimeState {
     /// `fact_count_at_least(kind, minimum)`; `None` when the minimum is no number.
     fn question_fact_count_at_least(&self, expected_kind: &str, minimum: &str) -> Option<bool> {
         let minimum = minimum.trim().parse::<usize>().ok()?;
+        Some(self.visible_fact_count(expected_kind) >= minimum)
+    }
+
+    /// How many facts of `kind` a question may count.
+    fn visible_fact_count(&self, kind: &str) -> usize {
         // `ENGINE-UNIVERSAL-SERVICES.89`: a lexical kind counts only the
         // facts whose scope is still open; the O(1) per-kind counter is
         // the store-wide answer and stays the default.
-        if self.kind_is_lexical(expected_kind) {
-            let visible = self
+        if self.kind_is_lexical(kind) {
+            return self
                 .fact_index
-                .positions_for_kind(expected_kind)
+                .positions_for_kind(kind)
                 .filter(|&position| self.fact_is_lexically_visible(position))
                 .count();
-            return Some(visible >= minimum);
         }
-        Some(self.fact_index.count_for_kind(expected_kind) >= minimum)
+        self.fact_index.count_for_kind(kind)
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: the number in force of `kind`: the number its latest fact has, which is what
+    /// the next one goes on from. Facts of the kind are numbered in the order they were emitted. A fact of
+    /// `region_kind` moves the number, by its name:
+    ///
+    /// - [`NUMBERING_REGION_OPEN`]: a region opens; its alternatives number alike, from the number in force now;
+    /// - [`NUMBERING_REGION_NEXT`]: a further alternative begins; the number goes back to the one the region opened at;
+    /// - [`NUMBERING_REGION_CLOSE`]: the region closes; the number goes on from the highest that an alternative reached.
+    ///
+    /// Regions nest. The number is DERIVED from the order of the facts and is stored nowhere, so it rolls back with
+    /// them and is replayed with them. A region is closed by the end of a parse that succeeds, where the number in
+    /// force is the highest of the text: a `phase: final` question needs no other definition. A `next` or a `close`
+    /// with no region open moves nothing, and so does any other name; `compile_semantic_runtime_annotations` refuses a
+    /// grammar that emits one. A text that holds no region pays the counter alone; the walk over the facts is paid
+    /// by a text that holds one.
+    pub fn fact_number(&self, kind: &str, region_kind: Option<&str>) -> usize {
+        let Some(region_kind) = region_kind.filter(|region| self.fact_index.count_for_kind(region) > 0) else {
+            return self.visible_fact_count(kind);
+        };
+        let kind_is_lexical = self.kind_is_lexical(kind);
+        let region_is_lexical = self.kind_is_lexical(region_kind);
+        let mut number = 0usize;
+        // One entry per open region: the number it opened at, and the highest an earlier alternative reached.
+        let mut regions: Vec<(usize, usize)> = Vec::new();
+        for (position, fact) in self.facts.iter().enumerate() {
+            if fact.kind.eq_ignore_ascii_case(kind) {
+                if !kind_is_lexical || self.fact_is_lexically_visible(position) {
+                    number += 1;
+                }
+            } else if fact.kind.eq_ignore_ascii_case(region_kind)
+                && (!region_is_lexical || self.fact_is_lexically_visible(position))
+            {
+                match fact.name.as_text() {
+                    Some(NUMBERING_REGION_OPEN) => regions.push((number, number)),
+                    Some(NUMBERING_REGION_NEXT) => {
+                        if let Some((opened_at, highest)) = regions.last_mut() {
+                            *highest = (*highest).max(number);
+                            number = *opened_at;
+                        }
+                    }
+                    Some(NUMBERING_REGION_CLOSE) => {
+                        if let Some((_, highest)) = regions.pop() {
+                            number = number.max(highest);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        number
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: `fact_number_from_here_at_least(kind, N, region_kind)`, the Nth fact of a kind
+    /// counted from where the question stands, asked at the end of the parse. "Here" exists only while the rule that
+    /// asks is being read, so the question is turned into `fact_number_at_least(kind, number here + N, region_kind)`
+    /// as its obligation is registered. `None` when the question is another one, or has no number to add.
+    fn question_from_here_as_absolute(&self, spec: &SemanticPredicateSpec) -> Option<SemanticPredicateSpec> {
+        if !spec.name.trim().eq_ignore_ascii_case(FACT_NUMBER_FROM_HERE_AT_LEAST) {
+            return None;
+        }
+        // The verdict depends on the facts before this point, so whatever encloses this rule has consulted the store:
+        // a memoized success of it must not be replayed where another number is in force.
+        self.note_predicate_evaluation();
+        let kind = scalar_text(spec.args.first()?)?;
+        let distance = scalar_text(spec.args.get(1)?)?.trim().parse::<usize>().ok()?;
+        let region_kind = match spec.args.get(2) {
+            Some(argument) => Some(scalar_text(argument)?),
+            None => None,
+        };
+        let minimum = self.fact_number(kind, region_kind).saturating_add(distance);
+        let mut args = spec.args.clone();
+        args[1] = UnifiedSemanticValue::Number(minimum.to_string());
+        Some(SemanticPredicateSpec {
+            name: FACT_NUMBER_AT_LEAST.to_string(),
+            args,
+            phase: spec.phase,
+            view: spec.view,
+        })
     }
 
     pub fn evaluate_content_aware_predicate<'input>(
@@ -6304,6 +6417,56 @@ where
     Ok(directives)
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.135`: the facts of a numbering region are markers the engine reads by name. One that says
+/// anything but `open`, `next` or `close`, or whose name is computed, would move no number and no one would be told:
+/// the grammar is refused instead, at compile time. The region kinds of a grammar are the third arguments of its two
+/// number questions.
+fn check_numbering_region_markers<'a>(
+    directives: impl Iterator<Item = (&'a str, &'a SemanticRuntimeDirective)> + Clone,
+) -> Result<(), String> {
+    let region_kinds: std::collections::BTreeSet<String> = directives
+        .clone()
+        .filter_map(|(_, directive)| match directive {
+            SemanticRuntimeDirective::Predicate(spec)
+                if matches!(spec.name.trim(), FACT_NUMBER_AT_LEAST | FACT_NUMBER_FROM_HERE_AT_LEAST) =>
+            {
+                spec.args.get(2).and_then(scalar_text).map(str::to_ascii_lowercase)
+            }
+            _ => None,
+        })
+        .collect();
+    if region_kinds.is_empty() {
+        return Ok(());
+    }
+    for (rule_name, directive) in directives {
+        let SemanticRuntimeDirective::EmitFact(spec) = directive else {
+            continue;
+        };
+        if !region_kinds.contains(&spec.kind.to_ascii_lowercase()) {
+            continue;
+        }
+        let is_marker = matches!(
+            &spec.name,
+            SemanticRuntimeValue::String(text) | SemanticRuntimeValue::Identifier(text)
+                if matches!(text.as_str(), NUMBERING_REGION_OPEN | NUMBERING_REGION_NEXT | NUMBERING_REGION_CLOSE)
+        );
+        if !is_marker {
+            return Err(format!(
+                "Rule '{}': @emit_fact of kind '{}' is a marker of a numbering region (a third argument of '{}' or '{}') and its name must be '{}', '{}' or '{}', written as it is; got {:?}.",
+                rule_name,
+                spec.kind,
+                FACT_NUMBER_AT_LEAST,
+                FACT_NUMBER_FROM_HERE_AT_LEAST,
+                NUMBERING_REGION_OPEN,
+                NUMBERING_REGION_NEXT,
+                NUMBERING_REGION_CLOSE,
+                spec.name
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn compile_rule_semantic_runtime_directives<'a, I>(
     rule_name: &str,
     annotations: I,
@@ -6395,6 +6558,15 @@ pub fn compile_semantic_runtime_annotations(
         }
     }
 
+    check_numbering_region_markers(
+        directives_by_rule
+            .iter()
+            .flat_map(|(rule, directives)| directives.iter().map(move |directive| (rule.as_str(), directive)))
+            .chain(branch_directives_by_rule.iter().flat_map(|(rule, branches)| {
+                branches.iter().flatten().map(move |directive| (rule.as_str(), directive))
+            })),
+    )?;
+
     // V-DECL-6: warn (do not error) if any `@fact_kind` references a
     // `scope_kind` label not found in `@open_scope` directives and not in
     // the engine-reserved set. We don't have an output stream here — emit
@@ -6480,7 +6652,27 @@ const ENGINE_BUILTIN_PREDICATE_NAMES: &[&str] = &[
     // construct's opener.
     "scope_kind_depth_at_least",
     "scope_kind_depth_below",
+    // ENGINE-UNIVERSAL-SERVICES.135: the number a thing has among its kind, with regions whose alternatives number
+    // alike; asked of the number in force, and, for a reference ahead, of N more than the number where it stands.
+    FACT_NUMBER_AT_LEAST,
+    FACT_NUMBER_FROM_HERE_AT_LEAST,
 ];
+
+/// `ENGINE-UNIVERSAL-SERVICES.135`: the region kind a number question names, its third argument.
+pub(crate) fn numbering_region_kind(spec: &SemanticPredicateSpec) -> Option<String> {
+    spec.args.get(2).and_then(scalar_text).map(str::to_string)
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.135`: is the number in force of a kind at least N?
+pub(crate) const FACT_NUMBER_AT_LEAST: &str = "fact_number_at_least";
+/// `ENGINE-UNIVERSAL-SERVICES.135`: will the kind reach N more than its number here by the end of the parse?
+pub(crate) const FACT_NUMBER_FROM_HERE_AT_LEAST: &str = "fact_number_from_here_at_least";
+/// The name of a fact that opens a numbering region (see [`SemanticRuntimeState::fact_number`]).
+pub const NUMBERING_REGION_OPEN: &str = "open";
+/// The name of a fact that begins a further alternative of the innermost open numbering region.
+pub const NUMBERING_REGION_NEXT: &str = "next";
+/// The name of a fact that closes the innermost open numbering region.
+pub const NUMBERING_REGION_CLOSE: &str = "close";
 
 /// `SV-EXH-PROOF.3.3.4.b.5.1.2` + `.b.5.1.5`: scan a list of directives,
 /// extracting `DeclareFactKind` payloads into the fact-kind registry
@@ -6685,6 +6877,15 @@ fn parse_predicate(ast: &UnifiedSemanticAST) -> Result<SemanticRuntimeDirective,
                     })?,
                     None => SemanticPredicateContentView::Raw,
                 };
+                // `ENGINE-UNIVERSAL-SERVICES.135`: "N more from here" is known only when the parse ends. At another
+                // phase it could only be answered "not yet", so the grammar is refused rather than read that way.
+                if name.trim().eq_ignore_ascii_case(FACT_NUMBER_FROM_HERE_AT_LEAST)
+                    && phase != SemanticPredicatePhase::Final
+                {
+                    return Err(format!(
+                        "Directive '@predicate': '{FACT_NUMBER_FROM_HERE_AT_LEAST}' asks about facts that come after the rule; its phase must be 'final'."
+                    ));
+                }
                 return Ok(SemanticRuntimeDirective::Predicate(SemanticPredicateSpec {
                     name,
                     args,
@@ -8015,6 +8216,157 @@ mod tests {
             );
             assert_eq!(probe(&state, name, "group", "many"), None);
         }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: a state fed by a word of events, one letter each: `t` emits a thing, `(`, `|`
+    /// and `)` the three markers of a numbering region, `?` a marker of no meaning.
+    fn numbered(events: &str) -> SemanticRuntimeState {
+        let mut state = SemanticRuntimeState::new();
+        numbered_on(&mut state, events);
+        state
+    }
+
+    fn numbered_on(state: &mut SemanticRuntimeState, events: &str) {
+        for event in events.chars() {
+            let (kind, name) = match event {
+                't' => ("thing", "t"),
+                '(' => ("numbering", "open"),
+                '|' => ("numbering", "next"),
+                ')' => ("numbering", "close"),
+                _ => ("numbering", "elsewhere"),
+            };
+            state.emit_fact(SemanticFactSpec {
+                kind: kind.to_string(),
+                name: SemanticRuntimeValue::Identifier(name.to_string()),
+                attributes: Vec::new(),
+            });
+        }
+    }
+
+    fn number_question(name: &str, args: &[&str], phase: SemanticPredicatePhase) -> SemanticPredicateSpec {
+        SemanticPredicateSpec {
+            name: name.to_string(),
+            args: args
+                .iter()
+                .map(|argument| UnifiedSemanticValue::Identifier(argument.to_string()))
+                .collect(),
+            phase,
+            view: SemanticPredicateContentView::Raw,
+        }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: the number in force, event by event. With no region it is the count; the
+    /// alternatives of a region number alike; what follows a region goes on from its highest; regions nest.
+    #[test]
+    fn fact_number_restarts_at_each_alternative_of_a_region() {
+        for (events, number) in [
+            ("", 0),
+            ("tt", 2),
+            ("(", 0),
+            ("(t|", 0),
+            ("(t|t", 1),
+            ("(t|t)", 1),
+            ("(tt|t", 1),
+            ("(tt|t)", 2),
+            ("(t|tt)", 2),
+            ("(tt|t)t", 3),
+            ("t(t|t)t", 3),
+            ("t(tt||t", 2),
+            ("t(tt||t)", 3),
+            ("(t(t|tt)|t", 1),
+            ("(t(t|tt)|t)", 3),
+            ("(t(t|tt)|t)t", 4),
+            ("(tt)(t|t)t", 4),
+            // A marker with no region open, and one of no meaning, move nothing.
+            ("t|t)t", 3),
+            ("(t?|t)", 1),
+        ] {
+            let state = numbered(events);
+            assert_eq!(state.fact_number("thing", Some("numbering")), number, "{events:?}");
+            let things = events.matches('t').count();
+            assert_eq!(state.fact_number("thing", None), things, "no region kind is the count: {events:?}");
+            assert_eq!(state.fact_number("thing", Some("no_such_kind")), things, "{events:?}");
+            for (minimum, holds) in [(number, true), (number + 1, false)] {
+                let question =
+                    number_question("fact_number_at_least", &["thing", &minimum.to_string(), "numbering"], SemanticPredicatePhase::Post);
+                assert_eq!(state.evaluate_predicate(&question), Some(holds), "{events:?} at least {minimum}");
+            }
+        }
+        // A kind is matched without its case, as every question about a kind matches it.
+        assert_eq!(numbered("(t|t").fact_number("Thing", Some("NUMBERING")), 1);
+        // Malformed: no minimum, or a minimum that is no number, is undetermined.
+        for args in [&["thing"][..], &["thing", "many", "numbering"][..]] {
+            let question = number_question("fact_number_at_least", args, SemanticPredicatePhase::Post);
+            assert_eq!(numbered("t").evaluate_predicate(&question), None);
+        }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: the number is derived from the facts, so an abandoned reading takes its
+    /// markers and its things with it, and a replayed one brings them back.
+    #[test]
+    fn fact_number_rolls_back_and_is_replayed_with_the_facts() {
+        let mut state = numbered("t(t");
+        let checkpoint = state.checkpoint();
+        numbered_on(&mut state, "t|t(t|");
+        assert_eq!(state.fact_number("thing", Some("numbering")), 2);
+        let delta = state.extract_delta_since(&checkpoint);
+        state.rollback_to(checkpoint);
+        assert_eq!(state.fact_number("thing", Some("numbering")), 2, "t, then t in the first alternative");
+        numbered_on(&mut state, "|");
+        assert_eq!(state.fact_number("thing", Some("numbering")), 1, "back to the number the region opened at");
+
+        let mut replayed = numbered("t(t");
+        replayed.apply_delta(delta);
+        assert_eq!(replayed.fact_number("thing", Some("numbering")), 2, "the inner region's second alternative");
+        numbered_on(&mut replayed, "tt))");
+        assert_eq!(replayed.fact_number("thing", Some("numbering")), 4);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: "N more from here" is fixed when the obligation is registered and judged at the
+    /// end; registering it counts as reading the store, so a memo entry that holds it is stamped.
+    #[test]
+    fn a_number_counted_from_here_is_fixed_where_it_is_asked_and_judged_at_the_end() {
+        for (before, distance, after, holds) in [
+            ("", 1, "t", true),
+            ("", 1, "", false),
+            ("t", 1, "", false),
+            ("t", 1, "t", true),
+            ("t", 2, "t", false),
+            ("", 1, "(t|t)", true),
+            ("", 2, "(t|t)", false),
+            ("(tt|", 2, ")", true),
+            ("(tt|", 3, ")", false),
+            ("(tt|", 3, ")t", true),
+            ("(t|t)", 1, "t", true),
+            ("(t|t)", 2, "t", false),
+        ] {
+            let mut state = numbered(before);
+            let evaluations = state.predicate_evaluations();
+            state.enqueue_deferred_obligation(
+                number_question(
+                    "fact_number_from_here_at_least",
+                    &["thing", &distance.to_string(), "numbering"],
+                    SemanticPredicatePhase::Final,
+                ),
+                7,
+            );
+            assert!(state.predicate_evaluations() > evaluations, "the registration read the store");
+            numbered_on(&mut state, after);
+            let verdict = state.discharge_deferred_obligations();
+            assert_eq!(verdict.is_ok(), holds, "{before:?} +{distance} {after:?}: {verdict:?}");
+            if let Err((position, message)) = verdict {
+                assert_eq!(position, 7);
+                assert!(message.contains("fact_number_at_least"), "{message}");
+            }
+        }
+        // Another question is registered as it is, and reads nothing.
+        let mut state = numbered("t");
+        let evaluations = state.predicate_evaluations();
+        state.enqueue_deferred_obligation(
+            number_question("fact_number_at_least", &["thing", "1", "numbering"], SemanticPredicatePhase::Final),
+            0,
+        );
+        assert_eq!(state.predicate_evaluations(), evaluations);
     }
 
     #[test]
@@ -9986,6 +10338,63 @@ mod tests {
         let err = compile_semantic_runtime_annotations(&annotations)
             .expect_err("V-DECL-1 should reject duplicate kind with conflicting payloads");
         assert!(err.contains("V-DECL-1"), "got: {}", err);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`: what would be read as something else is refused when the grammar is compiled: a
+    /// marker of a numbering region that is none of the three, or whose name is computed, and the question about
+    /// facts to come at a phase before the end.
+    #[test]
+    fn a_numbering_region_marker_is_one_of_three_words_and_a_number_from_here_is_asked_at_the_end() {
+        let named = |name: &str, payload: UnifiedSemanticValue| SemanticAnnotation::Named {
+            name: name.to_string(),
+            ast: UnifiedSemanticAST::Structured {
+                canonical: String::new(),
+                value: payload,
+            },
+        };
+        let annotations_with = |marker: UnifiedSemanticValue, name: &str, phase: &str| {
+            let mut annotations = Annotations::default();
+            annotations.semantic_annotations.insert(
+                "bar".to_string(),
+                vec![named("emit_fact", object(vec![("kind", ident_val("numbering")), ("name", marker)]))],
+            );
+            annotations.semantic_annotations.insert(
+                "reference".to_string(),
+                vec![named(
+                    "predicate",
+                    object(vec![
+                        ("name", ident_val(name)),
+                        (
+                            "args",
+                            UnifiedSemanticValue::Array(vec![
+                                ident_val("thing"),
+                                UnifiedSemanticValue::RuleReference("value".to_string()),
+                                ident_val("numbering"),
+                            ]),
+                        ),
+                        ("phase", ident_val(phase)),
+                    ]),
+                )],
+            );
+            compile_semantic_runtime_annotations(&annotations).map(|_| ())
+        };
+        for marker in ["open", "next", "close"] {
+            assert_eq!(annotations_with(ident_val(marker), "fact_number_at_least", "post"), Ok(()));
+            assert_eq!(annotations_with(ident_val(marker), "fact_number_from_here_at_least", "final"), Ok(()));
+        }
+        for marker in [ident_val("nxet"), UnifiedSemanticValue::RuleReference("name".to_string())] {
+            for (name, phase) in [("fact_number_at_least", "post"), ("fact_number_from_here_at_least", "final")] {
+                let error = annotations_with(marker.clone(), name, phase).expect_err("no marker of a region");
+                assert!(error.contains("numbering region") && error.contains("'bar'"), "{error}");
+            }
+        }
+        // The same fact is an ordinary one where no question names its kind as a region kind.
+        assert_eq!(annotations_with(ident_val("nxet"), "fact_count_at_least", "post"), Ok(()));
+        for phase in ["pre", "post", "branch"] {
+            let error = annotations_with(ident_val("next"), "fact_number_from_here_at_least", phase)
+                .expect_err("only the end of the parse can answer");
+            assert!(error.contains("phase must be 'final'"), "{error}");
+        }
     }
 
     #[test]

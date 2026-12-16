@@ -806,7 +806,7 @@ memo is **taint-gated with write-epoch validation**: a body that transitively co
 cached *epoch-stamped* and replayable only while the store is unchanged, so a same-position retry
 after a store change evicts the stale entry and honestly re-parses).
 
-The 38 isolating cases (one or more per construct) cover the orchestration surface:
+The 44 isolating cases (one or more per construct) cover the orchestration surface:
 
 | Construct | Isolating grammar (essence) | What it proves |
 |---|---|---|
@@ -817,6 +817,8 @@ The 38 isolating cases (one or more per construct) cover the orchestration surfa
 | **attribute gate** | `fact_attribute_equals` over two emit families | same-name fact with the wrong attribute still rejects |
 | **negative gate** | `lacks_fact` | accept-when-absent, reject-when-present |
 | **counting gate** | `fact_count_at_least(item, 2)` | the running per-kind count gates the parse |
+| **number gate** | `fact_number_at_least(thing, N, numbering)`, a region whose alternatives number alike (`ENGINE-UNIVERSAL-SERVICES.135`) | `[a\|a]<1` accepts and `[a\|a]<2` rejects: two things, one number; each region is read, abandoned and replayed from its memo entry |
+| **number from here** | `fact_number_from_here_at_least(thing, N, numbering)` at `phase: final` | `a>1a` accepts, `a>1` rejects; an item read first with the number 0 and again with the number 1 is not replayed from the first reading |
 | **scope visibility** | `@open_scope`/`@close_scope` + `has_fact_in_current_scope` | a fact emitted inside a closed scope is invisible at the outer depth |
 | **lexical visibility** | `@fact_kind: { …, visibility: lexical }` + `has_fact` / `has_fact_in_current_scope` (`ENGINE-UNIVERSAL-SERVICES.89`) | the existence family reads only the OPEN scopes for such a kind: `{let a;}use a;` and `{let a;}{use a;}` REJECT (the store-wide default would accept both), a root-level fact is visible from every depth, and the current scope is the innermost open one by identity |
 | **scope identity** | `current_scope_is(class, "c")` | the open scope's kind/name is verdict-observable |

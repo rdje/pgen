@@ -153,7 +153,9 @@ Both spellings collapse to one kind:
 
 ```ebnf
 branch_reset_open  = "(?|"
-branch_reset_group = branch_reset_open pattern? ")"
+branch_reset_group = branch_reset_open branch_reset_body? ")"
+branch_reset_body  = alternative (branch_reset_bar alternative)*
+branch_reset_bar   = "|"
 ```
 
 Since release `1.1.114` the opening `(?|` is a rule of its own. It builds nothing a consumer sees (the group's object is unchanged): it opens a scope that the group's `)` closes, and records in it that a branch reset is open, which is one of the things that let a second group take a name already used (see [Atom](rules-atom.md), *Two groups of one name*).
@@ -164,6 +166,13 @@ Since release `1.1.114` the opening `(?|` is a rule of its own. It builds nothin
 
 The alternation the construct exists for lives inside `body` (its tail carries the
 `("|" alternative)*` pairs).
+
+**The alternatives share their numbers** (release `1.1.119`, ledger `REGEX-0163`). In `(?|(a)|(b))(c)`
+both `(a)` and `(b)` are group 1, and `(c)` is group 2. The bars of a branch reset are read by a rule
+of their own, which records that the numbering goes back to where the group opened; the shape of
+`body` is the one `pattern` gave, so no tree moves. A reference is judged with these numbers:
+`(?|(a)|(b))\1` is accepted, `(?|(a)|(b))\2` is refused as PCRE2 refuses it (error 115). See
+[Atom](rules-atom.md), *backreference*.
 
 ## `lookaround`
 

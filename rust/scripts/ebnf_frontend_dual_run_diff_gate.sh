@@ -108,6 +108,9 @@ envelope_divergence_ceiling() {
         # three directive groups after rules with no return annotation read 63 and was moved, not counted. Rows by
         # directive: `@witness` 10, `@predicate` 8, `@emit_fact` 6, `@open_scope` 6, `@profiles` 6, `@generate` 6, `@type` 5,
         # `@transform` 4, `@branch_policy` 2, `@gen_predicate` 2, `@sample` 2. No row of any other class.
+        # Still 57 at regex release 1.1.119 (PGEN-REGEX-PCRE2-0098, 2026-12-15; 595 rules, 42 witnesses). A first placement of
+        # the option n's rules read 60 and was moved, not counted. Rows by directive, all 57 read under
+        # PGEN_ENVELOPE_DUMP_ALL=1: 1.1.118's, directive for directive. No row of any other class.
         regex) echo 57 ;;
         # SV-CORPUS-GRAD.13c.2i — 150 -> 151, and the extra divergence is NAMED rather than bumped.
         # The ceiling was set at 150/13 880 tokens on 2026-07-31; `019e1739` (2026-08-09,

@@ -1965,7 +1965,8 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// Release 1.1.117: the class check and the lookbehind check are the grammar's, so a refusal of the third and of
     /// the fifth list is no longer the validator's message, and the bare whitespace end left the last list (it is
     /// refused under the default profile; `regex_a_backslash_before_an_underscore_or_a_space_is_that_character`).
-    /// The capture list of a scan-substring group is the one check the validator keeps (the fourth and the fifth list).
+    /// The capture list of a scan-substring group is the one check the validator keeps (the fourth and the fifth list),
+    /// and since release 1.1.119 it keeps it for `relaxed` alone: the default profile's grammar asks the same question.
     #[cfg(has_generated_regex_parser)]
     #[test]
     fn regex_the_compile_contract_reads_a_pattern_as_its_profile_read_it() {
@@ -2007,7 +2008,7 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         ] {
             // Release 1.1.118 (`REGEX-0163`): the default profile's grammar asks that a group named by a number exists,
             // so it refuses before the validator is asked; under `relaxed` the refusal stays the validator's.
-            for (profile, owner) in [(None, "fact_count_at_least"), (Some("relaxed"), "scan_substring")] {
+            for (profile, owner) in [(None, "fact_number_at_least"), (Some("relaxed"), "scan_substring")] {
                 let refusal = verdict(pattern, profile).expect_err("PCRE2 answers its error 115");
                 assert!(refusal.contains(owner), "the refusal of {pattern} under {profile:?} names {owner}: {refusal}");
             }
@@ -2015,10 +2016,10 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         for pattern in [
             r#"(?C"(")(*scs:(+1)a)"#, r"(*scs:(+1)a)", r"(a)(*scs:(+1)b)",
         ] {
-            // The number written `+N` is the form the grammar does not ask: the validator refuses it under both profiles.
-            for profile in [None, Some("relaxed")] {
+            // Release 1.1.119 (`REGEX-0163`): the default profile's grammar asks `+N` too, the number where it stands plus N.
+            for (profile, owner) in [(None, "fact_number_at_least"), (Some("relaxed"), "scan_substring")] {
                 let refusal = verdict(pattern, profile).expect_err("PCRE2 answers its error 115");
-                assert!(refusal.contains("scan_substring"), "the refusal of {pattern} under {profile:?} is the scan-substring check's: {refusal}");
+                assert!(refusal.contains(owner), "the refusal of {pattern} under {profile:?} names {owner}: {refusal}");
             }
         }
         for pattern in [
@@ -2287,8 +2288,8 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// where the default options refuse a code point above 255 or `\N{U+…}` (errors 134 and 193). The first array is what
     /// PCRE2 compiles: read under both profiles. The second is what it refuses and `relaxed` reads as an earlier release
     /// did; the third is refused under both profiles. The fourth is what PCRE2 refuses and this release accepts under
-    /// the default profile: two start options of another code-unit width, which the 8-bit library does not know, and
-    /// a relative call in a lookbehind to a group that does not exist (`REGEX-0142`; the references are counted by
+    /// the default profile: two start options of another code-unit width, which the 8-bit library does not know (a
+    /// relative call in a lookbehind to a group that does not exist left it for the second with release 1.1.119,
     /// `ENGINE-UNIVERSAL-SERVICES.135`). The fifth is what the default profile accepts and `relaxed` refuses: empty
     /// since release 1.1.118, which closed ledger `REGEX-0157`. The day a text of the fourth is refused, this test says
     /// so.
@@ -2334,7 +2335,7 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             r"[\N{U+5A}-\N{U+41}]", r"(?[[z - a]])", r"(?[[a - \ ]])", r"(?<=a(*plb:b*))c", r"(?[[z -a]])",
             r"(?[ [z - a] ])", r"(?[[z - a] + [b]])", r"(?[[^z - a]])", "(?[[z\t-\ta]])", r"(?[[9 - 0]])",
             r"(?[[# - !]])", r"(?[[a -\ ]])", r"(?[[a - \x21]])", r"(?[[\x7a - \x61]])", r"(?[[z - \d]])",
-            r"(?[[\d - a]])", r"(*scs:a)",
+            r"(?[[\d - a]])", r"(*scs:a)", r"(?<=\bABQ(3(?+7)))",
         ];
 
         const REMOVED_CHECKS_REFUSED_BY_BOTH_PROFILES: &[&str] = &[
@@ -2359,7 +2360,7 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         ];
 
         const REMOVED_CHECKS_PCRE2_REFUSES_AND_THIS_RELEASE_ACCEPTS: &[&str] = &[
-            r"(*UTF16)\x{1234}", r"(*UTF32)\x{1234}", r"(?<=\bABQ(3(?+7)))",
+            r"(*UTF16)\x{1234}", r"(*UTF32)\x{1234}",
         ];
 
         // Empty since release 1.1.118 (`REGEX-0157`): `relaxed` refuses nothing the default profile accepts.
@@ -2399,30 +2400,25 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         assert!(wrong.is_empty(), "{} wrong verdicts:\n{}", wrong.len(), wrong.join("\n"));
     }
 
-    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, eleventh slice (release 1.1.117): the rows of the fourteen ledger
-    /// entries the release closes or moves (`REGEX-0137`, `-0140` to `-0142`, `-0144`, `-0145`, `-0147` to `-0150`,
-    /// `-0153` to `-0156`), 446 rows transcribed from the entries' own cells, each asked of `pcre2test` 10.47 (default
-    /// options, and UTF mode where the default options refuse a wide value). Per entry: what PCRE2 compiles and both
-    /// profiles read; what PCRE2 refuses and both profiles refuse; what PCRE2 refuses, the default profile refuses and
-    /// `relaxed` reads; what PCRE2 refuses and the default profile still accepts (the open parts of `REGEX-0142` and
-    /// `REGEX-0153`: the day one is refused, this test says so); what PCRE2 compiles and both profiles refuse (no
-    /// row: `REGEX-0154` held five and the release reads them); pairs of patterns that return one tree under each profile (a pattern and
-    /// the same pattern without the text PCRE2 ignores, or with its quoted run written out); and patterns with the
-    /// tree they return under both profiles. Release 1.1.116 reads 151 of the rows as written here. Every wrong row
-    /// is collected before the test fails.
+    /// The rows of one ledger entry that a release closes or moves, each list by what it claims: PCRE2 compiles the text
+    /// and both profiles read it; no reader takes it; `relaxed` alone keeps it; PCRE2 refuses it and the default profile
+    /// still reads it; PCRE2 compiles it and it is still refused; two texts of one tree; a text and its tree.
     #[cfg(has_generated_regex_parser)]
-    #[test]
-    fn regex_release_1_1_117_reads_the_rows_of_its_ledger_entries() {
-        struct Rows {
-            entry: &'static str,
-            compiles: &'static [&'static str],
-            refused: &'static [&'static str],
-            refused_and_kept_by_relaxed: &'static [&'static str],
-            accepted_where_pcre2_refuses: &'static [&'static str],
-            refused_where_pcre2_compiles: &'static [&'static str],
-            same_tree: &'static [(&'static str, &'static str)],
-            tree: &'static [(&'static str, &'static str)],
-        }
+    struct Rows {
+        entry: &'static str,
+        compiles: &'static [&'static str],
+        refused: &'static [&'static str],
+        refused_and_kept_by_relaxed: &'static [&'static str],
+        accepted_where_pcre2_refuses: &'static [&'static str],
+        refused_where_pcre2_compiles: &'static [&'static str],
+        same_tree: &'static [(&'static str, &'static str)],
+        tree: &'static [(&'static str, &'static str)],
+    }
+
+    /// Reads every row of `entries` under both profiles: how many rows there are, and one line for each that is not read
+    /// as its list claims. The lock tests of the releases since 1.1.117 share it.
+    #[cfg(has_generated_regex_parser)]
+    fn wrong_rows(entries: &[Rows]) -> (usize, Vec<String>) {
         fn default_reads(pattern: &str) -> bool {
             parse_sample("regex", pattern) == Some(true)
         }
@@ -2440,6 +2436,63 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             let ast = super::parse_sample_ast_json_with_profile("regex", pattern, profile).expect("regex registered").ok()?;
             pattern_value(&ast).cloned()
         }
+        let mut wrong: Vec<String> = Vec::new();
+        let mut rows = 0usize;
+        for e in entries {
+            let entry = e.entry;
+            rows += e.compiles.len() + e.refused.len() + e.refused_and_kept_by_relaxed.len() + e.accepted_where_pcre2_refuses.len();
+            rows += e.refused_where_pcre2_compiles.len() + e.same_tree.len() + e.tree.len();
+            for (list, default_wanted, relaxed_wanted) in [
+                (e.compiles, true, Some(true)),
+                (e.refused, false, Some(false)),
+                (e.refused_and_kept_by_relaxed, false, Some(true)),
+                (e.accepted_where_pcre2_refuses, true, None),
+                (e.refused_where_pcre2_compiles, false, Some(false)),
+            ] {
+                for pattern in list {
+                    if default_reads(pattern) != default_wanted {
+                        wrong.push(format!("{entry}: default profile, wanted accepted={default_wanted}: {pattern:?}"));
+                    }
+                    if let Some(wanted) = relaxed_wanted
+                        && relaxed_reads(pattern) != wanted
+                    {
+                        wrong.push(format!("{entry}: relaxed, wanted accepted={wanted}: {pattern:?}"));
+                    }
+                }
+            }
+            for profile in [None, Some("relaxed")] {
+                for (pattern, twin) in e.same_tree {
+                    let (got, want) = (tree(pattern, profile), tree(twin, profile));
+                    if got.is_none() || got != want {
+                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?} and {twin:?} returns {want:?}"));
+                    }
+                }
+                for (pattern, want) in e.tree {
+                    let want: serde_json::Value = serde_json::from_str(want).expect("the expectation is JSON");
+                    let got = tree(pattern, profile);
+                    if got.as_ref() != Some(&want) {
+                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?}"));
+                    }
+                }
+            }
+        }
+        (rows, wrong)
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, eleventh slice (release 1.1.117): the rows of the fourteen ledger
+    /// entries the release closes or moves (`REGEX-0137`, `-0140` to `-0142`, `-0144`, `-0145`, `-0147` to `-0150`,
+    /// `-0153` to `-0156`), 446 rows transcribed from the entries' own cells, each asked of `pcre2test` 10.47 (default
+    /// options, and UTF mode where the default options refuse a wide value). Per entry: what PCRE2 compiles and both
+    /// profiles read; what PCRE2 refuses and both profiles refuse; what PCRE2 refuses, the default profile refuses and
+    /// `relaxed` reads; what PCRE2 refuses and the default profile still accepts (the open parts of `REGEX-0142` and
+    /// `REGEX-0153`: the day one is refused, this test says so); what PCRE2 compiles and both profiles refuse (no
+    /// row: `REGEX-0154` held five and the release reads them); pairs of patterns that return one tree under each profile (a pattern and
+    /// the same pattern without the text PCRE2 ignores, or with its quoted run written out); and patterns with the
+    /// tree they return under both profiles. Release 1.1.116 reads 151 of the rows as written here. Every wrong row
+    /// is collected before the test fails.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_release_1_1_117_reads_the_rows_of_its_ledger_entries() {
         let entries = [
             Rows {
                 entry: "REGEX-0137",
@@ -2511,9 +2564,11 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
                     "(?<=(?<=a)*b)c", "(?<=(?(DEFINE)a)*b)c", "(?<=(?=a)b*)c", "(?<=a{,}+)b", "(?<=a{,}*)b", "(?<=(*scs:(1)a)b*)(c)",
                     "(?<=(*scs:(1)(?<=a*)))(b)", "(?<=a*+)b", "(?<=a+?)b", "(?<=a{1,}+)b", "(?<=a(?<=b*))c",
                 ],
-                refused_and_kept_by_relaxed: &[],
+                refused_and_kept_by_relaxed: &[
+                    "(?<=(?+2)a)(b)", "(?<=\\bABQ(3(?+7)))",
+                ],
                 accepted_where_pcre2_refuses: &[
-                    "(?<=(?+2)a)(b)", "(?<=\\bABQ(3(?+7)))", "(?<=(?+1)a)(b*)",
+                    "(?<=(?+1)a)(b*)",
                 ],
                 refused_where_pcre2_compiles: &[],
                 same_tree: &[],
@@ -2717,46 +2772,7 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
                 tree: &[],
             },
         ];
-        let mut wrong: Vec<String> = Vec::new();
-        let mut rows = 0usize;
-        for e in &entries {
-            let entry = e.entry;
-            rows += e.compiles.len() + e.refused.len() + e.refused_and_kept_by_relaxed.len() + e.accepted_where_pcre2_refuses.len();
-            rows += e.refused_where_pcre2_compiles.len() + e.same_tree.len() + e.tree.len();
-            for (list, default_wanted, relaxed_wanted) in [
-                (e.compiles, true, Some(true)),
-                (e.refused, false, Some(false)),
-                (e.refused_and_kept_by_relaxed, false, Some(true)),
-                (e.accepted_where_pcre2_refuses, true, None),
-                (e.refused_where_pcre2_compiles, false, Some(false)),
-            ] {
-                for pattern in list {
-                    if default_reads(pattern) != default_wanted {
-                        wrong.push(format!("{entry}: default profile, wanted accepted={default_wanted}: {pattern:?}"));
-                    }
-                    if let Some(wanted) = relaxed_wanted
-                        && relaxed_reads(pattern) != wanted
-                    {
-                        wrong.push(format!("{entry}: relaxed, wanted accepted={wanted}: {pattern:?}"));
-                    }
-                }
-            }
-            for profile in [None, Some("relaxed")] {
-                for (pattern, twin) in e.same_tree {
-                    let (got, want) = (tree(pattern, profile), tree(twin, profile));
-                    if got.is_none() || got != want {
-                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?} and {twin:?} returns {want:?}"));
-                    }
-                }
-                for (pattern, want) in e.tree {
-                    let want: serde_json::Value = serde_json::from_str(want).expect("the expectation is JSON");
-                    let got = tree(pattern, profile);
-                    if got.as_ref() != Some(&want) {
-                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?}"));
-                    }
-                }
-            }
-        }
+        let (rows, wrong) = wrong_rows(&entries);
         assert_eq!(entries.len(), 14, "fourteen ledger entries");
         assert_eq!(rows, 446, "the entries hold 446 rows");
         assert!(wrong.is_empty(), "{} wrong rows:\n{}", wrong.len(), wrong.join("\n"));
@@ -2769,38 +2785,11 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// and `\o{…}`. `REGEX-0163`: a reference by number to a group that does not exist (PCRE2's error 115). PCRE2
     /// compiles a text when one of eight readings does (8, 16 and 32 bits, each with and without UTF, read on
     /// 2026-12-15). The lists are those of the test above. `accepted_where_pcre2_refuses` holds what stays open and is
-    /// owned elsewhere: `\X` and a call of a group without a bound in a lookbehind (`REGEX-0143`), and the references
-    /// that are not counted yet (`REGEX-0163`): the day one is refused, this test says so.
+    /// owned elsewhere: `\X` and a call of a group without a bound in a lookbehind (`REGEX-0143`), and the recursion
+    /// test `(?(R1)…)` of a group that does not exist (`REGEX-0163`): the day one is refused, this test says so.
     #[cfg(has_generated_regex_parser)]
     #[test]
     fn regex_release_1_1_118_reads_the_rows_of_its_ledger_entries() {
-        struct Rows {
-            entry: &'static str,
-            compiles: &'static [&'static str],
-            refused: &'static [&'static str],
-            refused_and_kept_by_relaxed: &'static [&'static str],
-            accepted_where_pcre2_refuses: &'static [&'static str],
-            refused_where_pcre2_compiles: &'static [&'static str],
-            same_tree: &'static [(&'static str, &'static str)],
-            tree: &'static [(&'static str, &'static str)],
-        }
-        fn default_reads(pattern: &str) -> bool {
-            parse_sample("regex", pattern) == Some(true)
-        }
-        fn relaxed_reads(pattern: &str) -> bool {
-            super::parse_sample_detail_with_profile("regex", pattern, Some("relaxed")).expect("regex registered").is_ok()
-        }
-        fn pattern_value(value: &serde_json::Value) -> Option<&serde_json::Value> {
-            match value {
-                serde_json::Value::Object(map) => map.get("pattern").or_else(|| map.values().find_map(pattern_value)),
-                serde_json::Value::Array(items) => items.iter().find_map(pattern_value),
-                _ => None,
-            }
-        }
-        fn tree(pattern: &str, profile: Option<&str>) -> Option<serde_json::Value> {
-            let ast = super::parse_sample_ast_json_with_profile("regex", pattern, profile).expect("regex registered").ok()?;
-            pattern_value(&ast).cloned()
-        }
         let entries = [
             Rows {
                 entry: "REGEX-0157",
@@ -2989,60 +2978,205 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
                     "(b)(?(R100000)a)", "(b)(?(R99999999999999999999)a)", "(?(R100000x)a)", "(a)\\g{-0}", "(a)\\g{+0}(b)", "(a)(?-0)", "(a)(?+0)(b)",
                     "(a)(?(-0)b)", "(a)(?(+0)b)(c)", "(a)\\g<-0>", "(a)\\g<+0>(b)", "(a)(?1(0))", "(a)(?1(-0))", "(a)(?1(-2))", "(a)\\g{ 2 }",
                     "(?(DEFINE)(a))\\2",
+                    // Accepted until release 1.1.119, which counts as PCRE2 does: a branch reset, the option `n`, `+N`.
+                    "(?|(a)|(b))\\2", "(?n)(a)\\1", "(?n:(a))\\1", "(?|(a)|(b))(c)\\3", "(?|(a)(b)|(c))\\3", "(?|(a)|(b)(c))(d)\\4", "\\g{+1}",
+                    "(a)\\g{+1}", "(a)\\g{+2}(b)", "(?+1)", "(a)(?+1)", "\\g<+1>", "(?(+1)a)", "(a)(?(+1)b)", "(?1(1,+2))()", "(a)(?1(+1))",
                 ],
                 accepted_where_pcre2_refuses: &[
-                    "(?|(a)|(b))\\2", "(?n)(a)\\1", "(?n:(a))\\1", "(?|(a)|(b))(c)\\3", "(?|(a)(b)|(c))\\3", "(?|(a)|(b)(c))(d)\\4", "\\g{+1}",
-                    "(a)\\g{+1}", "(a)\\g{+2}(b)", "(?+1)", "(a)(?+1)", "\\g<+1>", "(?(+1)a)", "(a)(?(+1)b)", "(?(R1)a)", "(?(R2)b)(a)",
-                    "(?1(1,+2))()", "(b)(?(R2)a)", "(b)(?(R65535)a)", "(a)(?1(+1))",
+                    "(?(R1)a)", "(?(R2)b)(a)", "(b)(?(R2)a)", "(b)(?(R65535)a)",
                 ],
                 refused_where_pcre2_compiles: &[],
                 same_tree: &[],
                 tree: &[],
             },
         ];
-        let mut wrong: Vec<String> = Vec::new();
-        let mut rows = 0usize;
-        for e in &entries {
-            let entry = e.entry;
-            rows += e.compiles.len() + e.refused.len() + e.refused_and_kept_by_relaxed.len() + e.accepted_where_pcre2_refuses.len();
-            rows += e.refused_where_pcre2_compiles.len() + e.same_tree.len() + e.tree.len();
-            for (list, default_wanted, relaxed_wanted) in [
-                (e.compiles, true, Some(true)),
-                (e.refused, false, Some(false)),
-                (e.refused_and_kept_by_relaxed, false, Some(true)),
-                (e.accepted_where_pcre2_refuses, true, None),
-                (e.refused_where_pcre2_compiles, false, Some(false)),
-            ] {
-                for pattern in list {
-                    if default_reads(pattern) != default_wanted {
-                        wrong.push(format!("{entry}: default profile, wanted accepted={default_wanted}: {pattern:?}"));
-                    }
-                    if let Some(wanted) = relaxed_wanted
-                        && relaxed_reads(pattern) != wanted
-                    {
-                        wrong.push(format!("{entry}: relaxed, wanted accepted={wanted}: {pattern:?}"));
-                    }
-                }
-            }
-            for profile in [None, Some("relaxed")] {
-                for (pattern, twin) in e.same_tree {
-                    let (got, want) = (tree(pattern, profile), tree(twin, profile));
-                    if got.is_none() || got != want {
-                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?} and {twin:?} returns {want:?}"));
-                    }
-                }
-                for (pattern, want) in e.tree {
-                    let want: serde_json::Value = serde_json::from_str(want).expect("the expectation is JSON");
-                    let got = tree(pattern, profile);
-                    if got.as_ref() != Some(&want) {
-                        wrong.push(format!("{entry}: under {profile:?} {pattern:?} returns {got:?}"));
-                    }
-                }
-            }
-        }
+        let (rows, wrong) = wrong_rows(&entries);
         assert_eq!(entries.len(), 6, "six ledger entries");
         assert_eq!(rows, 787, "the entries hold 787 rows");
         assert!(wrong.is_empty(), "{} wrong rows:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, fifteenth slice (release 1.1.119): the rows of the five ledger entries
+    /// the release closes or moves, 306 texts. `REGEX-0163`: a reference by number is judged against the numbers PCRE2
+    /// gives: the alternatives of a branch reset share theirs, a plain group has none under the option `n`, and `+N`
+    /// counts from where it stands. `REGEX-0125`: `\NN` with two digits reads the same count to choose between a
+    /// reference and an octal escape. `REGEX-0153`, `REGEX-0164`: the capture list of `(*scs:…)` beside a `#` comment and
+    /// in a branch reset. `REGEX-0165`: the option `J` ends with its group and with `(?-J)`. PCRE2 compiles a text when one of eight readings does (8, 16 and 32 bits, each
+    /// with and without UTF, read on 2026-12-15).
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_release_1_1_119_reads_the_rows_of_its_ledger_entries() {
+        let entries = [
+            Rows {
+                entry: "REGEX-0125",
+                compiles: &[
+                    "(?|(a)(b)(c)(d)(e)|(f))(g)(h)(i)(j)(k)\\11", "(?|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)|\\10)",
+                    "(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\\12", "(?|(a)|(b))(c)(d)(e)(f)(g)(h)(i)(j)\\10",
+                    "(?|(a)|(b)|(c))(d)(e)(f)(g)(h)(i)(j)(k)\\10", "(?|(a)(b)|(c)(d))(e)(f)(g)(h)(i)(j)(k)\\11",
+                    "(?:(?|(a)|(b)))(c)(d)(e)(f)(g)(h)(i)(j)\\10", "(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\\10",
+                    "(?|(a)(b)(c)(d)(e)|(f))(g)(h)(i)(j)(k)\\10", "(?|(a)|(b))(c)(d)(e)(f)(g)(h)(i)(j)(k)\\10",
+                    "(?|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)|(k))\\10",
+                ],
+                refused: &[],
+                refused_and_kept_by_relaxed: &[],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0153",
+                compiles: &[
+                    "(?x)(*scs:(+1)a) (b) # (x)", "(?x:(*scs:(+1)a) )# (x)", "(*scs:(+1)a) # (x)", "(?x)(?-x)(*scs:(+1)a) # (x)",
+                ],
+                refused: &[
+                    "(?x)(*scs:(+1)a) # x",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "(?x)(*scs:(+1)a) # (x)", "(?x)(b)(*scs:(+1)a) # (x)", "(?x)(*scs:(+2)a) (b) # (x)", "(?x)(*scs:(1)a) # (b)",
+                    "(?x)(b)(*scs:(2)a) # (x)",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0163",
+                compiles: &[
+                    "(?|(a)|(b))\\1", "(?|(a)(b)|(c))\\2", "(?|(a)|(b)(c))\\2", "(?|(a)|(b))(c)\\2", "(?|(a)(b)|(c))(d)\\3", "(?||(a))\\1",
+                    "(?|(a)||)\\1", "(?|)(a)\\1", "(?|a|b)(c)\\1", "(x)(?|(a)|(b))\\2", "(?|(?|(a)|(b))|(c)(d))\\2", "(?|(a)(?|(b)|(c)(d))|(e))\\3",
+                    "(?|(a)(?|(b)|(c)(d))|(e))(f)\\4", "(?|(a)(?:(b)|(c))|(d))\\3", "(?|((a)|(b))|(c))\\3", "(?:(?|(a)|(b))|(c))\\2",
+                    "(?|(?<n>a)|(?<n>b))\\1", "(?|(?:(a)|b)|(c))\\1", "(?|(a)|(b))(?|(c)|(d))\\2", "(?|(a)|(b)(?-1))", "(x)(?|(a)(b)|(?-1))",
+                    "(?|(a)(b)|(c))(?-2)", "(?|(a)(b)|(c))\\g{-1}", "(?|(a)(b)|(c)\\g{-1})", "(?|(a)|(b))(?(1)c|d)", "(?|(a)|(b))(?(-1)c|d)",
+                    "(?|(a)|(b))(?1)", "(?1)(?|(a)|(b))", "\\2(?|(a)|(b)(c))", "(?|(a)(?#|)(b)|(c))\\2", "(?|(?=(a))|(?!(b)(c)))\\2",
+                    "(?|(?>(a)|(b))|(c))\\2", "(?|(?i:(a)|(b))|(c))\\2", "(?|(?(1)(a)|(b))|(c))\\2", "(?|(*atomic:(a)|(b))|(c))\\2",
+                    "(?n)(?|(?<n>a)|(?<n>b))\\1", "(?|(?n:(a))|(b))\\1", "((?|(a)|(b)))\\2", "(?|(a)|(b)){2}\\1", "(?+1)(a)", "(?+2)(a)(b)",
+                    "(a)(?+1)(b)", "(a)(?+2)(b)(c)", "((?+1)(a))", "((?+1))(a)", "\\g<+1>(a)", "\\g'+1'(a)", "\\g{+1}(a)", "\\g+1(a)",
+                    "(a)\\g{+1}(b)", "(?(+1)a)(b)", "(a)(?(+1)b)(c)", "(?(+1)(a)|b)", "(?1(+1))(a)", "(?1(+1))(a)(b)", "(a)(?1(+1,+2))(b)(c)",
+                    "(?R(+1))(a)", "(*scs:(+1)a)(b)", "(*scs:(+1)(a))", "(a)(*scs:(+1)b)(c)", "(*scan_substring:(+1,+2)a)(b)(c)", "(?+1)(?|(a)|(b))",
+                    "(?+2)(?|(a)|(b)(c))", "(?|(?+1)(a)|(b))", "(?|(a)(b)|(?+1))", "(?|(a)(b)|(?+2))", "(?|(a)(b)|(?+3))(c)", "(?|(a)(b)|(c)(?+1))",
+                    "(?|(a)|(b))(?+1)(c)", "(?n)(?+1)(?<n>a)", "(?n)(a)(?+1)(?<n>b)", "(?n)(*scs:(+1)a)(?<n>b)", "(?n)(a)(?<n>b)(*scs:(1)x)",
+                    "(?+1)(?<n>a)", "(?+1)(?=(a))", "(?:(?+1)|(a))", "(?=(?+1))(a)", "(?!(?+1))(a)", "(?<=(?+1))(a)", "(?>(?+1))(a)", "(?i:(?+1))(a)",
+                    "(?x)(?+1) (a)", "(?+01)(a)", "(?+1)(?+1)(a)", "(?+1)(a)(?+1)(b)", "(?:a(?+1))*(b)", "(?n)(?<x>a)\\1", "(?n)(a)(?-n)(b)\\1",
+                    "(?n:(a)(?-n:(b)))\\1", "((?n)(a))(b)\\2", "(?n)(?^)(a)\\1", "(?i-n)(a)\\1", "(a)(?n)(b)\\1", "(?n-n)(a)\\1",
+                    "(?n)(?P<q>a)(b)\\1", "(?n)(a)\\12", "(?n)(a)(?<x>b)\\1", "(?n)((?<x>a)\\1)", "(?x-n)(a)\\1", "(?n)((?-n)(a)|(b)\\1)",
+                    "(?xn)(a) # c", "(?n)(?|(a)|(?<q>b))\\1", "(?n)(?1)(?<z>a)", "(?n)((a)(?^)(b))\\1", "(?:(?n)(a))(b)\\1",
+                    "(?|(a)|(?|(b)(c)|(d))(?-2))",
+                ],
+                refused: &[
+                    "(*scs:(+1)a)", "(a)(*scs:(+1)b)", "(a)(*scs:(+2)b)(c)", "(*scan_substring:(+1,+2)a)(b)", "(?+1)(?#(a))",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "(?|(a)|(b))\\2", "(?|(a)(b)|(c))\\3", "(?|(a)|(b)(c))\\3", "(?|(a)|(b))(c)\\3", "(?|(a)(b)|(c))(d)\\4", "(?|(a)||)\\2",
+                    "(?|)\\1", "(?|a|b)(c)\\2", "(x)(?|(a)|(b))\\3", "(?|(?|(a)|(b))|(c)(d))\\3", "(?|(a)(?|(b)|(c)(d))|(e))\\4",
+                    "(?|(a)(?|(b)|(c)(d))|(e))(f)\\5", "(?|(a)(?:(b)|(c))|(d))\\4", "(?|((a)|(b))|(c))\\4", "(?:(?|(a)|(b))|(c))\\3",
+                    "(?|(?<n>a)|(?<n>b))\\2", "(?|(?:(a)|b)|(c))\\2", "(?|(a)|(b))(?|(c)|(d))\\3", "(?|(a)|(b)(?-2))", "(?|(a)(b)|(c)(?-2))",
+                    "(?|(a)(b)|(?-1))", "(x)(?|(a)(b)|(?-2))", "(?|(a)(b)|(c))(?-3)", "(?|(a)(b)|(c)\\g{-2})", "(?|(a)|(b))(?(2)c|d)",
+                    "(?|(a)|(b))(?(-2)c|d)", "(?|(a)|(b))(?2)", "(?2)(?|(a)|(b))", "\\3(?|(a)|(b)(c))", "(?x)(?| (a) | (b) ) \\2", "(?|(a)#|(b))\\2",
+                    "(?|[|](a)|(b))\\2", "(?|\\|(a)|(b))\\2", "(?|\\Q|\\E(a)|(b))\\2", "(?|(?=(a))|(?!(b)(c)))\\3", "(?|(?>(a)|(b))|(c))\\3",
+                    "(?|(?i:(a)|(b))|(c))\\3", "(?|(?(1)(a)|(b))|(c))\\3", "(?|(*atomic:(a)|(b))|(c))\\3", "(?n)(?|(a)|(b))\\1",
+                    "(?n)(?|(?<n>a)|(?<n>b))\\2", "(?|(?n)(a)|(b))\\1", "(?|(?n:(a))|(b))\\2", "((?|(a)|(b)))\\3", "(?|(a)|(b)){2}\\2", "(?+1)",
+                    "(?+2)(a)", "(a)(?+1)", "(a)(?+2)(b)", "((?+1))", "((?+2))(a)", "\\g<+1>", "(a)\\g<+2>(b)", "\\g'+1'", "\\g{+1}", "\\g+1",
+                    "(a)\\g{+1}", "(a)\\g{+2}(b)", "(?(+1)a)", "(a)(?(+1)b)", "(?(+2)(a)|b)", "(?1(+2))(a)", "(a)(?1(+1))", "(a)(?1(+1,+2))(b)",
+                    "(?R(+1))", "(?+2)(?|(a)|(b))", "(?|(a)(b)|(?+3))", "(?|(a)(b)|(c)(?+2))", "(?|(a)|(b))(?+1)", "(?|(a)|(b))(?+2)(c)",
+                    "(?n)(?+1)(a)", "(?n)(*scs:(+1)a)(b)", "(?n)(a)(*scs:(1)x)", "(?n)(a)(?<n>b)(*scs:(2)x)", "(?+1)(?:a)", "(?+1)\\Q(a)\\E",
+                    "(?+1)[(a)]", "(?+1)\\(a\\)", "(?x)(?+1) # (a)", "(?+65535)", "(a)(?+65534)", "(a)(?+65535)", "(?+100000)", "(?+1)(a)(?+1)",
+                    "(?:a(?+1)(b)|a(?+1))", "(?n)(a)\\1", "(?n:(a))\\1", "(?n)(a)(?-n)(b)\\2", "((?n)(a))(b)\\3", "(?^n)(a)\\1", "(?in-x)(a)\\1",
+                    "(?n)a|(b)\\1", "(?n)(?=(a))\\1", "(a)(?n)(b)\\2", "(?n)(?1)(a)", "(?n)(?(1)a)(b)", "(?nx) (a) \\1", "(?n)(a)(?:(?-n))(b)\\1",
+                    "(?n)(?'q'a)(b)\\2", "(?n)(?(?=(a))b|c)\\1", "(?aDn)(a)\\1", "(?naD)(a)\\1", "(?^in)(a)\\1", "(?^-n)(a)", "(?n)(*scs:(1)a)(b)",
+                    "(?n)(a)(?-1)", "(?n)(a)(?+1)", "(?n)\\g{-1}(a)", "(?n)(a)\\g{-1}", "(?:(?n)(a))(b)\\2", "x(?+1)y", "(?(+10))",
+                    "^X(?5)(a)(?|(b)|(q))(c)(d)Y", "(?<=\\bABQ(3(?+7)))", "()(\\g+65534)", "()(\\g+65533)", "(?1(1,+2))()",
+                    "(?|(a)|(b)(?-1)|(c)(?-2))", "(?|(?+1)(a)|(b)(c))(?3)",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0164",
+                compiles: &[
+                    "(?|(a)(b)|(*scs:(+1)x))", "(?|(a)(b)|(*scs:(+2)x))", "(?|(a)(b)|(*scs:(+1)x)(c))", "(?|(a)(b)|(*scs:(+2)x)(c))",
+                    "(?|(a)(b)|(*scs:(1)x))", "(?|(a)(b)|(*scs:(2)x))", "(?|(a)(b)|(c)(*scs:(-1)x))", "(?|(a)|(b))(*scs:(1)x)",
+                ],
+                refused: &[
+                    "(?|(a)(b)|(*scs:(+3)x))", "(?|(a)(b)|(*scs:(3)x))",
+                ],
+                refused_and_kept_by_relaxed: &[
+                    "(?|(a)(b)|(*scs:(-1)x))", "(?|(a)|(b))(*scs:(2)x)",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+            Rows {
+                entry: "REGEX-0165",
+                compiles: &[
+                    "(?J)(?<a>x)(?<a>y)", "(?<a>x)(?J)(?<a>y)", "(?<a>x)(?J:(?<a>y))", "(?J:(?<a>x)(?<a>y))", "((?J)(?<a>x)(?<a>y))",
+                    "(?J)(?-J:(?<a>x))(?<a>y)", "(?J)(?^)(?<a>x)(?<a>y)", "(?J)(?^i)(?<a>x)(?<a>y)", "(?J)(?^:(?<a>x)(?<a>y))", "(?^J)(?<a>x)(?<a>y)",
+                    "(?^J:(?<a>x)(?<a>y))", "(?iJ)(?<a>x)(?<a>y)", "(?-J)(?<a>x)", "(?Jx-i)(?<a>x) (?<a>y)", "(?x)(?J)(?<a>x) (?<a>y)",
+                    "(?:(?J)(?<a>x)|(?<a>y))", "(?J)(?:(?<a>x))|(?<a>y)", "(?=(?J)(?<a>x)(?<a>y))", "(?(1)(?J)(?<a>x)|(?<a>y))()",
+                    "(?|(?J)(?<a>x)|(?<a>y))", "(?nJ)(?<a>x)(?<a>y)(z)\\2", "(?aDJ)(?<a>x)(?<a>y)", "(?J)(?'a'x)(?P<a>y)",
+                ],
+                refused: &[],
+                refused_and_kept_by_relaxed: &[
+                    "^(?P<A>a) (?J:(?P<B>b)(?P<B>c)) (?P<A>d)", "(?J:(?<a>x))(?<a>y)", "(?J:(?<a>x)(?<a>y))(?<a>z)", "((?J)(?<a>x))(?<a>y)",
+                    "(?J)(?-J)(?<a>x)(?<a>y)", "(?J)(?<a>x)(?-J)(?<a>y)", "(?J)(?<a>x)(?-J:(?<a>y))", "(?J-J)(?<a>x)(?<a>y)", "(?^J:(?<a>x))(?<a>y)",
+                    "(?i-J)(?<a>x)(?<a>y)", "(?-iJ)(?<a>x)(?<a>y)", "(?x)((?J)(?<a>x) )(?<a>y)", "(?:(?J)(?<a>x))|(?<a>y)", "(?=(?J)(?<a>x))(?<a>y)",
+                    "(?(?=(?J)a)(?<a>x)|(?<a>y))", "(?>(?J)(?<a>x))(?<a>y)", "(?|(?J)(?<a>x)(?<b>y))(?<a>y)", "(*atomic:(?J)(?<a>x))(?<a>y)",
+                    "(?nJ)(?<a>x)(?<a>y)(z)\\3", "(?J)(?n-J)(?<a>x)(?<a>y)",
+                ],
+                accepted_where_pcre2_refuses: &[],
+                refused_where_pcre2_compiles: &[],
+                same_tree: &[],
+                tree: &[],
+            },
+        ];
+        let (rows, wrong) = wrong_rows(&entries);
+        assert_eq!(entries.len(), 5, "five ledger entries");
+        assert_eq!(rows, 306, "the entries hold 306 rows");
+        assert!(wrong.is_empty(), "{} wrong rows:\n{}", wrong.len(), wrong.join("\n"));
+
+        // REGEX-0125, the trees: what `\NN` is at the end of each text. PCRE2's side is `pcre2test`'s listing of the
+        // compiled pattern: `\x08` and the like for the first list, `\g{10}` for the second.
+        fn number_escapes(value: &serde_json::Value, found: &mut Vec<String>) {
+            match value {
+                serde_json::Value::Object(map) => {
+                    let field = |name: &str| map.get(name).map(|v| v.to_string().replace('"', "")).unwrap_or_default();
+                    if field("type") == "backreference" || field("kind") == "octal" {
+                        found.push(format!("{}:{}{}", field("kind"), field("digits"), field("index")));
+                    }
+                    map.values().for_each(|v| number_escapes(v, found));
+                }
+                serde_json::Value::Array(items) => items.iter().for_each(|v| number_escapes(v, found)),
+                _ => {}
+            }
+        }
+        let octal = [
+            ("(?|(a)(b)(c)(d)(e)|(f))(g)(h)(i)(j)(k)\\11", "octal:11"),
+            ("(?|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)|\\10)", "octal:10"),
+            ("(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)(l)\\12", "octal:12"),
+            ("(?|(a)|(b))(c)(d)(e)(f)(g)(h)(i)(j)\\10", "octal:10"),
+            ("(?|(a)|(b)|(c))(d)(e)(f)(g)(h)(i)(j)(k)\\10", "octal:10"),
+            ("(?|(a)(b)|(c)(d))(e)(f)(g)(h)(i)(j)(k)\\11", "octal:11"),
+            ("(?:(?|(a)|(b)))(c)(d)(e)(f)(g)(h)(i)(j)\\10", "octal:10"),
+            ("(?n)(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\\10", "octal:10"),
+        ];
+        let reference = [
+            ("(?|(a)(b)(c)(d)(e)|(f))(g)(h)(i)(j)(k)\\10", "numeric:10"),
+            ("(?|(a)|(b))(c)(d)(e)(f)(g)(h)(i)(j)(k)\\10", "numeric:10"),
+            ("(?|(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)|(k))\\10", "numeric:10"),
+        ];
+        for (pattern, want) in octal.into_iter().chain(reference) {
+            for profile in [None, Some("relaxed")] {
+                let ast = super::parse_sample_ast_json_with_profile("regex", pattern, profile).expect("regex registered");
+                let mut found = Vec::new();
+                number_escapes(&ast.expect("the text is read"), &mut found);
+                assert_eq!(found, [want], "{profile:?}: {pattern}");
+            }
+        }
     }
 
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, ninth slice (ledger `REGEX-0131` and `REGEX-0132`, release 1.1.115): a
@@ -3215,8 +3349,9 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, eighth slice (ledger `REGEX-0130`, release 1.1.114): two groups of one
     /// name are refused as PCRE2 refuses them (its error 143), unless a branch reset is open around the second or the
     /// option `J` was written before it. A NARROWING of the default profile: `relaxed` reads each as release 1.1.113
-    /// did. The third list is what PCRE2 refuses and this release still accepts (the scope of `J`, a group's number
-    /// under a branch reset, two names for one number): held here so that the day one is refused this test says so.
+    /// did. Since release 1.1.119 the option `J` ends with its group and with `(?-J)` (`REGEX-0165`). The third list is
+    /// what PCRE2 refuses and this release still accepts (the number a name stands for under a branch reset, two names
+    /// for one number): held here so that the day one is refused this test says so.
     #[cfg(has_generated_regex_parser)]
     #[test]
     fn regex_two_groups_of_one_name_are_refused_as_pcre2_refuses_them() {
@@ -3238,6 +3373,7 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             r"(?<a>x)(?<b>y)(?<a>z)", r"(?<n0>)(?<n1>)(?<n0>)", r"(?n)(?<a>x)(?<a>y)", r"(?|(?<a>x)|(?<a>y))(?<a>z)", r"(?P<x>eks)(?P<x>eccs)",
             r"^(?P<A>a)(?P<A>b)|cd", r"(?<a>abc)(?<a>z)\k<a>()", r"(?|(?'a'aaa)|(?'a'b))(?'a'cccc)\k'a'", r"(?-J)(?<a>x)(?<a>y)",
             r"(?i-J)(?<a>x)(?<a>y)", r"(?i-xJ)(?<a>x)(?<a>y)", r"(?^)(?<a>x)(?<a>y)", r"(?i)(?<a>x)(?<a>y)", r"(?i:(?<a>x)(?<a>y))",
+            r"(?J:(?<a>x))(?<a>y)", r"((?J)(?<a>x))(?<a>y)", r"(?J)(?<a>x)(?-J)(?<a>y)", r"(?=(?J))(?<a>x)(?<a>y)",
         ] {
             assert_eq!(parse_sample("regex", pattern), Some(false), "PCRE2 refuses it (error 143): {pattern}");
             assert!(
@@ -3246,8 +3382,7 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             );
         }
         for pattern in [
-            r"(?J:(?<a>x))(?<a>y)", r"((?J)(?<a>x))(?<a>y)", r"(?J)(?<a>x)(?-J)(?<a>y)", r"(?=(?J))(?<a>x)(?<a>y)", r"(?|(?<a>x)|(b)(?<a>y))",
-            r"(?|(?<a>x)(?<a>y)|z)", r"(?|(?<a>x)|(?<b>y))",
+            r"(?|(?<a>x)|(b)(?<a>y))", r"(?|(?<a>x)(?<a>y)|z)", r"(?|(?<a>x)|(?<b>y))",
         ] {
             assert_eq!(parse_sample("regex", pattern), Some(true), "PCRE2 refuses it and this release does not yet: {pattern}");
         }

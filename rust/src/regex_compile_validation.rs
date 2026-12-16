@@ -13,52 +13,39 @@ impl RegexCompileValidationError {
     }
 }
 
-/// How the active profile's grammar read the pattern that this validator judges (release 1.1.116).
+/// Which profile's grammar accepted the pattern that this validator is asked about (release 1.1.116).
 ///
-/// The validator runs after a parse that one profile's grammar accepted. Since release 1.1.117 it judges two things.
-/// The capture list of a scan-substring group, for which it counts groups; a parenthesis in a class opens no group, so
-/// it steps over each class to its closing bracket. And a braced hex or octal escape of a class whose value does not
-/// fit 32 bits, which the grammar bounds since release 1.1.118 under `pcre2` and not under `relaxed`: that one is asked
-/// under `relaxed` alone. Where they read a class, the two profiles differ in one place: a class nested in an extended
-/// class `(?[…])`. Under `pcre2` a space and a tab mean nothing there, as in PCRE2. Under `relaxed` an extended class
-/// that is no PCRE2 expression is the free run of release 1.1.108, where a blank in a nested class is a member:
-/// `(?[[z - a]])` holds `z`, a range from a space to a space, and `a`. The grammar of `relaxed` chooses between the
-/// two per extended class; this validator cannot see that choice and reads a blank as a member under `relaxed`. The
-/// two readings count groups differently only where they close a nested class at another bracket and a parenthesis
-/// stands between the two brackets (ledger `REGEX-0153`, part two).
+/// The validator runs after a parse that one profile's grammar accepted. Since release 1.1.119 the grammar of the
+/// default profile gives every verdict that PCRE2 gives on a group's number, so nothing is left to ask here under
+/// `pcre2`: the walk over bytes that counted groups did not know a branch reset nor the option `n`, and refused
+/// `(?|(a)(b)|(*scs:(+1)x))`, which PCRE2 compiles (ledger `REGEX-0164`).
+///
+/// Under `relaxed` two refusals stay here, as release 1.1.117 gave them: the capture list of a scan-substring group
+/// that names a group the pattern does not have, for which this validator counts groups; and a braced hex or octal
+/// escape of a class whose value does not fit 32 bits. `relaxed` includes the default profile
+/// (`@profile_includes`), so a text that this validator refuses under `relaxed` and PCRE2 compiles is read again under
+/// `pcre2`, and accepted.
+///
+/// A parenthesis in a class opens no group, so a walk steps over each class to its closing bracket. A blank in a class
+/// nested in an extended class `(?[…])` is a member there, the reading of `relaxed` when an extended class is no PCRE2
+/// expression: `(?[[z - a]])` holds `z`, a range from a space to a space, and `a`. The two readings count groups
+/// differently only where they close a nested class at another bracket and a parenthesis stands between the two
+/// brackets (ledger `REGEX-0153`, part two).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RegexProfileReading {
-    nested_class_blank_is_member: bool,
+    grammar_gives_every_verdict: bool,
 }
 
 impl RegexProfileReading {
     /// The default profile, `pcre2`.
     pub const PCRE2: Self = Self {
-        nested_class_blank_is_member: false,
+        grammar_gives_every_verdict: true,
     };
     /// The profile `relaxed`. The family's hook names the profile (`rust/src/families/regex.rs`); this file
     /// holds the two readings.
     pub const RELAXED: Self = Self {
-        nested_class_blank_is_member: true,
+        grammar_gives_every_verdict: false,
     };
-
-    /// How this profile's grammar reads a blank in a class nested in an extended class.
-    fn nested_class_blanks(self) -> NestedClassBlanks {
-        if self.nested_class_blank_is_member {
-            NestedClassBlanks::Members
-        } else {
-            NestedClassBlanks::Ignored
-        }
-    }
-}
-
-/// How one walk reads a space or a tab in a class nested in an extended class.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum NestedClassBlanks {
-    /// It means nothing (PCRE2, the profile `pcre2`).
-    Ignored,
-    /// It is a member or the end of a range (the profile `relaxed`).
-    Members,
 }
 
 /// The compile contract of a pattern read as the default profile reads it. A caller that parsed under another
@@ -67,7 +54,8 @@ pub fn validate_regex_compile_contract(input: &str) -> Result<(), RegexCompileVa
     validate_regex_compile_contract_as(input, RegexProfileReading::PCRE2)
 }
 
-/// The compile contract of a pattern that the grammar of `reading`'s profile accepted.
+/// The compile contract of a pattern that the grammar of `reading`'s profile accepted: what is left to refuse. Under
+/// the default profile that is nothing since release 1.1.119.
 pub fn validate_regex_compile_contract_as(
     input: &str,
     reading: RegexProfileReading,
@@ -123,27 +111,26 @@ pub fn validate_regex_compile_contract_as(
     // been MIGRATED INTO `grammars/regex.ebnf`, and their walks DELETED here (`find_invalid_char_class_construct`,
     // `scan_char_class` with its atom readers, `class_reading_that_accepts`, `find_unbounded_quantified_lookbehind`,
     // `contains_unbounded_quantifier`). The grammar knows what a walk over bytes could not: the options `x` and `xx` in
-    // force, the profile, and the items of a quote. Two checks are left below. The first counts groups, which the
-    // grammar does not do yet. Its reader of items steps over a class to its closing bracket (`class_close`) and gives
-    // no verdict on it; under `relaxed` it reads a blank in a nested class as the profile does, as a member. The second
-    // is a refusal that the class walk gave as it decoded a member: a braced hex or octal escape of a class whose value
-    // does not fit 32 bits (`find_class_escape_wider_than_32_bits`). Since release 1.1.118 the grammar gives it under
-    // the default profile, in a class and outside one (ledger `REGEX-0129`); `relaxed` reads any run of digits there,
-    // so the walk is asked under `relaxed` alone, which keeps the verdicts of release 1.1.117.
+    // force, the profile, and the items of a quote. Two checks are left below, asked under `relaxed` alone. The first
+    // counts groups for a scan-substring group's capture list; since release 1.1.119 the grammar answers it under the
+    // default profile, a number written `+N`, a branch reset and the option `n` included (ledger `REGEX-0163`,
+    // `REGEX-0164`). The second is a refusal that the class walk gave as it decoded a member: a braced hex or octal
+    // escape of a class whose value does not fit 32 bits (`find_class_escape_wider_than_32_bits`); the grammar gives it
+    // under the default profile since release 1.1.118 (ledger `REGEX-0129`).
     // REGEX-PCRE2-FIDELITY.3.13: the quantified-anchor check (`find_invalid_quantified_anchor`)
     // was MIGRATED into `grammars/regex.ebnf` — anchors are their own non-quantifiable `piece`
     // branch (`anchor !quantifier`), so `^*`/`$*` AND the previously-missed escape-anchor forms
     // (`\A*` `\b*` `\B?` `\G+` `\z*` `\Z*` `\K*`, err 109) now reject at the grammar layer.
+    if reading.grammar_gives_every_verdict {
+        return Ok(());
+    }
     if holds_a_scan_substring_capture_list(input.as_bytes())
-        && let Some(error) =
-            find_invalid_scan_substring_capture_list(input, reading.nested_class_blanks())
+        && let Some(error) = find_invalid_scan_substring_capture_list(input)
     {
         return Err(error);
     }
-    if reading.nested_class_blank_is_member
-        && holds_a_braced_value(input.as_bytes())
-        && let Some(error) =
-            find_class_escape_wider_than_32_bits(input, reading.nested_class_blanks())
+    if holds_a_braced_value(input.as_bytes())
+        && let Some(error) = find_class_escape_wider_than_32_bits(input)
     {
         return Err(error);
     }
@@ -352,19 +339,17 @@ struct PatternItems<'a> {
     index: usize,
     limit: usize,
     in_extended_class: bool,
-    blanks: NestedClassBlanks,
 }
 
 impl<'a> PatternItems<'a> {
     /// The items that start in `start..limit`. `start` is the pattern's first byte, or a position that a walk
     /// reached as a `Byte` item (so it stands outside an extended class).
-    fn new(bytes: &'a [u8], start: usize, limit: usize, blanks: NestedClassBlanks) -> Self {
+    fn new(bytes: &'a [u8], start: usize, limit: usize) -> Self {
         Self {
             bytes,
             index: start,
             limit: limit.min(bytes.len()),
             in_extended_class: false,
-            blanks,
         }
     }
 
@@ -384,7 +369,7 @@ impl<'a> PatternItems<'a> {
         let (kind, end) = match bytes[start] {
             b'\\' => (PatternItemKind::Escape, skip_regex_escape(bytes, start)),
             b'[' if self.in_extended_class => {
-                match class_close(bytes, start, self.blanks == NestedClassBlanks::Ignored) {
+                match class_close(bytes, start) {
                     Some(close) => (PatternItemKind::Class, close + 1),
                     None => (PatternItemKind::ExtendedClassSyntax, start + 1),
                 }
@@ -400,7 +385,7 @@ impl<'a> PatternItems<'a> {
             _ if self.in_extended_class => (PatternItemKind::ExtendedClassSyntax, start + 1),
             b'[' => match skip_pcre2_posix_word_boundary_alias(bytes, start) {
                 Some(after_alias) => (PatternItemKind::Text, after_alias),
-                None => match class_close(bytes, start, false) {
+                None => match class_close(bytes, start) {
                     Some(close) => (PatternItemKind::Class, close + 1),
                     None => (PatternItemKind::Byte, start + 1),
                 },
@@ -480,12 +465,8 @@ fn skip_pcre2_posix_word_boundary_alias(bytes: &[u8], start: usize) -> Option<us
 /// `REGEX-PCRE2-FIDELITY.3.15`: skip the PCRE2-INVISIBLE class items — stray `\E` and the
 /// empty `\Q\E` — which PCRE2 drops before reading the class opening (negation caret /
 /// initial-`]`-literal detection). Mirrors the grammar's `class_zero_width`.
-fn skip_invisible_class_items(bytes: &[u8], mut index: usize, ignore_blanks: bool) -> usize {
+fn skip_invisible_class_items(bytes: &[u8], mut index: usize) -> usize {
     loop {
-        if ignore_blanks && matches!(bytes.get(index), Some(b' ' | b'\t')) {
-            index += 1;
-            continue;
-        }
         if bytes.get(index) == Some(&b'\\') && bytes.get(index + 1) == Some(&b'E') {
             index += 2;
             continue;
@@ -508,12 +489,12 @@ fn skip_invisible_class_items(bytes: &[u8], mut index: usize, ignore_blanks: boo
 /// class walk of 1.1.116 stepped, so that a parenthesis inside a class counts as no group for the capture list of a
 /// scan-substring group: invisible items and a `^` at the opening, a `]` there as the first member, an escape or a
 /// quote as one member, a POSIX class as one member, and after a `-` that opens a range the right end as one member,
-/// a bracket token (`[:x:]`, `[.x.]`, `[=x=]`) included. `ignore_blanks` is the reading of a class nested in an
-/// extended class under the default profile: a space and a tab are no member.
-fn class_close(bytes: &[u8], start: usize, ignore_blanks: bool) -> Option<usize> {
-    let mut index = skip_invisible_class_items(bytes, start + 1, ignore_blanks);
+/// a bracket token (`[:x:]`, `[.x.]`, `[=x=]`) included. A blank is a member, in a class nested in an extended class
+/// too: the reading of `relaxed`, the one profile that asks.
+fn class_close(bytes: &[u8], start: usize) -> Option<usize> {
+    let mut index = skip_invisible_class_items(bytes, start + 1);
     if bytes.get(index) == Some(&b'^') {
-        index = skip_invisible_class_items(bytes, index + 1, ignore_blanks);
+        index = skip_invisible_class_items(bytes, index + 1);
     }
     // A member stands before `index`, so a `-` here may open a range.
     let mut after_member = false;
@@ -530,7 +511,7 @@ fn class_close(bytes: &[u8], start: usize, ignore_blanks: bool) -> Option<usize>
             && bytes.get(index + 1) != Some(&b']')
             && !dash_is_trailing_literal(bytes, index)
         {
-            index = step_over_range_end(bytes, index + 1, ignore_blanks)?;
+            index = step_over_range_end(bytes, index + 1)?;
             after_member = false;
             continue;
         }
@@ -542,20 +523,16 @@ fn class_close(bytes: &[u8], start: usize, ignore_blanks: bool) -> Option<usize>
             after_member = true;
             continue;
         }
-        let (is_member, after) = step_over_class_item(bytes, index, ignore_blanks)?;
+        let (is_member, after) = step_over_class_item(bytes, index)?;
         index = after;
         after_member |= is_member;
     }
     None
 }
 
-/// One item of a class at `index`: whether it is a member (a blank that means nothing, `\E` and an empty quote are
-/// not) and the index after it. `None` when the text ends inside it.
-fn step_over_class_item(bytes: &[u8], index: usize, ignore_blanks: bool) -> Option<(bool, usize)> {
+/// One item of a class at `index`: whether it is a member (`\E` and an empty quote are not) and the index after it. `None` when the text ends inside it.
+fn step_over_class_item(bytes: &[u8], index: usize) -> Option<(bool, usize)> {
     let byte = *bytes.get(index)?;
-    if ignore_blanks && matches!(byte, b' ' | b'\t') {
-        return Some((false, index + 1));
-    }
     if byte != b'\\' {
         return Some((true, index + 1));
     }
@@ -568,12 +545,12 @@ fn step_over_class_item(bytes: &[u8], index: usize, ignore_blanks: bool) -> Opti
 
 /// The right end of a range, from the index after its `-`: the first member there, a bracket token included. The
 /// index after it; the index of the closing bracket or of the text's end when no member stands before it.
-fn step_over_range_end(bytes: &[u8], mut index: usize, ignore_blanks: bool) -> Option<usize> {
+fn step_over_range_end(bytes: &[u8], mut index: usize) -> Option<usize> {
     while index < bytes.len() && bytes[index] != b']' {
         if let Some(after_token) = scan_class_bracket_token(bytes, index) {
             return Some(after_token);
         }
-        let (is_member, after) = step_over_class_item(bytes, index, ignore_blanks)?;
+        let (is_member, after) = step_over_class_item(bytes, index)?;
         if is_member || after <= index {
             return Some(after);
         }
@@ -688,12 +665,9 @@ fn holds_a_braced_value(bytes: &[u8]) -> bool {
 /// profile wherever the escape stands (ledger `REGEX-0129`), and the caller asks this walk under `relaxed` alone.
 /// There such an escape stays accepted outside a class and as a direct member of an extended class, as in every
 /// release before. The text of a quote `\Q…\E` is not read.
-fn find_class_escape_wider_than_32_bits(
-    input: &str,
-    blanks: NestedClassBlanks,
-) -> Option<RegexCompileValidationError> {
+fn find_class_escape_wider_than_32_bits(input: &str) -> Option<RegexCompileValidationError> {
     let bytes = input.as_bytes();
-    let mut items = PatternItems::new(bytes, 0, bytes.len(), blanks);
+    let mut items = PatternItems::new(bytes, 0, bytes.len());
     while let Some(item) = items.next_item() {
         if item.kind != PatternItemKind::Class {
             continue;
@@ -745,13 +719,10 @@ fn braced_value_exceeds_32_bits(bytes: &[u8], index: usize, after_escape: usize)
         && u32::from_str_radix(digits, radix).is_err()
 }
 
-fn find_invalid_scan_substring_capture_list(
-    input: &str,
-    blanks: NestedClassBlanks,
-) -> Option<RegexCompileValidationError> {
+fn find_invalid_scan_substring_capture_list(input: &str) -> Option<RegexCompileValidationError> {
     let bytes = input.as_bytes();
-    let full_inventory = capture_inventory_before(bytes, bytes.len(), blanks);
-    let mut items = PatternItems::new(bytes, 0, bytes.len(), blanks);
+    let full_inventory = capture_inventory_before(bytes, bytes.len());
+    let mut items = PatternItems::new(bytes, 0, bytes.len());
 
     while let Some(item) = items.next_item() {
         if item.kind != PatternItemKind::Byte || bytes[item.start] != b'(' {
@@ -760,10 +731,10 @@ fn find_invalid_scan_substring_capture_list(
         let Some(list_start) = scan_substring_capture_list_start(bytes, item.start) else {
             continue;
         };
-        let Some(list_end) = find_matching_group_end(bytes, list_start, blanks) else {
+        let Some(list_end) = find_matching_group_end(bytes, list_start) else {
             continue;
         };
-        let prior_inventory = capture_inventory_before(bytes, item.start, blanks);
+        let prior_inventory = capture_inventory_before(bytes, item.start);
         if let Some(error) = validate_scan_substring_capture_refs(
             bytes,
             list_start + 1,
@@ -801,21 +772,16 @@ fn scan_substring_capture_list_start(bytes: &[u8], index: usize) -> Option<usize
 // REGEX-PCRE2-FIDELITY.4.7: the `names` inventory was removed — named scan-substring
 // capture references (`(*scs:(<name>))` / `(*scs:('name'))`) are now GRAMMAR-owned (a
 // whole-input `phase: final` gate on `scs_capture_name` against `regex_defined_capture_name`),
-// so this validator only resolves the NUMERIC references still pending migration. The
-// remaining `+N` forward-relative upper-bound is `.4.7.c` (needs a forward/suffix-count
-// primitive); absolute + `-N` land in `.4.7.b`.
+// so this validator only resolves the NUMERIC references, and since release 1.1.119 under
+// `relaxed` alone: the default profile's grammar owns them, `+N` included (`.4.7.c`).
 #[derive(Default)]
 struct CaptureInventory {
     count: usize,
 }
 
-fn capture_inventory_before(
-    bytes: &[u8],
-    end: usize,
-    blanks: NestedClassBlanks,
-) -> CaptureInventory {
+fn capture_inventory_before(bytes: &[u8], end: usize) -> CaptureInventory {
     let mut inventory = CaptureInventory::default();
-    let mut items = PatternItems::new(bytes, 0, end, blanks);
+    let mut items = PatternItems::new(bytes, 0, end);
 
     // Only a parenthesis of pattern text opens a group: one in a comment, a verb's name, a callout's string, a class
     // or an extended class is no `Byte` item (ledger `REGEX-0139`).
@@ -834,7 +800,7 @@ fn capture_inventory_before(
             // `(*scs:(1,2)…)`: the list's parenthesis opens no group.
             Some(b'*') => {
                 if let Some(list_start) = scan_substring_capture_list_start(bytes, item.start)
-                    && let Some(list_end) = find_matching_group_end(bytes, list_start, blanks)
+                    && let Some(list_end) = find_matching_group_end(bytes, list_start)
                 {
                     items.jump_to(list_end + 1);
                 }
@@ -920,10 +886,8 @@ fn validate_scan_substring_capture_refs(
         // relative value of zero is not allowed"). The released validator ACCEPTED these
         // accepts-invalid: `+0` resolved to `prior_count` and `-0` to `prior_count + 1`, both in
         // range. Reject them up front. (An ABSOLUTE `0` / `00` already rejects below because its
-        // `resolved_reference` is 0.) The grammar migration of the numeric refs is deferred to
-        // `.4.7.c` — a sign-split creates scs-specific `+N` / `-N` rules the generator cannot
-        // witness soundly (forward `+N` needs the blocked forward/suffix-count primitive), so the
-        // numeric refs stay validator-owned for now (this is the surgical correctness fix only).
+        // `resolved_reference` is 0.) Release 1.1.111 gave the default profile's grammar the
+        // same refusal in the syntax of a group's number; here it stands for `relaxed`.
         if is_relative_reference && reference == 0 {
             return Some(RegexCompileValidationError::new(
                 start,
@@ -959,9 +923,9 @@ fn validate_scan_substring_capture_refs(
 // `directive_verb_nonquant` piece branch). `is_pcre2_verb_name` / `find_star_verb_end` stay — still
 // used by `star_directive_group_end_at` for the lookbehind walk.
 
-fn find_matching_group_end(bytes: &[u8], start: usize, blanks: NestedClassBlanks) -> Option<usize> {
+fn find_matching_group_end(bytes: &[u8], start: usize) -> Option<usize> {
     let mut depth = 1usize;
-    let mut items = PatternItems::new(bytes, start + 1, bytes.len(), blanks);
+    let mut items = PatternItems::new(bytes, start + 1, bytes.len());
     while let Some(item) = items.next_item() {
         if item.kind != PatternItemKind::Byte {
             continue;
@@ -1091,6 +1055,29 @@ mod tests {
     // proven by the interpreter migration test `regex_start_option_position_grammar_migration`.
     // The validator no longer inspects start-option position at all.
 
+    /// The contract of a pattern that `relaxed` read: the one profile under which this validator still judges.
+    fn relaxed_contract(input: &str) -> Result<(), super::RegexCompileValidationError> {
+        validate_regex_compile_contract_as(input, RegexProfileReading::RELAXED)
+    }
+
+    /// Release 1.1.119 (ledger `REGEX-0163`, `REGEX-0164`): under the default profile the grammar says whether a group
+    /// named by a number exists, so this validator refuses nothing. What the whole parser says of these texts is held
+    /// by `parser_registry::tests::regex_release_1_1_119_reads_the_rows_of_its_ledger_entries`.
+    #[test]
+    fn the_default_profile_has_nothing_left_to_judge_here() {
+        for input in [
+            "(?|(a)(b)|(*scs:(+1)x))",
+            "(a)(*scs:(+1)b)",
+            "(*scs:(1)a)",
+            "()(*scs:(+0)a)",
+            r"[\x{100000000}]",
+            "(?<=a*)b",
+        ] {
+            validate_regex_compile_contract(input)
+                .unwrap_or_else(|error| panic!("{input:?} is the grammar's to judge: {error:?}"));
+        }
+    }
+
     #[test]
     fn rejects_scan_substring_unknown_capture_refs() {
         // REGEX-PCRE2-FIDELITY.4.7: the NAMED cases (`(*scs:(<name>)a|b)`,
@@ -1099,7 +1086,7 @@ mod tests {
         // — the validator no longer checks named references, so it would return Ok on
         // them here. These pure-NUMERIC cases stay validator-owned until `.4.7.c`.
         for input in ["(*scs:(1)a|b)", "(*scs:(0)a)", "()(*scs:(1,2))"] {
-            let error = validate_regex_compile_contract(input)
+            let error = relaxed_contract(input)
                 .expect_err("must reject unavailable scan_substring capture");
             assert!(error.message.contains("scan_substring"));
         }
@@ -1122,7 +1109,7 @@ mod tests {
             "()(*scs:(-00)a)()",
             "()(*scs:(1,+0)a)",
         ] {
-            let error = validate_regex_compile_contract(input)
+            let error = relaxed_contract(input)
                 .expect_err("a relative-zero scan_substring reference must reject (PCRE2 err 126)");
             assert!(error.message.contains("scan_substring"));
         }
@@ -1130,7 +1117,7 @@ mod tests {
 
     #[test]
     fn allows_scan_substring_known_capture_refs() {
-        validate_regex_compile_contract("(?<name>a)(*scs:(1,<name>)b)")
+        relaxed_contract("(?<name>a)(*scs:(1,<name>)b)")
             .expect("scan_substring may reference already declared captures");
     }
 
@@ -1143,7 +1130,7 @@ mod tests {
             "(*scs:(<GOOD_NAME>)a)(?<GOOD_NAME>a)",
             "f(?:(*scs:(+1,+2)(?<=(.)))|()){16}",
         ] {
-            validate_regex_compile_contract(input)
+            relaxed_contract(input)
                 .unwrap_or_else(|err| panic!("{input:?} should be accepted: {err:?}"));
         }
     }
@@ -1162,14 +1149,14 @@ mod tests {
 
     fn accepted(inputs: &[&str]) {
         for input in inputs {
-            validate_regex_compile_contract(input)
+            relaxed_contract(input)
                 .unwrap_or_else(|error| panic!("{input:?} is valid for PCRE2: {error:?}"));
         }
     }
 
     fn refused(inputs: &[&str], message: &str) {
         for input in inputs {
-            let error = validate_regex_compile_contract(input)
+            let error = relaxed_contract(input)
                 .expect_err(&format!("{input:?} is refused by PCRE2"));
             assert!(error.message.contains(message), "{input:?}: {error:?}");
         }
@@ -1206,7 +1193,7 @@ mod tests {
     /// The validator lets these pass. What PCRE2 says of them is the grammar's to say.
     fn passes_this_validator(inputs: &[&str]) {
         for input in inputs {
-            validate_regex_compile_contract(input).unwrap_or_else(|error| {
+            relaxed_contract(input).unwrap_or_else(|error| {
                 panic!("{input:?} is not this validator's to refuse: {error:?}")
             });
         }
@@ -1247,7 +1234,7 @@ mod tests {
             r"[[:alpha:]\x{100000000}]",
             r"a[b]c[\x{FFFFFFFFF}]",
         ] {
-            let error = validate_regex_compile_contract_as(input, RegexProfileReading::RELAXED)
+            let error = relaxed_contract(input)
                 .expect_err("a value above 32 bits in a class is refused under `relaxed`");
             assert!(
                 error.message.contains("above 32 bits"),
@@ -1306,7 +1293,7 @@ mod tests {
     }
 
     #[test]
-    fn both_profiles_refuse_a_capture_that_does_not_exist() {
+    fn relaxed_refuses_a_capture_that_does_not_exist_and_the_default_profile_leaves_it_to_the_grammar() {
         for text in [
             r#"(?C"(")(*scs:(1)a)"#,
             "[]()](*scs:(1)a)",
@@ -1314,22 +1301,19 @@ mod tests {
             "(*scs:(2)b)",
             "(a)(*scan_substring:(2)b)",
         ] {
-            for reading in [RegexProfileReading::PCRE2, RegexProfileReading::RELAXED] {
-                let error = validate_regex_compile_contract_as(text, reading)
-                    .expect_err("refused under both profiles");
-                assert!(
-                    error.message.contains("scan_substring"),
-                    "{text:?} under {reading:?}: {}",
-                    error.message
-                );
-            }
+            let error = relaxed_contract(text).expect_err("refused under `relaxed`");
+            assert!(
+                error.message.contains("scan_substring"),
+                "{text:?}: {}",
+                error.message
+            );
+            validate_regex_compile_contract(text).expect("the default profile's grammar refuses it");
         }
     }
 
     #[test]
     fn the_finder_returns_the_bracket_that_closes_a_class() {
-        let close =
-            |text: &str, ignore_blanks: bool| super::class_close(text.as_bytes(), 0, ignore_blanks);
+        let close = |text: &str| super::class_close(text.as_bytes(), 0);
         for (text, expected) in [
             ("[abc]", Some(4)),
             ("[]a]", Some(3)),
@@ -1346,11 +1330,9 @@ mod tests {
             ("[", None),
             (r"[\", None),
         ] {
-            assert_eq!(close(text, false), expected, "{text:?}");
+            assert_eq!(close(text), expected, "{text:?}");
         }
-        // A class nested in an extended class under the default profile: a blank is no member, so a `]` after a
-        // leading blank is still the first member.
-        assert_eq!(close("[ ]a]", true), Some(4));
-        assert_eq!(close("[ ]a]", false), Some(2));
+        // A blank is a member, so a `]` after a leading blank closes the class.
+        assert_eq!(close("[ ]a]"), Some(2));
     }
 }
