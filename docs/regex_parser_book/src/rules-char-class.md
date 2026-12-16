@@ -169,7 +169,7 @@ nonliteral endpoint (see [Nonliteral class-range endpoints](#nonliteral-class-ra
 below); `-> $2` passes the matched `class_item_core` value through unchanged, so the typed
 value is byte-identical to the pre-guard alternation. Branch 4 of `class_item_core` is
 `class_member_literal` (a guarded one-char literal — see
-[POSIX name validity](#posix-name-validity-the-class_member_literal-guard)), whose value is
+[POSIX name validity](#posix-name-validity--the-class_member_literal-guard)), whose value is
 the same bare-string char as the underlying `class_literal`.
 
 | Branch | Form | Typed value |
@@ -281,7 +281,7 @@ both PCRE2 err 150 "invalid range in character class" (`REGEX-PCRE2-FIDELITY.4.5
 `REGEX-0109`). Without the guard the grammar over-accepts these: `class_atom` reads the bracket's
 `[` as a `class_safe_special` literal `0x5B`, so an *ascending* `!-[` range forms and the
 trailing `:alpha:]` become separate members. The alternatives reference the existing
-positively-reachable [`posix_class`](#posix-classes) rule (so no new lookahead-only rule is added,
+positively-reachable [`posix_class`](#posix_class) rule (so no new lookahead-only rule is added,
 and certificate-coverage `total` is unchanged):
 
 ```ebnf
@@ -340,14 +340,14 @@ Since release `1.1.108` the three scans are one, and it is PCRE2's own (`check_p
 an unescaped `]`, or a nested opener with the same terminator, means the `[` begins no token; the
 terminator followed by `]` ends the token. Until then the `.` and `=` scans crossed a `]` that
 follows `\\`, so `[[.a\\].]]` was refused where PCRE2 compiles it. The third line is the `[:…:]`
-form, used by the [POSIX name validity](#posix-name-validity-the-class_member_literal-guard) guard.
+form, used by the [POSIX name validity](#posix-name-validity--the-class_member_literal-guard) guard.
 
 It is referenced only inside `!(…)` lookaheads (and inside the lookahead-only `invalid_class_range`),
 so both rules are lookahead-only / positively-unreachable → certified by PROOF. The recognizer blocks
 the shape at **three** positions a class `[` can be read as a literal:
 
 - the **member** position — `!class_bracket_token` on `class_member_literal` / `class_member_literal_nocaret`
-  (the same idiom as the [POSIX name validity](#posix-name-validity-the-class_member_literal-guard)
+  (the same idiom as the [POSIX name validity](#posix-name-validity--the-class_member_literal-guard)
   guard), so `[[.a.]]`, `[a[.a.]b]`, `[[.a.]-z]` reject;
 - the **class-open** position — `!class_bracket_token_tail` right after the opening `"["` in the
   no-caret `char_class` alternative, because the *opening* bracket itself forms the opener: `[.a.]`

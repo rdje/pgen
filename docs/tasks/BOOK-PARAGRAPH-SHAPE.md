@@ -196,6 +196,35 @@ section below is written on its merits, because the placement question is real.
   declaring class 1 closed — one confirmed member is not a census (see ROUTING EVIDENCE §3, the
   condition that would make this tree's independence wrong and has not yet been checked).
 
+### `.3` — a link in a published book leads to a page that exists (`active`, opened 2026-12-16, `PGEN-BOOK-PARAGRAPH-SHAPE-0002`)
+
+Found while the documents of regex `1.1.121` were rehearsed. Two classes, measured on fresh renders of the eleven books:
+
+- **(a) DONE, 15 links to an anchor that does not exist**, 6 in the regex book and 9 in the preprocessor book (3 of them in the
+  contract that its page includes). The heading had been renamed and the link had not: `#family-macro-body-12-kind-fragment` after
+  the thirteenth kind, `…-release-111101-…` for release `1.1.101`, a single hyphen where the em dash gives two. All 15 repaired; the
+  same reading finds none in any of the eleven books.
+- **(b) `todo`, 254 links that leave the book, in all eleven.** The source says `../../contracts/X.md`, which is right for a
+  reader of the repository on GitHub. `mdbook` turns it into `../../contracts/X.html`, and the published site holds the books alone:
+  `https://rdje.github.io/pgen/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.html` answered 404 on 2026-12-16, and so did
+  `…/book/src/quality-and-closure-model.html`, whose page is published as `…/book/quality-and-closure-model.html`. Most frequent:
+  the SystemVerilog contract (59), the regex contract (30).
+  **Decided:** the sources stay as they are, and the render is corrected where the books are built (`scripts/mdbook_derived_blocks.py`,
+  which every book already runs): a link to another book's page becomes that page's address on the site, and a link to any other
+  tracked file becomes its address in the repository's GitHub tree. A link whose target is no tracked file, no page and no anchor
+  stops the book gate, so neither class can come back unseen; that check has a control that must fail.
+  It changes scripts, so it waits for the end of the full mirror run in progress, and goes with the push after it.
+
+#### TASK-ACCEPTANCE, part (a) (`PGEN-BOOK-PARAGRAPH-SHAPE-0002`; documents only)
+
+- [x] **REPRODUCE / ISSUE** — every `href` of every rendered page against the `id`s of the page it names: 15 of them name none.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `git log -S'family-macro-body-12-kind-fragment'` and its kin: headings renamed by a release,
+  links written by hand against the old heading, and no gate reads an anchor (`mdbook build` does not).
+- [x] **FIX** — DOCUMENTS tier: 13 edits in 7 files, each to the `id` the render gives the heading now.
+- [x] **ADDRESSED (verified)** — both books built again; the same reading prints nothing for them, as for the other nine.
+- [x] **NO REGRESSION** — no parser byte moves and every parser's output is byte-identical: no source, grammar or script is touched.
+- [ ] **GATE / PERMANENCE** — open: part (b) adds the check to the book gate.
+
 ## Acceptance Criteria (tree)
 
 `the shape rule is chosen from the measured distribution with the flagged population published;
@@ -220,4 +249,5 @@ is a re-verifiable claim to promote.)
 | slice | leaf | commit subject |
 |---|---|---|
 | `PGEN-BOOK-PARAGRAPH-SHAPE-0001` | (tree opened) | the book's walls of text are written, not stitched — 167 rendered paragraphs ≥1200 chars, worst 19 146, and the worst is an append-only changelog on one line |
+| `PGEN-BOOK-PARAGRAPH-SHAPE-0002` | `.3` (a) | 15 links of two books that named no anchor repaired; 254 links that leave a book lead nowhere on the published site, opened as (b) |
 | `PGEN-BOOK-PARAGRAPH-SHAPE-0002` | `.2` (opened) | the director-delegated decision, taken: `.2` goes FIRST when unparked — a per-slice changelog does not belong in a reference chapter at any threshold, so it does not depend on `.1`'s rule |

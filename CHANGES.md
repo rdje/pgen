@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-BOOK-PARAGRAPH-SHAPE-0002 (leaf BOOK-PARAGRAPH-SHAPE.3 opened, part (a) done: links inside the published books that led nowhere; documents only)
+
+- **Repaired**: 15 links of the regex and preprocessor books that named a section under an older title.
+- **Found, and next**: 254 links from the books to contracts, tasks and other books work in the repository and lead to a missing page on the published site. They will be corrected when the books are built, and the book gate will refuse a link without a target.
+
 ## 2026-12-16 - PGEN-SV-CORPUS-GRAD-0538 (leaf SV-CORPUS-GRAD.13c.2v.73 opened, ledger SVPP-0077 and SVPP-0078; leaf ENGINE-UNIVERSAL-SERVICES.156 opened; documents, nothing released)
 
 - **Found** (ledger `SVPP-0077`): a comment before a directive on its line makes the preprocessing service read the line as text. `` /* x */ `define W 7 `` defines nothing, `` `include `` includes nothing. The parser itself reads the directive. Until the next release, put the comment on a line of its own.

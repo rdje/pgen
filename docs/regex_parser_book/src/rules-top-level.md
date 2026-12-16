@@ -18,7 +18,7 @@ first alternative (`entry_alternative → entry_concatenation`) alone may carry 
 run. Every later `|`-alternative and every nested pattern (inside a group) routes through the shared
 `alternative`/`concatenation`, which have no start-option branch — so a `(*UTF)`/`(*CRLF)`-class start
 option is reachable ONLY as a contiguous prefix of the whole pattern, before any construct and not
-nested at any depth. See [`entry_concatenation`](#entry_concatenation--concatenation) below. The
+nested at any depth. See [`entry_concatenation`](#the-entry-chain--entry_alternation--entry_alternative--entry_concatenation) below. The
 emitted `pattern` shape is unchanged (the entry rules mirror the shared rules exactly).
 
 (Pre-1.1.34 the rule was `regex = pattern?` — the trailing `?` was redundant: `pattern → alternation → alternative = concatenation?` already handles emptiness, and the `?` only existed to compensate for a since-fixed codegen bug — see [PGEN-RGX-0075 in the changelog](changelog-index.md#1134--contract-1136--pgen-rgx-0075-typed-shape-correctness-for-multi-piece-concatenation).)

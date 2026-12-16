@@ -28,7 +28,7 @@ The literal sentinel string PGEN's emit-time machinery substitutes when a bare p
 
 ## macro_body_fragment (13 kinds)
 
-The `kind`-tagged dispatch for the tokenized `` `define`` replacement text (`macro_body := macro_body_element+ -> {fragments: [$1**]}`, one flat list; an element is a fragment or a [macro string](#macro-string), whose fragments lie in the same list). The **13** kinds (12 through `1.0.20`; `triple_stringize`, the 2023 edition's `` `""" ``, since `1.0.21`) are `line_continuation`, `token_paste`, `stringize`, `triple_stringize`, `escaped_quote`, `directive`, `macro_reference`, `text`, `lparen`, `rparen`, `comma`, `question`, `colon`, each `{kind, body}` since `1.0.11`, `body` being `[trivia, spelling]` (9 through `1.0.7`; `line_continuation` and `escaped_quote` since `1.0.8`; `directive` since `1.0.9` — a directive inside macro text, through `1.0.8` a `macro_reference`). `"macro_reference"` and `"text"` carry a `body`; the rest are bare `{kind}` atoms. `"token_paste"` is the SystemVerilog ``` `` ``` operator, `"stringize"` the `` `" `` operator, `"escaped_quote"` the `` `\`" `` escape. A `"text"` fragment keeps a plain string literal and a `//` comment whole (since `1.0.8`). See [Top-Level Rules](rules-top-level.md#family-macro-body-12-kind-fragment).
+The `kind`-tagged dispatch for the tokenized `` `define`` replacement text (`macro_body := macro_body_element+ -> {fragments: [$1**]}`, one flat list; an element is a fragment or a [macro string](#macro-string), whose fragments lie in the same list). The **13** kinds (12 through `1.0.20`; `triple_stringize`, the 2023 edition's `` `""" ``, since `1.0.21`) are `line_continuation`, `token_paste`, `stringize`, `triple_stringize`, `escaped_quote`, `directive`, `macro_reference`, `text`, `lparen`, `rparen`, `comma`, `question`, `colon`, each `{kind, body}` since `1.0.11`, `body` being `[trivia, spelling]` (9 through `1.0.7`; `line_continuation` and `escaped_quote` since `1.0.8`; `directive` since `1.0.9` — a directive inside macro text, through `1.0.8` a `macro_reference`). `"macro_reference"` and `"text"` carry a `body`; the rest are bare `{kind}` atoms. `"token_paste"` is the SystemVerilog ``` `` ``` operator, `"stringize"` the `` `" `` operator, `"escaped_quote"` the `` `\`" `` escape. A `"text"` fragment keeps a plain string literal and a `//` comment whole (since `1.0.8`). See [Top-Level Rules](rules-top-level.md#family-macro-body-13-kind-fragment).
 
 ## macro_default_atom (7 kinds + the balanced group)
 
@@ -62,7 +62,7 @@ A backslash immediately before the newline inside `` `define `` macro text: the 
 
 A file the parser ACCEPTS that its requirement refuses — the opposite of a rejection, and invisible to a census that reads only
 rejections, because an accepted file never reaches the disposition table. Two were found in release `1.0.8` this way (ledger
-`SVPP-0010`, `SVPP-0011`; see [Status and Distance](status-and-distance.md#two-wrong-verdicts-the-census-could-not-see-found-2026-10-18)).
+`SVPP-0010`, `SVPP-0011`; see [Status and Distance](status-and-distance.md#wrong-verdicts-the-census-of-refusals-could-not-see-found-2026-10-18-fixed-in-release-109)).
 Measuring it needs an answer key that says which files must be refused: the next release joins the SystemVerilog answer key's
 `must_reject` and `deferred:svpp_owned` rows to this parser's verdict.
 
