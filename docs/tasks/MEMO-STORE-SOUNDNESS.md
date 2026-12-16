@@ -6,7 +6,8 @@
   session #49); the optional `.3` perf-headroom leaf remains.
   ⚠️ **REOPENED 2026-12-08 by `.4`**: a result that depends on the store and is reached through a
   memo hit is cached without its stamp. Three forms on the interpreter (a wrong value, an invalid
-  text accepted, a valid text refused); generated parsers not run yet, exposure not measured.
+  text accepted, a valid text refused), the two verdicts on a generated parser too (2026-12-16);
+  exposure not measured. `.5` and `.6`, opened 2026-12-16, are two more defects of the same memo.
 
 ## 1. The finding (tool-established, PARSE-HARNESS.6.2 session #47)
 
@@ -323,7 +324,10 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
     entry and leaves `predicate_evaluations()` as it was; the caller then computes
     `memo_store_tainted` from that counter alone. The code generator's template
     (`rust/src/ast_pipeline/ast_based_generator.rs`, the generated `memoized_call`) holds the same
-    logic. **That second place is read in the source, not measured.**
+    logic. **That second place is read in the source, not measured.** ➕ Measured 2026-12-16: `value.ebnf`,
+    `verdict.ebnf` and `failure.ebnf` answer right on a generated parser, which gives no memo to a rule that is neither recursive
+    nor carries a directive; with `mid` and `mid2` recursive (`verdict_recursive.ebnf`,
+    `failure_recursive.ebnf`) the generated parser answers wrong as the interpreter does. Step 1 is done.
   - **ON WHAT IT WAS MEASURED.** The interpreter only, on two builds with the same answers:
     `rust/target/routed_in_5/g5/bin/ast_pipeline_r116` (built 2026-12-07 16:09 UTC, after the last
     change to `rust/src`) and the pinned build of 2026-11-22. **No generated parser was run**: that
@@ -354,10 +358,95 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
     5. The repair moves the text of every generated parser, so it owes each family's
        re-derivation chain and the cost in instructions retired, before and after, on the
        reference files: the stamp reaches more entries than it does today.
-  - **SCHEDULE.** Steps 1 and 2 in the host slot of the regex eleventh slice; steps 3 to 5 right
-    after that release. No ledger entry before step 2's count: until then no released parser is
-    known to be exposed.
+  - **SCHEDULE (set again on 2026-12-16).** The first schedule, the host slot of the regex eleventh
+    slice and the days after it, was missed: five regex releases went out since and no step was
+    done. The leaf now has the slot of regex release `1.1.121`, with `.5`: that release changes the
+    code generator for other leaves, so every generated parser moves once and the re-derivation
+    chain is paid once. Steps 1 and 2 come before the repair in that slot. No ledger entry before
+    step 2's count: until then no released parser is known to be exposed.
   - **NOT DONE.** Everything but the finding, its three reproducers and this record.
+
+- `.5` — **DEFECT: a remembered reading that wrote facts or scopes is replayed with the scopes of
+  the place where it was first read — `open` (found 2026-12-16, recorded by
+  `PGEN-REGEX-PCRE2-0100`; evidence `docs/tasks/artifacts/memo_store_soundness/scope_chain/`).**
+  Owner: the PGEN agent.
+  - **WHAT.** A memo entry keeps what its reading did to the store (`SemanticRuntimeDelta`) and a
+    hit replays it with `apply_delta`. That delta holds absolute state: the whole chain of open
+    scopes at the end of the reading (`final_active_chain`, `final_scopes`), and for each fact the
+    number and the depth of the scope it was filed in. The function's own contract says that it
+    "must be called when the state is at the checkpoint that was passed to `extract_delta_since`".
+    A choice between alternatives keeps that contract. A memo hit does not: the key is the rule and
+    the position, and the same rule can be read at the same position with other scopes open.
+  - **WHAT GOES WRONG.** The scopes opened since the first reading are dropped from the chain, and
+    the facts are filed in a scope that is not the innermost one. So a fact outlives the scope it
+    was written in, a question about the current scope is answered for another scope, and a count
+    of open scopes starts again. The stamp of `.2` hides it wherever the reading also asks the
+    store a question: such an entry is not replayed once the store has moved. The defect needs a
+    reading that writes and asks nothing.
+  - **MEASURED**, on two grammars that differ in one rule (table in the evidence directory): the
+    text `(n:a)?` and four nested groups, both refused by the control, are accepted.
+  - **WHERE.** `rust/src/ast_pipeline/semantic_runtime.rs`, `apply_delta`; the calls on a hit are in
+    `memoized_call` of `rust/src/parse_harness_interpreter.rs` and of the generated parser's
+    template in `rust/src/ast_pipeline/ast_based_generator.rs`. Measured on both: a generated parser
+    answers `shared.ebnf` right (no memo for a rule that is neither recursive nor carries a directive)
+    and `shared_directive.ebnf` wrong, as the interpreter does.
+  - **EXPOSURE OF THE RELEASED PARSERS: NOT MEASURED.** None is known to answer wrongly. The regex
+    parser's options `x`, `n` and `J` have the shape (`(?n)` and `(?n:` both read `modifier_spec`),
+    and are protected since they ask whether their scope is the current one.
+  - **STEPS.**
+    1. The two grammars on a generated parser: done 2026-12-16, above.
+    2. Count the exposure with `.4`'s instrumented build: the hits whose delta is not empty and
+       whose chain of open scopes is not the one the entry began with, over the same four
+       populations. A count above zero on a released grammar opens a ledger entry that day.
+    3. Repair in `apply_delta`, so that both parsers get it from one place: the delta also keeps the
+       write epoch, the number of open scopes and the number of scopes ever opened at its start.
+       Where the state is the one it began with (one comparison of the epoch, which names a
+       content), nothing changes. Elsewhere the delta is applied relative to the scopes open now:
+       new scopes and facts take their place above the current innermost scope. A reading that
+       closed a scope opened before it, or whose `@close_scope` found no scope of its kind, depends
+       on the scopes that were open: it counts as store-dependent and gets the stamp (`.6`), so it
+       is never replayed elsewhere.
+    4. Pins: both grammars in the semantic suite, interpreter and generated parser; unit tests of
+       `apply_delta` for a fact, a scope opened and closed, a scope left open, and a scope closed
+       that was open before.
+    5. Cost in instructions retired beside `.4`'s, on the reference files.
+  - **WHY NOT "READ AGAIN" FOR EVERY SUCH HIT.** It is simpler, and it gives up the sharing that
+    keeps nested constructs linear: ledger `REGEX-0171` is what that looks like, the time doubles
+    with each level.
+  - **SCHEDULE.** With `.4`, in the slot of regex release `1.1.121`. The new count of open groups in
+    that release (`REGEX-0170`) depends on it.
+  - **NOT DONE.** Everything but the finding, its reproducer and this record.
+
+- `.6` — **DEFECT: the stamp of a store-dependent success is the write epoch after the reading, not
+  the one it was read under — `open` (found 2026-12-16, recorded by `PGEN-REGEX-PCRE2-0100`;
+  evidence `docs/tasks/artifacts/memo_store_soundness/entry_stamp/`).** Owner: the PGEN agent.
+  - **WHAT.** `.2` stamps an entry with `write_epoch()` when it is inserted, which is after the body
+    ran. For a body that only asks, the two are the same. For a body that asks and also writes, the
+    stamp names the store the body left behind. Two consequences:
+    1. *A wrong answer.* Asked again at the same position with the store as the first reading left
+       it, the entry is valid by its stamp, though the questions were answered before the writing.
+       Measured: `shared.ebnf` accepts a text that its control refuses.
+    2. *A lost answer.* When the first reading is taken back and the rule is asked again in the very
+       state it was read in, the stamp does not match and the entry is thrown away. Two alternatives
+       that begin with the same nested group then read it twice at every level. Measured on
+       `lost_answer.ebnf`, 18 levels: 13.4 seconds, and 0.03 with the repair tried in a scratch copy.
+       *Not the cause of ledger `REGEX-0171`*, which I first took it for: there the two alternatives
+       open different scopes before the group, the two readings are different, and the same scratch
+       build takes as long as before. That one is the grammar's.
+  - **WHERE.** The insertion in `memoized_call`, interpreter and generated template, for the success
+    and for `memo_fail_tainted`. A rollback restores the epoch of its checkpoint
+    (`ENGINE-UNIVERSAL-SERVICES.111`), so the epoch at entry is the right name of the state.
+  - **ON A GENERATED PARSER, measured the same day:** `shared_recursive.ebnf` accepts `a`, and
+    `lost_answer_recursive.ebnf` takes 22 seconds at 18 levels (debug build), 0.03 with the repair.
+  - **STEPS.** 1. Both grammars on a generated parser: done. 2. Repair: the stamp is the epoch of
+     `memo_entry_checkpoint`, for both kinds of entry. 3. Both grammars join the semantic suite; `lost_answer.ebnf`
+     is timed at 18 levels. 4. Instructions retired, with `.4` and `.5`: this repair gives back hits, `.4` takes some away.
+  - **SCHEDULE.** With `.4` and `.5`, in the slot of regex release `1.1.121`.
+  - **THE REPAIR OF `.4`, `.5` AND `.6` TRIED (2026-12-16, scratch copy).** Every text of the three
+    evidence directories comes out right on the interpreter and on a generated parser, with the same
+    tree; the semantic suite with the new pins and the combinator suite pass (`every_semantic_construct_is_byte_identical`,
+    `every_structural_combinator_is_byte_identical`). Not in the tree: it moves every generated parser.
+  - **NOT DONE.** The exposure of the released parsers, the cost, and the repair in the tree.
 
 ## 5. Current Frontier
 
@@ -366,7 +455,9 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
 | 1 | `.1` (success-side probe + design check + perf baseline) | `done` | Success-side staleness CONFIRMED (both observables × both implementations); hook points + monotonicity audited; corpus baseline locked. |
 | 2 | `.2` (taint-gated memo fix, both implementations) | `done` | Epoch-stamped VALIDATION (pivoted from exclusion — 117× measured). Probe ABSENT×4; suite 22/22; full battery GREEN; perf +15% uvm accepted (correctness-before-speed), headroom → `.3`. |
 | 3 | `.3` (memo taint-validation perf headroom) | `not-started` | OPTIONAL follow-up, after `.4`: single-probe hit path; finer-grained epoch scoping (stop cross-region eviction — the friscv_pipeline 4× outlier); re-measure vs the `.2` after-table. |
-| 4 | `.4` (a store-dependent result reached through a memo hit is cached without its stamp) | `open` (**frontier**) | Found 2026-12-08. Three forms reproduced on the interpreter beside controls; generated parsers not run, exposure not measured. Steps 1 and 2 in the host slot of the regex eleventh slice, the repair right after that release. |
+| 4 | `.4` (a store-dependent result reached through a memo hit is cached without its stamp) | `open` (**frontier**) | Found 2026-12-08. Three forms reproduced on the interpreter beside controls, two of them on a generated parser too (2026-12-16); exposure not measured. Its first schedule was missed; with `.5` in the slot of regex release `1.1.121`. |
+| 5 | `.5` (a remembered reading replays the scopes of the place where it was first read) | `open` (**frontier**, with `.4`) | Found 2026-12-16. A fact outlives its scope and a count of open scopes starts again; reproduced on the interpreter and on a generated parser; exposure not measured. One emission batch with `.4`. |
+| 6 | `.6` (the stamp names the store after the reading, not the one it was read under) | `open` (**frontier**, with `.4` and `.5`) | Found 2026-12-16. A wrong verdict on the interpreter and on a generated parser; and a reading taken back is not found again, so nested alternatives can double the time with each level. |
 
 ## 6. Relationships
 

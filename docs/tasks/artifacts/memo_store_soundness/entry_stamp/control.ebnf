@@ -1,0 +1,9 @@
+# the control: the second reading has a rule of its own
+@entry: true
+s = once once_again "a" -> {k: "s"}
+once = first -> $1
+once_again = first -> $1
+@fact_kind: { name: seen, attributes: [v], visibility: lexical, description: "first was read" }
+@predicate: { name: lacks_fact, args: [seen, it], phase: pre }
+@emit_fact: { kind: seen, name: it, v: yes }
+first = "" -> {k: "first"}

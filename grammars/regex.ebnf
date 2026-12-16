@@ -795,7 +795,9 @@ unterminated_quoted_literal = "\\Q" quoted_literal_char*   -> {type: "atom", kin
 # reading (`quoted_literal_escaped_char`: a backslash and the character after it, one unit of the body) cannot stand
 # in three places: before another backslash (`quoted_lone_backslash`: `\Q\\E` is the quote of ONE backslash, and
 # `\E` closes it), at the end of the pattern (`quoted_final_backslash`), and where the pair would hold the quote's
-# last character before a quantifier (`quoted_run_lone_backslash`, which asks `quoted_run_last_ahead`).
+# last character before a quantifier (`quoted_run_lone_backslash`, which asks `quoted_run_last_ahead`). Since release
+# 1.1.120 that one is no backslash before an `E` (ledger REGEX-0167): `\E` ends the quote wherever it stands, and
+# releases 1.1.117 to 1.1.119 read `\Q\E\E+` as the quote of a backslash and the letter `E`, then repeated the `E`.
 # `quoted_single_char` is a character of a quote that is no pair.
 # THE SAMPLE GENERATOR WRITES NONE OF THE THREE (maintenance update of 2026-12-14, leaf REGEX-PCRE2-FIDELITY.4.8.1).
 # Each is a backslash that a lookahead guards, and the generator writes nothing for a lookahead: after the backslash
@@ -814,7 +816,7 @@ unterminated_quoted_literal = "\\Q" quoted_literal_char*   -> {type: "atom", kin
 quoted_lone_backslash = "\\" &"\\" -> $1
 @witness: "\\Qa\\b\\E+"
 @gen_predicate: { name: fact_count_at_least, args: [regex_gen_writes_lookahead_text, 1], phase: pre }
-quoted_run_lone_backslash = "\\" &quoted_run_last_ahead -> $1
+quoted_run_lone_backslash = "\\" !"E" &quoted_run_last_ahead -> $1
 @witness: "a\\Qb\\"
 @gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_pattern_end, 1], phase: pre }
 quoted_final_backslash = "\\" !builtin_any_char -> $1

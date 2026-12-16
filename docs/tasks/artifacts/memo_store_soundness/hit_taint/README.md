@@ -4,11 +4,9 @@ Evidence of leaf `MEMO-STORE-SOUNDNESS.4` (`docs/tasks/MEMO-STORE-SOUNDNESS.md`)
 candidate grammar was read on the interpreter. Six grammars of about twenty rules each, written by hand; they are
 inputs, nothing here is a tool's output.
 
-**Measured on the interpreter only**, on two builds with the same answers: the one kept at release `1.1.116` of the
+**Measured on the interpreter**, on two builds with the same answers: the one kept at release `1.1.116` of the
 regex parser (`rust/target/routed_in_5/g5/bin/ast_pipeline_r116`, built 2026-12-07 16:09 UTC, after the last change to
-`rust/src`) and the pinned build of 2026-11-22. Not run on a generated parser yet: that needs a compile, and it is the
-leaf's first step. The leaf that put the stamp in (`.2`) wrote the same logic in the code generator's template, so a
-generated parser is expected to answer alike; that is a reading of the source, not a measurement. The kept build of
+`rust/src`) and the pinned build of 2026-11-22. The generated parsers were run on 2026-12-16 (below). The kept build of
 `1.1.116` was removed on 2026-12-15 (`PGEN-OPS-MEMSAFE-0059`); the six readings below were the same that day on the
 generator kept at release `1.1.118`.
 
@@ -29,6 +27,15 @@ alternative reads `body` at the same position under the other fact.
 | `failure.ebnf` | `a` | accepted, by the second alternative | **refused** |
 | `failure_control.ebnf` | `a` | accepted | accepted |
 | `failure.ebnf`, `failure_control.ebnf` | `a?` | accepted, by the first alternative | accepted |
+
+**On a generated parser (measured 2026-12-16 with the parse-harness driver, commit `e091e03ea`).** `value.ebnf`,
+`verdict.ebnf` and `failure.ebnf` answer right there (the controls were not run): a generated parser gives no memo to a rule that is neither recursive nor carries a directive. The same two shapes with `mid` and
+`mid2` recursive, as the nested constructs of a real grammar are, answer wrong there as in the interpreter:
+
+| Grammar | Text | Right answer | Interpreter | Generated parser |
+| --- | --- | --- | --- | --- |
+| `verdict_recursive.ebnf` | `ab` | refused | **accepted** | **accepted** |
+| `failure_recursive.ebnf` | `a` | accepted | **refused** | **refused** |
 
 So the defect shows three ways: a tree that holds a value of the alternative that failed, a text outside the language
 accepted, and a text of the language refused.

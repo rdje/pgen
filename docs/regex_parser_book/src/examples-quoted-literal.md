@@ -36,6 +36,11 @@ Pre-PGEN-RGX-0077 (released 1.1.40), a separate codegen bug in the `[$1**]` flat
 > the table for them, `a` and `b` with the quantifier on `b`: the tree of `\Qab\E+`. Releases up to
 > `1.1.116` returned ONE piece, the quoted literal `ab`, carrying the quantifier.
 
+> **An `\E` ends the quote wherever it stands (ledger `REGEX-0167`, released in `1.1.120`).** It is never a character
+> of the quote, so `\Q\E\E+` is an empty quote, a stray `\E` and a quantifier with nothing to repeat: refused, as
+> PCRE2 refuses it (error 109). `a\Q\E\E+` and `\Qa\E\E+` are `a+`. Releases `1.1.117` to `1.1.119` read the first as a
+> backslash and a repeated `E`.
+
 > **A backslash in a quote is a character of the quote (ledger `REGEX-0155`, released in
 > `1.1.117`).** PCRE2 treats a backslash inside a quote like any other character: the quote ends at
 > `\E` and nowhere else. Releases up to `1.1.116` read a backslash together with the character

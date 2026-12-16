@@ -1,0 +1,9 @@
+# the second once is asked at the same position, after the first one recorded its fact
+@entry: true
+s = once once "a" -> {k: "s"}
+once = first -> $1
+once_again = first -> $1
+@fact_kind: { name: seen, attributes: [v], visibility: lexical, description: "first was read" }
+@predicate: { name: lacks_fact, args: [seen, it], phase: pre }
+@emit_fact: { kind: seen, name: it, v: yes }
+first = "" -> {k: "first"}

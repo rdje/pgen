@@ -7654,12 +7654,32 @@ The list of the note above, with `REGEX-0153`'s rest and the scope of `J`, which
 RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16, 01:10 UTC): 75 of its 77 controls agree with
 `pcre2test` 10.48, the other two being its own check, and of 17,220 patterns it generated one differs because of the parser.
 
-- **Part 1, `REGEX-0167` (`PGEN-RGX-0096`): `\Q\E\E+` is accepted, a regression of `1.1.117`.** Reproduced, and wider than the report: ten
+- **Part 1, `REGEX-0167` (`PGEN-RGX-0096`), DONE 2026-12-16, release `1.1.120` (`PGEN-REGEX-PCRE2-0100`): `\Q\E\E+` was accepted, a regression of `1.1.117`.** Reproduced, and wider than the report: ten
   of the 29 texts in `artifacts/regex_pcre2_fidelity/escapes/empty_quote_then_end.txt`, under both profiles, on `1.1.117`, `1.1.118` and
   `1.1.119`; `1.1.116` refuses the ten. *Cause:* `quoted_run_lone_backslash`, added by the repair of `REGEX-0155` part four, takes a
   backslash before one character and an `\E` without asking that the backslash begins no `\E`. *Repair:* `!"E"` in that rule. It
   goes with part 3's sixteenth slice (release `1.1.120`), read on the list above beside `quote_then_quantifier.txt` and
   `backslash_in_a_quote.txt`. *Why our lists missed it:* none held an empty quote before a quantified `\E`.
+  *Landed (2026-12-16, `PGEN-REGEX-PCRE2-0100`, release `1.1.120`, contract `1.1.123`; with `REGEX-0169`'s repair, `ENGINE-UNIVERSAL-SERVICES.152`).*
+  One condition in one rule. Instructions retired per parse (`docs/tasks/artifacts/regex_pcre2_fidelity/perf_ab/instructions.py`, three optimized
+  whole-crate probes in one run, `preserved_probes/regex_perf_probe_r1116_07c20d0b`, `_r1119_08adadd9` and `_r1120_940ef55f`), on the
+  oracle's patterns without a backslash and with one: +0.00 % and +0.04 % against `1.1.119`; +26.7 % and +35.4 % against `1.1.116`, as
+  before. The ten short forms stay within 0.1 %. The timed A/B was not run; recorded on `REGEX-0160`.
+  - [x] **REPRODUCE / ISSUE** — `\Q\E\E+` on the kept probes of `1.1.116` (refused) to `1.1.119` (accepted); `pcre2test` 10.47: error 109.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: `quoted_run_lone_backslash` (`grammars/regex.ebnf`), one character and an `\E` ahead. WHY: it did
+    not ask that the backslash begins no `\E`, and no list held an empty quote before a quantified `\E`.
+  - [x] **ADDRESSED (verified)** — the 29 texts read as PCRE2 reads them under the default profile; lock test
+    `regex_release_1_1_120_reads_the_rows_of_its_ledger_entries`, 31 rows.
+  - [x] **NO REGRESSION** — 6,939 texts on the kept probe of `1.1.119` and on this release's, both profiles: the ten texts move, no other verdict
+    and no tree; certificate, nine runs: `UNKNOWN=0 fully_certified=true` and `sample_parse_failures=0` (spf=0) in each, each of the 37
+    declarations held in every run; six stress runs of 1,500 samples without a refused sample; the fresh whole-crate generator
+    re-emits the parser byte-identically; all eleven generated parsers re-derive byte-identically. Battery on the whole crate:
+    library suite `1548 passed; 0 failed; 38 ignored`, each of the ten regex lock tests ran once; oracle gate `2309/2285/24/0`; shape
+    contract, integration contract, equivalence, family status and book gates passed; formal closure green; the duality hunt refused 0
+    of 6,300 regex samples; `clippy_on_rust_change` clean; the `ast_pipeline` binary's tests `45 passed; 0 failed; 0 ignored`.
+  - [x] **LOCKSTEP** — contract `1.1.123`, the regex book (changelog, *Quoted Literals*), the platform book's *Parser Families*, the user guide, the
+    ledger, `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`.
+  - [x] **NEUTRALITY TIER** — grammar only; no engine code and no other grammar moves.
 - **Part 2, `REGEX-0168` (`PGEN-RGX-0097`): the documents named an API that is gone.** Embedding API `2.0.0` moved the regex calls and
   fields; the regex contract, the API's own contract, the user guide, the reporting protocol, the VHDL contract and four pages
   of the regex book kept the old names, and the CI gate asked for four of them, so it held them in place. Corrected 2026-12-16
@@ -7754,6 +7774,29 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
      conditional opens one for itself and its assertion another, as PCRE2 counts them; a setting `(?i)`, a comment and a class open none. The
      depth is asked where PCRE2 asks it, at the item AFTER the opening, so `(` 250 times and then `()` is refused although the last
      group is empty. Read before it is chosen: the instructions for each group against `1.1.120`, beside the two attempts that go.
+  8. *The baseline and a candidate, 2026-12-16.* `artifacts/regex_pcre2_fidelity/nesting/limit.py PROBE` writes 49 constructs and 34 inner texts
+     at the limit, 332 texts, and asks PCRE2 with its library's limit of 250 (`pcre2test` by itself uses 220). Release `1.1.120`: 32 differ, 30
+     of them valid patterns refused, because the scan takes nearly every `(` for a group. The candidate of design 7 (a scratch grammar on the
+     interpreter; the limit set to 20 on both sides, since the interpreter stops at 2,000 nested rules): first 3 differed, `(?x:`,
+     `(?^:` and `(?^x:`, whose groups were not counted. *Cause:* the engine, not the candidate: a remembered reading brought back the scopes of the
+     place where it was first read (`MEMO-STORE-SOUNDNESS.5`, opened by this). With that leaf's repair in a scratch copy: 0 of 332. So (c) depends
+     on it.
+  9. *The whole candidate of `1.1.121` on the interpreter* (design 7, part 6 below, `ENGINE-UNIVERSAL-SERVICES.135` part 5 and the bar of `DEFINE`), beside
+     today's grammar: of the oracle's 1,938 distinct patterns five are newly refused under the default profile, each refused by PCRE2; no tree
+     moves, and `relaxed` reads all of them as before. Of the 5,001 other texts of the tracked lists 19 are newly refused under the default
+     profile and four of those under `relaxed` (a name that reads `true` or `false` asked for in another case), each refused by PCRE2; no
+     tree moves. Not built: the parser, the certificate, the speed.
+- **Part 6, `REGEX-0171`, `todo`, with `1.1.121`: under `relaxed`, the time to refuse a nested pattern can double with each level.** Found 2026-12-16
+  while reading the nesting limit (c): the interpreter did not come back from `(?(DEFINE)` nested 251 times. *Swept* with
+  `artifacts/regex_pcre2_fidelity/nesting/growth.py` on the probe of `1.1.119`: 637 refused shapes of 18 levels, both profiles; 35 slow, every
+  one under `relaxed`, from four constructs (the ledger has the figures and the releases). *Cause:* a nested group read in two
+  alternatives is read 2^n times when the text is refused further in, because the two open different scopes before the group and a
+  group reads the options in force from its scope: two different readings, which no memo can share (the repair of the engine leaf
+  `MEMO-STORE-SOUNDNESS.6`, found on the way, was tried and changes nothing here). *To do:* one reading for each construct under `relaxed`;
+  then the sweep again, at 18 levels and at 30, on the release's own probe, and the sweep joins the release's checks. *A rule for this grammar
+  from now on:* no two alternatives of one rule read the same nested pattern. *The candidate, read on the interpreter the same day:* `DEFINE`
+  is no name for `relaxed`, the judged lookbehinds belong to the default profile and the kept ones to `relaxed`, and a verb does not begin `(*scs:(`.
+  The sweep at 7 and 13 levels finds 35 growing forms in today's grammar, the same as on the built parser, and none in the candidate.
 - **Part 5, `todo`: the size of the built parser.** RGX reads its release binary at 8.8 MB with `1.1.106` and 23.9 MB with `1.1.117`, machine
   code 7.6 and 21.8 MB, `regex_parser.rs` 43.5 and 77.5 MB. Our records of the source: 79.0 MB at `1.1.116`, 77.5 at `1.1.117`, 82.9 at
   `1.1.118`, 84.5 at `1.1.119`; so what RGX sees came between `1.1.106` and `1.1.116`. Not attributed: owed is the machine code

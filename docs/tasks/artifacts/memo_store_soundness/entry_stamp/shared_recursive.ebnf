@@ -1,0 +1,12 @@
+# shared.ebnf with a recursive `once` under a rule that carries a directive: a generated parser accepts `a` too.
+@entry: true
+s = t -> $1
+@fact_kind: { name: noted, attributes: [v], visibility: lexical, description: "n" }
+@emit_fact: { kind: noted, name: w, v: yes }
+t = once once "a" -> {k: "s"}
+once = first -> $1 | "m" once -> $2
+once_again = first -> $1
+@fact_kind: { name: seen, attributes: [v], visibility: lexical, description: "first was read" }
+@predicate: { name: lacks_fact, args: [seen, it], phase: pre }
+@emit_fact: { kind: seen, name: it, v: yes }
+first = "" -> {k: "first"}

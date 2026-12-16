@@ -3217,6 +3217,32 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
         }
     }
 
+    /// REGEX-PCRE2-FIDELITY `ROUTED-IN-7`, part 1 (release 1.1.120): the rows of ledger entry REGEX-0167, RGX's report.
+    /// An `\E` ends a quote and is never a character of one, so a quantifier after an empty quote and a stray `\E` has
+    /// nothing to repeat. Releases 1.1.117 to 1.1.119 read ten of the refused rows as a backslash and a repeated `E`.
+    /// The three that `relaxed` keeps have an option setting before the quantifier, its reading since 1.1.116.
+    #[cfg(has_generated_regex_parser)]
+    #[test]
+    fn regex_release_1_1_120_reads_the_rows_of_its_ledger_entries() {
+        let entries = [Rows {
+            entry: "REGEX-0167",
+            compiles: &["a\\Q\\E\\E+", "a\\E\\E+", "\\Q\\E\\E", "\\Q\\E\\Ea", "\\Qa\\E\\E+", "(?=a)\\Q\\E\\E+"],
+            refused: &[
+                "\\Q\\E\\E+", "^\\Q\\E\\E+", "a+\\Q\\E\\E{2}", "a{1,2}\\Q\\E\\E{ 1, 2 }", "\\Q\\E+", "\\E+", "\\E\\E+", "^\\E+", "^\\Q\\E+",
+                "a+\\E{2}", "a+\\Q\\E{2}", "a+\\Q\\E\\Q\\E{2}", "(\\Q\\E\\E+)", "(?:\\Q\\E\\E*)", "a|\\Q\\E\\E+", "(a|\\E+)", "\\Q\\E\\E\\E+",
+                "\\E\\Q\\E+", "\\Q\\E\\Q\\E\\E+", "(?=\\Q\\E\\E+)",
+            ],
+            refused_and_kept_by_relaxed: &["(?i)\\Q\\E\\E+", "(?i)\\E+", "(?x) \\Q\\E\\E+"],
+            accepted_where_pcre2_refuses: &[],
+            refused_where_pcre2_compiles: &[],
+            same_tree: &[("a\\Q\\E\\E+", "a+"), ("\\Qa\\E\\E+", "a+")],
+            tree: &[],
+        }];
+        let (rows, wrong) = wrong_rows(&entries);
+        assert_eq!(rows, 31, "the entry holds 31 rows");
+        assert!(wrong.is_empty(), "{} wrong rows:\n{}", wrong.len(), wrong.join("\n"));
+    }
+
     /// REGEX-PCRE2-FIDELITY `ROUTED-IN-5`, part 3, ninth slice (ledger `REGEX-0131` and `REGEX-0132`, release 1.1.115): a
     /// group named like a word a condition reads for itself (`R`, `R` with digits, `DEFINE`) is tested by a condition
     /// as PCRE2 tests it. After `R&` every name is a name, and a bare `R` with six or more significant digits is a

@@ -35,7 +35,7 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.119` the tuple is `2309/2285/24/0` (see
+release `1.1.120` the tuple is `2309/2285/24/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
@@ -61,6 +61,12 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **The numeric family followed in release `1.1.118`** (ledger `REGEX-0163`): `\1`…`\9`, `\g1`, `(?1)` and `(?(1)a)` ask that the group exists. Until `1.1.117` the one-digit reference asked nothing by design (`REGEX-0083`, `REGEX-0086`).
+
+### 1.1.120 / Contract 1.1.123 — REGEX-0167, REGEX-0169 (`PGEN-REGEX-PCRE2-0100`, 2026-12-16): an `\E` is never a character of a quote, and no pattern ends the host process
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING on one form (release bump 1.1.119→1.1.120 / contract 1.1.122→1.1.123; **schema stays `1`**; embedding API `2.4.1`), PCRE2-convergent. (1) **Refused now under both profiles** (error 109; your `PGEN-RGX-0096`): a quantifier after an empty quote and a stray `\E`, `\Q\E\E+`, `(\Q\E\E+)`, `a+\Q\E\E{2}`, as in every release to `1.1.116`. `a\Q\E\E+` and `\Qa\E\E+` stay `a+`. (2) **The caller's stack has a stated bound**: a parse and its AST dump use at most 64 KiB and 16 KiB for each `(` in a release build (256 KiB and 128 KiB in a debug build), never more than 64 MiB, and take a thread of their own where less is left. A stack mapped for the parser's sake can go; the stack that a consumer's own walk over the tree needs is the consumer's. (3) No other verdict and no tree moves. Still open: the limit of 250 levels miscounts a `)` in a quote or a comment (`REGEX-0170`, `1.1.121`); and, new, under `relaxed` alone the time to refuse some nested patterns doubles with each level (`REGEX-0171`, `1.1.121`).
+
+**Speed.** That of `1.1.119`: +0.00 % instructions per parse on the oracle's patterns without a backslash and +0.04 % on those with one (+26.7 % and +35.4 % against `1.1.116`), so the bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`; functionality comes first, speed is a later step).
 
 ### 1.1.119 / Contract 1.1.122 — REGEX-0125, REGEX-0153, REGEX-0163 (all forms but one), REGEX-0164, REGEX-0165 (`PGEN-REGEX-PCRE2-0098`, 2026-12-15): a group has the number PCRE2 gives it
 

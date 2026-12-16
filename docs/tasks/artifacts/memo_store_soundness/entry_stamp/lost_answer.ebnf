@@ -1,0 +1,11 @@
+# two alternatives begin with the same nested group; the group asks the store and writes to it. A reading that is
+# taken back is asked again in the store it was first read under.
+@entry: true
+s = group "x" -> {k: "x"} | group "y" -> {k: "y"}
+item = group "x" -> {k: "x"} | group "y" -> {k: "y"} | "a" -> {k: "a"}
+group = g_open item g_close -> $2
+@predicate: { name: scope_kind_depth_below, args: [grp, 100], phase: pre }
+@open_scope: { kind: grp }
+g_open = "(" -> {k: "open"}
+@close_scope: { kind: grp }
+g_close = ")" -> {k: "close"}

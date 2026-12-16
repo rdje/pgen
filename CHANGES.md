@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-REGEX-PCRE2-0100 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-7, parts 1 and 4: regex parser release 1.1.120, integration contract 1.1.123: an `\E` is never a character of a quote, and no pattern ends the host process)
+
+- **Refused again, as PCRE2 refuses it** (ledger `REGEX-0167`, reported by RGX): a quantifier after an empty quote and a stray `\E`, `\Q\E\E+`. Releases `1.1.117` to `1.1.119` accepted it with a wrong tree.
+- **Released with it** (`REGEX-0169`): the repair of the stack, embedding API `2.4.1` (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`).
+- **Nothing else moves**: over 6,939 texts and the oracle's 2,309 cells the ten texts of the entry change, and no tree does.
+- **Opened**: `REGEX-0171`, under `relaxed` the time to refuse some nested patterns doubles with each level (since `1.1.117`; the default profile is not affected; planned for `1.1.121`).
+- **Found in the engine, not repaired here**: `MEMO-STORE-SOUNDNESS.5` and `.6`, two more ways in which a remembered reading answers wrong, beside the known `.4`. All three are reproduced on the interpreter and on a generated parser; whether a released parser is affected on a real input has not been measured. The repair is written and tested in a scratch copy; it comes with the release that re-derives every parser (`1.1.121`).
+- **Read ahead** (`SVPP-0074`): none of the 652 escaped names in the 17,425 SystemVerilog files of the corpora holds a character outside 33 to 126.
+- **Speed**: that of `1.1.119`: +0.00 % instructions per parse on the oracle's patterns without a backslash and +0.04 % on those with one (+26.7 % and +35.4 % against `1.1.116`), so the bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`; functionality comes first, speed is a later step).
+
 ## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0222 (leaf ENGINE-UNIVERSAL-SERVICES.152 DONE: no input ends the host process through an AST dump, for every family, and the regex parser states the stack it may use on its caller's thread; embedding API 2.4.1; no parser byte)
 
 - **Repaired** (ledger `SV-0141`, `SVPP-0076`, `VHDL-0009`, `REGEX-0169`): the dump of a deep input overflowed a calling thread of 2 MiB (SystemVerilog and VHDL at 400 nested parentheses, the preprocessor at 800 nested `` `ifdef ``, regex at 250 groups). It is written where the parse ran now; only its text crosses over.

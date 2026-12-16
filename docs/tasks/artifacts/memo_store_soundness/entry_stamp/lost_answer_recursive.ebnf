@@ -1,0 +1,14 @@
+# lost_answer.ebnf with a directive on the two rules that read a group: a generated parser reads each level twice too.
+@entry: true
+s = t -> $1
+@fact_kind: { name: noted, attributes: [v], visibility: lexical, description: "n" }
+@emit_fact: { kind: noted, name: w, v: yes }
+t = group "x" -> {k: "x"} | group "y" -> {k: "y"}
+@emit_fact: { kind: noted, name: i, v: yes }
+item = group "x" -> {k: "x"} | group "y" -> {k: "y"} | "a" -> {k: "a"}
+group = g_open item g_close -> $2
+@predicate: { name: scope_kind_depth_below, args: [grp, 100], phase: pre }
+@open_scope: { kind: grp }
+g_open = "(" -> {k: "open"}
+@close_scope: { kind: grp }
+g_close = ")" -> {k: "close"}

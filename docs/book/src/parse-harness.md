@@ -905,11 +905,40 @@ behaviors of the *shipped engine*, now pinned differentially and worth knowing w
   can be returned later under another store. Reproduced on the interpreter in three forms, each
   beside a control: a tree with a value of the alternative that failed, a text outside the language
   accepted, a text of the language refused
-  (`docs/tasks/artifacts/memo_store_soundness/hit_taint/`). The code generator's template holds the
-  same logic; generated parsers have not been run on it yet, and whether a released parser returns
-  such a result on a real input has not been measured. The grammar shape: a store-dependent rule
+  (`docs/tasks/artifacts/memo_store_soundness/hit_taint/`). A generated parser answers those three right,
+  because it keeps no memo for a rule that is neither recursive nor carries a directive; with the two
+  rules made recursive it accepts and refuses the same texts wrongly (measured 2026-12-16). Whether a
+  released parser returns such a result on a real input has not been measured. The grammar shape: a store-dependent rule
   read at a position, a rule that contains it read at the same position while the store has not
   moved, then the store changes and the containing rule is asked again there.
+  ⚠️ **Open defect, found 2026-12-16 (`MEMO-STORE-SOUNDNESS.5`): a remembered reading brings back the
+  scopes of the place where it was first read.** When a rule is read again at a position, the parser
+  replays the facts and scopes of the first reading. If another scope has been opened since, it is
+  lost: the facts go to the scope that was open the first time, outlive the scope they belong to, and
+  a count of open scopes (`scope_kind_depth_below`) starts again. Example: with
+
+  ```text
+  plain = "(" word "."                        # reads `word` with no scope open
+  group = "(" g_open word ":" item* g_close ")"   # reads `word` again, inside the scope of g_open
+  word  = "n" on                              # `on` records a fact and asks the store nothing
+  ```
+
+  the fact of `(n:a)` is still visible after its `)`. Only a rule that writes and asks nothing has the
+  defect; where its reading also evaluates a predicate, the stamp above protects it. Until the repair,
+  a grammar avoids it by letting each of the two alternatives read a rule of its own, or by giving the
+  writing rule a predicate. Reproduced on the interpreter beside a control, and on a generated parser
+  (`docs/tasks/artifacts/memo_store_soundness/scope_chain/`); no released parser is known to answer
+  wrongly.
+  ⚠️ **Open defect, found 2026-12-16 (`MEMO-STORE-SOUNDNESS.6`): the stamp names the wrong store.** The
+  stamp described above is taken after the rule was read. A rule that asks the store *and* writes to
+  it is therefore stamped with the store it left behind: asked again at once, at the same position, it
+  returns its old answer where a fresh reading would see its own fact
+  (`docs/tasks/artifacts/memo_store_soundness/entry_stamp/`); and when the parser goes back and asks in
+  the state of the first reading, the entry is thrown away and everything below it is read again. A
+  grammar whose alternatives begin with the same nested construct, one that asks and writes, then takes
+  twice the time for each level of nesting (`lost_answer.ebnf` in the same directory: 13 seconds for 18
+  levels). Both were measured on a generated parser as well. All three defects are planned with the code-generator
+  change of regex release `1.1.121`.
 - **A discarded zero-length iteration's effects persist.** A rule that succeeds matching zero bytes fires
   its `@emit_fact` (effects run on rule success), even when the quantifier's zero-length guard then
   discards the iteration structurally.

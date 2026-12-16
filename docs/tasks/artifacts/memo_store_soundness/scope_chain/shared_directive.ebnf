@@ -1,0 +1,20 @@
+# shared.ebnf with a directive on `word`: a generated parser keeps the memo of such a rule and answers as the interpreter does.
+@entry: true
+s = item+ -> $1
+item = plain | group | asks | "a"
+plain = "(" word "." -> {k: "plain"}
+group = "(" g_open word ":" item* g_close ")" -> {k: "group"}
+@fact_kind: { name: noted, attributes: [v], visibility: lexical, description: "a word" }
+@emit_fact: { kind: noted, name: w, v: yes }
+word = "n" on -> {k: "word"}
+word_again = "n" on -> {k: "word"}
+@fact_kind: { name: opt, attributes: [v], visibility: lexical, description: "an option" }
+@emit_fact: { kind: opt, name: mode, v: on }
+on = "" -> {k: "on"}
+@predicate: { name: has_fact, args: [opt, mode], phase: pre }
+asks = "?" -> {k: "asks"}
+@predicate: { name: scope_kind_depth_below, args: [grp, 3], phase: pre }
+@open_scope: { kind: grp }
+g_open = "" -> {k: "open"}
+@close_scope: { kind: grp }
+g_close = "" -> {k: "close"}
