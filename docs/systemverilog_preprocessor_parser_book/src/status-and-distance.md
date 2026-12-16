@@ -49,6 +49,18 @@ white space, and they are open (leaf `SV-CORPUS-GRAD.13c.2v.72`, the next releas
 - this parser takes a control character into an escaped name, where the standard admits the printable characters alone (`SVPP-0074`);
 - the service's older reader reads no `` `define `` that follows other text on its line (`SVPP-0075`).
 
+Two more were found on 2026-12-16 (leaf `SV-CORPUS-GRAD.13c.2v.73`, the same release), in the service's two readers alike:
+
+- a block comment before a directive on its line makes the line text (`SVPP-0077`):
+
+  ```text
+  /* width */ `define W 7
+  wire [`W:0] a;             // refused: `W is not defined
+  ```
+
+  This parser reads the directive. Until the release, put the comment on a line of its own or after the directive;
+- `` `undefineall `` undefines nothing (`SVPP-0078`). Until the release, write one `` `undef `` for each macro.
+
 The reproducers are `docs/tasks/artifacts/sv_corpus_grad/what_the_readers_read_apart/`. Leg 2 of the bar counts open entries, so
 the label stays one step down.
 

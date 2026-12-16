@@ -23695,11 +23695,23 @@ cross) and a new blocking doctrine.
     from compiling, since it contains three generated parsers. The old call stays, and a declaring grammar's parser makes a second one. (2) A bare `no`, `on` or `none`
     in a directive's payload is read as a truth value or null and its spelling is lost, so a row that names a field `no` would have matched nothing in
     silence: the table is refused and says to quote the word.
+  - *A third finding, a checker's:* the dual-run projection (`ebnf_envelope_differential.rs`) cut a directive's payload at the braces it holds, so each row of a table counted as a difference of the two front
+    ends. Repaired in the scratch copy (a nested `{…}` is put back, with a test): the regex grammar reads 55 differences where `1.1.120` reads 57. A directive that stands after a rule with no return annotation still costs two
+    (`LANG-CAPABILITY-AUDIT.10.14`), so the candidate places its rules after an annotated one.
   - Not done: the cost on the regex corpora, the code in the tree. The sample generator does not know a measure; `REGEX-PCRE2-FIDELITY.4.9` has the count and
     `STIMULI-SIGNOFF.15` owns it.
 - **Done when.** The interpreter and the generated parsers answer alike (cases of the semantic suite for each kind of row); a malformed table is refused when the
   grammar compiles; the platform book has the directive with an example that runs; the 18 rows of the oracle and the texts of `REGEX-0161` read as PCRE2 reads
   them.
+- **Tier.** ENGINE.
+
+### ⚠️ `.156` — `doing` (ENGINE (semantic runtime, emission, registry) tier; opened 2026-12-16 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, part 4, `PGEN-SV-CORPUS-GRAD-0538`) — a parse refused by a nesting limit says which limit, and where
+
+- **The need.** A grammar states how deep a construct nests with `scope_kind_depth_below(kind, N)` before its opening (`.133`). Where the limit refuses the text, the parser said only that it did not consume its input, at position 0. The regex family's scan of the text, which `1.1.121` removes, had named the limit and located the group; PCRE2 does both (error 119).
+- **The service.** When a question before a rule answers no and it is a depth question, the store keeps the first such place: the position, the scope kind and the bound. A refused parse appends them: "nested too deeply: the limit of 250 open `regex_group` was met at position 251". The embedding API takes its `location` from that place. A parse that succeeds, by another alternative, says nothing.
+- *Cost.* One test on a path that already failed; nothing is stored where no limit is declared.
+- **In a scratch copy, 2026-12-16** (`rust/target/routed_in_5/g24/apply_limit.py`): 251 plain groups and 251 lookaheads after a lookbehind name the limit and the group's place under both regex profiles, 250 parse. Owed: the unit and embedding tests run, the interpreter's message (it has no such line yet).
+- **Goes with** regex `1.1.121`. `PARSE-DIAGNOSTICS.4` and `.6` own the words of refusals in general.
 - **Tier.** ENGINE.
 
 ### ⛔ `.155` — `todo` (ENGINE (grammar compiler, diagnostics) tier; opened 2026-12-16 by `.139`, `PGEN-ENGINE-UNIVERSAL-SERVICES-0223`) — a directive argument that can never resolve makes the rule refuse every text, and nothing says so

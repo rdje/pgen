@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-SV-CORPUS-GRAD-0538 (leaf SV-CORPUS-GRAD.13c.2v.73 opened, ledger SVPP-0077 and SVPP-0078; leaf ENGINE-UNIVERSAL-SERVICES.156 opened; documents, nothing released)
+
+- **Found** (ledger `SVPP-0077`): a comment before a directive on its line makes the preprocessing service read the line as text. `` /* x */ `define W 7 `` defines nothing, `` `include `` includes nothing. The parser itself reads the directive. Until the next release, put the comment on a line of its own.
+- **Found** (ledger `SVPP-0078`): `` `undefineall `` undefines nothing. Until the next release, write one `` `undef `` for each macro.
+- **Planned for svpp `1.0.29`** with the three entries open since November: both readers of the service read a directive wherever the standard lets it stand, and an escaped name holds printable characters alone. Written and under test in a scratch copy.
+- **Regex `1.1.121`, rehearsed further**: 2,308 of PCRE2's own 2,309 patterns read as PCRE2 reads them (2,285 today), and the one left is an embedded code block, a feature of this grammar. A pattern with 251 nested groups is refused with the limit and the place named (`ENGINE-UNIVERSAL-SERVICES.156`, for every grammar that sets such a limit).
+
 ## 2026-12-16 - PGEN-REGEX-PCRE2-0102 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-7: regex 1.1.121 rehearsed, ledger REGEX-0172 opened; leaf ENGINE-UNIVERSAL-SERVICES.68 designed and measured; documents, nothing released)
 
 - **Found** (ledger `REGEX-0172`, planned for `1.1.121`): `\19999999999999999999` is a valid octal escape and returns a back reference to group 0; `(a)\99999999999999999999` and `(?(VERSION>=1001)a)` are accepted where PCRE2 refuses them.

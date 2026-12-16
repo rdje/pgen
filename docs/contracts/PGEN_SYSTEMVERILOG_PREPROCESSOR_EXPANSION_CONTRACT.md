@@ -40,7 +40,9 @@ today and may PLAN against a CONTRACTED one; it must not assume a contracted sur
     separates a directive's word from what follows it, stands before a directive on its line, stands in a formal and an actual
     list and ends an escaped name; the older reader no longer takes a vertical tab, a no-break space or another character of
     Unicode's white space for white space (it trimmed with Rust's `str::trim`). The outputs' shape is unchanged. Three entries
-    found by the release's test are open: `SVPP-0073` and `SVPP-0075` (the older reader), `SVPP-0074` (the parser). Before it,
+    found by the release's test are open: `SVPP-0073` and `SVPP-0075` (the older reader), `SVPP-0074` (the parser). Two more were found
+    on 2026-12-16, in both readers: a directive after a block comment on its line is passed on as text (`SVPP-0077`), and
+    `` `undefineall `` undefines nothing (`SVPP-0078`). Before it,
     `1.1.11` (`SV-CORPUS-GRAD.13c.2v.70`, `.13c.2v.69`; ledgers `SVPP-0067` to `SVPP-0071`; with svpp `1.0.27`): both readers
     read a string literal, a macro string and the escaped quote by the edition. Inside a string literal or a macro string a
     backslash takes the character after it, so of a run of backslashes before a define's line end only an odd one continues

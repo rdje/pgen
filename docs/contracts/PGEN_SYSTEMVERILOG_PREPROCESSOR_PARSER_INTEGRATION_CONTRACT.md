@@ -1341,8 +1341,15 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**Three are open, found by the test release `1.0.28` wrote for white space; leaf `SV-CORPUS-GRAD.13c.2v.72`, the next release.**
-Reproducers: `docs/tasks/artifacts/sv_corpus_grad/what_the_readers_read_apart/` (`run.sh`).
+**Five are open. Three were found by the test release `1.0.28` wrote for white space (leaf `SV-CORPUS-GRAD.13c.2v.72`), two
+while those were repaired (`.13c.2v.73`); all five go with the next release.** Reproducers of the three:
+`docs/tasks/artifacts/sv_corpus_grad/what_the_readers_read_apart/` (`run.sh`).
+
+- **`SVPP-0077`, the service, both readers: a block comment before a directive on its line.** `` /* x */ `define W 7 `` defines
+  nothing, `` /* x */ `undef W `` undefines nothing, `` /* x */ `include "f" `` includes nothing: the line is passed on as text. This
+  parser reads the directive. *Until the release:* put the comment on a line of its own, or after the directive.
+- **`SVPP-0078`, the service, both readers: `` `undefineall ``.** It is passed on and undefines nothing (1800 §22.5.3). *Until the
+  release:* write one `` `undef `` for each macro.
 
 - **`SVPP-0074`, this parser and the service's default reader: a control character in an escaped name.** An escaped identifier
   holds "any of the printable ASCII characters … (the decimal values 33 through 126)" (1800 §5.6.1, 1364-2005 §3.7.1). The
