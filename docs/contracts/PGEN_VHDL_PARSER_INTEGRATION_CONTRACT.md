@@ -540,7 +540,7 @@ returns `E_INVALID_LIMITS` instead.
 > `pgen_dump_contract_version` appears only inside the truncation diagnostic
 > envelope, the schema axis is the **AST-dump schema version `3`** tracked in
 > [Schema Versioning](#schema-versioning) (and surfaced for the regex sibling
-> via `parser_embedding_api_contract().regex_ast_dump_schema_version`), the
+> via `parser_embedding_api_contract().family_contracts["regex"].ast_dump_schema_version`), the
 > grammar family is the fixed `vhdl` label, and the profile is the fixed
 > `vhdl_1076_2019` stable profile (see [Stable Integration
 > Surface](#stable-integration-surface)). The "root" is the parsed

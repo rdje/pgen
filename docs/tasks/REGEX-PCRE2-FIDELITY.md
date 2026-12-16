@@ -1305,6 +1305,34 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
   class `lookbehind_length` in the oracle's divergence table (PCRE2's errors 125, 187, 200 and 135): the longest
   text a branch of a lookbehind can match, through a group called by `(?1)`, a backreference and a counted
   quantifier, compared with 255 for a branch of variable length and 65,535 for any.
+  ➕ **Read ahead, 2026-12-16 (documents; a scratch prototype, no parser byte).** PCRE2's rule was read in the pinned 10.47
+  (`src/pcre2_compile.c`: `get_branchlength`, `get_grouplength`, `set_lookbehind_lengths`, `check_lookbehinds`), and it
+  is one attribute: the shortest and the longest text an item can match.
+  - A branch is the sum of its items, a group the longest of its alternatives and the shortest of them, a counted
+    quantifier a multiple. `\R` is 1 to 2, `\X` has no limit, an assertion and a `DEFINE` group are 0, and a quantifier
+    on a lookahead is ignored.
+  - A back reference or a call has the length of the first group of its number. It has no limit when it stands inside
+    that group, when the groups call each other in a ring, or, for a back reference, when its name stands at two
+    numbers or the pattern uses `(?|` anywhere. That is the whole of ledger `REGEX-0161`.
+  - Refused: no limit (error 125); a branch over 65,535 (187); a branch of variable length over 255 (200); more than
+    2,000 branches read (135).
+  - *So the 18 rows and `REGEX-0161` are one piece of work*, and `REGEX-0161` gets no gate of its own before it.
+  - *Where it can be judged.* On the tree the parser returns, at the end of the parse, and only where the pattern holds
+    a lookbehind, so that no other pattern pays. The tree holds all it needs but the number of a group under the
+    option `n` and in a branch reset, which the store knows (`ENGINE-UNIVERSAL-SERVICES.135`).
+  - *What carries it: a directive of the grammar, not the family's own check.* The family has a check that runs after
+    an accepted parse (`regex_compile_validation.rs`), and the length does not go there: the grammar is the one source
+    of what a parser accepts (`docs/decisions/project_ebnf_is_single_source_of_truth.md`), and that check was emptied
+    for the default profile in release 1.1.119. Candidate: a table that the grammar declares, from the shapes it
+    returns to a measure (nothing, a constant interval, the sum of a list, the widest of the alternatives, a multiple,
+    the measure of the group a number names, no limit), and the bounds it is held to. One engine function reads the
+    table over the returned tree, for the generated parser and the interpreter alike.
+  - *Not chosen: a fact for each item while the pattern is read.* Every literal would then carry an effect, so every
+    pattern would pay, lookbehind or not.
+  - *Open:* how a group's number reaches its node. Decided after the prototype was read beside PCRE2.
+  - *First step:* the prototype of the rule over returned trees, beside `pcre2test`, on every stored text. It exists
+    (`rust/target/routed_in_5/g24/length.py`, ignored storage) and agrees on 14 forms built by hand; it has not been
+    run on a parser's tree that holds a lookbehind yet.
 - ID: `.4.10` Status: **`done`** (`PGEN-REGEX-PCRE2-0038`, session #84; release `1.1.100`→`1.1.101`, contract
   `1.1.102`→`1.1.103`, schema `1`, ledger `REGEX-0111`; see the `.4.10` implementation section + Acceptance
   Checklist below) Goal: encode `\K`-in-lookaround — `\K` inside any lookaround body rejects
@@ -7620,3 +7648,105 @@ The list of the note above, with `REGEX-0153`'s rest and the scope of `J`, which
     form owes a generation-side answer before it is kept, and the question it needs, one that holds where no fact of a
     kind was written, is the one `STIMULI-SIGNOFF.16` holds since `PGEN-REGEX-PCRE2-0092`. Owner and schedule
     unchanged: part 3, with its 56 rows.
+
+### `ROUTED-IN-7` — two reports of RGX on release `1.1.117` (`in progress`, opened 2026-12-16; ledger `REGEX-0167`, `REGEX-0168`, `REGEX-0169`)
+
+RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16, 01:10 UTC): 75 of its 77 controls agree with
+`pcre2test` 10.48, the other two being its own check, and of 17,220 patterns it generated one differs because of the parser.
+
+- **Part 1, `REGEX-0167` (`PGEN-RGX-0096`): `\Q\E\E+` is accepted, a regression of `1.1.117`.** Reproduced, and wider than the report: ten
+  of the 29 texts in `artifacts/regex_pcre2_fidelity/escapes/empty_quote_then_end.txt`, under both profiles, on `1.1.117`, `1.1.118` and
+  `1.1.119`; `1.1.116` refuses the ten. *Cause:* `quoted_run_lone_backslash`, added by the repair of `REGEX-0155` part four, takes a
+  backslash before one character and an `\E` without asking that the backslash begins no `\E`. *Repair:* `!"E"` in that rule. It
+  goes with part 3's sixteenth slice (release `1.1.120`), read on the list above beside `quote_then_quantifier.txt` and
+  `backslash_in_a_quote.txt`. *Why our lists missed it:* none held an empty quote before a quantified `\E`.
+- **Part 2, `REGEX-0168` (`PGEN-RGX-0097`): the documents named an API that is gone.** Embedding API `2.0.0` moved the regex calls and
+  fields; the regex contract, the API's own contract, the user guide, the reporting protocol, the VHDL contract and four pages
+  of the regex book kept the old names, and the CI gate asked for four of them, so it held them in place. Corrected 2026-12-16
+  (`PGEN-REGEX-PCRE2-0099`). The contract's example is now code that the family's tests compile and run
+  (`rust/src/families/regex.rs`, `published_calls`), a test holds both documents to it, and another refuses the removed names.
+  - [x] **REPRODUCE / ISSUE** — the contract's example read beside the code: `embedding_api::parse_regex_default_result` and two contract fields
+    do not exist; a grep found the four removed names in nine documents and four asserts of `rust/scripts/ci_workflow_local_gate.sh`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: the documents' current sections, left as they were by embedding API `2.0.0`
+    (`PGEN-ENGINE-UNIVERSAL-SERVICES-0168`). WHY unseen: the gate asserted the old names, and no example was compiled.
+  - [x] **ADDRESSED (verified)** — `cargo test --lib published_calls`: 3 passed. Its first run was RED on one name left in the contract's own
+    new note, so the check bites; reworded, GREEN.
+  - [x] **NO REGRESSION** — `cargo test --lib regex_`: 126 passed, 0 failed; `parser_embedding`: 24 passed, 0 failed. The code added is a test module:
+    no parser, grammar or engine byte moves, so every generated parser stays byte-identical. `bash -n` on the gate; its own run is
+    part of the mirror before the push.
+  - [x] **LOCKSTEP** — the documents above, `CHANGES.md`, the platform book's regex row, `docs/TASK_TREE.md`, `MEMORY.md`.
+  - [x] **NEUTRALITY TIER** — N/A: no capability added.
+- **Part 3, `todo`: the regex book's Rust is compiled, as the two SystemVerilog books' is** (`SV-CORPUS-GRAD.13c.2v.37`). The book holds 39
+  Rust blocks on 21 pages, typed by hand and run by nothing. Read beside the code while part 2 was written, `public-api.md`
+  alone is wrong in four things: `RegexParser::new` takes an arena too, `ParseContent::Json` is `Shaped` with another value type,
+  `UnexpectedToken`'s `found` is a character, and two variants of `ParseError` are missing. Owed: every block either rendered from a
+  file that the tests compile or marked as no code to copy, and each wrong page corrected. After the sixteenth slice: a
+  wrong page misleads a consumer, a wrong verdict is worse.
+- **Part 4, `REGEX-0169`, `todo`, with the sixteenth slice: the nesting ceiling can be passed, and the caller's stack has no bound.**
+  RGX asked (01:33 UTC) how much of the calling thread's stack a parse may use. Read in `rust/src/families/regex.rs`: two
+  scans of the pattern's text decide before the parse, and both lose count of groups. `([)]` repeated reads as 2 levels at any
+  depth, so the parse stays on the caller's stack; `(\Q)\E` repeated, or `(#)` and a line end under `x`, reads as 1 in both
+  scans, so it passes the ceiling of 250 too. The other way, 251 comments `(?#\)` are refused as 251 levels. **A model of the
+  scans says so (`rust/target/routed_in_5/g24/nest_model.py`); no parser was run, RGX was timing.** The test of `REGEX-0084`
+  nests plain groups alone.
+  **Run by RGX on `1.1.117` the same night** (debug build at `5b86e2934`, through `Regex::compile`, caller threads of 512 KB, 2 MB and 8 MB; it
+  moves a deep parse to a stack of 128 MB, so these are verdicts and no reading of a small stack). Each pattern is the opening
+  N times, `a`, N closings, at N = 3, 12, 100, 249, 300, 520, 1500 and 5000; no run ended the process.
+
+  | Opening | Accepted beyond 250 | Refused |
+  |---|---|---|
+  | `(\Q)\E`; `(?x)` then `(#)` and a line end; `(?<=\Q)\E` | 300 | 520 and more |
+  | `(?=\Q)\E`; `(?>\Q)\Ea(?i)b`; `(?(?=a)\Q)\E\|` | 300, 520 | 1500 and more |
+  | `([)]`; `(` | none | 300 and more, as intended |
+  | `((?#\)` | none | 249 already, where PCRE2 counts 249 groups: a false refusal |
+
+  So the ceiling is passed in fact, a wrong verdict beside the risk; the engine's 4,096 frames end it between 300 and 520
+  levels or between 520 and 1500, by the construct. A tenth pattern is refused by RGX's own compiler and says nothing here. RGX runs
+  the list again after the repair. *The abort was run by PGEN
+  at 02:00 UTC* on `1.1.119`: a scratch program linked to the debug library, the published dump call on a thread of a given stack, one
+  child process per text (`rust/target/routed_in_5/g24/stack/small.rs`; levels 4, 12, 30, 100, 250, 300).
+
+  | Opening | 2 MiB | 8 MiB |
+  |---|---|---|
+  | `([)]` | ends the process at 100 and 250; 300 refused | at 250; 300 refused |
+  | `(\Q)\E`, `(#)` and a line end, `(?=\Q)\E`, `(?>\Q)\Ea(?i)b`, `(?(?=a)\Q)\E\|` | from 100 | from 250 |
+  | `(?<=\Q)\E` | from 30 | from 250 |
+  | `(` | at 250, which the ceiling allows | never |
+
+  The last row is a second cause, and no family's alone: the dump is encoded on the calling thread (`ENGINE-UNIVERSAL-SERVICES.152`).
+  **Order changed by this (2026-12-16):** release `1.1.120` is now `REGEX-0167` and `REGEX-0169` alone, before the push that was to carry
+  `1.1.118` and `1.1.119`, so that nothing newer is published with either. The engine's emission change, with `REGEX-0166` and the
+  rest of the sixteenth slice, becomes `1.1.121`: it owes the SystemVerilog chain, and a crash does not wait for that.
+  1. *Run it in release too*, with the bound below; the debug run is the table above.
+  2. *The repair's direction:* a second reader of the pattern's text is wrong by construction: it has to follow quotes, classes,
+     comments and options as the grammar does. The depth of open groups is a thing the parse knows; PCRE2 counts it there too
+     (error 119). The choice of the stack must err to the safe side: an estimate that is never below the real depth, or the
+     stack that is really left, asked by the engine for every family.
+     *Read for the design (2026-12-16, 02:02 UTC; nothing built):* (a) the recursion guard already refuses cleanly on a thread
+     whose extent it knows, and samples from a depth scaled to it; so the inline route needs the calling thread's extent recorded, read
+     from the system, and no new guard. (b) The stack is chosen by a need that is never too small: the count of every `(` and `[` in the
+     text, closings ignored, times a measured cost per level, against what the calling thread has left; where the system does not say,
+     the parse takes its own thread. (c) The limit of 250 is then a verdict alone and belongs to the grammar. PCRE2 counts in
+     `parse_regex` and answers error 119 at the next item while more than 250 groups are open: every group counts, an assertion that
+     is a condition counts beside its conditional, an option setting `(?i)`, a comment and a class do not. The grammar can ask it with
+     `scope_kind_depth_below`, as the extended class does for 15, if one scope per group costs little; `xmode_push` opens one only
+     where `x` is in force. Its speed is read before it is chosen.
+  3. *Then the bound:* stack used on the calling thread, debug and release, over the widest form at each inline depth; stated
+     in `rust/docs/EMBEDDING_API_CONTRACT.md` and held by a test on a thread of that size.
+     *From RGX (its message after 01:35 UTC, its own figures):* its scan had the flaw of `[)]` too. It now counts every `(` in the
+     text, wherever it stands, at 128 KB each and 384 KB more, and parses on a segment of 128 MB where the calling thread has less
+     left. The most it measured on the caller's thread in a debug build is 351 KB, for four nested lookbehinds. The count is never
+     below the real depth under the default profile, where every construct that nests opens with a `(`. Under `relaxed` it is:
+     `extended_class_nested` reads `[` inside `[` with no bound, all behind one `(?[`. A repair by counting has to count `[` too.
+  4. *Beside it:* a deeper pattern starts a thread of 64 MiB for each call since embedding API `2.0.0`, where one worker was kept
+     before. RGX measured about 15 microseconds for such a stack on its side. To be read when the repair is designed.
+- **Part 5, `todo`: the size of the built parser.** RGX reads its release binary at 8.8 MB with `1.1.106` and 23.9 MB with `1.1.117`, machine
+  code 7.6 and 21.8 MB, `regex_parser.rs` 43.5 and 77.5 MB. Our records of the source: 79.0 MB at `1.1.116`, 77.5 at `1.1.117`, 82.9 at
+  `1.1.118`, 84.5 at `1.1.119`; so what RGX sees came between `1.1.106` and `1.1.116`. Not attributed: owed is the machine code
+  per release and per rule, then the construct that adds it. After part 4; no reduction is promised.
+- **RGX's timing of `Regex::compile` (its message of 01:33 UTC, its own figures):** with nothing mapped per call, `1.1.117` against `1.1.106`
+  reads -0.9 % and -0.6 % over 8 patterns and 12 rounds; its parse phase +0.8 %. The 13.7 % and 15.6 % it reads as shipped come
+  from two stacks of 64 MB that RGX maps per compile, which it repairs on its side.
+- **Asked by RGX, answered the same hour:** the regex grammar declares no refusal clause; `PARSE-DIAGNOSTICS.4` and `.6` own it. RGX
+  words its common cases itself and does not read our message text.
+- **Tier.** FAMILY.

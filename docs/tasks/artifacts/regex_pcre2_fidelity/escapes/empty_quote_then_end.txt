@@ -1,0 +1,30 @@
+# an empty quote and stray ends before a quantifier (ledger REGEX-0167): an \E ends a quote and is never a character of one
+\Q\E\E+
+^\Q\E\E+
+a+\Q\E\E{2}
+a{1,2}\Q\E\E{ 1, 2 }
+\Q\E+
+\E+
+\E\E+
+^\E+
+^\Q\E+
+a\Q\E\E+
+a\E\E+
+a+\E{2}
+a+\Q\E{2}
+a+\Q\E\Q\E{2}
+(?i)\Q\E\E+
+(?i)\E+
+(\Q\E\E+)
+(?:\Q\E\E*)
+a|\Q\E\E+
+(a|\E+)
+\Q\E\E
+\Q\E\Ea
+\Q\E\E\E+
+\E\Q\E+
+\Q\E\Q\E\E+
+\Qa\E\E+
+(?x) \Q\E\E+
+(?=\Q\E\E+)
+(?=a)\Q\E\E+

@@ -99,6 +99,12 @@ The four kept probes return one and the same tree for each of the twelve, under 
 **Way around**, checked on five patterns (the same code as PCRE2's on each): write that backslash outside the quote,
 `\Qa\E\\` for `\Qa\\E`.
 
+## An empty quote, a stray `\E` and a quantifier (2026-12-16, ledger `REGEX-0167`, RGX's `PGEN-RGX-0096`)
+
+`empty_quote_then_end.txt`, 29 patterns, each asked of `pcre2test` 10.47. An `\E` ends a quote and is never a character of
+one, so `\Q\E\E+` has nothing to repeat: error 109. Releases `1.1.117` to `1.1.119` accept ten of the patterns that PCRE2
+refuses and return an atom `\` and an atom `E`; release `1.1.116` refuses the ten. The list below held no empty quote.
+
 ## A quantifier after a quote (2026-12-08, `PGEN-REGEX-PCRE2-0082`, ledger `REGEX-0155`, part four)
 
 `quote_then_quantifier.txt`, 15 patterns. PCRE2 repeats the LAST character of a quote that a quantifier follows.

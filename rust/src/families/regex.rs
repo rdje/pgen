@@ -168,3 +168,87 @@ pub mod embed {
     pub fn parse_regex_default_ast_dump(input: &str, options: &AstDumpOptions) -> GrammarAstDumpOutcome { api::parse_grammar_profile_ast_dump_named_typed(FAMILY, PROFILE, input, &ParseLimits::default(), options) }
     pub fn parse_regex_default_ast_dump_with_limits(input: &str, limits: &ParseLimits, options: &AstDumpOptions) -> GrammarAstDumpOutcome { api::parse_grammar_profile_ast_dump_named_typed(FAMILY, PROFILE, input, limits, options) }
 }
+
+/// The Rust that the regex contract and the regex book show for the embedding API, compiled and run
+/// (`REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, ledger `REGEX-0168`). `pgen` is this crate under the name a consumer links it by.
+///
+/// Until 2026-12-16 both documents showed code typed by hand, and the CI gate looked for its names: the fields that
+/// embedding API `2.0.0` had moved stood there, held by that gate, and the contract's one example did not compile.
+#[cfg(all(test, feature = "generated_parsers", has_generated_regex_parser))]
+mod published_calls {
+    use crate as pgen;
+
+    // BOOK-SNIPPET-BEGIN identity-and-parse
+    use pgen::embedding_api::parser_embedding_api_contract;
+    use pgen::families::regex::embed::parse_regex_default_result;
+
+    /// Once, at startup or in a build check: is the regex parser in this binary, and which release is it?
+    fn regex_parser_identity() -> Result<(String, String), String> {
+        let contract = parser_embedding_api_contract();
+        // a family that is not compiled in has no entry in either map
+        if contract.generated_backends.get("regex") != Some(&true) {
+            return Err("PGEN was built without the generated regex parser".to_string());
+        }
+        let regex = contract.family_contracts.get("regex").ok_or("the regex family publishes no contract")?;
+        Ok((regex.parser_release_version.clone(), regex.integration_contract_version.clone()))
+    }
+
+    /// A refusal carries a stable `code` and, where the parser knows it, the place in the pattern.
+    fn accepts(pattern: &str) -> bool {
+        match parse_regex_default_result(pattern) {
+            Ok(()) => true,
+            Err(diagnostic) => {
+                eprintln!("{} at {:?}: {}", diagnostic.code, diagnostic.location, diagnostic.message);
+                false
+            }
+        }
+    }
+    // BOOK-SNIPPET-END identity-and-parse
+
+    fn document(path: &str) -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(path);
+        std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+    }
+
+    #[test]
+    fn the_published_example_runs() {
+        let (release, contract) = regex_parser_identity().expect("the regex parser is compiled in");
+        assert_eq!((release.as_str(), contract.as_str()), (super::PARSER_RELEASE_VERSION, super::INTEGRATION_CONTRACT_VERSION));
+        assert!(accepts(r"https?://[^\s]+"));
+        assert!(!accepts("(a"));
+    }
+
+    #[test]
+    fn the_contract_and_the_book_show_the_example_that_runs() {
+        let source = include_str!("regex.rs");
+        let (_, rest) = source.split_once("    // BOOK-SNIPPET-BEGIN identity-and-parse\n").expect("the region begins");
+        let (region, _) = rest.split_once("    // BOOK-SNIPPET-END identity-and-parse\n").expect("the region ends");
+        let shown: String = region.lines().map(|line| format!("{}\n", line.strip_prefix("    ").unwrap_or(line))).collect();
+        for path in ["docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md", "docs/regex_parser_book/src/public-api.md"] {
+            assert!(document(path).contains(&format!("```rust\n{shown}```\n")), "{path} does not show the example this file runs");
+        }
+    }
+
+    /// No document a consumer reads names a field that embedding API `2.0.0` removed. The API's own contract holds the
+    /// table from the old names to the new ones and is not asked.
+    #[test]
+    fn no_published_document_names_a_removed_field() {
+        let removed = ["supports_regex_generated_backend", "regex_parser_release_version", "regex_integration_contract_version", "regex_ast_dump_schema_version"];
+        for path in [
+            "PGEN_USER_GUIDE.md",
+            "docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md",
+            "docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md",
+            "docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md",
+            "docs/regex_parser_book/src/build-recipe.md",
+            "docs/regex_parser_book/src/changelog-index.md",
+            "docs/regex_parser_book/src/glossary.md",
+            "docs/regex_parser_book/src/public-api.md",
+            "docs/regex_parser_book/src/schema-versioning.md",
+        ] {
+            let text = document(path);
+            for name in removed {
+                assert!(!text.contains(name), "{path} names `{name}`, which embedding API 2.0.0 removed");
+            }
+        }
+    }
+}

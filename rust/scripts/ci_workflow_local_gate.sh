@@ -1256,10 +1256,10 @@ audit_embedding_api_surface() {
     '`ParseDiagnostic`: stable `code` + human-readable `message` + optional `location`.'
   assert_file_contains \
     "rust/docs/EMBEDDING_API_CONTRACT.md" \
-    '`regex_parser_release_version`'
+    '`family_contracts["regex"].parser_release_version`'
   assert_file_contains \
     "rust/docs/EMBEDDING_API_CONTRACT.md" \
-    '`regex_generated_backend_required_feature`'
+    '`generated_backend_required_feature`'
   assert_file_contains \
     "rust/docs/EMBEDDING_API_CONTRACT.md" \
     '`embedding_api_gate` now covers the public regex parser/profile surface too.'
@@ -1369,10 +1369,10 @@ audit_embedding_api_surface() {
     'The parser family/profile is the primary tracking axis for released-parser support.'
   assert_file_contains \
     "docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md" \
-    'for regex, copy `parser_embedding_api_contract().regex_parser_release_version`'
+    'for regex, copy `parser_embedding_api_contract().family_contracts["regex"].parser_release_version`'
   assert_file_contains \
     "docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md" \
-    'for regex, copy `parser_embedding_api_contract().regex_integration_contract_version`'
+    'for regex, copy `parser_embedding_api_contract().family_contracts["regex"].integration_contract_version`'
   assert_file_contains \
     "docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md" \
     'Every downstream bug report against a released parser family must receive a stable report ID.'

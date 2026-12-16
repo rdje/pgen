@@ -23599,6 +23599,34 @@ cross) and a new blocking doctrine.
 - [x] **LOCKSTEP** — the main book's *Embedding and Downstream Integration* (*One parser, one whole parse*), *The Parse Harness* and glossary (*whole parse*); `TOOLBOX.md` §1.4b and the vocabulary (`PARSER-REUSE:`); the knowledge card; `docs/TASK_TREE.md`; `CHANGES.md`; `DEVELOPMENT_NOTES.md`; `MEMORY.md`. No contract moved.
 - [x] **NEUTRALITY TIER** — N/A: no capability added. A guard in every grammar's emission, with no language, rule or profile named; held on grammars shaped after a regex group and a VHDL entity header.
 
+### ⛔ `.152` — `todo` (ROUTED — ENGINE (registry and embedding API) tier; opened 2026-12-16 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, part 4, `PGEN-REGEX-PCRE2-0099`) — an AST dump is encoded and freed on the calling thread, for every family
+
+- **The defect.** The Stack-Robustness Contract (`rust/docs/EMBEDDING_API_CONTRACT.md`) says that a deep input never ends the host
+  process. The parse keeps it, on its own thread. `parse_grammar_profile_ast_dump*` does not: `ast_json` (`parser_registry.rs`)
+  returns the tree as a JSON value to the calling thread, and `encode_ast_dump_payload` (`embedding_api.rs`) copies it twice, writes
+  it and frees it there, each by recursion.
+- **Run on regex `1.1.119`, debug:** 250 plain groups through `parse_regex_default_ast_dump` end the process on a thread of 2 MiB and pass
+  on 8 MiB (ledger `REGEX-0169`). **Run the same night on the other families**
+  (02:19 UTC, debug library of regex `1.1.119`, the published named calls on a thread of a given stack, one child process per text;
+  `rust/target/routed_in_5/g24/stack/fam.rs`). Without a dump no text ended the process, at any depth tried.
+
+  | Family, nested text | AST dump on 2 MiB | AST dump on 8 MiB |
+  |---|---|---|
+  | `systemverilog`, parentheses in an expression | 200 pass; ends the process at 400 and 800 | 800 pass |
+  | `vhdl`, the same | 200 pass; ends it at 400 and more | 800 pass; ends it at 1600 |
+  | `systemverilog_preprocessor`, `` `ifdef `` in `` `ifdef `` | 400 pass; ends it at 800 and more | 1600 pass |
+
+  SystemVerilog at 1600 ran into the 40 s limit of the reading, with and without a dump. Each of the three families gets its
+  ledger entry with the repair.
+- **Repair.** The encoding runs where the parse ran: the closure given to `run_for_family` returns the encoded text, so no tree crosses the
+  join. Any other public call that hands a tree to the host's thread is listed and judged with it.
+- **With it, one neutral question for every family:** how much stack the calling thread has left. The engine knows the extent only
+  of a thread it created (`current_parse_stack_extent`); on another it keeps the limit of 4,096 frames, which no host stack of
+  2 or 8 MiB holds. With the extent read from the system, a family may stay on the caller's stack when the need fits what is
+  left, and the guard refuses cleanly where it does not. The regex family's own threshold (`INLINE_DEPTH_THRESHOLD`) goes with it.
+- **No generated parser moves:** the registry, the embedding API and the stack service are library code.
+- **Schedule:** with regex `1.1.120`, next.
+
 ### ⛔ `.151` — `todo` (ROUTED — ENGINE (code generator, emission; the interpreter) tier; opened 2026-12-15 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, fifteenth slice, `PGEN-REGEX-PCRE2-0098`; ledger `REGEX-0166` and `SV-0140`) — a name captured from the text is taken for a truth value when it reads `true` or `false`, so its spelling is lost
 
 - **The defect.** Every generated parser that stores or asks a captured text coerces it first: `coerce_semantic_runtime_scalar` and `coerce_unified_semantic_scalar`, emitted by `rust/src/ast_pipeline/ast_based_generator.rs`, try a truth value (`true` and `false`, whatever the case), then a number, then an identifier, then a string. A number keeps its text and matches by it (`FACT-NAME-MATCHING.2`). A truth value keeps none: `true`, `True` and `TRUE` are stored as one name.
@@ -23610,6 +23638,7 @@ cross) and a new blocking doctrine.
 - **The repair to measure.** A captured text is a text: it is never made a truth value. What a GRAMMAR writes, `state: yes`, stays one. To be read first: whether a tracked grammar compares a captured `true` with a truth value it wrote; then the match has to read the two alike, with the case of the text.
 - **What it costs.** The generated text moves in every parser that stores names, SystemVerilog among them, so the whole re-derivation chain is owed. It belongs in one emission change with `.140`, whose root cause is the same two functions (they trim the text they were given, so a captured blank arrives empty), and with `.139` if its design is ready by then. One sentence covers `.140` and this leaf: a captured text reaches the store and a question as it was read.
 - **Done when.** The 28 texts read as PCRE2 reads them under the default profile; the SystemVerilog pair above and one pair for each other question that takes a captured name read by the case; the interpreter and the generated parsers agree (a case of the combinator suite); the corpus sweeps show no moved tree; both ledger entries are released.
+- **Design, decided 2026-12-16 with `.140` and `.150` (written against the tree, not compiled yet).** (1) The two coercing functions lose their truth-value arm, in the generator and in the interpreter. No other variant loses text: a number keeps its own (`inf` and `nan` read as numbers and compare by their text). (2) *Read first, as this leaf asked:* no tracked grammar compares a captured text with a truth value it wrote (no `@predicate` and no `@emit_fact` of the eleven grammars holds one), so no match has to change. (3) `.140`: the outer blanks of a captured text are layout where the grammar skips layout, and content where neither its terminals nor its regex tokens do (`@whitespace_sensitive: true`). That is the regex grammar alone; the preprocessor's grammar declares the two other facets and passes no captured text to a question. So the count of captured blanks over every corpus, which `.140` asked for, is not needed: no other grammar changes. (4) The sample generator stores a name as an identifier already. Held by three cases of the combinator suite and a check of the emitted text.
 - **Tier.** ENGINE: no language is named.
 
 ### ⛔ `.150` — `todo` (ROUTED — ENGINE (composed predicates) tier; opened 2026-12-15 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, fifteenth slice, `PGEN-REGEX-PCRE2-0098`) — a composed question does not read a truth word: written in its body the comparison is false, passed as an argument the question holds, and nothing says so either time
@@ -23621,6 +23650,7 @@ cross) and a new blocking doctrine.
 - **The repair to measure.** One reading of a bare word for both readers: the composed body's literal goes through the value reader of the directives. A quoted `"yes"` stays text in both.
 - **And:** an argument that a composed question cannot bind is never left out in silence. It is bound as the value it is; the count of the arguments is checked against the definition when the annotations compile.
 - **Done when.** The reproducer reads alike in both forms, and through an argument, for the fifteen words, held by a unit test and a case of the combinator suite; the tracked grammars' generated parsers re-derive byte-identically or the difference is explained; the platform book's section on composed questions says how a bare word is read.
+- **Design, decided 2026-12-16 (written, not compiled yet).** One function reads a bare word for both readers (`bare_word_value`). In a body such a word keeps its spelling and what it stands for: where the question reads the name of a kind or of an attribute it is the spelling, where it compares a value it is the truth value or no value. An argument is bound as the value it is. A question asked with another number of arguments than its definition has, or with a list or an object, is refused when the grammar compiles. Held by a table of sixteen stated words against sixteen asked ones, three ways each (directly, in the body, by argument).
 - **Tier.** ENGINE: no language is named.
 
 ### ✅ `.149` — `done` (ENGINE (profiles: where a parser is built, and the interpreter) tier; LANDED 2026-12-15 with regex release `1.1.118`, `PGEN-REGEX-PCRE2-0096`; opened 2026-12-15, `PGEN-REGEX-PCRE2-0088`, by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`; ledger `REGEX-0157`) — a grammar declares that one profile includes another, and a text the first refuses is read once more under the second
@@ -23884,6 +23914,7 @@ cross) and a new blocking doctrine.
   `(?|(?<a>x)|(?<b>y))` its error 165 (four rows of the oracle: lines 1489, 2969, 4686 and one of 165). A fact would carry the number in
   force where it is emitted. Part 1, the requirement for the price of one number, is a cost and waits with `.136`.
 
+- **Part 5, design, decided 2026-12-16 (written, not compiled yet).** Nothing new is stored: a name fact stands at the number in force where it was emitted, so the number is derived, as in parts 2 and 3. Two questions, asked before the named thing is numbered, `(kind, name, number_kind[, region_kind])`: `name_stands_at_another_number` and `next_number_bears_another_name`. **The order decides, not the set** (read in the pinned PCRE2 10.47, `src/pcre2_compile.c`, the loop that answers errors 143 and 165): the FIRST earlier declaration that shares the name or the number settles it. So `(?J)(?<b>w)(?|(?<a>y)|(?<b>z))` compiles, though `a` and `b` then share the number 2; a rule over all the declarations would refuse it. Outside a region a number is never used twice and the index by name answers, so a text without a branch reset pays one question more and no walk. The regex grammar then drops its fact and its scope "a branch reset is open". Rows it owes: lines 1489, 2951, 2969 and 4686 of the oracle.
 - **After regex release `1.1.118` (2026-12-15, `PGEN-REGEX-PCRE2-0096`): part 1 of the list below is no longer a need of function.** The release asks the count with the predicate that exists, `fact_count_at_least` at `phase: final`, one obligation per reference, at the cost measured on 2026-11-30 (400 to 750 ns each). 24 rows of the oracle closed. What stays a need of FUNCTION is parts 2, 3 and 4: `+N`, a branch reset, the option `n` (ledger `REGEX-0163`, open for them; `REGEX-0125`, a wrong tree; six rows of the oracle). Part 1 is a cost and waits for the task-tree that speed will be given.
 - **Design, written before any code (2026-12-15, `PGEN-REGEX-PCRE2-0097`).** Part 4, the option `n`, leaves this leaf: the regex grammar states it with the facts it uses for the option `x` (`REGEX-PCRE2-FIDELITY`, read ahead of the fifteenth slice). Two things stay.
   - *Part 3, numbers that restart.* The store needs no new state. A grammar emits marker facts of a kind of its own when a region opens, at each further alternative, and when it closes; the number in force is derived from the order of the two kinds of fact: `open` pushes the number and a maximum, `next` takes the maximum and goes back to the pushed number, `close` goes on from the maximum. The facts roll back and replay as every fact does, so the number does too. The question is one built-in, `fact_number_at_least(kind, N, region_kind)`: at `phase: post` the number at the reference, which decides a two-digit `\NN`; at `phase: final` the highest number of the text. With no fact of the region kind it is `fact_count_at_least`, at that price; the walk is paid by a text that holds a region.

@@ -19,7 +19,7 @@ This is the document downstream projects such as RGX should read first when deci
 - Current stable host profile:
   - `regex_default`
 - Current live status:
-  - `In Progress` in the done-bar register since 2026-11-30: the released-parser bug ledger holds open entries of the family. After release `1.1.119` they are eight: `REGEX-0133` (`(?(R)…)` and `(?(R1)…)` return a recursion node where a group has that name and PCRE2 tests that group, a wrong tree); `REGEX-0136` (a class-range endpoint written as a letter escape, `[\t-z]`, carries the bare letter, a wrong tree); `REGEX-0151` (any braced property name is accepted); `REGEX-0152` (any character above U+007F is accepted in a group name); `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong); `REGEX-0161` (a back reference inside a lookbehind is accepted where PCRE2 refuses it, three cases); `REGEX-0163` for one form (the recursion test of a group that does not exist, `(?(R1)…)`); and `REGEX-0166` (two groups named `true`, or two named `false`, are accepted, and the case of these two names is not seen). The section *The current PCRE2-conformance snapshot* names each with its way around. Release `1.1.119` released `REGEX-0125`, `REGEX-0153`, `REGEX-0164`, `REGEX-0165` and three of the four open forms of `REGEX-0163` (its section below). Release `1.1.118` released `REGEX-0129`, `REGEX-0143`, `REGEX-0157`, `REGEX-0158`, `REGEX-0162` and most of `REGEX-0163`. Release `1.1.117` released `REGEX-0137`, `REGEX-0140`, `REGEX-0141`, `REGEX-0142`, `REGEX-0144`, `REGEX-0145`, `REGEX-0147`, `REGEX-0148`, `REGEX-0149`, `REGEX-0150`, `REGEX-0154`, `REGEX-0155`, `REGEX-0156` and the first part of `REGEX-0153` (its section below); `REGEX-0128` is released in `1.1.113`, `REGEX-0131`, `REGEX-0132`, `REGEX-0134` and `REGEX-0135` in `1.1.115`, `REGEX-0138` and `REGEX-0139` in `1.1.116`. The platform book's roadmap page publishes the status and how it is derived. (This line read `Done` until release `1.1.112`; the register had not said so since 2026-07-29.)
+  - `In Progress` in the done-bar register since 2026-11-30: the released-parser bug ledger holds open entries of the family. After release `1.1.119` they are eleven: `REGEX-0133` (`(?(R)…)` and `(?(R1)…)` return a recursion node where a group has that name and PCRE2 tests that group, a wrong tree); `REGEX-0136` (a class-range endpoint written as a letter escape, `[\t-z]`, carries the bare letter, a wrong tree); `REGEX-0151` (any braced property name is accepted); `REGEX-0152` (any character above U+007F is accepted in a group name); `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong); `REGEX-0161` (a back reference inside a lookbehind is accepted where PCRE2 refuses it, three cases); `REGEX-0163` for one form (the recursion test of a group that does not exist, `(?(R1)…)`); `REGEX-0166` (two groups named `true`, or two named `false`, are accepted, and the case of these two names is not seen); `REGEX-0167` (an empty quote before a stray `\E` and a quantifier, `\Q\E\E+`, is accepted with a wrong tree, since `1.1.117`); `REGEX-0168` (this contract and the books named fields that embedding API `2.0.0` had moved: corrected, published with the next push); and `REGEX-0169` (the nesting ceiling of 250 does not count every group, so some patterns of 300 levels and more are accepted, and on a small stack such a pattern ends the process). The section *The current PCRE2-conformance snapshot* names each with its way around. Release `1.1.119` released `REGEX-0125`, `REGEX-0153`, `REGEX-0164`, `REGEX-0165` and three of the four open forms of `REGEX-0163` (its section below). Release `1.1.118` released `REGEX-0129`, `REGEX-0143`, `REGEX-0157`, `REGEX-0158`, `REGEX-0162` and most of `REGEX-0163`. Release `1.1.117` released `REGEX-0137`, `REGEX-0140`, `REGEX-0141`, `REGEX-0142`, `REGEX-0144`, `REGEX-0145`, `REGEX-0147`, `REGEX-0148`, `REGEX-0149`, `REGEX-0150`, `REGEX-0154`, `REGEX-0155`, `REGEX-0156` and the first part of `REGEX-0153` (its section below); `REGEX-0128` is released in `1.1.113`, `REGEX-0131`, `REGEX-0132`, `REGEX-0134` and `REGEX-0135` in `1.1.115`, `REGEX-0138` and `REGEX-0139` in `1.1.116`. The platform book's roadmap page publishes the status and how it is derived. (This line read `Done` until release `1.1.112`; the register had not said so since 2026-07-29.)
 
 ## Current Trust Statement
 - PGEN currently treats the published regex flavor, when consumed through the stable `pgen::embedding_api` host surface, as closure-grade and fit for downstream parser consumption.
@@ -31,6 +31,13 @@ This is the document downstream projects such as RGX should read first when deci
 - The book documents: cold-clone build recipe, public API, the full AST envelope, every annotated/un-annotated rule shape, worked examples for every regex feature, migration from the pre-1.1.30 recursive envelope, schema versioning, glossary, and a release-by-release index.
 - Build it with `make regex_parser_book_gate` (uses `mdbook build docs/regex_parser_book`).
 - Where the book and this contract disagree, **the contract wins** for compliance — but please report the disagreement as a documentation bug.
+
+## Maintenance Update 2026-12-16 — two reports of RGX on release `1.1.117`: `REGEX-0167`, a quantifier after an empty quote and a stray `\E` is accepted; `REGEX-0168`, this contract named fields that embedding API `2.0.0` had moved (`PGEN-REGEX-PCRE2-0099`; DOCUMENTS AND TESTS ONLY; release/contract/schema versions UNCHANGED)
+
+- **`REGEX-0167` (`PGEN-RGX-0096`), open.** `\Q\E\E+` is accepted since release `1.1.117`, with a wrong tree: an atom `\` and an atom `E` that carries the quantifier. PCRE2 refuses it (error 109), and so did the releases to `1.1.116`. The same holds in a group, after a `|`, in a lookahead and with more stray ends. Releases `1.1.118` and `1.1.119` read it alike; the repair is planned for `1.1.120` and narrows both profiles on these forms. Way around: an empty quote `\Q\E` means nothing and can be left out.
+- **`REGEX-0168` (`PGEN-RGX-0097`), corrected here.** Embedding API `2.0.0` (2026-09-28) was a breaking change of the Rust surface that no update of this contract named. The regex convenience calls stand in `pgen::families::regex::embed`; `parser_embedding_api_contract()` gives `generated_backends["regex"]` and `family_contracts["regex"]` where it gave a flag and three fields with the family's name in their own. The table from the old names to the new ones: `rust/docs/EMBEDDING_API_CONTRACT.md`. A consumer that builds against a commit after 2026-09-28 needs the new names; the JSON form of an outcome did not change.
+- **`REGEX-0169`, open: the nesting ceiling can be passed, and no bound on the caller's stack is stated.** Two scans of the pattern's text decide before a parse: one refuses more than 250 open groups, the other keeps a pattern of at most 4 levels on the calling thread and gives a deeper one a new thread of 64 MiB, made for that call. Both take some `)` that close nothing for the end of a group: the first those in `\Q…\E` and in a comment, the second those in a class too. So `(\Q)\E` repeated, with as many `)` after it, is read as one level at any depth and is parsed on the calling thread. RGX ran ten such patterns on `1.1.117`: six are accepted at 300 levels, three of them at 520 too, and all six are refused at 1500 by the engine's limit of 4,096 frames. It parsed them on a stack of 128 MB. On a small stack they end the process: run on `1.1.119`, debug, at 100 levels on a thread of 2 MiB and at 250 on one of 8 MiB. A plain `(` nested 250 times, which the ceiling allows, ends it on 2 MiB through `parse_regex_default_ast_dump`, because the dump is written on the calling thread. The other way, a comment that holds `\)` counts as a level: `((?#\)` 249 times is refused, and PCRE2 counts 249 groups. **For a consumer that takes untrusted patterns:** parse on a thread with a large stack and keep a nesting limit of your own; the guidance of release `1.1.77` to rely on PGEN's ceiling is withdrawn until the release that closes this entry. How much of the caller's stack a parse may use has not been measured; the bound will be stated with that release.
+- **The text of a refusal is no interface.** A refusal of this grammar carries a stable `code` and, where the parser knows it, a `location`. Its `message` is written for a developer, in the engine's words (`whole-input predicate 'has_fact' not satisfied …` for a name that no group has), and will change. This grammar declares no refusal clause, so `read_grammar_refusal_named` returns `Ok(None)`; clauses and messages in the language's words are planned (`PARSE-DIAGNOSTICS.4` and `.6`).
 
 ## Maintenance Update 2026-12-15 — release `1.1.117` / contract `1.1.120` is PUBLISHED (commit `5b86e2934`); its speed entry `REGEX-0160` stays open, and speed is a later step (`PGEN-CI-PARITY-GATE-ROT-0141`, `PGEN-REGEX-PCRE2-0094`; DOCUMENTS ONLY; release/contract/schema versions UNCHANGED)
 
@@ -1699,7 +1706,8 @@ bump, no schema change). The change is scoped to the regex
 embedding path; the global parser-engine recursion guard is
 untouched, so SystemVerilog/VHDL are unaffected.
 
-**Downstream guidance.** Consumers that accept untrusted patterns can
+**Downstream guidance.** (WITHDRAWN 2026-12-16, ledger `REGEX-0169`: the
+ceiling does not count every group; keep your own limit.) Consumers that accept untrusted patterns can
 now rely on PGEN itself to bound nesting (a clean compile error, not
 a crash). A downstream pre-PGEN ceiling (e.g. RGX's
 `MAX_NESTING_DEPTH = 1000`) is now belt-and-suspenders rather than
@@ -3016,12 +3024,12 @@ Per the user's pending direction: implement `_meta` Phase 1 (span + rule + branc
 - Stable metadata calls:
   - `embedding_api_contract()`
   - `parser_embedding_api_contract()`
-- Stable regex convenience parse entry points:
+- Stable regex convenience parse entry points, in `pgen::families::regex::embed` since embedding API `2.0.0`:
   - `parse_regex_default(...)`
   - `parse_regex_default_with_limits(...)`
   - `parse_regex_default_result(...)`
   - `parse_regex_default_with_limits_result(...)`
-- Stable regex convenience AST-dump entry points:
+- Stable regex convenience AST-dump entry points, in the same module:
   - `parse_regex_default_ast_dump(...)`
   - `parse_regex_default_ast_dump_with_limits(...)`
 - Stable generic grammar parse entry points:
@@ -3041,11 +3049,12 @@ Per the user's pending direction: implement `_meta` Phase 1 (span + rule + branc
   - `parse_grammar_profile_ast_dump_named(...)`
   - `parse_grammar_profile_ast_dump_named_with_limits(...)`
   - `parse_grammar_profile_ast_dump_named_with_limits_result(...)`
-- Stable regex contract metadata available through `parser_embedding_api_contract()`:
-  - `supports_regex_generated_backend`
-  - `regex_integration_contract_version`
-  - `regex_parser_release_version`
-  - `regex_ast_dump_schema_version`
+- Stable regex contract metadata available through `parser_embedding_api_contract()`, under these names since embedding API
+  `2.0.0` (the names before it: `rust/docs/EMBEDDING_API_CONTRACT.md`, "The regex fields before `2.0.0`"):
+  - `generated_backends["regex"]`: `true` where the generated regex parser is compiled in; no entry where it is not
+  - `family_contracts["regex"].integration_contract_version`
+  - `family_contracts["regex"].parser_release_version`
+  - `family_contracts["regex"].ast_dump_schema_version`
 - Stable integration invariants:
   - `input_ownership_model=borrowed_str`
   - `parse_session_model=stateless_per_call`
@@ -3058,7 +3067,7 @@ Per the user's pending direction: implement `_meta` Phase 1 (span + rule + branc
 ## Build / Availability Requirements
 - Real downstream use should require the generated regex backend.
 - Startup or build validation should inspect:
-  - `parser_embedding_api_contract().supports_regex_generated_backend`
+  - `parser_embedding_api_contract().generated_backends.get("regex") == Some(&true)`
 - If building directly from a PGEN checkout, enable the generated parser surface rather than relying on bootstrap-only builds.
 - If the generated backend is unavailable, the stable failure mode is:
   - `E_BACKEND_UNAVAILABLE`
@@ -3261,7 +3270,7 @@ If the changes touch the bootstrap chain (return_annotation, semantic_annotation
 | Two consecutive `make regex_parser_bootstrap` produce different `generated/regex_parser.rs` SHAs | non-determinism bug — please file an issue | report; do NOT ship the unstable parser |
 | Grammar parse error during the grammar-conversion step | a partially-synced or hand-edited PGEN checkout | restore the PGEN checkout to a clean state (`git -C subs/pgen checkout -- .`); rerun bootstrap |
 | `make: *** No rule to make target ...` | called from the wrong directory | always use `make -C subs/pgen/rust ...` (or `cd subs/pgen && make -C rust ...`) |
-| Build succeeds but `parser_embedding_api_contract().supports_regex_generated_backend` is `false` at runtime | RGX's own build wasn't rebuilt with `--features generated_parsers` after the bootstrap | rebuild RGX with the feature enabled |
+| Build succeeds but `parser_embedding_api_contract().generated_backends` has no entry `regex` at runtime | RGX's own build wasn't rebuilt with `--features generated_parsers` after the bootstrap | rebuild RGX with the feature enabled |
 
 ### Removed: the typed-entry-point fast path
 
@@ -3606,12 +3615,12 @@ drop it; the default emit is the only emit.
   - a stable typed Rust AST API beyond the JSON schema described above
 
 ## Downstream Integration Checklist
-1. Depend on the stable host module `pgen::embedding_api`.
+1. Depend on the stable host module `pgen::embedding_api`, and on `pgen::families::regex::embed` for the regex convenience calls.
 2. Use profile `regex_default`.
-3. Check `parser_embedding_api_contract().supports_regex_generated_backend` at startup or build validation time.
+3. Check `parser_embedding_api_contract().generated_backends.get("regex") == Some(&true)` at startup or build validation time.
 4. Record both:
-   - `parser_embedding_api_contract().regex_parser_release_version`
-   - `parser_embedding_api_contract().regex_integration_contract_version`
+   - `parser_embedding_api_contract().family_contracts["regex"].parser_release_version`
+   - `parser_embedding_api_contract().family_contracts["regex"].integration_contract_version`
    - and copy those exact values into bug reports instead of inferring them from memory or stale docs
 5. Use `parse_regex_default_result(...)` for accept/reject + diagnostics flows.
 6. Use `parse_regex_default_ast_dump(...)` only if JSON AST transport is genuinely needed.
@@ -3656,24 +3665,42 @@ cargo run --manifest-path rust/Cargo.toml --features generated_parsers --bin par
   - `parse_regex_default(...)` or `parse_regex_default_result(...)`
   - `parse_regex_default_ast_dump(...)` when AST structure is relevant
 - For version fields, copy directly from:
-  - `parser_embedding_api_contract().regex_parser_release_version`
-  - `parser_embedding_api_contract().regex_integration_contract_version`
+  - `parser_embedding_api_contract().family_contracts["regex"].parser_release_version`
+  - `parser_embedding_api_contract().family_contracts["regex"].integration_contract_version`
 - For a broader description of what the published regex parser is expected to accept, consult the regex-flavor section in `PGEN_USER_GUIDE.md`.
 - Full reporting procedure:
   - `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`
 
 ## Minimal Rust Example
+
+Compiled and run by the family's tests (`rust/src/families/regex.rs`, `published_calls`), which hold this block to the code
+they run.
+
 ```rust
-use pgen::embedding_api::{
-    parse_regex_default_result, parser_embedding_api_contract,
-};
+use pgen::embedding_api::parser_embedding_api_contract;
+use pgen::families::regex::embed::parse_regex_default_result;
 
-let contract = parser_embedding_api_contract();
-assert!(contract.supports_regex_generated_backend);
-assert_eq!(contract.regex_parser_release_version, "1.1.77");
-assert_eq!(contract.regex_integration_contract_version, "1.1.79");
+/// Once, at startup or in a build check: is the regex parser in this binary, and which release is it?
+fn regex_parser_identity() -> Result<(String, String), String> {
+    let contract = parser_embedding_api_contract();
+    // a family that is not compiled in has no entry in either map
+    if contract.generated_backends.get("regex") != Some(&true) {
+        return Err("PGEN was built without the generated regex parser".to_string());
+    }
+    let regex = contract.family_contracts.get("regex").ok_or("the regex family publishes no contract")?;
+    Ok((regex.parser_release_version.clone(), regex.integration_contract_version.clone()))
+}
 
-parse_regex_default_result(r"https?://[^\s]+")?;
+/// A refusal carries a stable `code` and, where the parser knows it, the place in the pattern.
+fn accepts(pattern: &str) -> bool {
+    match parse_regex_default_result(pattern) {
+        Ok(()) => true,
+        Err(diagnostic) => {
+            eprintln!("{} at {:?}: {}", diagnostic.code, diagnostic.location, diagnostic.message);
+            false
+        }
+    }
+}
 ```
 
 ## Validation / Release Gates

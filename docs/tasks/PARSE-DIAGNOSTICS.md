@@ -222,6 +222,8 @@ this tree builds on both; the other hits use the words about something else (a g
 
 - From `.1`: a message in a mechanism's words (`whole-input predicate 'has_fact' not satisfied … regex_defined_capture_name`)
   becomes the language's words through a label the grammar gives the fact ("no capture group named N is defined").
+- RGX asked for this on 2026-12-16: since release `1.1.117` these texts reach its users (`(?(missing)a|b)`). Until then it words
+  the common cases itself and was told not to read our message text (`REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`).
 - An optional hint on an `@refusal` annotation, with rustc's applicability scale; a hint is written only where the cause is
   certain, since a wrong hint is worse than none. An explanation per code (the standard's sentence, a wrong text and its right
   form), derived into each parser's book and printed by `parseability_probe --explain CODE`.

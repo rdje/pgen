@@ -4212,10 +4212,10 @@ Current non-promises and boundaries:
 Downstream operational recommendation:
 - if another project needs the regex parser, start with `docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`
 - use `parser_embedding_api_contract()` at startup to record:
-  - `supports_regex_generated_backend`
-  - `regex_parser_release_version`
-  - `regex_integration_contract_version`
-  - `regex_ast_dump_schema_version`
+  - `generated_backends["regex"]`
+  - `family_contracts["regex"].parser_release_version`
+  - `family_contracts["regex"].integration_contract_version`
+  - `family_contracts["regex"].ast_dump_schema_version`
 - if something misbehaves, collect the structured outcome, AST dump when relevant, and trace bundle described in `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`
 
 ### Regex External Corpus Hardening

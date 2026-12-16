@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-REGEX-PCRE2-0099 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-7: two reports of RGX on regex 1.1.117; the documents name the embedding API that exists, and the regex contract's example is compiled; documents, one gate and tests, no parser byte)
+
+- **`REGEX-0167`, open**: `\Q\E\E+` is accepted since `1.1.117`, with a wrong tree; PCRE2 refuses it (error 109). The repair is planned for regex `1.1.120`.
+- **`REGEX-0168`, corrected**: the regex contract, the embedding API's contract, the user guide, the reporting protocol and the regex book named calls and fields that embedding API `2.0.0` had moved. The table from the old names to the new ones stands in `rust/docs/EMBEDDING_API_CONTRACT.md`.
+- **`REGEX-0169`, open**: the nesting ceiling of 250 and the choice of the stack read the pattern's text by themselves and lose count of groups (`(\Q)\E` repeated reads as one level), so RGX sees six patterns of 300 levels accepted by `1.1.117` where PCRE2 refuses them, and on a small stack such a pattern ends the process (seen on `1.1.119`, debug: 100 levels on a thread of 2 MiB, 250 on 8 MiB). An AST dump of 250 plain groups ends it on 2 MiB too: the dump is written on the calling thread, for every family (`ENGINE-UNIVERSAL-SERVICES.152`, opened). The guidance of release `1.1.77` to rely on the ceiling is withdrawn; the repair is planned for `1.1.120`.
+- **What held it wrong is changed**: the CI gate asked for four of the old names; it asks for the new ones. The contract's example is code that a test compiles and runs, and a test refuses the removed names.
+- **Designs written ahead** for the next slice and two after it: the engine's reading of captured text (`ENGINE-UNIVERSAL-SERVICES.140`, `.150`, `.151`, `.135` part 5), the length of a lookbehind (`REGEX-PCRE2-FIDELITY.4.9`) and the preprocessor's older reader (`SV-CORPUS-GRAD.13c.2v.72`).
+
 ## 2026-12-16 - PGEN-SV-CORPUS-GRAD-0537 (a name that reads `true` or `false` has no case in the SystemVerilog parser: ledger SV-0140 opened, read on release 1.0.254; the label Mostly Done; documents and a reproducer, no parser byte)
 
 - **`typedef int True; true x;` is accepted**, where IEEE 1800-2017 §5.6 says "Identifiers shall be case sensitive". The same text with `Tru` and `tru` is refused. No valid text is known to be refused.

@@ -17,9 +17,9 @@ Version fields should be copied from the family's published handoff surface or s
 ### 1. Parser Identity
 - PGEN commit ID or released crate version.
 - Parser release version, if the family publishes one.
-  - for regex, copy `parser_embedding_api_contract().regex_parser_release_version`
+  - for regex, copy `parser_embedding_api_contract().family_contracts["regex"].parser_release_version`
 - Integration contract version, if the family publishes one.
-  - for regex, copy `parser_embedding_api_contract().regex_integration_contract_version`
+  - for regex, copy `parser_embedding_api_contract().family_contracts["regex"].integration_contract_version`
 - Parser family:
   - `systemverilog`
   - `vhdl`

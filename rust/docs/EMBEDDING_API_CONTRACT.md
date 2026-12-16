@@ -312,15 +312,28 @@ Grammar parser API:
       - callers should still treat every public parse entrypoint invocation as an independent parse session
     - `zero_copy_input_boundary=true`
   - publishes stable parser diagnostic code set via `stable_diagnostic_codes`.
-  - publishes regex downstream contract metadata:
-    - `regex_integration_contract_version`
-    - `regex_parser_release_version`
-    - `regex_ast_dump_schema_version`
-    - `regex_generated_backend_required_feature`
-    - `regex_generated_backend_required_artifact`
-    - `regex_generated_backend_env_override`
-    - `regex_frontend_json_artifact`
-    - `regex_frontend_json_role`
+  - `generated_backends`: `true` for every registered family; a family that is not compiled in has no entry.
+  - `family_contracts`: the contract identity of each family that publishes one (`regex`, `systemverilog`,
+    `systemverilog_preprocessor`), by family name. The fields of a `FamilyContract`:
+    - `integration_contract_version`
+    - `parser_release_version`
+    - `ast_dump_schema_version`
+    - `generated_backend_required_feature`
+    - `generated_backend_required_artifact`
+    - `generated_backend_env_override`
+    - `frontend_json_artifact`
+    - `frontend_json_role`
+  - **The regex fields before `2.0.0`.** This list named them until 2026-12-16, and no release note of the regex parser
+    said that they had moved (RGX's report `PGEN-RGX-0097`, ledger `REGEX-0168`):
+
+    | before `2.0.0` | since `2.0.0` |
+    |---|---|
+    | `supports_regex_generated_backend` | `generated_backends["regex"]` |
+    | `regex_integration_contract_version` | `family_contracts["regex"].integration_contract_version` |
+    | `regex_parser_release_version` | `family_contracts["regex"].parser_release_version` |
+    | `regex_ast_dump_schema_version` | `family_contracts["regex"].ast_dump_schema_version` |
+    | `regex_generated_backend_…` and `regex_frontend_json_…` | the fields of the same name without `regex_` |
+    | `pgen::embedding_api::parse_regex_default…` | `pgen::families::regex::embed::parse_regex_default…` |
 
 ## Diagnostic Code Contract
 - `E_BACKEND_UNAVAILABLE`: generated backend requested without `generated_parsers` feature.
@@ -387,9 +400,12 @@ Grammar parser API:
   VHDL twin (over the ceiling: clean diagnostic within a wall-clock budget) plus
   `parser_embedding_systemverilog_under_ceiling_nesting_still_parses` (under it: still accepted,
   so bounded time cannot be bought by lowering the ceiling).
-- The regex family keeps its own, earlier-established defense (the RGX-0085 dedicated
-  64 MiB worker + `REGEX_MAX_NESTING_DEPTH` pre-parse ceiling) — unchanged by this contract
-  addition, preserving the regex performance floor.
+- The regex family has its own defense: a pattern whose text nests more than 250 groups is refused
+  before the parse, one read as at most 4 levels is parsed on the CALLER's stack, and a deeper one
+  on a new thread of 64 MiB, made for that call (until `2.0.0` it was one long-lived worker).
+  ⛔ The guarantee above does not hold for this family today (ledger `REGEX-0169`): both readings of
+  the text miss some groups, so a crafted pattern can nest deeply on the caller's stack. No bound
+  on the caller's stack is stated; give an untrusted pattern a large one.
 
 ## AST Dump Contract
 - AST dump options are provided by `AstDumpOptions`.
@@ -409,7 +425,7 @@ Grammar parser API:
     that publishes its identity (`regex`; `systemverilog` and `systemverilog_preprocessor` since `2.4.0`). It is not a
     field of `AstDumpPayload`.
   - For regex specifically:
-    - schema version is exposed as `parser_embedding_api_contract().regex_ast_dump_schema_version`
+    - schema version is exposed as `parser_embedding_api_contract().family_contracts["regex"].ast_dump_schema_version`
     - the stable schema definition lives in `docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`
 
 ## Grammar Profile Contract (Host-Oriented)
@@ -419,10 +435,10 @@ Grammar parser API:
   - regex: `regex_default`
 - The API enforces grammar/profile compatibility deterministically (`E_UNSUPPORTED_PROFILE` on mismatch).
 - Published downstream regex integrations should also use `parser_embedding_api_contract()` to discover:
-  - generated-backend availability
-  - regex parser release version
-  - regex integration contract version
-  - regex generated-backend requirements
+  - generated-backend availability: `generated_backends["regex"]`
+  - regex parser release version: `family_contracts["regex"].parser_release_version`
+  - regex integration contract version: `family_contracts["regex"].integration_contract_version`
+  - regex generated-backend requirements: `family_contracts["regex"].generated_backend_required_feature`, `…_artifact`
 - Downstream bug reports should copy those exact version values from `parser_embedding_api_contract()` rather than inferring them from stale docs or memory.
 - Since `2.4.0` the same map carries `systemverilog` and `systemverilog_preprocessor`:
   `parser_embedding_api_contract().family_contracts["systemverilog"]` holds `integration_contract_version`,

@@ -142,5 +142,5 @@ The SHA itself shifts whenever the grammar source or the PGEN pipeline source le
 | Two consecutive `make regex_parser_bootstrap` produce different `generated/regex_parser.rs` SHAs | non-determinism bug | report; do NOT ship the unstable parser |
 | Grammar parse error during EBNF→JSON | a stale `grammars/regex.ebnf` from a partial pull, or hand-edit drift | `git -C subs/pgen checkout grammars/regex.ebnf`; rerun bootstrap |
 | `make: *** No rule to make target ...` | called from the wrong directory | use `make -C subs/pgen/rust ...` (or `cd subs/pgen && make -C rust ...`) |
-| Build succeeds but runtime `parser_embedding_api_contract().supports_regex_generated_backend == false` | downstream's own build wasn't rebuilt with `--features generated_parsers` after the bootstrap | rebuild downstream with the feature |
+| Build succeeds but `parser_embedding_api_contract().generated_backends` has no entry `regex` at run time | downstream's own build wasn't rebuilt with `--features generated_parsers` after the bootstrap | rebuild downstream with the feature |
 | `cargo build` errors on `generated_parsers` feature complaining about missing types in `regex_parser.rs` | the regen produced a corrupt or partial `regex_parser.rs` (rare; usually a Make interruption mid-write) | run `make regex_parser_fresh` to wipe and re-bootstrap |

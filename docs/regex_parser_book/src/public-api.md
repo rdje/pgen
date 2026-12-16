@@ -16,8 +16,8 @@ The regex parser exposes a small, stable Rust API. This chapter is the canonical
 | Module path | `pgen::generated_parsers::regex` |
 | Parser type | `RegexParser<'input>` |
 | Entry method (default emit) | `parse_full_regex()` |
-| Embedding-API schema version (`EmbeddingApiContract.schema_version`) | `2` (typed-Json carrier era) |
-| Regex AST-dump schema version (`regex_ast_dump_schema_version`) | `1` (the number per-release changelog "Schema version" rows track) |
+| Embedding-API schema version (`EmbeddingApiContract.schema_version`) | `3` (since embedding API `2.0.0`) |
+| Regex AST-dump schema version (`family_contracts["regex"].ast_dump_schema_version`) | `1` (the number per-release changelog "Schema version" rows track) |
 
 These are **two different machine fields** that both get called "schema version" in shorthand —
 see [Schema Versioning](schema-versioning.md) for the full disambiguation (including the
@@ -173,16 +173,37 @@ Most consumer error-handling reduces to "did `parse_full_regex` return `Ok` or n
 
 For higher-level integration, PGEN exposes a stable embedding API at `pgen::embedding_api`. Downstream consumers should generally prefer this over calling `RegexParser::new` directly because it carries:
 
-- Backend-availability discovery (`parser_embedding_api_contract().supports_regex_generated_backend`).
+- Backend-availability discovery (`parser_embedding_api_contract().generated_backends["regex"]`) and the release that is
+  linked (`family_contracts["regex"]`).
 - Dedicated worker stack for deep-recursion patterns (see `REGEX-0055`/`0056`).
 - Stable error-localization (`location.byte_offset`, `location.line`, `location.column`).
 - Profile-selection (`regex_default` is the published profile).
 
 ```rust
-use pgen::embedding_api::{parser_embedding_api_contract, ParserBackend};
+use pgen::embedding_api::parser_embedding_api_contract;
+use pgen::families::regex::embed::parse_regex_default_result;
 
-let contract = parser_embedding_api_contract();
-assert!(contract.supports_regex_generated_backend);
+/// Once, at startup or in a build check: is the regex parser in this binary, and which release is it?
+fn regex_parser_identity() -> Result<(String, String), String> {
+    let contract = parser_embedding_api_contract();
+    // a family that is not compiled in has no entry in either map
+    if contract.generated_backends.get("regex") != Some(&true) {
+        return Err("PGEN was built without the generated regex parser".to_string());
+    }
+    let regex = contract.family_contracts.get("regex").ok_or("the regex family publishes no contract")?;
+    Ok((regex.parser_release_version.clone(), regex.integration_contract_version.clone()))
+}
+
+/// A refusal carries a stable `code` and, where the parser knows it, the place in the pattern.
+fn accepts(pattern: &str) -> bool {
+    match parse_regex_default_result(pattern) {
+        Ok(()) => true,
+        Err(diagnostic) => {
+            eprintln!("{} at {:?}: {}", diagnostic.code, diagnostic.location, diagnostic.message);
+            false
+        }
+    }
+}
 ```
 
 The full embedding-API surface is documented separately in `rust/docs/EMBEDDING_API_CONTRACT.md`.
@@ -208,4 +229,4 @@ removal note above).
 | `ParseContent` variants | **NOT** stable in the strictest sense — new variants may be added (e.g. `Json` was added in 1.1.x). Consumers should pattern-match exhaustively or with a `_` arm to remain forward-compatible. |
 | `rule_name` values | Tied to rule names in `grammars/regex.ebnf`. Renames or rule additions may happen across releases — see the per-release changelog. |
 | AST shape per rule | Documented per release in the integration contract; this book is the cumulative-state view. |
-| Embedding-API schema version (its `1 → 2` bump = the typed-Json carrier era) | Published in the contract as `EmbeddingApiContract.schema_version`. The regex AST-dump schema version (`regex_ast_dump_schema_version`) is a separate field, currently `1`. Consumers should check both when bumping PGEN — see [Schema Versioning](schema-versioning.md). |
+| Embedding-API schema version (`1 → 2`: the typed-Json carrier; `2 → 3`: embedding API `2.0.0`) | Published in the contract as `EmbeddingApiContract.schema_version`. The regex AST-dump schema version (`family_contracts["regex"].ast_dump_schema_version`) is a separate field, currently `1`. Consumers should check both when bumping PGEN — see [Schema Versioning](schema-versioning.md). |
