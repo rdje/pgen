@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-SV-CORPUS-GRAD-0537 (a name that reads `true` or `false` has no case in the SystemVerilog parser: ledger SV-0140 opened, read on release 1.0.254; the label Mostly Done; documents and a reproducer, no parser byte)
+
+- **`typedef int True; true x;` is accepted**, where IEEE 1800-2017 §5.6 says "Identifiers shall be case sensitive". The same text with `Tru` and `tru` is refused. No valid text is known to be refused.
+- **The cause is the engine's**: a generated parser takes a captured `true` or `false`, in any case, for a truth value (`ENGINE-UNIVERSAL-SERVICES.151`; regex has the same defect, `REGEX-0166`).
+- **The label**: an open ledger entry counts in the bar's second leg, so the SystemVerilog family reads `Mostly Done` until the release that closes it.
+
 ## 2026-12-15 - PGEN-REGEX-PCRE2-0098 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-5, part 3, fifteenth slice: regex parser release 1.1.119, integration contract 1.1.122: a group has the number PCRE2 gives it, `+N` is asked, and the option `J` ends where PCRE2 ends it)
 
 - **Refused now by the default profile, as PCRE2 refuses it**; `relaxed` keeps each: `(?+1)`, `(a)\g{+1}` and every other `+N` without its group; `(?|(a)|(b))\2`; `(?n)(a)\1` (error 115); `(?J:(?<a>x))(?<a>y)` (143); `(?x)(*scs:(+1)a) # (x)`.
