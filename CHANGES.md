@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-16 - PGEN-ENGINE-UNIVERSAL-SERVICES-0223 (leaf ENGINE-UNIVERSAL-SERVICES.139 designed, .153 (3) attributed, .155 opened: a node chosen by a fact written later in the text, and what fills an emitted parser; documents, nothing released)
+
+- **Planned for regex `1.1.121`, two wrong trees become right** (ledger `REGEX-0133`, `REGEX-0136`): `(?(R)a)(?<R>b)` will return the test of the group named `R`, as PCRE2 reads it, and `[\t-z]` a range that starts at the tab and not at the letter `t`.
+- **How the first is done**: a rule may return two readings and the engine keeps one at the end of the parse (`@predicate: {…, phase: choose}`). Tested in a scratch copy: the 48 texts of the entry carry PCRE2's reading, and no other parser's bytes change.
+- **The size of an emitted parser**: over a fifth of the regex parser's source asks a question that no regex rule has. The smaller emission, tested in a scratch copy, takes 37.5 % off the source of the regex parser, 43.6 % off the preprocessor's and 25.9 % off VHDL's. Machine code and speed are not measured yet.
+- **Found** (`ENGINE-UNIVERSAL-SERVICES.155`): a directive argument that can never resolve makes its rule refuse every text, and neither the generator nor the linter says so.
+
 ## 2026-12-16 - PGEN-REGEX-PCRE2-0101 (leaf REGEX-PCRE2-FIDELITY.4.9 settled, leaf ENGINE-UNIVERSAL-SERVICES.154 opened: the length of a lookbehind as a measure over the finished tree; documents, nothing released)
 
 - **Planned for regex `1.1.121`**: `(a*)(?<=\1)b` and the other lookbehinds whose length goes through a reference will be refused, as PCRE2 refuses them. A grammar declares the measure as a table (`@tree_measure`) and the engine reads it at the end of a parse that asks; no other parser changes for it.

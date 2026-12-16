@@ -1352,6 +1352,10 @@ recognized PCRE2 verb + start-option list (from `pcre2_verb_argument_rule` / `is
     trees and all 687 generated ones, at 3 to 5 microseconds a tree. The table has 32 rows; the openings of the lookbehinds leave the
     question under the default profile alone, so `relaxed` keeps its reading; `uncounted_open` records a fact of its own kind, which says which plain
     groups have no number.
+  - **Read on the engine, candidate grammar against the same grammar without the table, 2026-12-16** (`g24/oracle_i.py`, the 1,938
+    distinct patterns of the oracle's list, both profiles). Under the default profile 18 rows are newly refused, PCRE2 refuses each of them (errors 125, 135, 187 and 200), and no
+    tree moves. Under `relaxed` nothing moves. These are the 18 rows this leaf was opened for. On the 5,001 other tracked
+    texts 6 are newly refused under the default profile, each by PCRE2 as well (error 125), such as `(?<=(?1)a)(b*)` and `(?<=\X)b`; no tree moves, and `relaxed` stays.
   - *The sample generator does not know the measure, and the release does not wait for it.* Of 30,000 generated patterns 724 hold a lookbehind and
     the measure refuses none of them: at the default depth the body of a group is empty or nearly so. Asked for the lookbehind rules themselves, 5 of about
     700 samples draw a reference the measure refuses, beside the hundreds with `*` or `+` that the rules of today refuse. Both are `STIMULI-SIGNOFF.15`.
@@ -5090,6 +5094,11 @@ regex_family_status_regex_primary_unmet_closure_criterion:
 - **Logged, owned, tracked, scheduled.** Ledger rows `REGEX-0134`, `REGEX-0135`, `REGEX-0136`; the contract, the
   regex book (`rules-escape.md`, `rules-char-class.md`), the platform book and the user guide name the three with
   the way around each; the tenth list `escapes/punctuation_escapes.txt` and its README hold the texts and the sweeps.
+- **`REGEX-0136` planned for `1.1.121`, 2026-12-16, under both profiles.** An endpoint written `\a \b \e \f \n \r \t` returns the object the same escape has as a member, `[\t-z]` starting with
+  `{"type":"escape","kind":"shorthand","char":"t"}`. One rule is added, `class_range_letter_escape`, before the reading of the bare letter. Read on 17
+  classes beside `pcre2test`: the escaped ones name PCRE2's characters (`[\n-\r]` is its `[\x0a-\x0d]`), the others keep their tree. The director's two conditions for a tree
+  change hold: the tree of `[\t-z]` is today the tree of `[t-z]`, so a consumer cannot tell them apart, and no form with the bare letter could carry the difference. `relaxed`
+  moves with it, because the reading is as wrong there. It shares the release with `REGEX-0133`, so a consumer adapts once.
 
 #### `ROUTED-IN-5`, part 3, ninth slice — four refusals of valid patterns are repaired (DONE 2026-12-07, `PGEN-REGEX-PCRE2-0070`; regex release `1.1.115` / contract `1.1.118`; ledger `REGEX-0131`, `REGEX-0132`, `REGEX-0134`, `REGEX-0135` released, `REGEX-0137` entered)
 
@@ -7822,7 +7831,8 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
 - **Part 5, `todo`: the size of the built parser.** RGX reads its release binary at 8.8 MB with `1.1.106` and 23.9 MB with `1.1.117`, machine
   code 7.6 and 21.8 MB, `regex_parser.rs` 43.5 and 77.5 MB. Our records of the source: 79.0 MB at `1.1.116`, 77.5 at `1.1.117`, 82.9 at
   `1.1.118`, 84.5 at `1.1.119`; so what RGX sees came between `1.1.106` and `1.1.116`. Not attributed: owed is the machine code
-  per release and per rule, then the construct that adds it. After part 4; no reduction is promised.
+  per release and per rule, then the construct that adds it. After part 4; no reduction is promised. *2026-12-16:* the source is attributed and an emission that writes 37.5 % less of it is
+  tested in a scratch copy, `ENGINE-UNIVERSAL-SERVICES.153`; it goes with `1.1.121`. What it does to the machine code is not measured yet.
 - **RGX's timing of `Regex::compile` (its message of 01:33 UTC, its own figures):** with nothing mapped per call, `1.1.117` against `1.1.106`
   reads -0.9 % and -0.6 % over 8 patterns and 12 rounds; its parse phase +0.8 %. The 13.7 % and 15.6 % it reads as shipped come
   from two stacks of 64 MB that RGX maps per compile, which it repairs on its side.

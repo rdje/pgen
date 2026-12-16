@@ -23690,7 +23690,30 @@ cross) and a new blocking doctrine.
   them.
 - **Tier.** ENGINE.
 
-### ⛔ `.153` — `todo` (ROUTED — ENGINE (code generator, emission) tier; opened 2026-12-16 by `.152`) — a release build with Cargo's default settings ends the compiler
+### ⛔ `.155` — `todo` (ENGINE (grammar compiler, diagnostics) tier; opened 2026-12-16 by `.139`, `PGEN-ENGINE-UNIVERSAL-SERVICES-0223`) — a directive argument that can never resolve makes the rule refuse every text, and nothing says so
+
+- **Measured 2026-12-16** (the tree's engine; `ast_pipeline GRAMMAR --interpret-parse FILE`). Five small grammars, each with `@emit_fact: { kind: word, name: ARGUMENT }` on `item` and a start rule `item+`:
+
+  | `item` | argument | text | answer |
+  | --- | --- | --- | --- |
+  | `"a" ";"` | `$1` | `a;a;` | accepted |
+  | `"a"` (one element) | `$1` | `aa` | refused, `Backtrack { position: 0 }` |
+  | `"a" ";" -> {text: $1}` | `$1` | `a;a;` | refused, `Backtrack { position: 0 }` |
+  | `"a" ";" -> {text: $1}` | `$missing` | `a;a;` | refused, `Backtrack { position: 0 }` |
+  | `"a" ";" -> {text: $1}` | `$text` | `a;a;` | accepted |
+
+- **What is wrong.** The three refused grammars refuse every text. `--generate-parser` and `--lint-grammar` end with 0 and print no warning, and the parse's only word is a
+  position: the reason, an argument that did not resolve, is given up with the alternative. The platform book (*The semantic store*) calls this "a loud grammar-author error (the rule fails)". It is not loud.
+- **Cost, once.** Writing `.139`'s test language took two rounds to this, with the engine's source at hand.
+- **Plan.** The shape of a rule's result is known when the grammar compiles. An argument that no alternative of the rule can resolve is refused there, with the
+  rule, the directive, the argument and the names that would resolve. One that only some alternatives resolve keeps its meaning and is listed by `--lint-grammar`.
+  First step: how many directives of the 17 tracked grammars would be refused (a directive that has never fired is a finding in itself).
+- **Done when.** The three grammars above are refused with that message by the generator and by the interpreter; the book's sentence says what happens; no shipped parser moves, or each that does has its
+  reason told.
+- **Schedule:** after regex `1.1.121`. No release waits for it.
+- **Tier.** ENGINE.
+
+### ⚠️ `.153` — `doing` (ENGINE (code generator, emission) tier; opened 2026-12-16 by `.152`) — a release build with Cargo's default settings ends the compiler
 
 - **Seen once, 2026-12-16 02:52 UTC:** a scratch package that depends on the crate with `generated_parsers`, `cargo build --release` with no profile of its
   own (16 codegen units, no LTO), rustc 1.95.0 on macOS arm64: `rustc interrupted by SIGBUS`. The backtrace is LLVM's
@@ -23702,7 +23725,32 @@ cross) and a new blocking doctrine.
 - **To do:** (1) done, as said; (2) reproduce on the published commit and find the
   function; try `RUST_MIN_STACK`; (3) bound the size of an emitted function, which is the generator's work for every grammar. Beside the
   size question of `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, part 5.
-- **Schedule:** (2) and (3) with part 5, after regex `1.1.121`.
+- **Schedule:** (2) and (3) with part 5, after regex `1.1.121`. *Changed 2026-12-16:* the emission half of (3) goes WITH `1.1.121`. It moves every generated parser, that
+  release already re-derives every one of them for `MEMO-STORE-SOUNDNESS.4` to `.6`, and the chain costs close to five hours each time.
+- **What fills an emitted parser, read 2026-12-16** on the regex parser of the candidate grammar (22.70 MB of source without its indentation, 84.1 with it).
+  - *22 % asks a question no regex rule has.* Every alternative of a rule with several carries the block that asks the branch-phase predicates: 1,590 copies, 5.1 MB, run over an
+    empty list. The regex, VHDL and preprocessor grammars declare no such predicate, SystemVerilog six. The trace lines that came with `SV-EXH-PROOF.3.3.4.b.6.2.28` (2026-05-24) are over a
+    third of the block.
+  - *The other trace lines*, 14,356 sites, hold their formatting code in place: 3.8 MB.
+  - *Each alternative that matches copies its content* for a raw-view predicate that its rule does not have: 3,150 sites. This one costs time as well.
+  - *The two rollbacks of the fact store* around an alternative stand written out 3,180 times.
+- **Written in a scratch copy the same day** (`rust/target/routed_in_5/g24/apply_size.py`, ignored storage). The predicate block and the kept copy are emitted only for a rule that has such a predicate; a trace line is one call of a
+  function that stands apart (same text, same site, same condition); the rollbacks are two methods.
+
+  | Parser | source without indentation, before | after | |
+  | --- | --- | --- | --- |
+  | regex (candidate of `1.1.121`) | 22,696,913 bytes | 14,182,805 | -37.5 % |
+  | preprocessor | 10,705,769 | 6,036,655 | -43.6 % |
+  | VHDL | 4,172,617 | 3,093,306 | -25.9 % |
+
+  - 964 unit tests of the generator and the runtime pass, and the four harness suites, which build small parsers with it and compare each with the interpreter (combinators, driven entries, refusals, semantic
+    constructs).
+  - The VHDL parser in both emissions, in one program (`g24/trace`): 4,746 files read without trace and 496 with it. Every verdict, furthest position, tree and trace line is the same, 39,025,273
+    lines in the second set.
+  - **Not measured yet:** machine code, compile time and memory, and speed. They need release builds, which wait until the CI mirror has ended.
+- **The largest functions are bounded numbers.** `parse_directive_limit_value_core` is 269 KB without indentation on the smaller emission, 3.5 times the median of the twenty largest: its rule
+  spells "at most 4294967289" in 19 alternatives, digit by digit. `quant_bound_core` (65535) and `scalar_oct_core` have the same form. The first suspects for (2); a left-factored rule with the same tree
+  is the regex grammar's work, after the measurement.
 
 ### ⛔ `.151` — `todo` (ROUTED — ENGINE (code generator, emission; the interpreter) tier; opened 2026-12-15 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, fifteenth slice, `PGEN-REGEX-PCRE2-0098`; ledger `REGEX-0166` and `SV-0140`) — a name captured from the text is taken for a truth value when it reads `true` or `false`, so its spelling is lost
 
@@ -23877,7 +23925,7 @@ cross) and a new blocking doctrine.
 - **The repair to measure.** Classify on the trimmed text as today, and return the text AS READ when it is a string; keep a blank merged text as a value. Under which grammars: the directive `@whitespace_sensitive: true` is a constant the generator already knows, and two grammars declare it (`regex.ebnf` with `true`, `systemverilog_preprocessor.ebnf` with the form `{ regex_tokens: true, trailing: true }`). First choice: every grammar, if no argument of any grammar's corpus resolves to a text with a blank at either end today (to count, with the stored samples of each family, before the change); otherwise the grammars that declare the directive, so that no other generated parser moves. An emitted helper that changes for every grammar owes each family's re-derivation; that cost decides between the two only after the count.
 - **`REGEX-0137` does not wait for this leaf (measured the same day, on the interpreter).** A positional argument receives what its rule RETURNS. The variant of 2026-12-02 above failed for its spelling: written `-> "\\x20"`, the annotation's string keeps both backslashes and the check receives `\\x20`, which it cannot decode (traced: `value_compare_codepoint("b" > "\\\\x20") → None`). Written `-> "\x20"`, the check receives `\x20` and decides: `[b- ]` and `[a-\ ]` give `Some(true)` and are refused, `[ -a]`, `[\ -a]` and `[ -\ ]` give `Some(false)` and are accepted. The generated parser's reading of the constant is not measured (it needs a build). So the regex release can carry the judgement in its grammar if this leaf's repair does not fit the slice, and this leaf then replaces the constants by the text read.
 
-### ⛔ `.139` — `todo` (ROUTED — ENGINE (semantic runtime, emission) tier; opened 2026-12-02 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, `PGEN-REGEX-PCRE2-0068`) — a node chosen by a fact written anywhere in the text
+### ⚠️ `.139` — `doing` (ENGINE (semantic runtime, emission) tier; opened 2026-12-02 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, `PGEN-REGEX-PCRE2-0068`) — a node chosen by a fact written anywhere in the text
 
 - **The need, measured** (`pcre2test` 10.47 with the modifier `B`; regex release `1.1.114`, `parseability_probe --parse-dump-ast`; the texts are `docs/tasks/artifacts/regex_pcre2_fidelity/group_references/r_as_a_name.txt`). PCRE2 reads the condition `(?(R)…)` or `(?(R1)…)` as a recursion test when no group of the pattern is named `R` or `R1`, and as a test of that group when one is, wherever the group stands: `(?(R)a)(?<R>b)` compiles `Capture ref` 1. The released parser returns a recursion node in both cases (ledger `REGEX-0133`, 11 of the list's 48 texts). Both readings match the same bytes; only the node differs.
 - **Why no grammar form does it today** (read in `rust/src/ast_pipeline/semantic_runtime.rs` and the emitted loop of `ast_based_generator.rs`, 2026-12-02). A predicate of `phase: pre` or `post` is answered where the rule stands: it sees the facts written before it. A predicate of `phase: final` is answered once the whole text is read, by `discharge_deferred_obligations`: by then the node is built, and the answer can only accept or refuse the parse. `FINAL-PHASE-PREDICATE`'s own record says it "gates no branch during the single pass".
@@ -23888,7 +23936,27 @@ cross) and a new blocking doctrine.
   3. A second parse on demand: only a text in which such a choice was met is read again, with the first parse's facts in hand. It needs the facts not to depend on the choice, or a fixpoint.
 - **Consumers.** `REGEX-0133`. `.135`, part 1, for `(?(R` digits `)…)`: the number must exist UNLESS a group has the name, so that condition stays unasked until this leaf lands. No second language is known to need it today; the design slice looks for one before it names the service (the neutrality ladder: directive, neutral engine service, family component).
 - **Done when.** The 11 texts carry PCRE2's reading under both profiles, the pattern's other nodes do not move, no other grammar's generated parser moves unless the design says why, the oracle's timing stays under the leaf's ceiling (+1 % on the geomean), and the regex contract holds the tree before and after.
-- **Scheduled** after the regex release that repairs `REGEX-0131` and `REGEX-0132`, and after `.135`'s first slice (its runtime change is written and waits for a build slot).
+- **Scheduled** after the regex release that repairs `REGEX-0131` and `REGEX-0132`, and after `.135`'s first slice (its runtime change is written and waits for a build slot). Set on
+  2026-12-16: regex `1.1.121`, with the other engine changes of that release (`.154`), so that the parsers are re-derived once.
+- **Decided, 2026-12-16: candidate 1, as a phase of the directive that asks the question.** `@predicate: { …, phase: choose }` is asked when and where a `final` predicate is, and its
+  answer refuses nothing: it chooses the node. The rule returns both readings, `-> {if_so: …, if_not: …}`, and the finished tree holds one of them.
+  - *How a node is found in a tree whose parts a memo replay copies* (the open point of candidate 1): it is not looked for by place. Until the end
+    the node carries its question, so every copy does. At the end each question is answered once and each node that carries it is settled.
+  - *Why not 2 or 3.* Both read the text twice: 2 for every text of a declaring grammar, 3 for each text that holds the construct, and 3 needs facts that do not depend on
+    the choice. Candidate 1 costs one walk of the finished tree, and only for a text in which the question was asked.
+  - *A second language needs it.* ECMAScript, Annex B.1.2: the escape `\1` is a back reference when the whole pattern has that many groups, before or after it, and an octal escape when not. The same
+    question, asked of a count in place of a name.
+- **Built in a scratch copy the same day** (`rust/target/routed_in_5/g24/apply_choose.py`, ignored storage; nothing of it is in the tree while the CI mirror replays).
+  - The interpreter and a generated parser agree on the 12 texts of a small language without a regex in it (`sem_late_choice`), in the whole semantic suite.
+  - Refused when the grammar compiles, each with its message: a rule that does not return both fields in every alternative, two such predicates on one
+    rule, the phase on an alternative instead of the rule, and an argument by position.
+  - It is not a gate, so the sample generator, the reach gates and the dead-rule analysis do not count it as one. A rule that reads a field of an undecided
+    node reads `null`.
+  - *No other parser moves by it.* The code is emitted for a grammar that has such a rule: the SystemVerilog, preprocessor, VHDL and (as released) regex parsers are
+    byte-identical with and without it.
+  - **`REGEX-0133`'s list, all 48 texts, carries PCRE2's reading** (`grammars/regex.ebnf` with three rules in place of two alternatives): the 11 wrong nodes are right under both profiles, and the three
+    texts that PCRE2 refuses with error 115 (`(?(R1)a)`, `(b)(?(R2)a)`, `(b)(?(R65535)a)`) are refused under the default profile, which was `.135`'s remainder.
+  - Not done: the cost on the regex corpora, the code in the tree, a release.
 
 ### ⛔ `.138` — `todo` (ROUTED + PARKED — ENGINE (semantic store) tier; opened 2026-12-02 by `.136`'s second slice, `PGEN-ENGINE-UNIVERSAL-SERVICES-0217`) — a store-wide question about a name walks every name of its kind: `has_fact` is linear in the names a kind holds
 
