@@ -291,46 +291,8 @@ Zeros in front of a number do not count: `(?00000000000000000000001)(a)` calls g
 
 ### Consumer extraction
 
-```rust
-fn classify_backreference(atom: &Value) -> Option<Backreference> {
-    let obj = atom.as_object()?;
-    if obj.get("type")?.as_str()? != "backreference" {
-        return None;
-    }
-    match obj.get("kind")?.as_str()? {
-        "numeric" => {
-            // \1, \2, ...
-            let index = obj.get("index")?.as_u64()?;
-            Some(Backreference::Numeric(index))
-        }
-        "named" | "named_braced" => {
-            // \k<NAME>, \k'NAME', \k{NAME}, \g{NAME}
-            let name = obj.get("ref")?.as_str()?.to_string();
-            Some(Backreference::Named(name))
-        }
-        "subroutine_named" => {
-            // \g<NAME>, \g'NAME' — subroutine call (re-execute group by name)
-            let name = obj.get("ref")?.as_str()?.to_string();
-            Some(Backreference::SubroutineCallNamed(name))
-        }
-        "subroutine_numeric" => {
-            // \g<N>, \g'N' — subroutine call (re-execute group N)
-            let r = obj.get("ref")?;
-            let sign = r.get("sign")?;
-            let value = r.get("value")?.as_u64()?;
-            Some(Backreference::SubroutineCallNumeric { sign: sign_str(sign), value })
-        }
-        "numeric_backreference" => {
-            // \g{N}, \gN — numeric back-reference
-            let r = obj.get("ref")?;
-            let sign = r.get("sign")?;
-            let value = r.get("value")?.as_u64()?;
-            Some(Backreference::NumericBackref { sign: sign_str(sign), value })
-        }
-        _ => None,
-    }
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs backreference -->
+<!-- END DERIVED -->
 
 ## `quoted_literal`
 
@@ -511,38 +473,8 @@ object ⇒ read `type` then `kind`.** The complete live-verified signature table
 
 A robust consumer-side discriminator is now a `kind` lookup:
 
-```rust
-fn classify_atom(atom: &Value) -> AtomKind {
-    match atom {
-        // Bare string = literal text (a literal char, the dot, or whitespace).
-        Value::String(s) if s == "." => AtomKind::Dot,
-        Value::String(_) => AtomKind::Literal,
-        Value::Object(obj) => {
-            match obj.get("type").and_then(|v| v.as_str()) {
-                Some("anchor") => AtomKind::Anchor,           // read obj["kind"]
-                Some("escape") => AtomKind::Escape,           // read obj["kind"] + payload
-                Some("backreference") => AtomKind::Backreference,
-                Some("atom") => {
-                    // the structural constructs — dispatch on kind
-                    match obj.get("kind").and_then(|v| v.as_str()) {
-                        Some("char_class") => AtomKind::CharClass,
-                        Some("quoted_literal") => AtomKind::QuotedLiteral,
-                        Some("capturing_group") | Some("noncapturing_group")
-                        | Some("named_group") | Some("python_named_group") => AtomKind::Group,
-                        Some("lookahead") | Some("lookbehind")
-                        | Some("non_atomic_lookahead") | Some("non_atomic_lookbehind")
-                        | Some("alpha_lookaround") => AtomKind::Lookaround,
-                        Some(k) => AtomKind::Other(k.to_string()),
-                        None => AtomKind::Unknown,
-                    }
-                }
-                _ => AtomKind::Unknown,
-            }
-        }
-        _ => AtomKind::Unknown,
-    }
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs atom-kind -->
+<!-- END DERIVED -->
 
 > **Migration note.** Pre-typed-era consumers dispatched on structural prefixes
 > (`arr[0] == "\\Q"`, `"("`-prefix walks, 2-element `["\\", …]` escapes). Those raw

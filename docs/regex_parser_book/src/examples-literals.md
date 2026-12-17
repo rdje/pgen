@@ -147,20 +147,14 @@ The `é` (U+00E9, encoded as 2 UTF-8 bytes) is matched by `literal_char`'s `[^\x
 
 For the literal-only family:
 
-```rust
-fn extract_literal_pieces(regex: &Value) -> Vec<&str> {
-    let pattern = regex.get("pattern").and_then(|p| p.as_array()).unwrap_or(&[]);
-    let alt0 = pattern.get(0).and_then(|a| a.as_array()).unwrap_or(&[]);
-    let concat = alt0.get(0).and_then(|c| c.as_array()).unwrap_or(&[]);
-    concat.iter()
-        .filter_map(|piece| {
-            let atom = piece.get("atom")?;
-            atom.as_str()
-        })
-        .collect()
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs alternatives -->
+<!-- END DERIVED -->
 
-For input `abc`: returns `vec!["a", "b", "c"]`.
+The text of a piece is its `atom`, when that is a string other than `"."`:
 
-For inputs with non-string atoms (escape, char_class, etc.), this function would skip — the consumer's actual lowering needs per-atom-kind handling per [Atom Subtree](rules-atom.md).
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs atom-kind -->
+<!-- END DERIVED -->
+
+For `abc` the pieces of its one alternative have the atoms `"a"`, `"b"` and `"c"`.
+
+An atom of another kind (an escape, a class, a group) is an object; [Atom Subtree](rules-atom.md) has one entry for each.

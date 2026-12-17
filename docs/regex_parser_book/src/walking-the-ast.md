@@ -2,127 +2,52 @@
 
 This chapter shows how to traverse the AST end-to-end. Read it after [AST Envelope Structure](ast-envelope.md), [ParseContent Variants](parse-content-variants.md), and [The Json Carrier](json-carrier.md).
 
-## The recommended walker pattern
+## Get the tree
 
-A general-purpose walker has three layers, mirroring the AST's structure:
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs tree-of -->
+<!-- END DERIVED -->
 
-```rust
-use pgen::ast_pipeline::{ParseNode, ParseContent};
-use serde_json::Value;
+`dump_json` is the whole node; the tree is what stands under `content.Json`. From here on there is only JSON.
 
-fn walk_node(node: &ParseNode<'_>, depth: usize) {
-    let indent = "  ".repeat(depth);
-    println!(
-        "{}rule={} span={:?}",
-        indent, node.rule_name, node.span
-    );
-    walk_content(&node.content, depth + 1);
-}
+## Visit every typed node
 
-fn walk_content(content: &ParseContent<'_>, depth: usize) {
-    let indent = "  ".repeat(depth);
-    match content {
-        ParseContent::Terminal(s) => {
-            println!("{}Terminal({:?})", indent, s);
-        }
-        ParseContent::TransformedTerminal(s) => {
-            println!("{}TransformedTerminal({:?})", indent, s);
-        }
-        ParseContent::Shaped(shaped) => {
-            // The arena typed carrier (serialized as "Json") — convert once
-            // to the owned serde_json::Value view for the semantic layer.
-            let value = shaped.to_serde_value();
-            walk_json(&value, depth);
-        }
-        ParseContent::Sequence(nodes) => {
-            println!("{}Sequence", indent);
-            for n in nodes { walk_node(n, depth + 1); }
-        }
-        ParseContent::Alternative(boxed) => {
-            println!("{}Alternative", indent);
-            walk_node(boxed, depth + 1);
-        }
-        ParseContent::Quantified(nodes, marker) => {
-            println!("{}Quantified({})", indent, marker);
-            for n in nodes { walk_node(n, depth + 1); }
-        }
-    }
-}
+The pattern, its pieces, quantifiers, atoms, anchors, escapes, references and the members of a class carry a `type`. A walk that asks
+nothing else of the tree needs no knowledge of the rules:
 
-fn walk_json(value: &Value, depth: usize) {
-    let indent = "  ".repeat(depth);
-    match value {
-        Value::Object(map) => {
-            // Discriminator on "type" if present
-            let kind = map.get("type").and_then(|v| v.as_str());
-            println!("{}Object{}", indent, kind.map(|k| format!(" type={}", k)).unwrap_or_default());
-            for (k, v) in map {
-                if k == "type" { continue; }
-                println!("{}  {}:", indent, k);
-                walk_json(v, depth + 2);
-            }
-        }
-        Value::Array(items) => {
-            println!("{}Array len={}", indent, items.len());
-            for item in items { walk_json(item, depth + 1); }
-        }
-        Value::String(s) => println!("{}String({:?})", indent, s),
-        Value::Number(n) => println!("{}Number({})", indent, n),
-        Value::Bool(b) => println!("{}Bool({})", indent, b),
-        Value::Null => println!("{}Null", indent),
-    }
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs walk -->
+<!-- END DERIVED -->
 
-Adapt this pattern to whatever consumer-side representation you build. The key insight is that **`walk_json` is the part that does the semantic work** — pattern-matching on `"type"` discriminators and field shapes.
+For `(a|b+)c` it meets one `regex`, four `piece`, one `atom` (the group) and one `quantifier`.
 
-## The "discriminator dispatch" pattern
+## Lower the tree into your own
 
-For consumer code that maps the AST to its own internal regex representation, the cleanest pattern is to dispatch on the `"type"` discriminator at each Json object:
+A consumer that compiles patterns turns the tree into nodes of its own. The shape of the work, on the literal text, the groups and the
+alternatives; `alternatives`, `pieces` and `atom_kind` are three short functions over the tree:
 
-```rust
-use serde_json::Value;
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs alternatives -->
+<!-- END DERIVED -->
 
-enum MyRegexNode {
-    Regex { pattern: Box<MyRegexNode> },
-    Piece { atom: Box<MyAtomNode>, quantifier: Option<MyQuantifier> },
-    // ...
-}
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs atom-kind -->
+<!-- END DERIVED -->
 
-fn lower(value: &Value) -> Option<MyRegexNode> {
-    let map = value.as_object()?;
-    match map.get("type").and_then(|v| v.as_str())? {
-        "regex" => {
-            let pattern = lower(map.get("pattern")?)?;
-            Some(MyRegexNode::Regex { pattern: Box::new(pattern) })
-        }
-        "piece" => {
-            let atom = lower_atom(map.get("atom")?)?;
-            let quantifier = lower_quantifier(map.get("quantifier")?);
-            Some(MyRegexNode::Piece {
-                atom: Box::new(atom),
-                quantifier,
-            })
-        }
-        _ => None,
-    }
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs lower -->
+<!-- END DERIVED -->
 
-## Skip-vs-descend decisions per variant
+The last arm matters: a construct your program does not handle is named, so a pattern that uses it fails in your program with a reason
+instead of matching something else. The per-rule chapters have the reading of each kind: [quantifiers](rules-quantifier.md),
+[anchors](examples-anchors.md), [escapes](examples-escapes.md), [classes](rules-char-class.md), [groups](rules-groups.md),
+[references](rules-atom.md).
 
-When walking a `ParseNode`, here's the practical rule for each variant:
+## What stands where
 
-| Variant | What to do |
+| In the JSON | What it is |
 |---|---|
-| `Json(value)` | Descend into the `value` (object → match on `"type"`; array → iterate; scalar → consume) |
-| `Sequence(nodes)` | Iterate each child node |
-| `Alternative(boxed)` | Descend into `*boxed` — the wrapper is transparent |
-| `Quantified(nodes, "?")` | Descend into 0-or-1 child; if 0 elements, the match was absent |
-| `Quantified(nodes, "*")` | Iterate 0-or-more |
-| `Quantified(nodes, "+")` | Iterate 1-or-more |
-| `Terminal(s)` | Leaf — consume `s` as the matched text |
-| `TransformedTerminal(s)` | Leaf — `s` is a possibly-coerced string; treat as the matched text or pre-parsed value depending on context |
+| an object with a `type` | a construct; read `type`, then `kind` where there is one |
+| an object without a `type` | the value of one field, such as the `{"sign": …, "value": …}` of a number or the condition of a conditional; its place says what it is, and its `kind` where it has one |
+| an array | a list, or the parts of a rule without an annotation, in order |
+| `[]` in the place of one value | an optional part that the pattern does not have |
+| `null` | an absence that the grammar writes itself: no upper bound of a quantifier, no language of a code block |
+| a string | text of the pattern |
 
 ## The `pattern` field's nesting depth
 
@@ -236,14 +161,8 @@ A consumer walks this by:
 
 This produces consumer-side: `Piece(atom="a", quantifier=Star, greediness=Lazy)`.
 
-## When to walk the ParseNode tree vs the Json tree
+## Where a construct stands in the pattern
 
-| Need | Walk |
-|---|---|
-| Source-byte spans | The `ParseNode` tree (Json carrier loses spans) |
-| Just the structural shape | The Json tree (smaller, simpler, fully typed where annotated) |
-| Per-rule provenance (which grammar rule produced this node) | The `ParseNode` tree (the `rule_name` field) |
-| Pure JSON serialization | Either — `to_json_value()` collapses both to JSON |
-| Most consumer-side regex compilation | The Json tree |
-
-For RGX's adapter refactor, walking the Json tree is sufficient for compilation and matching; if you later need to surface error spans back to the regex source author, walk the `ParseNode` tree for those subtrees.
+The tree does not say. It carries one span, that of the whole pattern, and the values under `Json` carry none. They cannot be counted
+back from the tree either: a blank that the option `x` ignores leaves no trace in it. A refused pattern does have a place: the
+diagnostic's `location` (see [Public API Surface](public-api.md#embedding-api-surface)).

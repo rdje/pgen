@@ -19,7 +19,7 @@ This is the document downstream projects such as RGX should read first when deci
 - Current stable host profile:
   - `regex_default`
 - Current live status:
-  - `In Progress` in the done-bar register since 2026-11-30: the released-parser bug ledger holds open entries of the family. After release `1.1.121` they are two: `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong); and `REGEX-0168` (this contract and the books named fields that embedding API `2.0.0` had moved: corrected, published with the push of `1.1.120`). The section *The current PCRE2-conformance snapshot* names each with its way around. Release `1.1.121` released `REGEX-0133`, `REGEX-0136`, `REGEX-0151`, `REGEX-0152`, `REGEX-0161`, `REGEX-0166`, `REGEX-0170`, `REGEX-0171`, `REGEX-0172` and the last form of `REGEX-0163` (its section below). Release `1.1.119` released `REGEX-0125`, `REGEX-0153`, `REGEX-0164`, `REGEX-0165` and three of the four open forms of `REGEX-0163`. Release `1.1.118` released `REGEX-0129`, `REGEX-0143`, `REGEX-0157`, `REGEX-0158`, `REGEX-0162` and most of `REGEX-0163`. Release `1.1.117` released `REGEX-0137`, `REGEX-0140`, `REGEX-0141`, `REGEX-0142`, `REGEX-0144`, `REGEX-0145`, `REGEX-0147`, `REGEX-0148`, `REGEX-0149`, `REGEX-0150`, `REGEX-0154`, `REGEX-0155`, `REGEX-0156` and the first part of `REGEX-0153` (its section below); `REGEX-0128` is released in `1.1.113`, `REGEX-0131`, `REGEX-0132`, `REGEX-0134` and `REGEX-0135` in `1.1.115`, `REGEX-0138` and `REGEX-0139` in `1.1.116`. The platform book's roadmap page publishes the status and how it is derived. (This line read `Done` until release `1.1.112`; the register had not said so since 2026-07-29.)
+  - `In Progress` in the done-bar register since 2026-11-30: the released-parser bug ledger holds open entries of the family. After release `1.1.121` it is one: `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong); the section *The current PCRE2-conformance snapshot* names it with its way around. `REGEX-0168` (this contract and the books named fields that embedding API `2.0.0` had moved) is closed since 2026-12-17: the Rust that the regex book shows is code that a test compiles and runs. Release `1.1.121` released `REGEX-0133`, `REGEX-0136`, `REGEX-0151`, `REGEX-0152`, `REGEX-0161`, `REGEX-0166`, `REGEX-0170`, `REGEX-0171`, `REGEX-0172` and the last form of `REGEX-0163` (its section below). Release `1.1.119` released `REGEX-0125`, `REGEX-0153`, `REGEX-0164`, `REGEX-0165` and three of the four open forms of `REGEX-0163`. Release `1.1.118` released `REGEX-0129`, `REGEX-0143`, `REGEX-0157`, `REGEX-0158`, `REGEX-0162` and most of `REGEX-0163`. Release `1.1.117` released `REGEX-0137`, `REGEX-0140`, `REGEX-0141`, `REGEX-0142`, `REGEX-0144`, `REGEX-0145`, `REGEX-0147`, `REGEX-0148`, `REGEX-0149`, `REGEX-0150`, `REGEX-0154`, `REGEX-0155`, `REGEX-0156` and the first part of `REGEX-0153` (its section below); `REGEX-0128` is released in `1.1.113`, `REGEX-0131`, `REGEX-0132`, `REGEX-0134` and `REGEX-0135` in `1.1.115`, `REGEX-0138` and `REGEX-0139` in `1.1.116`. The platform book's roadmap page publishes the status and how it is derived. (This line read `Done` until release `1.1.112`; the register had not said so since 2026-07-29.)
 
 ## Current Trust Statement
 - PGEN currently treats the published regex flavor, when consumed through the stable `pgen::embedding_api` host surface, as closure-grade and fit for downstream parser consumption.
@@ -3779,7 +3779,7 @@ cargo run --manifest-path rust/Cargo.toml --features generated_parsers --bin par
 
 ## Minimal Rust Example
 
-Compiled and run by the family's tests (`rust/src/families/regex.rs`, `published_calls`), which hold this block to the code
+Compiled and run by the family's tests (`rust/src/families/regex/book_calls.rs`), which hold this block to the code
 they run.
 
 ```rust
@@ -3793,8 +3793,14 @@ fn regex_parser_identity() -> Result<(String, String), String> {
     if contract.generated_backends.get("regex") != Some(&true) {
         return Err("PGEN was built without the generated regex parser".to_string());
     }
-    let regex = contract.family_contracts.get("regex").ok_or("the regex family publishes no contract")?;
-    Ok((regex.parser_release_version.clone(), regex.integration_contract_version.clone()))
+    let regex = contract
+        .family_contracts
+        .get("regex")
+        .ok_or("the regex family publishes no contract")?;
+    Ok((
+        regex.parser_release_version.clone(),
+        regex.integration_contract_version.clone(),
+    ))
 }
 
 /// A refusal carries a stable `code` and, where the parser knows it, the place in the pattern.
@@ -3802,7 +3808,10 @@ fn accepts(pattern: &str) -> bool {
     match parse_regex_default_result(pattern) {
         Ok(()) => true,
         Err(diagnostic) => {
-            eprintln!("{} at {:?}: {}", diagnostic.code, diagnostic.location, diagnostic.message);
+            eprintln!(
+                "{} at {:?}: {}",
+                diagnostic.code, diagnostic.location, diagnostic.message
+            );
             false
         }
     }

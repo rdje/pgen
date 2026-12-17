@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-17 - PGEN-REGEX-PCRE2-0105 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-7, part 3: the Rust in the regex book is code that runs)
+
+- **Every Rust block of the regex book is now a piece of one source file that the tests compile and run**, `rust/src/families/regex/book_calls.rs`. 39 blocks on 21 pages had been typed by hand; some named calls and types that no longer exist.
+- *Parse-Content Variants*, *Public API Surface* and *Walking the AST* are written anew: how to get a tree, how to walk it, how to lower it, each with a program that runs.
+- The book gate refuses a Rust block typed by hand, through `scripts/book_snippets.py`.
+- **Closed**: ledger `REGEX-0168`, reported by RGX. One regex entry stays open, `REGEX-0160`, the speed.
+- No parser, grammar or engine byte changes.
+
 ## 2026-12-17 - PGEN-JSON-RFC8259-0007 (leaf JSON-RFC8259.8: a gate computes the status of the JSON family, and it is `Done`)
 
 - **JSON is the first family whose status is `Done`.** `json_parser_family_status_gate` computes it from six criteria: the generator's samples and the certificate under both profiles; the 264 texts of the standards; no open ledger entry; no placeholder in an accepted

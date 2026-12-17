@@ -159,25 +159,8 @@ Unknown letters reject at parse time, so a consumer can trust every item in
 
 Consumer extraction:
 
-```rust
-fn extract_modifiers(atom: &Value) -> Option<(bool, Vec<Value>, Vec<Value>)> {
-    let obj = atom.as_object()?;
-    let kind = obj.get("kind")?.as_str()?;
-    if kind != "inline_modifiers" && kind != "scoped_inline_modifiers" {
-        return None;
-    }
-    let spec = obj.get("spec")?;
-    // absent spec (`(?)`) serializes as []
-    let Some(spec_obj) = spec.as_object() else { return Some((false, vec![], vec![])) };
-    let reset = spec_obj.get("reset").and_then(|v| v.as_bool()).unwrap_or(false);
-    let (mut set, mut unset) = (vec![], vec![]);
-    if let Some(seq) = spec_obj.get("seq").and_then(|v| v.as_object()) {
-        if let Some(arr) = seq.get("set").and_then(|v| v.as_array()) { set = arr.clone(); }
-        if let Some(arr) = seq.get("unset").and_then(|v| v.as_array()) { unset = arr.clone(); }
-    }
-    Some((reset, set, unset))
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs modifiers -->
+<!-- END DERIVED -->
 
 ## Historical note
 

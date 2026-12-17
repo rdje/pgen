@@ -146,21 +146,8 @@ Two `[",", <alternative>]` pairs in the tail. Each pair's index 1 is the alterna
 
 A consumer extracting all alternatives:
 
-```rust
-fn extract_alternatives(regex: &Value) -> Vec<&Value> {
-    let pattern = regex.get("pattern").and_then(|p| p.as_array()).unwrap_or(&[]);
-    let mut alts = vec![];
-    if let Some(first) = pattern.first() { alts.push(first); }
-    if let Some(rest) = pattern.get(1).and_then(|v| v.as_array()) {
-        for pair in rest {
-            if let Some(p) = pair.as_array() {
-                if let Some(alt) = p.get(1) { alts.push(alt); }
-            }
-        }
-    }
-    alts
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs alternatives -->
+<!-- END DERIVED -->
 
 ## Lookarounds — `(?=foo)`, `(?!foo)`, `(?<=foo)`, `(?<!foo)`
 
@@ -256,20 +243,7 @@ The code content is a Quantified-`*` of `code_element`s. Each element is one of 
 
 ### Consumer extraction
 
-```rust
-fn extract_code_block(atom: &Value) -> Option<(Option<String>, String)> {
-    let obj = atom.as_object()?;
-    if obj.get("kind")?.as_str()? != "code_block" {
-        return None;
-    }
-    let lang = obj.get("lang")?.as_str().map(String::from);
-    // content is per-char array; concat to recover the code body string.
-    let content_arr = obj.get("content")?.as_array()?;
-    let body: String = content_arr.iter()
-        .filter_map(|v| v.as_str())
-        .collect();
-    Some((lang, body))
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs code-block -->
+<!-- END DERIVED -->
 
 For round-trip / source-span use cases, the easiest extraction is via the source span of the code_block atom (once `_meta.span` lands per the approved `_meta` carrier design).

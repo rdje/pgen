@@ -302,14 +302,8 @@ Exact probe output for `\d+`:
 
 Extraction is a single field read:
 
-```rust
-fn extract_shorthand_escape_char(atom: &Value) -> Option<&str> {
-    let obj = atom.as_object()?;
-    if obj.get("type")?.as_str()? != "escape" { return None; }
-    if obj.get("kind")?.as_str()? != "shorthand" { return None; }
-    obj.get("char")?.as_str()
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs escape -->
+<!-- END DERIVED -->
 
 ## Walking a `\x{1F}` example
 

@@ -72,15 +72,14 @@ The braced form accepts any number of hex digits via `hex_digits = /([0-9A-Fa-f]
 }
 ```
 
-Consumers parse the codepoint with `usize::from_str_radix(obj.digits, 16)`.
+The code point is the number that `digits` writes in base 16.
 
 ## `digits` is a string, not an int
 
 The hex/unicode `digits` field carries the raw hex string. Decode to a numeric codepoint yourself:
 
-```rust
-let cp = usize::from_str_radix(obj["digits"].as_str().unwrap(), 16).unwrap();
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs escape -->
+<!-- END DERIVED -->
 
 PGEN's `@transform` machinery is currently hard-coded to `str::parse::<TYPE>().unwrap_or(DEFAULT)`-style and can't express `from_str_radix(s, 16)`. Extending it is a separate codegen-feature slice.
 
@@ -420,24 +419,7 @@ PCRE2's `\C` matches one code unit. Typed `{type:"escape", kind:"single_byte"}` 
 
 The `escape_unit` is an Or with 7 branches. As of slice 17, **all 7** branches emit typed `{type:"escape", kind:<form>, ...}` objects directly. Consumers dispatch on `kind` — no structural fallback needed.
 
-```rust
-fn classify_escape(escape_atom: &Value) -> Option<EscapeKind> {
-    let obj = escape_atom.as_object()?;
-    if obj.get("type").and_then(|v| v.as_str()) != Some("escape") {
-        return None;
-    }
-    match obj.get("kind").and_then(|v| v.as_str())? {
-        "shorthand"   => Some(EscapeKind::Simple),
-        "single_byte" => Some(EscapeKind::SingleByte),
-        "control"     => Some(EscapeKind::Control),
-        "hex"         => Some(EscapeKind::Hex),
-        "unicode"     => Some(EscapeKind::Unicode),
-        "octal"       => Some(EscapeKind::Octal),
-        "property"    => Some(EscapeKind::Property),
-        _             => None,
-    }
-}
-```
+Two of them, read: `hex_code_point` and `shorthand_letter` [above](#digits-is-a-string-not-an-int).
 
 For property escapes, the consumer reads `obj.name` (string) and `obj.negated` (bool) directly. For hex/unicode/octal, `obj.digits` (string) is parsed via `usize::from_str_radix(digits, <base>)`. For control / simple, `obj.char` (string) carries the matched character.
 

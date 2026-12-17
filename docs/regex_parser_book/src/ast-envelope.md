@@ -6,7 +6,7 @@ This is the structural overview of what comes back from `parse_full_regex`. Read
 
 Every parse — from a one-character pattern like `a` to a complex multi-thousand-byte regex — returns a single top-level `ParseNode<'input>`:
 
-```rust
+```text
 ParseNode {
     rule_name: "regex",
     content: ParseContent::Shaped(...),   // the typed carrier — serialized as "Json"
@@ -38,17 +38,17 @@ The `rule_name` of the top-level node is **always** `"regex"`, because that's th
 
 The `Json` key inside `content` indicates which `ParseContent` variant holds the value. (See [ParseContent Variants](parse-content-variants.md) for all six variants and when each appears.)
 
-For most current downstream traversal needs, **the top-level `regex` node has `Json` content**, and consumers walking the AST only need to look at the inner JSON object — they don't need to care about the `Sequence` / `Alternative` / `Quantified` recursive variants except in specific places noted in the per-rule chapters.
+A pattern that parses gives **one** `ParseNode`, the one of the rule `regex`, and its content is `Json`. The whole tree is the value under `Json`; no further `ParseNode` stands inside it, and none of the other five variants does. A consumer reads JSON from there on.
 
 ## Three layers of structure
 
 Reading from outside in, the AST has three layers:
 
 1. **The Rust envelope** — `ParseNode { rule_name, content, span }`. This is the type-system shell.
-2. **The ParseContent variant** — which kind of content this node holds. For annotated rules, this is `Json(...)`; for unannotated multi-element rules it may be `Sequence(...)`, `Quantified(...)`, etc.
+2. **The ParseContent variant** — which kind of content this node holds: for a pattern, always `Json`.
 3. **The typed-Json shape** — the actual semantic content of the parse, structured by the grammar's return annotations.
 
-Most downstream walking lives at layer 3 — the typed JSON shape. Layers 1 and 2 are infrastructure for the codegen.
+Most downstream walking lives at layer 3 — the typed JSON shape. A rule of the grammar without a return annotation shows there as an array of its parts; the per-rule chapters name these.
 
 ## The simplest possible example
 

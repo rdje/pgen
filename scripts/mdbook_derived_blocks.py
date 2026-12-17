@@ -202,6 +202,20 @@ WRITERS = (
             "ast-envelope.md", "examples-conditional.md", "examples-single-define.md", "public-api.md", "quickstart.md",
             "rules-top-level.md", "walking-the-ast.md")),
     ),
+    # The Rust of a parser book: a region of a source that a test target compiles and runs, named by the marker. Class `tree`.
+    Writer(
+        key="book_snippets",
+        marker=None,
+        pattern=re.compile(r"<!-- BEGIN DERIVED book_snippets\.py rust/src/[A-Za-z0-9_/]+\.rs [a-z0-9-]+ -->"),
+        argv=("python3", "-I", "scripts/book_snippets.py", "block", "{marker}"),
+        needs="tree",
+        pages=tuple(f"docs/regex_parser_book/src/{page}" for page in (
+            "examples-anchors.md", "examples-char-class.md", "examples-escapes.md", "examples-groups-alt.md",
+            "examples-literals.md", "examples-quantifiers.md", "json-carrier.md",
+            "migration-from-recursive-envelope.md", "parse-content-variants.md", "public-api.md", "rules-atom.md",
+            "rules-char-class.md", "rules-escape.md", "rules-groups.md", "rules-modifiers.md", "rules-quantifier.md",
+            "rules-top-level.md", "schema-versioning.md", "walking-the-ast.md")),
+    ),
 )
 
 

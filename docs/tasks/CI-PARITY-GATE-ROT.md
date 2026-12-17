@@ -6619,7 +6619,7 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Activates** when the agreed feature set is implemented, or before a push (the cadence of 400 unpushed or the director's
   explicit order, `docs/decisions/feedback_push_pacing.md`), whichever comes first.
 - **Owed now: run 21, before the push of regex `1.1.121` and JSON `1.0.0`.** Run 20, launched 2026-12-17 17:17 on `ff264633e`, was stopped by hand at 17:58 for the change of session, its jobs green until then, `sota-exit-gate` running. It proves nothing.
-  - Order: `JSON-RFC8259.8` with `DONE-BAR.5d`, then `REGEX-0168` (`REGEX-PCRE2-FIDELITY`, `ROUTED-IN-7` part 3), both ready; then run 21 on that commit, so that one run covers all (about 6 h 15 min, nothing compiled beside it); then `ENGINE-UNIVERSAL-SERVICES.163` with `.164`.
+  - Order: `JSON-RFC8259.8` with `DONE-BAR.5d` and `REGEX-0168` are in (`PGEN-JSON-RFC8259-0007`, `PGEN-REGEX-PCRE2-0105`); now run 21 on the commit of the second, so that one run covers all (about 6 h 15 min, nothing compiled beside it); then `ENGINE-UNIVERSAL-SERVICES.163` with `.164`.
   - `MIRROR-RC=0`: record the run here and in the index; `bash scripts/replay_doctrines_fresh_clone.sh HEAD`; one push, unless the director holds it; read the hosted workflows; send RGX the commit, and the rows to run again.
   - Another value: find the job that failed in the log, repair it, no push.
   - **Owed to RGX with the commit:** the rows to run again; the faults found beyond its reports (`REGEX-0176` and `REGEX-0184`, regressions of the published `1.1.117`; `REGEX-0183`, a silent wrong tree in every release measured, whose repair changes the tree; the
@@ -6627,7 +6627,6 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   - **Owed to the director, the release report:** the same faults; the neutrality breaches repaired (`ENGINE-UNIVERSAL-SERVICES.161`) and what it changed (foreign comments refused in JSON, VHDL and `rtl_const_expr`, 23 VHDL corpus files that now parse); the speed
     (regex `1.1.121` slower than `1.1.120` by 28.1 % and 19.1 %, SystemVerilog faster by 8 %); JSON `1.0.0`, whose tree is new, and that its gate computes `Done`; the nesting findings of `.163` and `.164`; the drafted upstream report on `\\N{U+ }`, his to
     send; the cleanup from 184 to 57 GB; **where each of the six parsers stands**, promised with every release.
-  - Then, in this order: `JSON-RFC8259.8` with `DONE-BAR.5d`; `REGEX-0168` (`REGEX-PCRE2-FIDELITY`, `ROUTED-IN-7` part 3); `ENGINE-UNIVERSAL-SERVICES.163` with `.164`.
 - **What it runs.** `make -C rust SHELL=/bin/bash ci_workflow_local_gate_guarded` on the HEAD of that moment, and
   `sota_exit_gate` if the mirror's replay does not already carry it end to end.
 - **What is owed to it so far.** Everything after mirror run 13 (GREEN 2026-11-04 23:57 on `5f3f4fadd`), starting with svpp

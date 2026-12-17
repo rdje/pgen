@@ -368,17 +368,8 @@ Exact probe output for `(?P<foo>bar)` (the piece around the atom shown too):
 
 Consumer extraction is two field reads:
 
-```rust
-fn extract_named_group(atom: &Value) -> Option<(&str, &Value)> {
-    let obj = atom.as_object()?;
-    match obj.get("kind")?.as_str()? {
-        "named_group" | "python_named_group" => {
-            Some((obj.get("name")?.as_str()?, obj.get("body")?))
-        }
-        _ => None,
-    }
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs named-group -->
+<!-- END DERIVED -->
 
 ## Historical note
 

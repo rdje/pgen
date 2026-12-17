@@ -50,6 +50,18 @@ else
   exit 1
 fi
 
+# REGEX-PCRE2-FIDELITY ROUTED-IN-7 (ledger REGEX-0168): the Rust that a book shows is a region of a source that a test target compiles
+# and runs. A Rust block typed by hand, a marker without its region and a region that stands on no page each fail.
+echo "==> book_snippets" | tee -a "${SUMMARY_TXT}"
+if python3 -I "${ROOT_DIR}/scripts/book_snippets.py" --self-test >>"${SUMMARY_TXT}" 2>&1 \
+   && python3 -I "${ROOT_DIR}/scripts/book_snippets.py" check >>"${SUMMARY_TXT}" 2>&1; then
+  echo "pass: book_snippets ($(tail -n 1 "${SUMMARY_TXT}" | cut -c1-200))" | tee -a "${SUMMARY_TXT}"
+else
+  echo "fail: book_snippets — a book shows Rust that no test runs (see ${SUMMARY_TXT})" | tee -a "${SUMMARY_TXT}" >&2
+  tail -n 20 "${SUMMARY_TXT}" >&2 || true
+  exit 1
+fi
+
 # BOOK-PARAGRAPH-SHAPE.3: the preprocessor that gives a link out of a book its address on the site or in the repository: its own
 # self-test (a dead link must stop a build), then every book registers it and no link of any chapter leads nowhere.
 echo "==> out_links" | tee -a "${SUMMARY_TXT}"

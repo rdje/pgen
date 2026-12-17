@@ -253,29 +253,10 @@ The `digit` (per-char) rule used by `backreference_digits = nonzero_digit digit*
 
 Walking a piece's `quantifier` slot:
 
-```rust
-fn extract_quantifier(piece: &Value) -> Option<Quantifier> {
-    let q = piece.get("quantifier")?;
-    if q.as_array().map_or(false, |a| a.is_empty()) {
-        return None; // empty Quantified-? slot — no quantifier
-    }
-    let obj = q.as_object()?; // typed {type, min, max, greediness}
-    let min = obj.get("min")?.as_u64()?;
-    let max = match obj.get("max") {
-        Some(Value::Null) => None,
-        Some(Value::Number(n)) => n.as_u64(),
-        _ => None,
-    };
-    let greediness = match obj.get("greediness") {
-        Some(Value::String(s)) if s == "lazy" => Greediness::Lazy,
-        Some(Value::String(s)) if s == "possessive" => Greediness::Possessive,
-        _ => Greediness::Greedy, // including the `[]` no-suffix-matched case
-    };
-    Some(Quantifier { min, max, greediness })
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs quantifier -->
+<!-- END DERIVED -->
 
-Six lines of typed-field reads. No Sequence-wrapper digging, no string-vs-object dispatch. The `[]` → `Greediness::Greedy` mapping in the suffix slot will be removed once the annotation language gains a coalesce operator and `quantifier`'s annotation can emit the literal string `"greedy"` directly.
+Three fields are read, each of one type. The mapping from `[]` to `greedy` in the suffix slot will be removed once the annotation language gains a coalesce operator and `quantifier`'s annotation can emit the literal string `"greedy"` directly.
 
 ## Quantifier-subtree campaign — closed
 

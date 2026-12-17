@@ -16,15 +16,8 @@ Concrete probe outputs for character class regexes. As of slice 26 (post-1.1.56)
 
 A consumer extracting class items:
 
-```rust
-fn extract_class_items(class_atom: &Value) -> Vec<&Value> {
-    class_atom.as_object()
-        .and_then(|o| o.get("body"))
-        .and_then(|b| b.as_array())
-        .map(|items| items.iter().collect())
-        .unwrap_or_default()
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs class-items -->
+<!-- END DERIVED -->
 
 For each item, classify by structural signature (per the [Atom Subtree](rules-atom.md) discriminator table).
 

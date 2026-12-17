@@ -357,42 +357,7 @@ backreference = "\\" backreference_digits                              -> {type:
 
 **Consumer dispatch recipe** (Rust):
 
-```rust
-match obj["kind"].as_str().unwrap() {
-    "numeric" => {
-        // \1, \2, ... — bare numeric backref
-        let index = obj["index"].as_u64().unwrap();
-        process_numeric_backref(index)
-    }
-    "named" => {
-        // \k<NAME>, \k'NAME'
-        let name = obj["ref"].as_str().unwrap();
-        process_named_backref(name)
-    }
-    "named_braced" => {
-        // \k{NAME} OR \g{NAME} — both back-references per PCRE2
-        let name = obj["ref"].as_str().unwrap();
-        process_named_backref(name)
-    }
-    "subroutine_named" => {
-        // \g<NAME>, \g'NAME' — subroutine call
-        let name = obj["ref"].as_str().unwrap();
-        process_subroutine_call_named(name)
-    }
-    "subroutine_numeric" => {
-        // \g<N>, \g'N' — subroutine call
-        let n = obj["ref"]["value"].as_u64().unwrap();
-        process_subroutine_call_numeric(n)
-    }
-    "numeric_backreference" => {
-        // \g{N}, \gN, \g+N, \g-N — numeric back-reference
-        let n = obj["ref"]["value"].as_u64().unwrap();
-        let sign = obj["ref"]["sign"].as_str();  // "+", "-", or empty
-        process_numeric_backref_signed(sign, n)
-    }
-    _ => unreachable!()
-}
-```
+The reading of every kind stands in [Atom Subtree](rules-atom.md#consumer-extraction).
 
 **Regression-lock test:** `regex_parser_pgen_rgx_0081_g_prefixed_backref_preserves_bracket_form` in `rust/src/embedding_api.rs` pins all 10 pattern → kind mappings.
 
@@ -428,21 +393,7 @@ code_block_lang = "(?{" code_lang ":" ws? code_content "})"
 
 **Consumer dispatch recipe:**
 
-```rust
-fn extract_code_block(atom: &Value) -> Option<(Option<String>, String)> {
-    let obj = atom.as_object()?;
-    if obj.get("kind")?.as_str()? != "code_block" {
-        return None;
-    }
-    let lang = obj.get("lang")?.as_str().map(String::from);
-    let content_arr = obj.get("content")?.as_array()?;
-    // content is per-char strings — concat to recover the code body
-    let body: String = content_arr.iter()
-        .filter_map(|v| v.as_str())
-        .collect();
-    Some((lang, body))
-}
-```
+The reading of both forms stands in [Groups and Alternations](examples-groups-alt.md#consumer-extraction).
 
 **Regression-lock test:** `regex_parser_pgen_rgx_0082_code_block_lang_preserves_content` in `rust/src/embedding_api.rs` pins 4 patterns including the `(?{lua:...})` audit case.
 
@@ -555,7 +506,7 @@ So even before this release's Optim #14/#15, the direct-parser-path geomean rati
 
 The embedding-API path includes a defensive thread spawn that the direct path doesn't:
 
-```rust
+```text
 // rust/src/embedding_api.rs:run_generated_regex_on_dedicated_stack — pre-Optim-#14
 fn run_generated_regex_on_dedicated_stack<T, F>(input: &str, f: F) -> Result<T, ParseDiagnostic> {
     let owned_input = input.to_string();
@@ -596,7 +547,7 @@ This is why RGX's report came in at ~360x even though the underlying parser had 
 
 Replaced the per-call `std::thread::Builder::spawn(...).join()` with a single long-lived 64MB-stack worker thread + mpsc channel:
 
-```rust
+```text
 // rust/src/embedding_api.rs — post-Optim-#14
 fn generated_regex_worker() -> &'static GeneratedRegexWorker {
     static WORKER: std::sync::OnceLock<GeneratedRegexWorker> = std::sync::OnceLock::new();
@@ -628,7 +579,7 @@ Behavior change RGX should know about: **parses are now SERIALIZED through the s
 
 Added a per-call depth heuristic that bypasses the worker entirely for shallow inputs:
 
-```rust
+```text
 const GENERATED_REGEX_INLINE_DEPTH_THRESHOLD: usize = 16;
 
 fn estimate_max_grouping_nesting(input: &str) -> usize {

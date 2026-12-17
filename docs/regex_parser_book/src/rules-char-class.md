@@ -399,26 +399,10 @@ above `[`=0x5B) were already rejected by `descending_class_range`.
 
 ## Walking a class body
 
-```rust
-fn class_items(class_atom: &Value) -> Vec<&Value> {
-    class_atom["body"].as_array().unwrap().iter().collect()
-}
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs class-items -->
+<!-- END DERIVED -->
 
-fn classify_class_item(item: &Value) -> ClassItemKind {
-    match item {
-        Value::String(s) if s == "\\E" => ClassItemKind::StrayEndQuote, // zero-width
-        Value::String(s) => ClassItemKind::Literal(s),                  // one member char
-        Value::Object(map) => match map["type"].as_str() {
-            Some("posix_class") => ClassItemKind::PosixClass,
-            Some("class_range") => ClassItemKind::Range,
-            Some("class_quoted_literal") => ClassItemKind::QuotedLiteral,
-            Some("escape") => ClassItemKind::Escape,
-            _ => ClassItemKind::Unknown,
-        },
-        _ => ClassItemKind::Unknown,
-    }
-}
-```
+A stray `\E` in a class is a member of the list too, the string `"\\E"`; it matches nothing, so a consumer skips it.
 
 For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end": "z"}]`.
 

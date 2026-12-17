@@ -197,28 +197,8 @@ PCRE2 reads `[[:<:]]` as `\b(?=\w)` and `[[:>:]]` as `\b(?<=\w)`, so a quantifie
 
 As of slice 9 (post-1.1.37) all 11 anchor variants — the 9 from the `anchor` rule plus the 2 POSIX-style aliases from `posix_word_boundary_alias` — emit the same typed `{type:"anchor", kind:<name>}` shape. Consumer dispatch is uniform:
 
-```rust
-fn classify_anchor(atom: &Value) -> Option<AnchorKind> {
-    let obj = atom.as_object()?;
-    if obj.get("type")?.as_str()? != "anchor" {
-        return None;
-    }
-    match obj.get("kind")?.as_str()? {
-        "start_of_line" => Some(AnchorKind::StartOfLine),
-        "end_of_line" => Some(AnchorKind::EndOfLine),
-        "start_of_input" => Some(AnchorKind::StartOfInput),
-        "end_of_input_or_before_last_newline" => Some(AnchorKind::EndOfInputOrBeforeLastNewline),
-        "end_of_input" => Some(AnchorKind::EndOfInput),
-        "word_boundary" => Some(AnchorKind::WordBoundary),
-        "non_word_boundary" => Some(AnchorKind::NonWordBoundary),
-        "match_start" => Some(AnchorKind::MatchStart),
-        "keep_out" => Some(AnchorKind::KeepOut),
-        "posix_word_start" => Some(AnchorKind::PosixWordStart),
-        "posix_word_end" => Some(AnchorKind::PosixWordEnd),
-        _ => None,
-    }
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs anchor -->
+<!-- END DERIVED -->
 
 The discriminator is `obj.type == "anchor"` plus `obj.kind` for the variant. No string-match fallback paths needed — the anchor family is fully typed.
 
@@ -226,7 +206,7 @@ The discriminator is `obj.type == "anchor"` plus `obj.kind` for the variant. No 
 
 Before slice 7, the `anchor` rule emitted `Terminal(<text>)` and consumers dispatched on the raw escape text:
 
-```rust
+```text
 match atom.as_str()? {
     "^" => StartOfLine,
     "\\A" => StartOfInput,
@@ -237,7 +217,7 @@ match atom.as_str()? {
 
 Post-slice-7, dispatch is on `obj.kind`:
 
-```rust
+```text
 match atom.get("kind").and_then(|v| v.as_str())? {
     "start_of_line" => StartOfLine,
     "start_of_input" => StartOfInput,

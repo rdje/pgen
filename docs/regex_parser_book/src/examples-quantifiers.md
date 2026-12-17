@@ -211,29 +211,9 @@ For `a{2,5}+`:
 
 ## Consumer extraction
 
-```rust
-fn extract_quant(piece: &Value) -> Option<Quantifier> {
-    let q = piece.get("quantifier")?;
-    // Empty array `[]` means the un-matched `quantifier?` slot — no quantifier.
-    if q.as_array().map_or(false, |a| a.is_empty()) {
-        return None;
-    }
-    let obj = q.as_object()?;
-    let min = obj.get("min")?.as_u64()?;
-    let max = match obj.get("max") {
-        Some(Value::Null) => None,
-        Some(Value::Number(n)) => n.as_u64(),
-        _ => None,
-    };
-    let greediness = match obj.get("greediness") {
-        Some(Value::String(s)) if s == "lazy" => Greediness::Lazy,
-        Some(Value::String(s)) if s == "possessive" => Greediness::Possessive,
-        _ => Greediness::Greedy, // includes the un-matched `[]` case
-    };
-    Some(Quantifier { min, max, greediness })
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs quantifier -->
+<!-- END DERIVED -->
 
 The whole quantifier subtree is annotated as of slice 6: `quant_bound_number` (typed integer in `0..=65535` — the value-structural `digits` replacement since release `1.1.85`), `quant_suffix` (typed enum string), `counted_quantifier_body` (typed `{min, max}`), `counted_quantifier` (passthrough), `quant_base` (typed `{min, max}` for every branch), and `quantifier` (typed `{type, min, max, greediness}`). Consumer code is a six-line typed-field read.
 
-The `[]` → `Greediness::Greedy` mapping in the suffix lookup will be removed when the annotation language gains a coalesce operator and `quantifier`'s annotation can emit the literal string `"greedy"` directly.
+The mapping from `[]` to `greedy` in the suffix lookup will be removed when the annotation language gains a coalesce operator and `quantifier`'s annotation can emit the literal string `"greedy"` directly.

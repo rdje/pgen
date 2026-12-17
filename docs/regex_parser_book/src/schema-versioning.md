@@ -49,28 +49,12 @@ The slice campaign for task #40 ("Annotate regex.ebnf for full AST usability") w
 
 ## Byte-equivalence guarantee
 
-For any input the parser accepts, this equality holds:
+For any pattern the parser accepts,
 
-```rust
-parse_full_regex(input).unwrap().content.to_json_value()
-```
+the tree of a pattern (`content.Json` of its dump, or `content.to_json_value()` of the node) is the same value on every parse,
+on every platform and through every entry point.
 
-That is — walking the typed `Json` content via `to_json_value()` produces a
-stable `serde_json::Value` for the same input. This is a stability invariant
-we maintain across **all** future shape changes. (Until 2026-07-20 the
-invariant was stated as equality against the opt-in `parse_regex_typed()`
-entry, which returned this identical value; that entry — and the
-`--enable-parser-hooks` mechanism behind it — is removed per
-PARSER-NEUTRALITY.1, with no change to the value itself.)
-
-In practice this means:
-
-- Consumers get plain `serde_json::Value` output via
-  `parse_full_regex(...)?.content.to_json_value()`.
-- JSON snapshots written against the former typed entry stay valid — the
-  value is byte-identical.
-
-If you ever encounter a case where the equality fails, that's a parser bug — please report.
+A case where it is not is a defect of the parser: please report it.
 
 ## Stability tiers
 
@@ -80,7 +64,7 @@ The regex parser's behavior is divided into three tiers by stability guarantee:
 
 | Item | Stability |
 |---|---|
-| `crate::parse_full_regex(input) -> Result<ParseNode<'_>, ParseError>` | Stable signature. Function does not move or rename. |
+| `RegexParser::new(…)` and `parse_full_regex(&mut self) -> ParseResult<ParseNode<'_>>` | Stable signatures. They do not move or rename. |
 | `ParseNode { rule_name, content, span }` field set | Stable. New fields may be added (additive); existing fields not removed. |
 | `ParseContent` six-variant set | Stable. Variants not removed without major version bump and migration window. |
 | Schema version field in CHANGES.md | Always present per release. |
@@ -128,26 +112,15 @@ Branch-based pinning (`branch = "main"`) is **not recommended** for consumer pro
 
 ## How to detect schema changes in CI
 
-The recommended consumer-side CI guard is a regex-AST snapshot test:
+Keep the trees of a few patterns in your own tests:
 
-```rust
-#[test]
-fn ast_snapshot_for_canonical_inputs() {
-    let inputs = [
-        r"a", r"a*", r"\d+", r"[a-z]", r"\Qab\E{3}", /* ... */
-    ];
-    for input in inputs {
-        let actual = parseability::parse_full_regex(input)
-            .unwrap()
-            .content
-            .to_json_value();
-        let expected = read_snapshot(input);
-        assert_eq!(actual, expected, "AST shape changed for input: {input}");
-    }
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs snapshot -->
+<!-- END DERIVED -->
 
-When you upgrade PGEN, this test will fail loudly on any shape change. Re-baselining the snapshots gives you the diff to inspect.
+One such line for each shape your program reads, `assert_tree("a+", json!(…))`, is enough. `tree_of` stands in
+[Walking the AST](walking-the-ast.md#get-the-tree).
+
+When you upgrade PGEN, a test of this kind fails on any change of a shape it holds, and its output is the change.
 
 ## Schema version timeline
 

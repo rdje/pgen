@@ -7749,7 +7749,6 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
   - [x] **LOCKSTEP** — contract `1.1.123`, the regex book (changelog, *Quoted Literals*), the platform book's *Parser Families*, the user guide, the
     ledger, `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`.
   - [x] **NEUTRALITY TIER** — grammar only; no engine code and no other grammar moves.
-- **Part 3, state 2026-12-17:** the rest of `REGEX-0168`, 22 pages and the calls they show as tested code, is written and rehearsed, not yet compiled in the crate; it lands after `JSON-RFC8259.8`: `rust/target/routed_in_5/g24/r168/` (`msg.txt`).
 - **Part 2, `REGEX-0168` (`PGEN-RGX-0097`): the documents named an API that is gone.** Embedding API `2.0.0` moved the regex calls and
   fields; the regex contract, the API's own contract, the user guide, the reporting protocol, the VHDL contract and four pages
   of the regex book kept the old names, and the CI gate asked for four of them, so it held them in place. Corrected 2026-12-16
@@ -7766,12 +7765,20 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
     part of the mirror before the push.
   - [x] **LOCKSTEP** — the documents above, `CHANGES.md`, the platform book's regex row, `docs/TASK_TREE.md`, `MEMORY.md`.
   - [x] **NEUTRALITY TIER** — N/A: no capability added.
-- **Part 3, `todo`: the regex book's Rust is compiled, as the two SystemVerilog books' is** (`SV-CORPUS-GRAD.13c.2v.37`). The book holds 39
+- **Part 3, `done` 2026-12-17 (`PGEN-REGEX-PCRE2-0105`): the regex book's Rust is compiled, as the two SystemVerilog books' is** (`SV-CORPUS-GRAD.13c.2v.37`). The book holds 39
   Rust blocks on 21 pages, typed by hand and run by nothing. Read beside the code while part 2 was written, `public-api.md`
   alone is wrong in four things: `RegexParser::new` takes an arena too, `ParseContent::Json` is `Shaped` with another value type,
   `UnexpectedToken`'s `found` is a character, and two variants of `ParseError` are missing. Owed: every block either rendered from a
   file that the tests compile or marked as no code to copy, and each wrong page corrected. After the sixteenth slice: a
   wrong page misleads a consumer, a wrong verdict is worse.
+  **Done.** `rust/src/families/regex/book_calls.rs` holds 16 regions and their tests; a page names a region, and the book build writes it there (`scripts/book_snippets.py`). 22 pages changed. Eight blocks of type definitions went: they stood
+  beside the code and were wrong, so the page has a table and one program that runs. *Parse-Content Variants*, *Public API Surface* and *Walking the AST* are written anew around the one fact the old pages missed: a pattern's tree is one JSON value under one node.
+  - [x] **REPRODUCE / ISSUE** — `git grep -c '```rust' docs/regex_parser_book/src`: 39 blocks on 21 pages; `RegexParser::new(input, logger)` of *Public API Surface* against `pub fn new(input, arena, logger)` of the generated parser.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHERE: the pages under `docs/regex_parser_book/src`; WHY: code typed into a page has no reader but a person. `git ls-files docs/regex_parser_book rust/src/families/regex.rs` lists no source that a page took its code from, and no gate read a block.
+  - [x] **ADDRESSED (verified)** — `python3 -I scripts/book_snippets.py check`: `book-snippets: OK (1 book)`, its self-test refuses a block typed by hand, a marker without its region and a region shown nowhere; `cargo test --lib families::regex::book_calls`: `12 passed; 0 failed`.
+  - [x] **NO REGRESSION** — no grammar, no emission source and no generated file is among the files changed, so every generated parser stays byte-identical; the family's other five tests pass with them, and the book gates pass.
+  - [x] **LOCKSTEP** — the regex book, the regex contract, the ledger, the user guide, *Parser Families*, `CHANGES.md`.
+  - [x] **NEUTRALITY TIER** — N/A: no capability of the engine; the script knows books and regions, no family's rule.
 - **Part 4, `REGEX-0169` repaired 2026-12-16 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`), released with `1.1.120`; `REGEX-0170` DONE 2026-12-17 with `1.1.121` (`PGEN-REGEX-PCRE2-0103`): the nesting ceiling
   can be passed, and the caller's stack had no bound.**
   RGX asked (01:33 UTC) how much of the calling thread's stack a parse may use. Read in `rust/src/families/regex.rs`: two

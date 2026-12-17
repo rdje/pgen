@@ -123,22 +123,8 @@ In JSON form: a 2-element array.
 
 The consumer extraction pattern for collecting all alternatives:
 
-```rust
-fn extract_alternatives(pattern: &Value) -> Vec<&Value> {
-    let mut alts = vec![];
-    let arr = pattern.as_array().unwrap();
-    alts.push(&arr[0]);                            // first alternative
-    if let Some(rest) = arr.get(1).and_then(|v| v.as_array()) {
-        for pair in rest {
-            // pair is [", <alternative>] — extract index 1
-            if let Some(p) = pair.as_array() {
-                alts.push(&p[1]);
-            }
-        }
-    }
-    alts
-}
-```
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs alternatives -->
+<!-- END DERIVED -->
 
 ## `alternative`
 
@@ -269,15 +255,8 @@ read by `top_concatenation`, whose array is the shared `concatenation`'s.
 
 A consumer that wants to iterate the pieces of a non-alternated concatenation does:
 
-```rust
-fn pieces_of(regex_json: &Value) -> Vec<&Value> {
-    let pattern = regex_json.get("pattern")?.as_array()?;
-    // pattern[0] is the first (and only, when no |) alternative
-    let alt = pattern.get(0)?.as_array()?;
-    // alt[0] is the concatenation array (when present)
-    alt.get(0)?.as_array().cloned().unwrap_or_default()
-}
-```
+`alternatives(&tree["pattern"])` gives the alternatives and `pieces` the pieces of one of them; both stand under
+[`alternation`](#alternation) above.
 
 For alternation-bearing regexes, walk both `pattern[0]` and `pattern[1][N][1]` for each top-level branch.
 

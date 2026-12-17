@@ -86,55 +86,20 @@ The walker that used to descend through 8+ envelope layers to reach the `"a"` Te
 
 ## Migration path
 
-### Step 1 — switch to typed-Json reads
+### Step 1 — read the tree under `Json`
 
-Wherever you used to pattern-match `Sequence(...)` / `Alternative(...)` / `Quantified(...)` against the top-level node, replace with `Json(...)`. The `to_json_value()` helper produces the same `serde_json::Value` either way (Alternative-wraps are transparent in the `to_json_value()` mapping), but reading directly from the typed `Json` variant skips the recursion.
+Where your code matched `Sequence(…)`, `Alternative(…)` or `Quantified(…)` on the node that the parser returned, read its one content,
+`ParseContent::Shaped`, written `"Json"` in a dump. Everything stands under it:
 
-```rust
-// pre-1.1.30
-match &node.content {
-    ParseContent::Sequence(children) => walk_recursive(children),
-    ParseContent::Alternative(boxed) => walk_recursive_one(boxed),
-    ParseContent::Quantified(items, _) => walk_recursive(items),
-    ParseContent::Terminal(s) => leaf(s),
-    _ => unreachable!(),
-}
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs tree-of -->
+<!-- END DERIVED -->
 
-// 1.1.30+ (REPRESENTATION vintage, 2026-07-16: the typed shape is the arena
-// carrier `Shaped(PgenValue)`; `to_serde_value()` yields the byte-identical
-// owned `serde_json::Value` earlier releases carried under `Json`)
-match &node.content {
-    ParseContent::Shaped(shaped) => {
-        let value = shaped.to_serde_value();
-        walk_typed(&value)
-    }
-    // recursive variants still apply for unannotated rules — keep handlers
-    ParseContent::Sequence(children) => walk_recursive(children),
-    ParseContent::Alternative(boxed) => walk_recursive_one(boxed),
-    ParseContent::Quantified(items, _) => walk_recursive(items),
-    ParseContent::Terminal(s) => leaf(s),
-    ParseContent::TransformedTerminal(s) => leaf(s),
-    // pre-REPRESENTATION artifacts: same shape as an owned Value
-    other => {
-        let value = other.to_json_value();
-        walk_typed(&value)
-    }
-}
-```
+### Step 2 — drop the handlers of the other variants
 
-For most regex-walking, the entry point is `walk_typed(value)` where `value` is the inner `serde_json::Value`. Recursive-envelope handlers are still needed because the atom subtree (and most of its descendants) hasn't been annotated yet.
-
-### Step 2 — handle the partial-annotation reality
-
-Today's regex parser is **partially annotated**. That means a single AST traversal will mix both shapes:
-
-- Top-level `regex` and its immediate descendants — typed Json.
-- Atoms — recursive envelope (raw `Sequence`, `Alternative`, `Quantified`).
-- Some leaves — `Terminal` strings.
-
-A walker has to handle both. The `to_json_value()` helper hides this by collapsing recursive variants to nested `serde_json::Array`s, so consumers that work entirely from the JSON dump see a uniform `serde_json::Value` tree. Consumers walking the `ParseNode` tree directly do see both.
-
-**Recommendation:** for regex-AST walking, prefer `to_json_value()` on the top-level node and walk the resulting unified `serde_json::Value`. This is the simplest path for consumers and the one this book's examples assume.
+Every rule that a pattern's tree shows is reached through annotated rules, so no node of the recursive envelope is left in it. A rule
+that has no annotation of its own shows as a plain array of its parts ([ParseContent
+Variants](parse-content-variants.md#what-an-unannotated-rule-looks-like-in-the-tree)). Arms for `Sequence`, `Alternative`, `Quantified`
+and `Terminal` are never entered; remove them, or keep one `_` arm that fails with a message.
 
 ### Step 3 — re-bind to current rule shapes
 
@@ -149,7 +114,7 @@ Each chapter also lists which sub-rules are currently annotated vs raw envelope.
 
 ### Step 4 — version-pin
 
-Pin your consumer to a specific PGEN release tag. Because the slice campaign is converting raw-envelope shapes into typed shapes one rule at a time, the AST shape evolves with releases. The contract document (`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`) lists all shape-affecting changes per release.
+Pin your consumer to a specific PGEN release tag. A release may change the tree where PCRE2 asks for it. The contract document (`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`) lists all shape-affecting changes per release.
 
 ## What pre-1.1.30 patterns broke
 
@@ -167,17 +132,17 @@ The PGEN-RGX-0074 fix is **semantically incompatible** with pre-1.1.31 consumers
 
 If you have a working pre-1.1.30 walker, here's the short-list of changes:
 
-1. Add a typed-carrier arm to your top-level match — `ParseContent::Shaped(shaped)` (current, convert via `shaped.to_serde_value()`) or `ParseContent::Json(value)` on pre-REPRESENTATION artifacts.
+1. Read the tree under the node's one content, `ParseContent::Shaped` (`"Json"` in a dump).
 2. Inside that arm, switch on `value.get("type").as_str()` for the discriminator.
 3. Read `pattern` field directly off the regex object — it's a 2-element array `[<head>, <tail>]` where `head` is the first alternative and `tail` is the rest.
-4. Keep your recursive-envelope handlers around for the atom subtree — they still apply.
+4. Remove your recursive-envelope handlers: no part of the tree needs them.
 5. Drop any custom `\Q...\E` quantifier-attachment workaround — the parser does it correctly now.
 
-The amount of consumer code that goes away is substantial — most pre-1.1.30 regex walkers were primarily envelope-descent boilerplate. Today the descent only stays where the rules haven't been annotated yet.
+The amount of consumer code that goes away is substantial — most pre-1.1.30 regex walkers were primarily envelope-descent boilerplate.
 
 ## Future migrations
 
-Each task #40 slice that annotates additional rules will reduce the amount of recursive-envelope handling consumers need. The contract document lists each slice's effect on the AST shape. We commit to:
+The contract document lists every change of the tree, release by release. We commit to:
 
 - **No silent shape changes** — every annotation slice gets a contract-version bump and a row in the changelog.
 - **Byte-equivalence preservation** — `parse_full_regex().content.to_json_value()` is stable for the same input across releases (and was byte-identical to the removed `parse_regex_typed()` entry while that existed). (See [Schema Versioning](schema-versioning.md).)

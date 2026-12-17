@@ -228,46 +228,10 @@ Rules NOT in this list produce non-`Json` content (`Sequence`, `Quantified`, `Te
 
 ### Pattern matching
 
-```rust
-use serde_json::Value;
+<!-- BEGIN DERIVED book_snippets.py rust/src/families/regex/book_calls.rs walk -->
+<!-- END DERIVED -->
 
-fn walk(node: &ParseNode) {
-    match &node.content {
-        // REPRESENTATION (2026-07-16): the typed shape arrives as the arena
-        // carrier. Convert once at your boundary — `to_serde_value()` yields
-        // the byte-identical owned `serde_json::Value` the parser used to
-        // build eagerly — or walk `PgenValue` natively to skip the copy.
-        ParseContent::Shaped(shaped) => {
-            let value = shaped.to_serde_value();
-            walk_json(&value)
-        }
-        ParseContent::Sequence(nodes) => nodes.iter().for_each(walk),
-        ParseContent::Alternative(boxed) => walk(boxed),
-        ParseContent::Quantified(nodes, _marker) => nodes.iter().for_each(walk),
-        ParseContent::Terminal(s) => leaf_terminal(s),
-        ParseContent::TransformedTerminal(s) => leaf_terminal(s),
-    }
-}
-
-fn walk_json(value: &Value) {
-    match value {
-        Value::Object(map) => {
-            // Most-common shape — inspect "type" discriminator.
-            match map.get("type").and_then(|v| v.as_str()) {
-                Some("regex") => /* {pattern: ...} */,
-                Some("piece") => /* {atom, quantifier} */,
-                Some(other) => /* unknown — log */,
-                None => /* untagged object — see per-rule shapes */,
-            }
-        }
-        Value::Array(items) => /* iterate */,
-        Value::String(s) => /* leaf string, e.g. "lazy" */,
-        Value::Number(n) => /* integer or float */,
-        Value::Bool(b) => /* true/false */,
-        Value::Null => /* explicit absence — e.g. unbounded max */,
-    }
-}
-```
+A match on the node itself, in Rust and without the embedding API, stands in [ParseContent Variants](parse-content-variants.md#in-rust).
 
 ### Discriminator convention
 
@@ -280,21 +244,11 @@ Counted-quantifier bodies (the typed `{min, max}` shape) and quant_suffix output
 
 When walking, treat `"type"` as the canonical discriminator when present. Don't rely on field-presence as a proxy for type — that will silently break when a future shape adds optional fields.
 
-### Mixed Json + Sequence in the same level
+### Arrays inside the tree
 
-The `concatenation` rule's `[$1**]` flatten-spread produces a `Sequence` of `ParseNode`s, where each child node may have its own `Json(piece_obj)` content. So when walking pattern's contents, you'll see:
-
-```text
-ParseNode { rule_name: "concatenation", content: Sequence([
-  ParseNode { rule_name: "...", content: Json({piece}) },
-  ParseNode { rule_name: "...", content: Json({piece}) },
-  ParseNode { rule_name: "...", content: Json({piece}) },
-])}
-```
-
-(The synthetic rule_names of children aren't important — they're codegen artifacts.) When you `to_json_value()` this, you get a flat array of piece-objects, which is what the regex JSON dump shows.
-
-For consumers walking the typed shape via `to_json_value()`, the Sequence wrapper is transparent — you just see the array. For consumers walking the ParseNode tree, you do have to descend through the Sequence to get to each piece's Json content.
+An array is either a list that an annotation builds (`concatenation`'s `[$1**]`, the pieces of one alternative) or the parts of a
+rule that has no annotation, in the order of its body. Both are plain JSON arrays: no node, no rule name and no variant stands between
+them and the objects they hold. The per-rule chapters say for each rule which of the two it is.
 
 ## Why typed-Json was chosen over typed Rust enums
 
