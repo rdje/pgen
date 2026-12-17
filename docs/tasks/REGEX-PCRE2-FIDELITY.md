@@ -7931,6 +7931,11 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
   - *The second table* repeats the rows of the first, because `@tree_measure` has no way to say "that table and one row more". Owed, with the next change of the engine (`ENGINE-UNIVERSAL-SERVICES.163`): a key that names the other table.
   - *The sample generator* does not ask for the facts a pattern lacks, and wrote `(*UTF32)(*UTF16)`. It draws one width and one casing option now; the others have a witness each.
   - *Owed, scheduled with `ROUTED-IN-6`, the next slice (`PGEN-REGEX-PCRE2-0104`):* the two comparisons, of verdicts and of trees, as tracked tools.
+- **Part 10, `todo`, to be ledger `REGEX-0188`: a verb name of more than 65,535 characters is accepted, and no PCRE2 library compiles it.** Found 2026-12-17 while a question of RGX was measured (its corpus rows `testinput9:259`, `:285` and `testinput10:466`). `(*MARK:…)`, `(*:…)`, `(*PRUNE:…)`,
+  `(*THEN:…)`, `(*COMMIT:…)`, `(*ACCEPT:…)` and `(*FAIL:…)` with a name of 65,536 characters: `1.1.121` accepts each, and `pcre2test` 10.48 refuses each in its three widths (176). At 65,535 the 32-bit library compiles it. *Cause:* `directive_payload_required` and `directive_payload_simple` repeat without a bound.
+  *Repair:* the bound on both, 65,535 characters, with a row on each side of it for every verb; `relaxed` keeps the longer name. *Schedule:* the next regex release. The ledger row is written right after CI mirror run 21, whose status gates read the ledger.
+  **Not a fault, and said to RGX:** names of 256 to 65,535 characters. The 8-bit library alone refuses them (its field has 8 bits; in the 16-bit library the whole pattern soon gets too large, 120), and the grammar accepts what one library compiles. The same holds for a group name of 65 to 128 characters that takes
+  more than 128 bytes. A consumer that follows the 8-bit library judges both itself.
 - **Part 5, `todo`: the size of the built parser.** RGX reads its release binary at 8.8 MB with `1.1.106` and 23.9 MB with `1.1.117`, machine
   code 7.6 and 21.8 MB, `regex_parser.rs` 43.5 and 77.5 MB. Our records of the source: 79.0 MB at `1.1.116`, 77.5 at `1.1.117`, 82.9 at
   `1.1.118`, 84.5 at `1.1.119`; so what RGX sees came between `1.1.106` and `1.1.116`. Not attributed: owed is the machine code
