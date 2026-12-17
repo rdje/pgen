@@ -2184,12 +2184,16 @@ For the last row, `unit.sv` is three lines, and `item.sv` may use a class, a typ
 `parseability_probe --parse systemverilog unit.sv --profile sv_2017 --preprocess --include-dir .` parses the three as one unit. A refusal still names the file it stands in: `[origin=bad.sv:2:13]`. `--unit-file types.sv` is not enough here. It carries over the macros
 of `types.sv` and drops its text, so a class or a type of that file stays unknown, and `class item extends base;` is refused at `base`.
 
-⚠️ **Two wrong readings through release `1.0.255`, both repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`). Until then, look the type name up before you trust the node:
+⚠️ **Six wrong readings through release `1.0.255`, all repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`, `SV-AST-SHAPE-FIDELITY.6`, `.7`, `.12`). Until then, look the name up before you trust the node:
 
 | Text | What the tree says | What it is |
 | --- | --- | --- |
 | `import pkg::*; typedef int T; T x;` in a module | `net_declaration` / `alias`: a net of the nettype `T` | a variable of type `T`, unless `T` is declared with `nettype` |
 | `module m(a); input a; typedef int T; T x; endmodule` | `port_declaration` / `interface` / `plain`: an interface port | a variable of type `T`, unless `x` stands in the port list |
+| `assign y = s.a;`, and every other name with a dot and no parentheses | `call` / `split_direct_callable_method` / `array_manipulation`: a call of the array method `a` | a name: a member of `s`, or an object in the instance `s`. Only the declaration of `s` tells whether `a` is a method |
+| `typedef int T;` and then `n #(T) u();`, `int x[T];`, `$bits(T)`, `type(T)` | a value with the name `T` | the type `T`; `int x[T];` is an associative array |
+| `parameter W = 4;` and then `W'(x)` | `cast` with a `ps_type`: a cast to a type `W` | a cast to the size `W` (6.24.1) |
+| `a -> b;` in a constraint | `expression` with the operator `implies` | the implication of 18.5.6, as `a -> { b; }` is returned: `implies` with `condition` and `body` |
 <!-- ANCHOR_END: design-of-several-files -->
 
 - **Trust boundary of this section**: the pipeline's numbers are the SV parser book's, re-derived by
@@ -5078,12 +5082,63 @@ unary_operator := /* 11 kinds bare {kind}: plus / minus / bang / tilde / bitwise
 ### Field semantics
 
 - `expression_base.kind == "operand_chain"`: the standard binary-operator chain `op1 OP op2 OP op3 ...`. `first` is the leading operand, `rest` is the iteration of `[binary_operator, attribute_instance*, operand]` tuples.
+  The order of the operators is not applied: see *Grouping a chain* below.
 - `expression_base.kind == "paren_op_assign"`: parenthesized operator-assignment expression (e.g., `(a += 1)` as an expression).
 - `expression_operand.kind == "unary"`: `op operand` form with optional inline attributes.
 - `inside_expression`: `expr inside { range_list }` form per LRM A.6.7.1.
 - `conditional_expression`: ternary `? :` form. The `&question` positive lookahead is preserved unchanged from the source grammar.
 - `constant_expression.ternary`: optional `( question attrs constant_expression colon constant_expression )?` slot — `[]` for non-ternary expressions.
 - Operator rules (`binary_operator` / `unary_operator`) use bare `{kind}` shape — each branch is a single keyword token, so the kind label is the only meaningful information. Same pattern as `assignment_operator` / `inc_or_dec_operator` (slice 24) and `class_item_qualifier` (slice 27).
+
+### Grouping a chain
+
+<!-- ANCHOR: grouping-a-chain -->
+`errors + q * 2 - 1 << 1` is one chain: `first` is `errors`, and `rest` holds the steps `+ q`, `* 2`, `- 1` and `<< 1`. The chain says what stands in the text, and **until the parser groups it itself (`SV-AST-SHAPE-FIDELITY.11`), the consumer applies the order of the operators**. The order is the one of Table 11-2, the same in both editions of IEEE 1800. This function does it:
+
+```python
+LEVELS = [                      # Table 11-2, the weakest first
+    ["implies", "iff_arrow"],   # the only row that groups from the right
+    ["logical_or"], ["logical_and"], ["bitwise_or"],
+    ["bitwise_xor", "reduction_xnor", "reduction_xnor_alt"], ["bitwise_and"],
+    ["equal", "not_equal", "case_equal", "case_not_equal", "wildcard_equal", "wildcard_not_equal"],
+    ["less_than", "less_equal", "greater_than", "greater_equal"],       # and the step `inside`
+    ["shift_left", "shift_right", "arithmetic_shift_left", "arithmetic_shift_right"],
+    ["plus", "minus"], ["star", "slash", "percent"], ["power"],
+]
+RANK = {kind: rank for rank, row in enumerate(LEVELS) for kind in row}
+
+def group(chain):
+    """The chain {first, rest} as a tree of (operator, left, right)."""
+    steps = list(chain["rest"])
+
+    def climb(left, weakest):
+        while steps:
+            step = steps[0]
+            inside = isinstance(step, dict)
+            rank = 7 if inside else RANK[step[0]["kind"]]
+            if rank < weakest:
+                return left
+            steps.pop(0)
+            if inside:
+                left = ("inside", left, step["body"]["ranges"])
+                continue
+            right = climb(step[2], rank if rank == 0 else rank + 1)
+            left = (step[0]["kind"], left, right)
+        return left
+
+    return climb(chain["first"], 0)
+```
+
+| Text | Grouped |
+| --- | --- |
+| `e + q * 2 - 1 << 1` | `((e + (q * 2)) - 1) << 1` |
+| `a & b == c` | `a & (b == c)` |
+| `a == b inside {1}` | `a == (b inside {1})` |
+| `a ** b ** c` | `(a ** b) ** c`: the power groups from the left, unlike in many languages |
+| `a -> b -> c` | `a -> (b -> c)` |
+
+⚠️ **One case that the function does not repair.** The conditional operator `?:` stands in the table between `||` and `->`, and the parser returns it as a node of its own, around whole chains. So `a -> b ? c : d` comes back with `a -> b` as its condition, and `a ? b : c -> d` with `c -> d` as its last part. By the table they are `a -> (b ? c : d)` and `(a ? b : c) -> d`. Write the parentheses, or regroup where a chain next to a `?:` holds `implies` or `iff_arrow`.
+<!-- ANCHOR_END: grouping-a-chain -->
 
 ### Annotation inventory
 

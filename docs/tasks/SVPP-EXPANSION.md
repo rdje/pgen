@@ -4839,6 +4839,12 @@ answer here; a silent routing is not.
   `sv_stimuli_quality_gate.sh`) takes a `require_key` helper that names the key and the file; a GATE-tier slice of its own.
 - promotion: PROMOTED — a second instance on `docs/knowledge/a-ceremony-that-lists-its-family-gates-misses-a-gate-that-reads-the-grammar.md`.
 
+## `.6j` the event log calls seven directives of the standard "unknown" — `todo`, opened 2026-12-17 (found while a question of Nexsim was measured)
+
+- **What.** In the events of the preprocessing service, `` `resetall ``, `` `undefineall ``, `` `unconnected_drive ``, `` `nounconnected_drive ``, `` `begin_keywords `` and `` `end_keywords `` have the detail ``unknown directive `resetall` `` and so on, and so has `` `pragma ``. `` `timescale ``, `` `default_nettype `` and `` `celldefine `` have their bare name. Each of the seven is a directive of clause 22. The expanded text and the tree are right: the line passes through, and the parser returns the directive.
+- **WHY + WHERE.** `rust/src/families/systemverilog/expander/tree.rs`, the arm for these names, and the same wording in `preprocessor.rs`: the older reader knew them as lines it does not consume.
+- **Repair.** The bare name as the detail, as for the other three. A consumer that reads `detail` sees the change, so it goes with the next service release and its contract note.
+
 ## Verification log
 
 | Date | Leaf | Checks | Result |

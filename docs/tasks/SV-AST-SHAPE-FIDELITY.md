@@ -787,6 +787,10 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
   parse*: the corpus pass count, the adjudication manifest, the triage gate, the syntax-closure
   gate. The only surface that could have caught it is this contract, and `dist` was in none of
   its samples.
+- ⭐ **The answer to "what asks whether the tree is right", found 2026-12-17: a table of readings, and pairs of texts that mean the same.** Two instruments, each of a few seconds on the built parser:
+  1. *A table of readings:* one line per text, with the reading that the standard gives it (`variable`, `net`, `interface port`, `name`, `call`, `type`, `value`, the style of a port list). 125 lines; release `1.0.255` gives 73 of them.
+  2. *Pairs:* a change that cannot change the meaning is made in a real file, and the two trees are compared. An unrelated `import pkg::*;` in front moves 80 of 1,424 files (`SV-PARSE-STRICT.6`). Unrelated declarations in front (a typedef, a class, an interface, a package, a module) move none of 478. A comment in every space is `.8`.
+  Both found in one evening what no verdict can show. They become a gate with the release that repairs what they found.
 - **THE NUMBER (measured at HEAD, 2026-08-09):**
 
   | quantity | value |
@@ -832,6 +836,57 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
   schema version", and the `changelog-index.md` newest release must equal the contract version.
   ⚠️ Check the other eight per-parser books for the same gap before assuming it is SV's — the
   drift is a property of the *pattern*, not of this family.
+
+### `.6` — `s.a` is a name, and the tree calls it a method call (`todo`, opened 2026-12-17; the grammar is written and checked through the interpreter)
+
+- **What.** Every read of a struct member or of a hierarchical name, `assign y = s.a;`, `top.u.x`, `this.x`, is returned as `call` / `split_direct_callable_method` / `built_in` / `array_manipulation`, a call of the built-in array method `a`. With a select behind it, `s.a[3]`, the same name is `hierarchical` under `sv_2017`, and under `sv_2023` it is a call again.
+- **WHY + WHERE.** `primary_sv_2017` and `primary_sv_2023` list `call_primary` before `hierarchical_identifier select`. Both match `s.a` to the same end, since a method may be called without its parentheses, and a tie goes to the first. A.8.4 lists the name first. Only the declaration of `s` tells whether `a` is a method, and a consumer looks that up.
+- **Repair.** The name first, in both editions. `s.a()`, `s.a with ( … )` and `s.unique` are longer as calls, or calls alone, and stay calls. 26 rows of the table of readings, all right on the candidate; the release has 16 under `sv_2017` and 13 under `sv_2023`.
+- **This moves the tree of most designs.** The contract gets a table of what moves. Nexsim was asked on 2026-12-17 and agrees, with three conditions, each read on the candidate: the path keeps its order and each segment its own select (`s[1].a[3].b` is one name; the select of the last segment stands in `select`); `s.a()` stays different from `s.a`; `q.sum with ( … )`, `o.randomize with { … }`, `obj.start;` and `f;` stay calls.
+- **Checked on real files:** 600 files of at most 4,000 bytes, released grammar against the candidate without this step: 420 read by one of the two, none lost, one won, 13 moved, each a variable that was a net or an interface port.
+- **`o.g(1).h` stays a call.** Neither edition has a member select on the result of a call, so a method call is the only reading of `.h` there (A.8.2).
+
+### `.7` — A declared name is read as what its declaration says, where a type or a value may stand (`todo`, opened 2026-12-17; written and checked the same way)
+
+- **What.** `typedef int T;` and then `n #(T) u();`, `int x[T];`, `$bits(T)`, `type(T)`: the tree has a value with the name `T`, where `int` in its place gives a type. `int x[T];` is an associative array and is returned as `unpacked` / `expression`. The other way round, `parameter W = 4;` and then `W'(x)` is returned as a cast to a type `W`.
+- **WHY + WHERE.** In `param_expression`, `unpacked_dimension_size_sv_only`, `system_tf_call` and `type_reference` the value stands first, in `simple_type` the type. A bare name matches both, and nobody asks the facts `type_name` and `parameter_name`, which the grammar has.
+- **Repair.** Each first alternative refuses a bare name that the text declares as the other thing. A name that the text does not declare, or declares as both, is read as before. 32 rows of the table, all right on the candidate; the release has 16.
+- **Not changed:** the key of an assignment pattern, `'{hdr: 1}`. A member of a struct may have the name of a type, and the key then means the member.
+
+### `.8` — A comment stands in the tree (`todo`, opened 2026-12-17)
+
+- **What.** `initial /* c */ $display("x");` gives `"name": [["/* c */"], "$display"]`, and without the comment `[[], "$display"]`. A rule whose body is `trivia /token/`, with no return annotation, returns both parts. Measured by writing a comment into every space of 60 real files: 12 places, first the name of a system task (1,953 of 2,150), then `packed`, `extends`, `implements`, `with`, `dist`, `soft`, `tagged`, `disable iff`.
+- A number with a comment between its parts, `4 /* c */ 'b01`, keeps the comment in its text.
+- **Owed:** the token alone at each of them (`-> $2`). That is a new shape for a consumer who reads `name[1]`, so it belongs in the same release as `.6` and `.7`, with one step of the schema.
+
+### `.9` — Optional parts come with their punctuation (`todo`, opened 2026-12-17; Nexsim wants it, in the same release)
+
+- **What.** An optional group without a template of its own is returned as it stands in the text: the arguments of a call are `[{"kind": "lparen"}, …, {"kind": "rparen"}]`, an initial value `[{"kind": "assign"}, …]`, a label `[{"kind": "colon"}, …]`. At least 98 places in 1,300 real files, 7,624 times; the call's arguments (2,261), a named connection's value (1,296) and the bits of a select (1,087) lead.
+- **The choice.** Named fields at all of them move many shapes, and the contract documents the present ones. Nexsim, the consumer, has no reader of our trees yet (its answer of 2026-12-17), so the cheapest moment is now.
+- **Decided 2026-12-17:** named fields, in the release of `.6` to `.8`. Nexsim asked for it, since nothing of its own reads our trees in any version. Its condition: absent and present but empty stay different, `.port` from `.port()` and `f` from `f()`. Both pairs differ today.
+- **The size, counted in the grammar:** 327 groups of several parts are returned as they stand, in 201 rules; 278 of them hold punctuation. Five forms make up 169: `: x` (59), `( x )` (45), `[ x ]` (27), `= x` (20), `, x` (18).
+- **The form.** One value behind its punctuation: the field holds the value, or `[]` where the group is absent. Several values: one field for each. A group that may be empty itself gets a rule of its own with a named field, so absent and empty stay apart.
+- **It waits for `ENGINE-UNIVERSAL-SERVICES.167`,** which lets a template take one part of an optional group. With that, most of the 278 are an edit of the template and no new rule.
+
+### `.10` — No item, statement or expression says where it stands in the source (`todo`, opened 2026-12-17 from Nexsim's first slice)
+
+- **What.** Only the node of the whole file has a `span`. In the tree of a small testbench, none of the objects below it has one. A front end needs the place of each item for its messages and for a debugger. Nexsim's list calls it blocking (`PGD-06`).
+- **What exists.** The way back through the preprocessor: `origin_of_position` takes a byte of the expanded text and names the file and the line. And a design: `PARSE-SOTA.11`, the additive key `_meta` on every typed object, approved by the director and not built.
+- **Owed.** The smallest form that serves: a range, start and end byte, on the nodes that a consumer asks for. **Agreed with Nexsim on 2026-12-17:** every module item, declaration, statement, expression, name, literal and instance connection; each port, parameter and declared variable for itself; data types and dimensions; delay and event controls, and each event of a list; each `case` item and generate branch. White space and comments at the ends do not count. If all of it costs too much: items and declarations first, then statements, names, connections, the other expressions. The operator token only if it costs nothing noticeable. The engine's part is neutral, so it belongs to `PARSE-SOTA.11`, and a grammar that does not ask for it keeps its tree and its speed. Size of the tree and time are measured before it is decided.
+
+### `.11` — An expression comes as a flat chain, and the consumer has to know the precedence (`todo`, opened 2026-12-17 from Nexsim's first slice)
+
+- **What.** `errors + q * 2 - 1 << 1` is `first` and four pairs of operator and operand. The contract says so and leaves the grouping to the consumer.
+- **Why it should change.** The order is the standard's (1800 Table 11-2), the same for every consumer, so each would write the same table again. `LANG-CAPABILITY-AUDIT` lists a declared table of precedence as a capability that the engine lacks (P2-6, without an owner until now).
+- **A wrong grouping that exists today.** `?:` is a node of its own around whole chains, and Table 11-2 puts it above `->` and `<->`. So `a -> b ? c : d` has the condition `a -> b`, and by the table it is `a -> (b ? c : d)`. `a ? b : c -> d` is wrong the same way.
+- **Nexsim prefers the parser to do it** (2026-12-17), and does it itself if the measurement says no.
+- **Owed.** First the cost: a chain is fast because one rule reads it, and 16 nested rules for each operand would not be. The candidate is a chain as it is read today, folded by a table that the grammar declares. Until it is there, the contract shows a function that groups a chain (*Grouping a chain*). It was run on 13 expressions, and every operator of the grammar has a rank in it.
+
+### `.12` — An implication in a constraint is returned as an expression with the operator `->` (`todo`, opened 2026-12-17; written and checked through the interpreter)
+
+- **What.** `constraint c { mode == little -> len < 10; }` is the standard's example of an implication (18.5.6, Syntax 18-5). The tree has `expression` with the operator `implies`. With braces, `a -> { b; }`, the same constraint is `implies` with `condition` and `body`. Found by a remark of Nexsim.
+- **WHY + WHERE.** In `constraint_expression` the expression stands first, its chain takes the `->` and what follows, and both readings end at the same `;`.
+- **Repair.** The implication first, with a condition that ends at the first `->` or `<->`. The old alternative stays behind it, for a condition with `?:` or `<->` before braces. `(a -> b);` and `a <-> b;` stay expressions. 26 rows of constraints: the candidate gives 26 right, the release 12.
 
 ## Decisions
 

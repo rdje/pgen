@@ -65,6 +65,10 @@ the call, and what it reads:
 > alone, and a name is `{body: "<identifier>"}`. The code above is run by the family's tests on the source shown
 > (`SV-CORPUS-GRAD.13c.2v.38`).
 
+## Operators and their order
+
+{{#include ../../contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md:grouping-a-chain}}
+
 ## Schema-version-aware walking
 
 `AstDumpPayload` has **no** `schema_version` (or `root`) field — the real struct is `dump_json`/`truncated`/`full_bytes`/`emitted_bytes`. The AST-dump schema version is not in the payload. You **pin** it from `docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity" as a constant in your consumer. Since embedding API `2.4.0` the library says which schema its parser writes, `parser_embedding_api_contract().family_contracts["systemverilog"].ast_dump_schema_version`: compare the two before you walk, and when they differ read the contract's "Schema Versioning" table for what changed. The shape-contract manifest (`rust/test_data/ast_shape_contract/systemverilog_v1.json`) is the machine-checkable lock that fails CI if the parser drifts from the pinned schema.

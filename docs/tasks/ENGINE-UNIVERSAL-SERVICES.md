@@ -23775,6 +23775,15 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.167` — `todo` (ENGINE tier; opened 2026-12-17 by `SV-AST-SHAPE-FIDELITY.9`, `PGEN-SV-AST-SHAPE-FIDELITY-0011`) — `$N::K` on an optional group puts the text `<not_quantified>` into the tree
+
+- **Reproduced 2026-12-17** with a grammar of nine rules: `item := "b" ( lp name rp )? semi -> {v: $2::2}` gives `{"v": "<not_quantified>"}` for `b;` and for `b(x);`. `--lint-grammar` is silent. `[$2::2*]` gives a list with that text in it. `$N::last` has a text of its own, `<no_last_element>`, for a group that is repeated zero times, and on any other it returns the last repetition, where the reference promises the last part of each.
+- **Root cause, read in the code.** An optional element of a sequence holds the parts of its group, or nothing. A repeated one holds a list of repetitions. `generate_quantified_extraction` (`rust/src/ast_pipeline/ast_return_transform.rs`) and `fold_quantified_extraction` (`rust/src/parse_harness_interpreter.rs`) know the second only and write the marker text for the rest. The generated code and the interpreter do the same.
+- **No shipped grammar is affected.** All 181 uses of `::` in the grammars read a group of at least two parts under `*` or `+`, without alternatives (json 2, return_annotation 2, rtl_frontend 18, systemverilog 141, vhdl 18; census: a script over every template of `grammars/*.ebnf`).
+- **Repair, written and not compiled.** One function, `ParseContent::group_child`, serves both engines, so each of the 181 places emits one call where it emitted a loop. On an optional group it gives the part itself, or `[]` where the group is absent. `::last` does what the reference says. The lint refuses `::` on anything that is no group of several parts (`slice_base`), so the marker text has no way into a tree. Unit tests and the reference go with it.
+- **An emission change:** it goes in the chain of `.163` to `.166`. The trees of all five grammars must be the same before and after.
+- **Tier.** ENGINE.
+
 ### ⛔ `.166` — `todo` (ENGINE tier; opened 2026-12-17 by `CORPUS-GRAD-ALL.2.4`, `PGEN-CORPUS-GRAD-ALL-0012`) — two rule names that are right in a grammar can be refused because of the names the generator gives its own functions
 
 - **Reproduced 2026-12-17** on the VHDL candidate: the grammar has the rules `equal` and `match_equal`, one for `=` and one for `?=`. The interpreter reads it and `--lint-grammar` finds nothing; `ast_pipeline --generate-parser` stops with *fused rule 'match_equal' collides with the emitted cascade_match_equal function of fused rule 'equal' — rename one of the grammar rules*.

@@ -46,4 +46,6 @@ metadata:
 
 **So the plan did not change.** SV and SVPP stay the lane, and nothing was opened to build against the list.
 
+**Re-read on 2026-12-17 with Nexsim itself:** `project_nexsim_answers_2026_12_17.md` holds its answers, and that card is the current one.
+
 **How to apply.** Do not re-raise this as a question or reorder work on it. Leaf `SV-CORPUS-GRAD.13c.2v.24` re-reads the list when the SV release is prepared or Nexsim comes off hold, whichever is first. Nexsim is read-only from this repository.
