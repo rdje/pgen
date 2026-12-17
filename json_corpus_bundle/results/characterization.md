@@ -6,6 +6,10 @@
   `y_/n_/i_` prefixes are the fix-independent oracle).
 - Measured: 2026-06-08 (`PGEN-EXTERNAL-CORPUS-0002`, leaf `EXTERNAL-CORPUS.2`).
 
+> **Read again 2026-12-16** (`PGEN-REGEX-PCRE2-0103`): `y_` 81 / 95, `n_` **163 / 188**, `i_` 26 accept and 9 reject, no crash and no
+> timeout. The five comment documents of section 4 are refused (the engine skips only the comments that a grammar declares), and
+> the three files of section 5 get a verdict. What follows is the reading of 2026-06-08.
+
 ## Headline result — does `json.ebnf` match the official JSON standard? **No.**
 
 `grammars/json.ebnf` is a deliberately **simplified subset** of JSON (RFC 8259 / ECMA-404), and the

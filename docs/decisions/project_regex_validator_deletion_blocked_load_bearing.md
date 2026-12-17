@@ -6,6 +6,12 @@
 - Related: [[project_regex_pcre2_faithful_by_default]] · [[project_ebnf_is_single_source_of_truth]] ·
   [[feedback_be_alert_root_cause_fishy_immediately]] · [[feedback_report_expected_verify_against_oracle]]
 
+> **Superseded 2026-12-16 (`PGEN-REGEX-PCRE2-0103`, regex release `1.1.121`): the validator is deleted.** All eight families
+> below moved into `grammars/regex.ebnf` between July and December. The last reason to keep the module was the `relaxed`
+> profile, where it still refused 31 of 7,626 stored texts that the grammar accepts; `relaxed` accepts them now. On
+> those texts the default profile gives the same verdict and the same tree with and without the module. The record below is
+> the state of `2026-07-09`.
+
 ## Context
 
 The `REGEX-PCRE2-FIDELITY` tree's capstone `.4` is "delete `validate_regex_compile_contract`

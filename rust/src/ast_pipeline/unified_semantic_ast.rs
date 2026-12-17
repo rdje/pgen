@@ -411,6 +411,20 @@ pub(crate) fn decode_code_point_escape(after_backslash: &str) -> Option<(char, u
     Some((decoded, "u{".len() + end + 1))
 }
 
+/// The one-character escapes of the grammar notation: what the character after a backslash stands for. A character that
+/// has no meaning there stands for itself. The readers of `decode_code_point_escape` share this table for the reason it
+/// gives: until `ENGINE-UNIVERSAL-SERVICES.160` each had its own, and `\f` in an annotation's string was the letter `f`.
+pub(crate) fn decode_one_character_escape(after_backslash: char) -> char {
+    match after_backslash {
+        'n' => '\n',
+        'r' => '\r',
+        't' => '\t',
+        'f' => '\u{000C}',
+        'v' => '\u{000B}',
+        other => other,
+    }
+}
+
 struct StructuredSemanticValueParser<'a> {
     input: &'a str,
     position: usize,
@@ -445,33 +459,11 @@ impl<'a> StructuredSemanticValueParser<'a> {
             '+' | '-' | '0'..='9' => self.parse_number().map(UnifiedSemanticValue::Number),
             _ => {
                 let ident = self.parse_identifier_like()?;
-                let lowered = ident.to_ascii_lowercase();
-                if matches!(
-                    lowered.as_str(),
-                    "true"
-                        | "false"
-                        | "yes"
-                        | "no"
-                        | "on"
-                        | "off"
-                        | "enabled"
-                        | "disabled"
-                        | "active"
-                        | "inactive"
-                ) {
-                    let value = matches!(
-                        lowered.as_str(),
-                        "true" | "yes" | "on" | "enabled" | "active"
-                    );
-                    Some(UnifiedSemanticValue::Boolean(value))
-                } else if matches!(
-                    lowered.as_str(),
-                    "null" | "nil" | "none" | "undefined" | "void"
-                ) {
-                    Some(UnifiedSemanticValue::Null)
-                } else {
-                    Some(UnifiedSemanticValue::Identifier(ident))
-                }
+                Some(match bare_word_value(&ident) {
+                    Some(Some(truth)) => UnifiedSemanticValue::Boolean(truth),
+                    Some(None) => UnifiedSemanticValue::Null,
+                    None => UnifiedSemanticValue::Identifier(ident),
+                })
             }
         }
     }
@@ -544,17 +536,7 @@ impl<'a> StructuredSemanticValueParser<'a> {
                     self.position += consumed;
                     continue;
                 }
-                let escaped = self.next_char()?;
-                let mapped = match escaped {
-                    'n' => '\n',
-                    'r' => '\r',
-                    't' => '\t',
-                    '\\' => '\\',
-                    '\'' => '\'',
-                    '"' => '"',
-                    other => other,
-                };
-                output.push(mapped);
+                output.push(decode_one_character_escape(self.next_char()?));
             } else {
                 output.push(ch);
             }
@@ -765,9 +747,34 @@ impl fmt::Display for UnifiedSemanticAST {
     }
 }
 
+/// What a bare word of an annotation stands for: `Some(Some(truth))` for the ten truth words, `Some(None)` for the five
+/// words of no value, `None` for a name. `ENGINE-UNIVERSAL-SERVICES.150`: a directive's value and the body of a
+/// `@predicate_def` both read their bare words here, so a word means the same in both.
+pub(crate) fn bare_word_value(word: &str) -> Option<Option<bool>> {
+    match word.to_ascii_lowercase().as_str() {
+        "true" | "yes" | "on" | "enabled" | "active" => Some(Some(true)),
+        "false" | "no" | "off" | "disabled" | "inactive" => Some(Some(false)),
+        "null" | "nil" | "none" | "undefined" | "void" => Some(None),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `ENGINE-UNIVERSAL-SERVICES.160`.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn a_token_and_an_annotation_string_read_every_escape_alike() {
+        for escape in ["n", "r", "t", "f", "v", "\\", "'", "\"", "u{c}", "u{b}", "q"] {
+            let body = format!("\\{escape}");
+            let token = crate::ebnf_frontend::decode_quoted_literal_body(&body);
+            let string = StructuredSemanticValueParser::new(&format!("\"{body}\"")).parse_root();
+            assert_eq!(string, Some(UnifiedSemanticValue::String(token.clone())), "{body}");
+        }
+        assert_eq!(crate::ebnf_frontend::decode_quoted_literal_body("\\f\\v"), "\u{c}\u{b}");
+    }
 
     /// `ENGINE-UNIVERSAL-SERVICES.148`: the string value of an annotation names a character by its code point, as
     /// a quoted literal does. What is no such escape is read as it was: the backslash goes and the text stays.

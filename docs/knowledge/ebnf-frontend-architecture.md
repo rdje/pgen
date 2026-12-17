@@ -1,7 +1,7 @@
 ---
 id: ebnf-frontend-architecture
 topic: grammar-authoring
-title: How PGEN parses .ebnf — the hand-written Rust frontend (authoritative) vs the generated cross-check
+title: How PGEN parses .ebnf — the hand-written Rust frontend reads it, the parser generated from ebnf.ebnf has the last word
 answers:
   - "how does PGEN parse a .ebnf grammar file"
   - "is the EBNF parser hand-written or generated"
@@ -10,15 +10,18 @@ answers:
   - "do I need a bootstrap regen to change the EBNF grammar syntax"
   - "how does a .ebnf file flow into the AST pipeline"
   - "where is the EBNF tokenizer and how are optional [ ] / @ annotations tokenized"
+  - "why does PGEN refuse my grammar with: grammars/ebnf.ebnf, the definition of the notation, does not accept"
+  - "what is PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY"
 tags: [ebnf, frontend, bootstrap, meta-grammar, architecture, reference]
-date: 2026-06-06
+date: 2026-12-16
 status: current
-evidence: src/ebnf_frontend.rs (hand-written parser); src/ast_pipeline/mod.rs:1355 transform_from_raw_ast; src/main.rs (load_grammar_bundle / emit_rust_frontend_raw_ast_json call sites); grammars/ebnf.ebnf (documented meta-grammar + seed); rust/Makefile:579-592 (one-time generated/ebnf.rs seed)
-reverify: `grep -nE "fn parse_ebnf|fn tokenize_rule_expression|has_generated_ebnf_parser|generated_verify_required" rust/src/ebnf_frontend.rs`; `grep -n "fn transform_from_raw_ast" rust/src/ast_pipeline/mod.rs`
+evidence: src/ebnf_frontend.rs (hand-written parser); src/ast_pipeline/mod.rs:1355 transform_from_raw_ast; src/main.rs (load_grammar_bundle / emit_rust_frontend_raw_ast_json call sites); grammars/ebnf.ebnf (documented meta-grammar + seed); rust/Makefile (regex_parser_bootstrap, reseed_ebnf)
+reverify: `grep -nE "fn parse_ebnf|fn tokenize_rule_expression|fn verify_with_meta_grammar|fn generated_verify_required" rust/src/ebnf_frontend.rs`; `grep -n "fn transform_from_raw_ast" rust/src/ast_pipeline/mod.rs`
 ---
 
-**The authoritative EBNF parser is HAND-WRITTEN Rust: `src/ebnf_frontend.rs`.** It — not the
-generated parser — is what actually parses `.ebnf` grammars in the pipeline.
+**A `.ebnf` file is read twice.** The hand-written `rust/src/ebnf_frontend.rs` reads it and writes the tokens the
+pipeline works on. Then the parser generated from `grammars/ebnf.ebnf` reads the same text, and **a file it refuses is
+refused**: `ebnf.ebnf` defines the notation.
 
 ## The flow
 ```
@@ -36,32 +39,31 @@ generated parser — is what actually parses `.ebnf` grammars in the pipeline.
 - Call sites: `src/main.rs` (`load_grammar_bundle`, `emit_rust_frontend_raw_ast_json` ≈ :989/:1744/:1949)
   and `src/ast_pipeline/stimuli_generator.rs:11000`.
 
-## `generated/ebnf.rs` is only a NON-FATAL cross-check
-`generated/ebnf.rs` (the `EbnfParser`) is generated *from* `grammars/ebnf.ebnf` via a one-time seed
-(Makefile:579-592: `ebnf.ebnf → ebnf.json → ebnf.rs`). In the pipeline it is used **only to
-cross-check** the hand-written output (ebnf_frontend.rs:52-64), and that check is **soft**: it
-*warns* on mismatch, is **skipped** when inline semantic annotations are present, and only hard-errors
-if `PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY` is set (off by default — `generated_verify_required`).
+## `generated/ebnf.rs` has the last word on every grammar load
+`verify_with_meta_grammar` (`ebnf_frontend.rs`) runs the generated parser on the text and on each included file. A refusal
+is an error that names the line:
 
-⭐ **Stronger than "soft": NO product path reads its AST at all** (consumer census,
-`LANG-CAPABILITY-AUDIT.10.5`). Every consumer takes a **verdict** — `parse_with_ebnf` →
-`.is_ok()` (parser_registry.rs:627), `parse_with_ebnf_detail` → `Result<(),String>` (:633), the
-frontend cross-check → `if let Err(..)` (ebnf_frontend.rs:70), `ebnf_dual_run_diff.rs:157` → a
-diagnostic report. The one AST consumer, `parse_with_ebnf_ast_json` (:648), is called only by
-`parse_harness_equivalence.rs` — the interpreter-vs-generated self-consistency oracle. `ebnf` is
-also the only tracked generated parser with **neither** a `docs/contracts/` integration contract
-**nor** a `rust/test_data/ast_shape_contract/` manifest. ⇒ changing the SHAPE the meta-grammar
-produces moves no published surface; what it must preserve is **recognition**. See
-[[ebnf-self-hosting-what-it-means]] for what the self-hosting number is and is not, and
-[[probe-a-metagrammar-change]] for testing a meta-grammar edit end-to-end without touching the repo.
+```text
+grammars/ebnf.ebnf, the definition of the notation, does not accept 'my.ebnf': … (line 12: `a := b ~ c`)
+```
 
-## Consequence — extending the EBNF meta-grammar syntax
-To add a new annotation/construct to the `.ebnf` syntax (e.g. a new bracketed annotation), the real
-change is to the **hand-written `ebnf_frontend.rs`** (the tokenizer + the top-level scan) plus
-`transform_from_raw_ast` (carry the new token onto the rule/element IR), then the generator. **You do
-NOT need a bootstrap regen of `generated/ebnf.rs`** — that's a soft cross-check (gate it on the new
-construct like inline-semantic does, or regen it separately as documentation/seed). `grammars/ebnf.ebnf`
-is the documented meta-grammar + the seed; keep it in sync, but it is not the live parser.
+- **Until 2026-12-16 it was a warning no gate read**, and it was not asked at all for a grammar with an annotation inside a
+  rule or a `[> … ]` line, because the meta-grammar did not know them.
+- `PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY=0` makes it a warning again. One use is meant: the build of a new
+  `generated/ebnf.rs` when `ebnf.ebnf` itself writes a construct the version before does not know. The Makefile recipes
+  `regex_parser_bootstrap` and `reseed_ebnf` set it for that one step.
+- A build without `generated/ebnf.rs` (the first step of a fresh clone) cannot ask.
+
+That the two readers also make the same THING of a file is held by `ebnf_frontend_dual_run_gate`: every grammar under
+`grammars/`, token by token, kind and payload, no difference allowed. See [[ebnf-self-hosting-what-it-means]].
+
+## Consequence — a new construct of the notation
+Three places, in one change: `grammars/ebnf.ebnf` (or the generator refuses your grammar), the tokenizer in
+`rust/src/ebnf_frontend.rs`, and the projection in `rust/src/ebnf_envelope_differential.rs` (or the gate reports an unmapped
+construct). Then `transform_from_raw_ast` carries the token to the rule, and the generator acts on it. A new annotation
+`@name: …` needs none of this: the notation knows every `@name:` line, and the name is looked up in the directive registry.
+What stands behind `->` and behind `@name:` is text to `ebnf.ebnf`; `return_annotation.ebnf` and `semantic_annotation.ebnf`
+define it.
 
 Note: in `tokenize_rule_expression`, a `[` in a rule body is tokenized as an **optional group**
 (`[X]` → `"(" … ")" "?"`). A new `[`-prefixed construct must branch in that `'['` case (peek the next

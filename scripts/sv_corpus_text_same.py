@@ -64,20 +64,22 @@ import subprocess
 import sys
 
 BLOCK_COMMENT = re.compile(rb"/\*.*?\*/", re.S)
-SUMMARY = re.compile(rb"^preprocess summary:.*$", re.M)          # the tool's own last line names the output's byte count
+SUMMARY = re.compile(rb"^preprocess summary:.*\n?", re.M)        # a note of the tool, no text: through 2026-12 it stood on standard output
 LANE_SUFFIX = {"sv_2017": "", "sv_2023": "_sv2023", "sv_2023_tolerant": "_sv2023_tolerant"}
 CORPUS = "stimuli/sv/characterization/results.tsv"
 
 
 def classify(old, new):
     """The class of one file from two readings, each (exit code, bytes): the text where the code is 0, else the message."""
+    if old[0] == 0 and new[0] == 0:
+        old, new = ((0, SUMMARY.sub(b"", side[1])) for side in (old, new))
     if old == new:
         return "same_text" if old[0] == 0 else "same_refusal"
     if (old[0] == 0) != (new[0] == 0):
         return f"verdict_{'accepted' if old[0] == 0 else 'refused'}_to_{'accepted' if new[0] == 0 else 'refused'}"
     if old[0] != 0:
         return "refusal_message_differs"
-    strip = lambda text: SUMMARY.sub(b"", BLOCK_COMMENT.sub(b"", text))
+    strip = lambda text: BLOCK_COMMENT.sub(b"", text)
     return "text_differs_inside_block_comments_only" if strip(old[1]) == strip(new[1]) else "text_differs"
 
 
@@ -155,7 +157,8 @@ def self_test():
     check("a comment that differs", classify((0, old), (0, new)), "text_differs_inside_block_comments_only")
     check("text that differs outside a comment", classify((0, b"x /* c */ y\n"), (0, b"x /* c */ z\n")), "text_differs")
     check("the summary line is no text", classify((0, b"x\npreprocess summary: bytes=2\n"), (0, b"x\npreprocess summary: bytes=3\n")),
-          "text_differs_inside_block_comments_only")
+          "same_text")
+    check("a build that writes no summary", classify((0, b"x\npreprocess summary: bytes=2\n"), (0, b"x\n")), "same_text")
     check("the first differing byte", first_difference(old, new), 16)
     check("a prefix differs at its end", first_difference(b"ab", b"abc"), 2)
     known = {"s": {"t/a.sv"}}

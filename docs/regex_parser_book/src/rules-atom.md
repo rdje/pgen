@@ -260,8 +260,8 @@ PCRE2 does not number every parenthesis that captures. Three rules decide, and t
 | the option `n`, `(?n)` or `(?n:…)` | a plain `(…)` has no number; a named group has one | `(?n)(a)(?<x>b)\1` | `(?n)(a)\1` |
 | `+N` | the Nth group opened after this point, counted as above | `(?+1)(a)`, `(a)(?+1)(b)` | `(?+1)`, `(a)(?+1)`, `(?\|(a)(b)\|(?+3))` |
 
-The option `n` ends with the group it was set in, and `(?-n)` and `(?^)` unset it. One form is left
-that the parser accepts and PCRE2 refuses: the recursion test of a missing group, `(?(R1)a)`.
+The option `n` ends with the group it was set in, and `(?-n)` and `(?^)` unset it. The recursion test of a missing
+group, `(?(R1)a)`, is refused too since release `1.1.121`; until then the parser accepted it.
 
 `backreference_digits` is itself annotated (`@transform: str::parse::<usize>`), so branch 0's `index` is a typed integer directly. Named-ref branches (1, 2, 3, 5, 7) carry a clean `name` string. Numeric-ref branches (4, 6, 8, 9) carry a `{sign, value}` object from the typed `signed_digits` rule.
 
@@ -274,6 +274,20 @@ that the parser accepts and PCRE2 refuses: the recursion test of a missing group
 | `(?\|(a)\|(b))(c)(d)(e)(f)(g)(h)(i)(j)(k)\10` | 10 | `{"type":"backreference","kind":"numeric","index":10}`, as before |
 
 A one-digit `\N` is always a reference.
+
+**A number too large for its field (release `1.1.121`, ledger `REGEX-0172`).** PCRE2 refuses a group number above 65535.
+Until release `1.1.120` a run of twenty digits or more did not fit the parser's own number field and became 0, so
+`\19999999999999999999` returned a reference to group 0. `\N` now reads at most nine digits; a longer run, or a number that
+no group has, is the octal escape PCRE2 makes of it, or refused:
+
+| Pattern | PCRE2 | Since `1.1.121` |
+|---|---|---|
+| `(a)\1999999999` | an octal escape `\1` and nine digits | the same |
+| `\19999999999999999999` | an octal escape `\1` and nineteen digits | the same (until `1.1.120`: a reference with `"index": 0`) |
+| `(a)\9999999999` | error 161, the number is too big | refused |
+| `(a)\99999999999999999999` | error 161 | refused (until `1.1.120`: accepted) |
+
+Zeros in front of a number do not count: `(?00000000000000000000001)(a)` calls group 1.
 
 ### Consumer extraction
 

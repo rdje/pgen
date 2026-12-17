@@ -21,6 +21,26 @@ The SystemVerilog parser's changelog index is long because its return-annotation
 
 This book is **live** and tracks current main HEAD. The entries below mirror the "Schema Versioning" table and the Resolved-Defects sections in `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
 
+### 1.0.10 / Contract 1.0.8 — ENGINE-UNIVERSAL-SERVICES.68 and .161 (`PGEN-REGEX-PCRE2-0103`, 2026-12-17), ledger `VHDL-0010` — nested text parses faster, and the comments are the standard's
+
+A deeply nested text parses faster. Through `1.0.9`, at every rule, the parser read the whole stack of open rules, to see whether the same rule was open at the same place. It stops now at the first one that began earlier in the text.
+
+⚠️ The memory of a parse still grows with the square of the depth, and the time with it: 800 levels take 238 MB, 1 600 take 884 MB, in `1.0.9` and in `1.0.10`. Until that is repaired (`ENGINE-UNIVERSAL-SERVICES.163`, the engine's next change), limit the memory of a process that parses untrusted text.
+
+| Text | `1.0.9` | `1.0.10` |
+|---|---:|---:|
+| an expression in 3 200 nested parentheses | 312 ms | 231 ms |
+
+**The comments are those of IEEE 1076-2019 §15.9**, `--` to the end of the line and `/* … */`. Until `1.0.9` the engine skipped `//` to the end of the line in every language, and a `--` comment was read only in front of a token, so a file that ended in one was refused. The grammar declares its comments now (`@comments:`), and the parser skips those and no other.
+
+| Text | `1.0.9` | `1.0.10` |
+|---|---|---|
+| `entity e is // x`, then `end entity;` | accepted | **refused** |
+| `entity e is end entity;`, then `-- x` as the last line | refused | **accepted** |
+| `entity e is /* x */ end entity;` | accepted | accepted |
+
+**Consumers.** A text with `//` comments, which no VHDL standard knows, is refused: write `--`. No tree and no dump byte of a text that both releases accept moves; AST-dump schema `3` is unchanged. Over the VHDL corpus (13,720 files) 23 files move, all from refused to accepted, and each ends in a `--` comment: 4,393 are accepted and 9,327 refused (4,370 and 9,350 before).
+
 ### 1.0.9 / Contract 1.0.7 — ENGINE-UNIVERSAL-SERVICES.129 (`PGEN-SV-CORPUS-GRAD-0536`, 2026-11-22), ledger `VHDL-0008` — the separators are the standard's
 
 IEEE 1076-2019 §15.3: "A separator is either a space character (SPACE or NBSP), a format effector, or the end of a line", the format effectors of §15.2 being the horizontal tabulation, the vertical tabulation, the carriage return, the line feed and the form feed. Through `1.0.8` a vertical tab, a form feed or a no-break space between two lexical elements was refused: the layout skipper of every generated parser took a space, a horizontal tab, a line feed and a carriage return, whatever the language. The grammar now declares its separators (`@whitespace_characters:`, a grammar-level directive of the engine), and the skipper is written from the declaration; the no-break space, two bytes in UTF-8, is matched whole.
@@ -54,9 +74,9 @@ on a host that can afford it, and the rejection message names that knob itself.
 differences); the interpreter stays byte-identical to the generated parser; AST-dump schema stays
 `3`.
 
-⚠️ **Bound**: parse cost is **quadratic in depth**, and an over-ceiling refusal is far dearer than it
-was because the parse descends much further before refusing (`ENGINE-UNIVERSAL-SERVICES.68`). The
-reservation's DEFAULT is still a compiled-in 256 MiB (`.69`). VHDL frames are measurably cheaper than
+⚠️ **Bound, eased by release `1.0.10`**: parse cost was **quadratic in depth**, and an over-ceiling refusal was far dearer than
+before because the parse descends much further before refusing (`ENGINE-UNIVERSAL-SERVICES.68`). The
+reservation's default was then a compiled-in 256 MiB; it is derived from the host since `.69`. VHDL frames are measurably cheaper than
 SystemVerilog's, which is why the same reservation buys VHDL far more source depth — a further reason
 the capacity is a property of the host and the shape rather than a number to publish once.
 

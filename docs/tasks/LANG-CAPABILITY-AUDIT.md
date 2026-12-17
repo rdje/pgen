@@ -569,7 +569,10 @@ byte-identity claim is worthless unless every non-semantic input is pinned.
     shipping frontend does not implement) routed to a new leaf `.6` rather than absorbed
     into a doc fix; measurement banked in the `.3b` static driver so it re-runs.
 
-### `.6` — `character_class`: declared in the meta-grammar, unimplemented by the frontend (`todo`)
+### ✅ `.6` — `character_class`: declared in the meta-grammar, unimplemented by the frontend (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`)
+
+> ✅ **Done 2026-12-17.** `character_class` and the rules that served it alone are deleted from `grammars/ebnf.ebnf`, as decided. A bare `[0-9]` is now refused by both readers, with the place: `-` is no
+> element of the notation. (`[a z]` stays what it is, the optional sequence of two rules.) The first reader skipped the `-` in silence until then (`EBNF-FRONTEND-SILENT-TRUNCATION.8`).
 
 - **Status: `todo`**, opened by `.5`'s sweep. ⭐ **This is a THIRD deadness class, distinct
   from both earlier findings:** `.1` found productions unreachable from the entry, `.2`
@@ -2897,7 +2900,10 @@ to wire it into `regex_parser_family_contract_gate` is a separate, priced decisi
 assumed here.
 
 
-### `.10.13` — `regex_flags` matches across trivia and EATS the next token's leading characters (`todo`)
+### ✅ `.10.13` — `regex_flags` matches across trivia and EATS the next token's leading characters (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`)
+
+> ✅ **Done 2026-12-17.** The notation has no letters behind the closing `/`, in any tracked grammar or in the first reader, so the rule `regex_flags` is deleted; an option is written inside the pattern,
+> `/(?i)x/`. The pattern itself is read with its classes: a `/` inside `[…]` does not end it. Of the differences between the two readers none is left, in any grammar.
 
 - **Status: `todo`** — opened 2026-07-31 by `.10.6` part 2, which found it on the envelope
   differential's first run. ⛔ **Every affected parse returns `Ok`**, so no verdict-level
@@ -2921,7 +2927,11 @@ assumed here.
   aside in `.10.6`. Lower `json` and `semantic_annotation` in
   `envelope_divergence_ceiling()` as it lands; the gate FAILS if a gain is left unlocked.
 
-### `.10.14` — a leading `@annotation` binds to the PREVIOUS rule, not the one it precedes (`todo`)
+### ✅ `.10.14` — a leading `@annotation` binds to the PREVIOUS rule, not the one it precedes (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`)
+
+> ✅ **Done 2026-12-17.** The body of a rule ends where the next item of the file begins, and the grammar says so itself: `sequence_step := !next_item sequence_element`, where `next_item` is an item that starts in the
+> first column (a rule header, an `@` line, a `[>` line, an include directive, a block comment). Every annotation belongs to the rule below it; the comparison of the two readers shows none apart. The same lookahead took the place
+> of the engine's directive `@stop_at_rule_boundary` (`ENGINE-UNIVERSAL-SERVICES.161`).
 
 - **Status: `todo`** — opened 2026-07-31 by `.10.6` part 2. ⛔ Also parses `Ok`.
 - **WHY + WHERE**: `grammars/ebnf.ebnf:139` `sequence := sequence_element+`, `:143-147`
@@ -2942,7 +2952,10 @@ assumed here.
   anchored rule terminator. ⚠️ Prove the repair against the differential, not against a parse
   verdict: the defect is `Ok` on both sides today.
 
-### `.10.19` — the meta-grammar has no `[> … ]` construct: arm 2 reads a lexical follow-restriction as a CHARACTER CLASS on the previous rule, refuses one whose regex holds a bracket class, and refuses one after a rule that ends in a return annotation (`todo`, opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.20`, `PGEN-SV-CORPUS-GRAD-0465`)
+### ✅ `.10.19` — the meta-grammar has no `[> … ]` construct: arm 2 reads a lexical follow-restriction as a CHARACTER CLASS on the previous rule, refuses one whose regex holds a bracket class, and refuses one after a rule that ends in a return annotation (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`, opened 2026-10-18 by `SV-CORPUS-GRAD.13c.2v.20`, `PGEN-SV-CORPUS-GRAD-0465`)
+
+> ✅ **Done 2026-12-17.** `lexical_annotation` reads `[> LIST ]` and `[>! LIST ]` as annotation lines of the rule **below** them (the leaf's text says "the rule it precedes"), with the items and the optional commas of the
+> first reader. A restriction whose regex holds a class, and one that follows a return annotation, are read.
 
 - **The finding.** `grammars/ebnf.ebnf` has no rule for the `[> … ]` / `[>! … ]` line the authoritative Rust frontend
   reads in a pre-pass (`rust/src/ebnf_frontend.rs` `parse_lexical_annotation_line`). Arm 2 of the EBNF dual-run therefore
@@ -2959,7 +2972,11 @@ assumed here.
   holds today. A meta-grammar change: the seed chain, `REGEX-SELF-HOSTING`, the dual-run's `ebnf` row (envelope-
   equivalent, ceiling 0) and the bootstrap reproducibility rows are its gates.
 
-### `.10.20` — a branch probability `@N%` is read in two places: the Rust frontend and the sample generator honour it BEFORE an alternative, the meta-grammar reads it AFTER an element, and the EBNF parser book said it had no effect (`todo`, opened 2026-12-14 by `REGEX-PCRE2-FIDELITY.4.8.1`, `PGEN-REGEX-PCRE2-0084`)
+### ✅ `.10.20` — a branch probability `@N%` is read in two places: the Rust frontend and the sample generator honour it BEFORE an alternative, the meta-grammar reads it AFTER an element, and the EBNF parser book said it had no effect (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`, opened 2026-12-14 by `REGEX-PCRE2-FIDELITY.4.8.1`, `PGEN-REGEX-PCRE2-0084`)
+
+> ✅ **Done 2026-12-17.** Decided: a weight belongs to an alternative and stands before it, which is the place the sample generator has always read. `grammars/ebnf.ebnf` reads `@30% a | @70% b`
+> (`weighted_sequence`); behind an element both readers refuse it. And the skipped verification is no warning any more: the generator refuses a grammar file that the parser of `ebnf.ebnf` refuses, for each included file too
+> (`verify_with_meta_grammar`, `rust/src/ebnf_frontend.rs`).
 
 - **The finding.** Looking for a way to make the sample generator stop writing one alternative of a regex rule, I
   tried a probability of zero on it. Three two-rule grammars, read with the generator of regex release `1.1.117`'s
@@ -2997,7 +3014,11 @@ assumed here.
   `REGEX-SELF-HOSTING`, the dual-run's `ebnf` row, the bootstrap reproducibility rows). Same family as `.10.14`
   and `.10.19`: a construct that the two frontends read differently.
 
-### `.10.21` — a bare word as a value in a return annotation, `{kind: times}`, is read by the Rust frontend and refused by the meta-grammar (`todo`, found 2026-12-16 by `ENGINE-UNIVERSAL-SERVICES.158`, `PGEN-CI-PARITY-GATE-ROT-0143`)
+### ✅ `.10.21` — a bare word as a value in a return annotation, `{kind: times}`, is read by the Rust frontend and refused by the meta-grammar (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`, found 2026-12-16 by `ENGINE-UNIVERSAL-SERVICES.158`, `PGEN-CI-PARITY-GATE-ROT-0143`)
+
+> ✅ **Done 2026-12-17**, by another repair than the one below: the template of a return annotation is no longer defined in `ebnf.ebnf` at all. That file marks where a template begins and ends and keeps its text; the
+> language of the text is `grammars/return_annotation.ebnf`, whose parser reads every template. The second definition had drifted both ways: it read `$1 + $2`, which `return_annotation.ebnf` refuses, and refused `{kind: times}` and
+> `$1[$2]`, which it defines. Adding one more alternative to the copy would have kept the cause.
 
 - **Measured 2026-12-16.** `a := b -> {kind: times, of: $1}`: the generated parser and the interpreter return `{"kind": "times", …}`, and every command prints `warning: Rust EBNF generated-parser verification skipped for '<grammar>': Parser
   did not consume full input at position N`, where N is the arrow. `{kind: "times"}`, `{kind: null}` and `{least: $2.x}` are read by both.
@@ -3007,7 +3028,18 @@ assumed here.
 - **Owed.** The bare word as the last alternative of `literal_return`, with the gates that `.10.19` lists for a change of the meta-grammar; then the skipped verification is counted by a gate, as `.10.20` asks.
 - **Schedule:** with `.10.19` and `.10.20`, one change of the meta-grammar.
 
-### `.10.17` — the PROJECTION flattens arm 1's inline/before-rule annotation distinction, and it is the single largest divergence class on SystemVerilog (`todo`, routed in 2026-08-18 by `SV-CORPUS-GRAD.13c.2i`)
+### ✅ `.10.22` — a return template that `return_annotation.ebnf` refuses was dropped with a warning, and the parser was generated without it (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`; found 2026-12-16 while `.10.21` was done)
+
+- **Measured 2026-12-16** on four grammars of one rule each, with the generator of that evening: for `-> \$1`, `-> $1 + $2`, `-> fn($1)` and `-> {a: }` it printed `[warn] selected backend could not validate return annotation '…'`, wrote a parser and
+  answered exit code 0. The rule of that parser returned its raw match: the author's template had no effect, in a parser that looked finished.
+- **Repair.** `parse_return_annotation_ast` (`rust/src/ast_pipeline/mod.rs`) answers an error that quotes the template, and no parser is written. No tracked grammar holds such a template (the regeneration of every parser prints the
+  warning 0 times), so no generated parser moves.
+- **Why it stands here.** With `.10.21` the notation keeps a template as text, so this reader is the one place that can refuse a bad one.
+
+### ✅ `.10.17` — the PROJECTION flattens arm 1's inline/before-rule annotation distinction, and it is the single largest divergence class on SystemVerilog (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`, routed in 2026-08-18 by `SV-CORPUS-GRAD.13c.2i`)
+
+> ✅ **Done 2026-12-17.** The answer to the question below: the grammar of the notation did not tell the two places apart, and the projection could not. `inline_semantic_annotation` is a node of its own now, and the projection says
+> by its place whether it stands at the start of an alternative or between two elements. `envelope_divergence_ceiling()` is gone with the last difference, so nothing was re-baselined.
 
 > ⚠️ **RENUMBERED `.10.16` → `.10.17` on 2026-08-18 (`PGEN-SV-CORPUS-GRAD-0227`) — the id was
 > ALREADY TAKEN.** `.10.16` was opened 2026-08-11 by `GRAMMAR-WELLFORMED.A2.5` (the print-only

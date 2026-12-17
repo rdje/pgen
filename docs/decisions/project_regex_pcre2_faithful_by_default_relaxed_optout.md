@@ -9,6 +9,10 @@ metadata:
   owning_tree: REGEX-PCRE2-FIDELITY
 ---
 
+> **Carried out 2026-12-16 (`PGEN-REGEX-PCRE2-0103`, release `1.1.121`).** The validator of point 3 is deleted; the grammar alone
+> gives every verdict, in both profiles. What `relaxed` still refuses is what `grammars/regex.ebnf` does not describe at all,
+> and a reference to a group **name** that nobody defines.
+
 **THE DIRECTIVE (director, 2026-06-07, verbatim intent).** "I want the regex parser to accept what
 PCRE2 accepts and reject what PCRE2 rejects, because PCRE2 has become the de-facto reference. But I
 would like to be able to opt-out of this. By default we should try hard to match/reject what PCRE2

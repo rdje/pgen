@@ -99,5 +99,14 @@ star and strand the second. Likewise the extraction/access forms are listed befo
 - **No function calls, no conditionals, no string concatenation.** Reshaping is structural
   (objects/arrays/references/extraction/spread), not computational. Per-element value transforms live
   in the *grammar* via `@transform`, not in the return annotation.
-- **No escape decoding in string literals.** A string literal keeps its surrounding quotes and its
-  raw contents (see [References and Literals](references-and-literals.md)).
+- **No escape decoding in string literals.** The value is the text between the quotes, as written
+  (see [References and Literals](references-and-literals.md)).
+
+**A template outside this language is an error.** This grammar is the one definition of a template, for every parser PGEN
+generates. Since 2026-12-17 the generator refuses a grammar file that holds another one, and writes no parser:
+
+```text
+Error: the return template `$1 + $2` is refused by grammars/return_annotation.ebnf: …
+```
+
+Until then it printed a warning, dropped the template, and generated a parser whose rule returned its raw match.

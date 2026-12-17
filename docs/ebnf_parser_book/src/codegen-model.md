@@ -34,6 +34,7 @@ strand a later, longer alternative.
 | `/regex/` | `match_regex(/regex/)` (the embedded Rust regex engine) |
 | `builtin_any_char` | `match_any_char()` — a native UTF-8 char matcher, no regex engine |
 | `builtin_ascii_char` | a native ASCII char matcher |
+| `builtin_unicode_<CATEGORY>` | a native matcher of one Unicode general category: a constant below U+0080, a search in the category's ranges above |
 | rule reference | a call to that rule's function |
 
 The `builtin_any_char` built-ins are what let a grammar be regex-engine-independent (the

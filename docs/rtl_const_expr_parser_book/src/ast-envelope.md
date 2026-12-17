@@ -94,7 +94,7 @@ Dispatch on `root["type"] == "rtl_const_expr"`, then descend into
 
 ## The typed surface at a glance
 
-The full typed surface as of contract `1.0.2` is **26 return
+The full typed surface as of contract `1.0.3` is **26 return
 annotations across 18 distinct rules** (19 `return_object`, 7
 `return_scalar`). It is **not** a `kind`-tagged surface: every typed
 object carries a `type` discriminator, never a bare `kind`. Of the 7
@@ -218,7 +218,7 @@ Per-rule, the AST dump produces JSON in one of two shapes:
   every un-annotated leaf (operator tokens, etc.) are envelope-shaped;
   see [The Json Carrier](json-carrier.md).
 
-The 26-annotation / 18-distinct-rule surface (contract `1.0.2`) is
+The 26-annotation / 18-distinct-rule surface (contract `1.0.3`) is
 enumerated authoritatively in [Top-Level Rules](rules-top-level.md).
 
 ## Determinism

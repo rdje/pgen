@@ -62,9 +62,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use crate::ast_pipeline::ast_based_generator::{
-    AstBasedGenerator, CommentArmSuppression, RegexAtomEmitter, comment_arm_suppression_for_grammar,
-};
+use crate::ast_pipeline::ast_based_generator::{AstBasedGenerator, RegexAtomEmitter};
+use crate::ast_pipeline::layout_comments;
 use crate::ast_pipeline::semantic_directive_registry::{
     SemanticAssociativity, SemanticBranchPolicy, SemanticValueConstraints,
     effective_rule_value_constraints, parse_semantic_branch_priorities,
@@ -73,7 +72,7 @@ use crate::ast_pipeline::stimuli_generator::BranchSelectionLogEntry;
 use crate::ast_pipeline::unified_return_ast::{ExtractionTarget, UnifiedReturnAST};
 use crate::ast_pipeline::pgen_value::insert_object_pair;
 use crate::ast_pipeline::{
-    ASTNode, ASTValue, Annotations, BranchAnnotation, CompiledSemanticRuntimeAnnotations, NodeArena,
+    late_choice, ASTNode, ASTValue, Annotations, BranchAnnotation, CompiledSemanticRuntimeAnnotations, NodeArena,
     ParseContent, ParseError, ParseNode, ParseResult, PgenValue, SemanticAnnotation, SemanticCloseScopeSpec,
     SemanticFactSpec, SemanticPredicateContentView, SemanticPredicatePhase, SemanticPredicateSpec,
     SemanticRuntimeDelta, SemanticRuntimeDirective, SemanticRuntimeState, SemanticRuntimeTransaction,
@@ -437,6 +436,8 @@ fn interpret_parse_gen_ast_once(
     // `ENGINE-UNIVERSAL-SERVICES.89`: mirror the generated constructor's second seed — the kinds
     // declared `visibility: lexical`, read from the SAME compiled registry codegen burns in.
     semantic_state.set_lexical_fact_kinds(compiled_sem.lexical_fact_kinds());
+    // `ENGINE-UNIVERSAL-SERVICES.161`: and its third, for a grammar that declares how its language spells a character.
+    semantic_state.set_character_spellings(compiled_sem.character_spellings());
 
     // `DEFAULT-PROFILE.2` / `PROFILE-ALIAS.2`: mirror the generated setter — an
     // EXPLICIT requested spelling resolves through the grammar's declared
@@ -490,7 +491,7 @@ fn interpret_parse_gen_ast_once(
         lookahead_vacuity_cache: std::cell::RefCell::new(std::collections::HashMap::new()),
         annotations,
         layout: grammar_layout_policy(&compiled_sem),
-        comment_arms: comment_arm_suppression_for_grammar(grammar_name, grammar_tree, annotations),
+        comment_forms: compiled_sem.comment_forms().to_vec(),
         regex_emitter: RegexAtomEmitter::for_grammar(grammar_name, annotations),
         regex_atom_cache: std::cell::RefCell::new(HashMap::new()),
         active_profile,
@@ -516,10 +517,14 @@ fn interpret_parse_gen_ast_once(
     // was consumed. A prefix-only parse is a REJECT (accepted == false), not an error. The trailing
     // consume is gated by the layout policy — a whitespace-sensitive grammar (regex) treats trailing
     // whitespace as significant (`allow_trailing_layout`, ast_based_generator.rs:1144).
-    let mut outcome = match interp.parse_rule(&entry_rule) {
+    // `ENGINE-UNIVERSAL-SERVICES.139`: as in the generated `parse`, the tree that leaves the parse holds no undecided node.
+    let parsed = interp
+        .parse_rule(&entry_rule)
+        .map(|node| late_choice::settled(node, &interp.semantic_state.late_answers(), interp.arena));
+    let mut outcome = match parsed {
         Ok(node) => {
             if interp.layout.allow_trailing_layout {
-                interp.consume_layout_for_terminal("<EOF>");
+                interp.consume_layout_for_terminal("");
             }
             if interp.position == interp.input.len() {
                 // FINAL-PHASE-PREDICATE.2: discharge whole-input `phase: final`
@@ -532,7 +537,10 @@ fn interpret_parse_gen_ast_once(
                 // untouched, so a discharge-reject is byte-identical to the
                 // oracle's `ContextualError` reject regardless of the free-form
                 // error string.
-                match interp.semantic_state.discharge_deferred_obligations() {
+                match interp
+                    .semantic_state
+                    .discharge_deferred_obligations_on(interp.compiled_sem.tree_measures(), || node.content.to_shaped_value(interp.arena))
+                {
                     Ok(()) => {
                         let ast_json = serde_json::to_value(&node).map_err(|e| {
                             InterpretError::Load(format!("failed to serialize typed AST: {e}"))
@@ -667,6 +675,19 @@ struct LayoutPolicy {
     /// `ENGINE-UNIVERSAL-SERVICES.129`: the white space the skipper takes, the grammar's `@whitespace_characters:`
     /// declaration (the engine's four when it declares none): the same value codegen writes its skipper from.
     whitespace: crate::ast_pipeline::LayoutWhitespace,
+}
+
+impl LayoutPolicy {
+    /// `ENGINE-UNIVERSAL-SERVICES.140`: a captured text as the store and a question receive it. Its outer blanks are
+    /// layout, unless neither the terminals nor the regex tokens of the grammar skip layout: then they are content.
+    /// Mirror of codegen's `captured_blank_is_content`.
+    fn captured_text<'t>(&self, text: &'t str) -> &'t str {
+        if self.skip_layout_for_terminals || self.skip_layout_for_regexes {
+            text.trim()
+        } else {
+            text
+        }
+    }
 }
 
 /// Compute a grammar's [`LayoutPolicy`] from its compiled semantic-runtime annotations — the SAME
@@ -851,17 +872,13 @@ struct Interp<'g, 'i> {
     /// `match_string`, `match_regex`, and the trailing-layout consume so the interpreter is
     /// byte-identical to the generated parser for whitespace-sensitive grammars (regex).
     layout: LayoutPolicy,
-    /// The grammar's per-introducer comment-arm suppression (PARSE-HARNESS.5.2) — which of the
-    /// `#` / `//` / `/*` comment introducers the two layout skippers (`consume_layout_for_terminal` /
-    /// `consume_layout_for_regex`) may skip as trivia. Computed via codegen's OWN predicate
-    /// (`comment_arm_suppression_for_grammar`), so the interpreter skips comment layout byte-identically
-    /// to the generated parser: a grammar that CLAIMS an introducer as a real token (e.g. ebnf's
-    /// `block_comment := "/*" …`) has that arm SUPPRESSED, so those bytes must be matched structurally.
-    comment_arms: CommentArmSuppression,
+    /// The comments the grammar declares with `@comments:` (`ENGINE-UNIVERSAL-SERVICES.161`): what the two layout
+    /// skippers (`consume_layout_for_terminal` / `consume_layout_for_regex`) take beside white space. The same
+    /// declaration codegen writes the parser's table from, read through the same functions (`layout_comments`).
+    comment_forms: Vec<layout_comments::CommentForm<String>>,
     /// GRAMMAR-WELLFORMED.H.22 — codegen's own per-atom regex emission decision (the effective
     /// pattern after `@token_class`/`@charset`/`@pattern` steering, and whether leading layout is
-    /// skipped). Built ONCE per parse from codegen's kernel, the same shared-kernel posture as
-    /// `comment_arms`, and memoized per `(rule, raw pattern)` because `parse_atom` is hot.
+    /// skipped). Built ONCE per parse from codegen's kernel, so the two cannot drift, and memoized per `(rule, raw pattern)` because `parse_atom` is hot.
     regex_emitter: RegexAtomEmitter,
     regex_atom_cache: std::cell::RefCell<HashMap<(String, String), (String, bool)>>,
     /// The active (already-normalized) dialect profile (`Some("pcre2")` for default regex,
@@ -1207,6 +1224,7 @@ impl<'g, 'i> Interp<'g, 'i> {
             // The generated code `mem::take`s the state so the transaction can borrow it mutably while
             // the `&self` resolvers stay callable; restored unconditionally below.
             let mut semantic_state = std::mem::take(&mut s.semantic_state);
+            let mut late_question: Option<String> = None;
             let semantic_txn_result: ParseResult<()> = (|| -> ParseResult<()> {
                 let mut txn = semantic_state.transaction_named(rule_name);
                 for directive in s.compiled_sem.effect_directives_for_rule(rule_name) {
@@ -1269,6 +1287,12 @@ impl<'g, 'i> Interp<'g, 'i> {
                             .enqueue_deferred_obligation(resolved_spec, node.span.start as usize);
                     }
                 }
+                // `ENGINE-UNIVERSAL-SERVICES.139`: the mirror of the generated parser's `late_choice_enqueue`.
+                if let Some(spec) = s.compiled_sem.late_choice_for_rule(rule_name) {
+                    let resolved_spec =
+                        s.resolve_predicate_spec_against_content(spec, semantic_raw_content, &node.content)?;
+                    late_question = Some(txn.state_mut().enqueue_late_choice(resolved_spec, node.span.start as usize));
+                }
                 for directive in s.compiled_sem.library_exports_for_rule(rule_name) {
                     if let SemanticRuntimeDirective::ExportToLibrary(_spec) = directive {
                         s.apply_library_export_directive(&txn, &node.content, entry_fact_len)?;
@@ -1279,6 +1303,10 @@ impl<'g, 'i> Interp<'g, 'i> {
             })();
             s.semantic_state = semantic_state;
             semantic_txn_result?;
+            let node = match late_question {
+                Some(question) => ParseNode { content: late_choice::undecided(&node.content, question, s.arena), ..node },
+                None => node,
+            };
             Ok(node)
         })(self);
         if result.is_err() {
@@ -1315,6 +1343,8 @@ impl<'g, 'i> Interp<'g, 'i> {
         // epoch is unchanged since insert; evict + re-parse once the store has moved.
         if let Some(&epoch) = self.memo_fail_tainted.get(&key) {
             if epoch == self.semantic_state.write_epoch() {
+                // MEMO-STORE-SOUNDNESS.4: the caller's result depends on the store through this hit.
+                self.semantic_state.note_store_dependence();
                 return Err(ParseError::Backtrack { position: key.1 });
             }
             self.memo_fail_tainted.remove(&key);
@@ -1328,6 +1358,10 @@ impl<'g, 'i> Interp<'g, 'i> {
             self.memo.remove(&key);
         }
         if let Some(entry) = self.memo.get(&key) {
+            if entry.tainted_at_epoch.is_some() {
+                // MEMO-STORE-SOUNDNESS.4: as for the failure above.
+                self.semantic_state.note_store_dependence();
+            }
             self.position = entry.end_pos;
             let node = entry.node.clone();
             let raw = entry.raw_semantic_content.clone();
@@ -1359,7 +1393,7 @@ impl<'g, 'i> Interp<'g, 'i> {
             }
         }
         let memo_entry_checkpoint = self.semantic_state.checkpoint();
-        let memo_taint_snapshot = self.semantic_state.predicate_evaluations();
+        let memo_taint_snapshot = self.semantic_state.store_dependence();
         // SV-CORPUS-GRAD.3.12 — RECURSION-TAINT snapshot (mirror of the generated template).
         let memo_recursion_snapshot = self.recursion_block_events;
         // ENGINE-UNIVERSAL-SERVICES.43 — the depth this body is being attempted at. `parse_rule`
@@ -1369,7 +1403,7 @@ impl<'g, 'i> Interp<'g, 'i> {
         let memo_selection_start = self.selection_log_len();
         let result = f(self);
         let memo_store_tainted =
-            self.semantic_state.predicate_evaluations() != memo_taint_snapshot;
+            self.semantic_state.store_dependence() != memo_taint_snapshot;
         // SV-CORPUS-GRAD.3.12 — a body that hit the recursion ceiling produced a stack-dependent
         // outcome; caching that FAILURE under the stack-blind key replays a refusal in a context
         // that would have parsed. Failures only, mirroring the generated template: a cached
@@ -1400,19 +1434,22 @@ impl<'g, 'i> Interp<'g, 'i> {
                         node: node.clone(),
                         raw_semantic_content: raw_semantic_content.clone(),
                         end_pos: node.span.end as usize,
-                        semantic_delta: Some(semantic_delta),
-                        tainted_at_epoch: if memo_store_tainted {
-                            Some(self.semantic_state.write_epoch())
+                        // MEMO-STORE-SOUNDNESS.6: the stamp names the store the body was read UNDER.
+                        tainted_at_epoch: if memo_store_tainted
+                            || semantic_delta.closes_an_outer_scope()
+                        {
+                            Some(memo_entry_checkpoint.write_epoch())
                         } else {
                             None
                         },
+                        semantic_delta: Some(semantic_delta),
                         selections: self.selection_log_segment(memo_selection_start),
                     },
                 );
             }
             Err(_) if memo_store_tainted => {
                 self.memo_fail_tainted
-                    .insert(key, self.semantic_state.write_epoch());
+                    .insert(key, memo_entry_checkpoint.write_epoch());
             }
             Err(_) => {
                 self.memo_fail.insert(key);
@@ -1864,17 +1901,11 @@ impl<'g, 'i> Interp<'g, 'i> {
     }
 
     /// Mirror of the generated `coerce_semantic_runtime_scalar`: a resolved reference's text is coerced
-    /// bool → number → identifier → string (variant-SENSITIVE downstream — the fact-index name match
+    /// number → identifier → string, never a truth value (variant-SENSITIVE downstream — the fact-index name match
     /// distinguishes `Identifier("x")` from `String("x")`, which is why grammar predicate args use
     /// unquoted identifiers).
     fn coerce_semantic_runtime_scalar(&self, value: &str) -> SemanticRuntimeValue {
-        let normalized = value.trim();
-        if normalized.eq_ignore_ascii_case("true") {
-            return SemanticRuntimeValue::Boolean(true);
-        }
-        if normalized.eq_ignore_ascii_case("false") {
-            return SemanticRuntimeValue::Boolean(false);
-        }
+        let normalized = self.layout.captured_text(value);
         if normalized.parse::<f64>().is_ok() {
             return SemanticRuntimeValue::Number(normalized.to_string());
         }
@@ -1886,13 +1917,7 @@ impl<'g, 'i> Interp<'g, 'i> {
 
     /// Mirror of the generated `coerce_unified_semantic_scalar` (same ladder, unified-value flavor).
     fn coerce_unified_semantic_scalar(&self, value: &str) -> UnifiedSemanticValue {
-        let normalized = value.trim();
-        if normalized.eq_ignore_ascii_case("true") {
-            return UnifiedSemanticValue::Boolean(true);
-        }
-        if normalized.eq_ignore_ascii_case("false") {
-            return UnifiedSemanticValue::Boolean(false);
-        }
+        let normalized = self.layout.captured_text(value);
         if normalized.parse::<f64>().is_ok() {
             return UnifiedSemanticValue::Number(normalized.to_string());
         }
@@ -2156,7 +2181,7 @@ impl<'g, 'i> Interp<'g, 'i> {
                         merged.push_str(&value);
                     }
                 }
-                if merged.trim().is_empty() { None } else { Some(merged) }
+                if self.layout.captured_text(&merged).is_empty() { None } else { Some(merged) }
             }
         }
     }
@@ -2463,7 +2488,10 @@ impl<'g, 'i> Interp<'g, 'i> {
     /// rule that is referenced but not defined in the grammar. Byte-identical to the emitted method:
     /// same `rule_name`, `content`, and `span`. These built-ins let a `/.../`-free grammar express
     /// any-char / negated-class idioms (the regex grammar's `unicode_char` uses `builtin_ascii_char`
-    /// and `builtin_any_char`); everything else is codegen's Backtrack stub.
+    /// and `builtin_any_char`); everything else is codegen's Backtrack stub. The names answered here are
+    /// `AstBasedGenerator::NATIVE_UNRESOLVED_REFERENCE_BUILTINS` and no other: until
+    /// `ENGINE-UNIVERSAL-SERVICES.159` this kept `true`, `false` and `semantic_annotation`, which the generator
+    /// had dropped, and accepted `TT` for `"T" true "T"` where every emitted parser refuses it.
     fn parse_unresolved_reference(
         &mut self,
         rule_name: &str,
@@ -2472,41 +2500,6 @@ impl<'g, 'i> Interp<'g, 'i> {
         let interned_ref = intern_ref(rule_name);
         let interned = *interned_ref;
         match rule_name {
-            // Zero-width literal markers (span start..start) — ast_based_generator.rs:837-856.
-            "true" => Ok(ParseNode {
-                rule_name: interned_ref,
-                content: ParseContent::Terminal("true"),
-                span: Span::new(start_pos, start_pos),
-            }),
-            "false" => Ok(ParseNode {
-                rule_name: interned_ref,
-                content: ParseContent::Terminal("false"),
-                span: Span::new(start_pos, start_pos),
-            }),
-            // `@…`-to-end-of-line matcher. Codegen skips leading layout UNCONDITIONALLY here
-            // (`consume_optional_whitespace`, not layout-policy-gated) — ast_based_generator.rs:857-885.
-            "semantic_annotation" => {
-                let checkpoint = self.position;
-                self.consume_optional_whitespace();
-                let at_pos = self.position;
-                if at_pos >= self.input.len() || self.input.as_bytes()[at_pos] != b'@' {
-                    self.position = checkpoint;
-                    return Err(ParseError::Backtrack { position: checkpoint });
-                }
-                while self.position < self.input.len() {
-                    let b = self.input.as_bytes()[self.position];
-                    if b == b'\n' || b == b'\r' {
-                        break;
-                    }
-                    self.position += 1;
-                }
-                let end_pos = self.position;
-                Ok(ParseNode {
-                    rule_name: interned_ref,
-                    content: ParseContent::Terminal(&self.input[at_pos..end_pos]),
-                    span: Span::new(at_pos, end_pos),
-                })
-            }
             // Native any-single-Unicode-scalar matcher (no layout skip) — ast_based_generator.rs:894-912.
             "builtin_any_char" => {
                 let matched_char = match self.input[start_pos..].chars().next() {
@@ -2526,6 +2519,22 @@ impl<'g, 'i> Interp<'g, 'i> {
             "builtin_ascii_char" => {
                 let matched_char = match self.input[start_pos..].chars().next() {
                     Some(ch) if ch.is_ascii() => ch,
+                    _ => return Err(ParseError::Backtrack { position: start_pos }),
+                };
+                let end_pos = start_pos + matched_char.len_utf8();
+                self.position = end_pos;
+                Ok(ParseNode {
+                    rule_name: interned_ref,
+                    content: ParseContent::Terminal(&self.input[start_pos..end_pos]),
+                    span: Span::new(start_pos, end_pos),
+                })
+            }
+            // ENGINE-UNIVERSAL-SERVICES.144: one character of a Unicode general category.
+            name if crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(name).is_some() => {
+                let category = crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(name)
+                    .expect("the guard of this arm asked");
+                let matched_char = match self.input[start_pos..].chars().next() {
+                    Some(ch) if category.contains(ch) => ch,
                     _ => return Err(ParseError::Backtrack { position: start_pos }),
                 };
                 let end_pos = start_pos + matched_char.len_utf8();
@@ -3318,78 +3327,19 @@ impl<'g, 'i> Interp<'g, 'i> {
     }
 
     fn consume_layout_for_terminal(&mut self, expected: &str) {
-        // GRAMMAR-WELLFORMED.H.16.2b — a PREFIX test, not an exact-equality allowlist. A terminal
-        // that merely STARTS with a comment introducer (`#{`, `##`, `/**`, `///`) is not equal to
-        // one, so the old list left comment skipping ENABLED in front of it. Mirrors codegen's
-        // `allow_comment_skip` byte-for-byte (`PARSE-HARNESS.5.2`).
-        let allow_comment_skip = expected != "/"
-            && !expected.starts_with('#')
-            && !expected.starts_with("//")
-            && !expected.starts_with("/*");
         loop {
-            let before = self.position;
             self.consume_optional_whitespace();
-            if !allow_comment_skip || self.position >= self.input.len() {
+            let rest = &self.input.as_bytes()[self.position..];
+            let Some(form) = layout_comments::comment_form_at(&self.comment_forms, rest) else {
+                break;
+            };
+            if layout_comments::terminal_shares_a_comment_opening(&self.comment_forms, expected) {
                 break;
             }
-            let bytes = self.input.as_bytes();
-            // Per-introducer comment-arm suppression (PARSE-HARNESS.5.2): each arm is entered only when
-            // the grammar does NOT claim its introducer as a non-comment token, mirroring codegen's
-            // `terminal_hash_arm` / `terminal_line_comment_arm` / `terminal_block_comment_arm`
-            // (`ast_based_generator.rs:4677-4733`). A claimed introducer (`claims_* == true`) is matched
-            // structurally, not skipped as trivia.
-            if !self.comment_arms.claims_hash && bytes[self.position] == b'#' {
-                while self.position < self.input.len() {
-                    let b = bytes[self.position];
-                    if b == b'\n' || b == b'\r' {
-                        break;
-                    }
-                    self.position += 1;
-                }
-                continue;
-            }
-            if !self.comment_arms.claims_line_comment
-                && self.position + 1 < bytes.len()
-                && bytes[self.position] == b'/'
-                && bytes[self.position + 1] == b'/'
-            {
-                self.position += 2;
-                while self.position < self.input.len() {
-                    let b = bytes[self.position];
-                    if b == b'\n' || b == b'\r' {
-                        break;
-                    }
-                    self.position += 1;
-                }
-                continue;
-            }
-            if !self.comment_arms.claims_block_comment
-                && self.position + 1 < bytes.len()
-                && bytes[self.position] == b'/'
-                && bytes[self.position + 1] == b'*'
-            {
-                // `ENGINE-UNIVERSAL-SERVICES.107`: IEEE 1800-2017 §5.4 — "A block comment shall
-                // start with /* and end with */." An opener with no closer before the end of
-                // input is NOT layout: rewind to the `/*` and stop skipping, so the grammar's
-                // own comment terminal refuses it where it stands. The interpreter's twin of
-                // the emitted arm; the two are held equal by the differential gate.
-                let opener = self.position;
-                self.position += 2;
-                while self.position + 1 < bytes.len()
-                    && !(bytes[self.position] == b'*' && bytes[self.position + 1] == b'/')
-                {
-                    self.position += 1;
-                }
-                if self.position + 1 < bytes.len() {
-                    self.position += 2;
-                    continue;
-                }
-                self.position = opener;
+            let Some(length) = form.length_at(rest) else {
                 break;
-            }
-            if self.position == before {
-                break;
-            }
+            };
+            self.position += length;
         }
     }
 
@@ -3399,78 +3349,19 @@ impl<'g, 'i> Interp<'g, 'i> {
             return;
         }
         loop {
-            let before = self.position;
             self.consume_optional_whitespace();
-            if self.position >= self.input.len() {
+            let rest = &self.input.as_bytes()[self.position..];
+            let Some(form) = layout_comments::comment_form_at(&self.comment_forms, rest) else {
+                break;
+            };
+            // A token that itself begins as a comment does wins over the comment (H.11.3).
+            if self.regex_token_matches_at_cursor(pattern) {
                 break;
             }
-            let bytes = self.input.as_bytes();
-            // Per-introducer comment-arm suppression (PARSE-HARNESS.5.2), mirroring codegen's
-            // `regex_hash_arm` / `regex_line_comment_arm` / `regex_block_comment_arm`
-            // (`ast_based_generator.rs:4530-4595`): the STATIC arm is present only when the grammar does
-            // not claim the introducer (`!claims_*`), and each present arm keeps the DYNAMIC H.11.3 guard
-            // (`regex_token_matches_at_cursor`) so an active token that IS a comment introducer wins.
-            if !self.comment_arms.claims_hash && bytes[self.position] == b'#' {
-                if self.regex_token_matches_at_cursor(pattern) {
-                    break;
-                }
-                while self.position < self.input.len() {
-                    let b = bytes[self.position];
-                    if b == b'\n' || b == b'\r' {
-                        break;
-                    }
-                    self.position += 1;
-                }
-                continue;
-            }
-            if !self.comment_arms.claims_line_comment
-                && self.position + 1 < bytes.len()
-                && bytes[self.position] == b'/'
-                && bytes[self.position + 1] == b'/'
-            {
-                if self.regex_token_matches_at_cursor(pattern) {
-                    break;
-                }
-                self.position += 2;
-                while self.position < self.input.len() {
-                    let b = bytes[self.position];
-                    if b == b'\n' || b == b'\r' {
-                        break;
-                    }
-                    self.position += 1;
-                }
-                continue;
-            }
-            if !self.comment_arms.claims_block_comment
-                && self.position + 1 < bytes.len()
-                && bytes[self.position] == b'/'
-                && bytes[self.position + 1] == b'*'
-            {
-                if self.regex_token_matches_at_cursor(pattern) {
-                    break;
-                }
-                // `ENGINE-UNIVERSAL-SERVICES.107`: IEEE 1800-2017 §5.4 — "A block comment shall
-                // start with /* and end with */." An opener with no closer before the end of
-                // input is NOT layout: rewind to the `/*` and stop skipping, so the grammar's
-                // own comment terminal refuses it where it stands. The interpreter's twin of
-                // the emitted arm; the two are held equal by the differential gate.
-                let opener = self.position;
-                self.position += 2;
-                while self.position + 1 < bytes.len()
-                    && !(bytes[self.position] == b'*' && bytes[self.position + 1] == b'/')
-                {
-                    self.position += 1;
-                }
-                if self.position + 1 < bytes.len() {
-                    self.position += 2;
-                    continue;
-                }
-                self.position = opener;
+            let Some(length) = form.length_at(rest) else {
                 break;
-            }
-            if self.position == before {
-                break;
-            }
+            };
+            self.position += length;
         }
     }
 
@@ -3902,8 +3793,8 @@ fn with_anchored_regex<T>(
 /// GRAMMAR-WELLFORMED.H.16.4a — codegen's per-terminal layout-owning decision, mirrored so the
 /// interpreter skips leading layout before a regex token byte-identically to the generated parser.
 ///
-/// Calls codegen's OWN predicate ([`AstBasedGenerator::regex_pattern_owns_its_layout`]), the same
-/// shared-kernel posture `comment_arm_suppression_for_grammar` uses, so the two can never drift.
+/// Calls codegen's OWN predicate ([`AstBasedGenerator::regex_pattern_owns_its_layout`]), so the two
+/// can never drift.
 /// ⛔ Codegen decides on the EFFECTIVE pattern (post `@token_class`/`@charset`/`@pattern` steering)
 /// while this has only the raw grammar pattern; codegen REFUSES to emit a parser where the two
 /// verdicts differ, which is what makes this mirror sound rather than merely usually-right.
@@ -3982,7 +3873,9 @@ mod tests {
     /// /* and end with */."* The layout skipper must REWIND to the opener when it reaches the end
     /// of input without a closer, so an unterminated block comment is refused where it stands
     /// rather than swallowed as layout. The four reproducers the leaf pre-registered, driven
-    /// through the interpreter's own skipper on a two-rule grammar that claims no introducer.
+    /// through the interpreter's own skipper on a one-rule grammar that declares the comment
+    /// (`@comments:`); on the same grammar without the declaration no comment is layout
+    /// (`ENGINE-UNIVERSAL-SERVICES.161`).
     #[test]
     fn an_unterminated_block_comment_is_not_layout() {
         fn literal(value: &str) -> ASTNode {
@@ -3996,12 +3889,31 @@ mod tests {
         let mut tree: HashMap<String, ASTNode> = HashMap::new();
         tree.insert("top".to_string(), literal("a"));
         let order = vec!["top".to_string()];
-        let verdict = |input: &str| -> (bool, usize) {
+        let text = |key: &str, value: &str| UnifiedSemanticProperty {
+            key: key.to_string(),
+            value: UnifiedSemanticValue::String(value.to_string()),
+        };
+        let mut declaring = Annotations::default();
+        declaring.semantic_annotations.insert(
+            "top".to_string(),
+            vec![SemanticAnnotation::Named {
+                name: "comments".to_string(),
+                ast: UnifiedSemanticAST::Structured {
+                    canonical: String::new(),
+                    value: UnifiedSemanticValue::Array(vec![UnifiedSemanticValue::Object(vec![
+                        text("open", "/*"),
+                        text("close", "*/"),
+                    ])]),
+                },
+            }],
+        );
+        let read = |annotations: Option<&Annotations>, input: &str| -> (bool, usize) {
             let outcome =
-                interpret_parse_gen_ast("bc107", None, &tree, &order, None, None, input)
+                interpret_parse_gen_ast("bc107", None, &tree, &order, annotations, None, input)
                     .expect("the interpreter runs");
             (outcome.accepted, outcome.furthest_position)
         };
+        let verdict = |input: &str| read(Some(&declaring), input);
 
         // the opener alone, and a file that ends inside a comment, are NOT layout
         assert_eq!(verdict("/*").0, false, "`/*` alone is not a comment");
@@ -4012,6 +3924,35 @@ mod tests {
         assert!(verdict("/* ok */ a").0, "a closed comment is layout");
         assert!(verdict("a /* ok */").0, "a trailing closed comment is layout");
         assert!(verdict("a").0, "no comment at all");
+        // a grammar that declares no comment has none, in any notation
+        assert!(read(None, " a ").0, "white space is layout all the same");
+        for input in ["/* ok */ a", "a /* ok */", "// ok\na", "a // ok", "# ok\na"] {
+            assert!(!read(None, input).0, "{input:?}: no comment is declared");
+        }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.159`: a reference to a rule nobody defines is refused, whatever its name, as the
+    /// emitted parser refuses it; the names the generator answers natively are answered here, each of them.
+    #[test]
+    fn an_undefined_reference_is_answered_as_the_emitted_parser_answers_it() {
+        let verdict = |reference: &str, input: &str| -> bool {
+            let mut tree: HashMap<String, ASTNode> = HashMap::new();
+            tree.insert(
+                "top".to_string(),
+                ASTNode::Sequence { elements: vec![sel_terminal("T"), sel_rule_ref(reference), sel_terminal("T")] },
+            );
+            let order = vec!["top".to_string()];
+            interpret_parse_gen_ast("undefined159", None, &tree, &order, None, None, input).expect("the interpreter runs").accepted
+        };
+        for name in ["true", "false", "semantic_annotation", "no_such_rule"] {
+            for input in ["TT", "T T", "T @x\nT", "TxT"] {
+                assert!(!verdict(name, input), "`{name}` is defined by nobody: {input:?} must be refused");
+            }
+        }
+        for name in crate::ast_pipeline::ast_based_generator::AstBasedGenerator::NATIVE_UNRESOLVED_REFERENCE_BUILTINS {
+            assert!(verdict(name, "TxT"), "`{name}` is native in the emitted parser and must be here");
+            assert!(!verdict(name, "TT"), "`{name}` reads one character");
+        }
     }
 
     #[test]

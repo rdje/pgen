@@ -101,6 +101,8 @@ Every public API primitive (§3 of the API contract) and every validation rule (
 
 #### resolve_path
 
+Each call below leaves out its second and third argument, the separator `"."` and the attribute `"type_ref"`: the grammar gives both since `ENGINE-UNIVERSAL-SERVICES.161` (2026-12-16).
+
 - **U-QUERY-RESOLVE-1** — `resolve_path("simple_name")` for an existing top-level fact returns `Resolved`.
 - **U-QUERY-RESOLVE-2** — `resolve_path("a.b")` for `a = class instance, a.b = field of class` returns `Resolved`.
 - **U-QUERY-RESOLVE-3** — `resolve_path("a.b.c")` traverses through a + b's class-member scope to find c.

@@ -1058,26 +1058,36 @@ fn pipeline_main() -> Result<()> {
         let output = outputs
             .pop()
             .ok_or_else(|| anyhow::anyhow!("the compilation unit produced no output for INPUT"))?;
+        // `ENGINE-UNIVERSAL-SERVICES.157`: with no `--output` the expanded text IS standard output, so a note there would
+        // be a line of the text (`... --preprocess F > out.sv` wrote the summary into the file). The notes go to standard
+        // error then, and stay on standard output where the text has a file of its own.
+        let note = |line: String| {
+            if args.output.is_some() {
+                println!("{line}");
+            } else {
+                eprintln!("{line}");
+            }
+        };
         if let Some(output_path) = args.output.as_deref() {
             std::fs::write(output_path, &output.text)?;
-            println!("Wrote preprocessed output to {}", output_path);
+            note(format!("Wrote preprocessed output to {output_path}"));
         } else {
             print!("{}", output.text);
         }
         if let Some(source_map_path) = args.source_map_json.as_deref() {
             let json = serde_json::to_string_pretty(&output.source_map)?;
             std::fs::write(source_map_path, json)?;
-            println!("Wrote preprocessor source map to {}", source_map_path);
+            note(format!("Wrote preprocessor source map to {source_map_path}"));
         }
         if let Some(events_path) = args.event_log_json.as_deref() {
             let json = serde_json::to_string_pretty(&output.events)?;
             std::fs::write(events_path, json)?;
-            println!("Wrote preprocessor event log to {}", events_path);
+            note(format!("Wrote preprocessor event log to {events_path}"));
         }
         if let Some(diagnostics_path) = args.diagnostics_json.as_deref() {
             let json = serde_json::to_string_pretty(&output.diagnostics)?;
             std::fs::write(diagnostics_path, json)?;
-            println!("Wrote preprocessor diagnostics to {}", diagnostics_path);
+            note(format!("Wrote preprocessor diagnostics to {diagnostics_path}"));
         }
         let warning_count = output
             .diagnostics
@@ -1089,7 +1099,7 @@ fn pipeline_main() -> Result<()> {
             .iter()
             .filter(|d| matches!(d.severity, StageDiagnosticSeverity::Error))
             .count();
-        println!(
+        note(format!(
             "preprocess summary: family={} output_bytes={} source_map_entries={} events={} diagnostics={} warnings={} errors={} included_files={} symbols={} unit_predecessors={}",
             family,
             output.text.len(),
@@ -1101,7 +1111,7 @@ fn pipeline_main() -> Result<()> {
             output.included_files.len(),
             request.symbols.len(),
             unit_predecessors
-        );
+        ));
         return Ok(());
     }
 

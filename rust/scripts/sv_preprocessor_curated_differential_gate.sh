@@ -169,6 +169,13 @@ if [[ "$DIFF_MODE" != "0" ]]; then
             --output "$case_rust_output" \
             --diagnostics-json "$case_rust_diag" >"$case_rust_log" 2>&1; then
             rust_exit=0
+            # ENGINE-UNIVERSAL-SERVICES.157: with no --output, standard output is the expanded text and nothing else
+            case_rust_stdout="$WORK_DIR/curated_case_${case_index}.rust.stdout.sv"
+            "$AST_PIPELINE_BIN" "$case_input_file" --preprocess systemverilog >"$case_rust_stdout" 2>>"$case_rust_log"
+            if ! cmp -s "$case_rust_stdout" "$case_rust_output"; then
+                echo "error: standard output of '--preprocess' is not the text '--output' writes: $case_rust_stdout, $case_rust_output" >&2
+                exit 1
+            fi
         else
             rust_exit=$?
         fi

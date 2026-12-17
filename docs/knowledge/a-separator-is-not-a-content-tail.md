@@ -14,12 +14,18 @@ answers:
   - "a certificate-coverage rule is UNKNOWN and its regex terminal compiles fine"
 tags: [codegen, layout, comments, grammar-wellformedness, parse-harness, instruments, accept-set]
 date: 2026-08-22
-status: current
+status: superseded
 evidence: GRAMMAR-WELLFORMED.H.16.2 (`PGEN-GRAMMAR-WELLFORMED-0165`). `semantic_annotation`'s `set_value := "#{" /\s*/ … "}"` could never match: `@type: #{"a", "b"}` REJECT at position 7 while the object control `@type: {"a": 1}` PASSED, on both the generated parser and `--interpret-parse`. `node_is_unbounded_content` scored the `/\s*/` separator as a comment content tail, dropping the `#` claim, so the `#`-to-EOL arm was emitted. Fix = `hir_matches_only_whitespace`. Cert `115/0/82/33 spf=2` → `115/0/84/31 spf=0`; the pinned suppression matrix moved exactly one row of ten.
 reverify: "./rust/target/release/parseability_probe --parse semantic_annotation <(printf '@type: #{\"a\"}')   # PASS — and grep -c \"== b'#'\" generated/semantic_annotation_parser.rs  # 0, the arm is suppressed"
 ---
 
-**PGEN's engine has a built-in comment convention — `#`-to-EOL, `//`-to-EOL, `/* */` — and a grammar
+> **Superseded 2026-12-16 (`ENGINE-UNIVERSAL-SERVICES.161`).** The engine has no comment mark any more. A grammar declares its comments with `@comments`
+> (`rust/src/ast_pipeline/layout_comments.rs`), and the parser skips those and no others. So the predicate this card is about, and
+> `comment_arm_suppression_matrix_is_pinned`, are gone; `declared_comments_are_pinned` pins each grammar's declared table. A
+> terminal that begins as a *declared* comment does is still protected: no comment is skipped in front of it. The lesson about
+> asking for the property and not for the spelling stands.
+
+**PGEN's engine had a built-in comment convention — `#`-to-EOL, `//`-to-EOL, `/* */` — and a grammar
 can take those bytes back.** When a grammar assigns an introducer a *non-comment* meaning
 (SystemVerilog's `#` delays, VHDL's `#` based-literal delimiters), codegen does not emit that comment
 arm at all. The mechanism is real and it works:

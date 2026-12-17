@@ -683,6 +683,11 @@ impl AstBasedGenerator {
                             }
                         };
                         if __pgen_thin_valid {
+                            // MEMO-STORE-SOUNDNESS.4 — as in `memoized_call`: a hit of a
+                            // stamped entry makes the caller's result store-dependent.
+                            if __pgen_thin_entry.stamp.is_some() {
+                                parser.semantic_runtime_state.note_store_dependence();
+                            }
                             match &__pgen_thin_entry.outcome {
                                 Some((__pgen_thin_end, __pgen_thin_seg)) => {
                                     // Disjoint-field borrows: `thin_entries`
@@ -725,7 +730,7 @@ impl AstBasedGenerator {
                             }
                         }
                     }
-                    let __pgen_thin_preds = parser.semantic_runtime_state.predicate_evaluations();
+                    let __pgen_thin_preds = parser.semantic_runtime_state.store_dependence();
                     let __pgen_thin_mark = parser.deriv_tape.len();
                     // RGX-0078.5.j.4 (`-0200`) — BARE id-only frame: the ID
                     // stack is the complete cycle/depth representation
@@ -804,7 +809,7 @@ impl AstBasedGenerator {
                     // validation; this one keeps its own.
                     if __pgen_thin_depth_tainted
                         && !__pgen_thin_mutated
-                        && parser.semantic_runtime_state.predicate_evaluations()
+                        && parser.semantic_runtime_state.store_dependence()
                             == __pgen_thin_preds
                     {
                         parser.thin_fail_depth_gated.insert(
@@ -817,7 +822,7 @@ impl AstBasedGenerator {
                         && !__pgen_thin_depth_tainted
                     {
                         let __pgen_thin_stamp =
-                            if parser.semantic_runtime_state.predicate_evaluations()
+                            if parser.semantic_runtime_state.store_dependence()
                                 == __pgen_thin_preds
                             {
                                 None

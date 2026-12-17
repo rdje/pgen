@@ -22,7 +22,7 @@ use super::semantic_directive_registry::{
     effective_rule_deterministic_partition_policy, parse_semantic_string_list,
 };
 use super::semantic_runtime::{
-    FACT_NUMBER_AT_LEAST, FACT_NUMBER_FROM_HERE_AT_LEAST,
+    FACT_NUMBER_AT_LEAST, FACT_NUMBER_FROM_HERE_AT_LEAST, NAME_STANDS_AT_ANOTHER_NUMBER, NEXT_NUMBER_BEARS_ANOTHER_NAME,
     SemanticPredicatePhase, SemanticRuntimeDirective, parse_semantic_runtime_directive,
 };
 use super::{ASTNode, ASTValue, Annotations, SemanticAnnotation, TokenValue, parse_quantifier_bounds};
@@ -320,7 +320,7 @@ impl WellformednessIssue {
                 rule
             ),
             WellformednessIssue::UndefinedReference { rule, referenced } => format!(
-                "grammar well-formedness ERROR: rule '{}' references UNDEFINED rule '{}' — codegen emits a never-matching stub for it, so every path through the reference ALWAYS fails (the referencing production is dead). Define '{}', or fix the reference (likely a typo), or — if a native primitive was intended — use one of codegen's builtins.",
+                "grammar well-formedness ERROR: rule '{}' references UNDEFINED rule '{}' — codegen emits a never-matching stub for it, so every path through the reference ALWAYS fails (the referencing production is dead). Define '{}', or fix the reference (likely a typo), or — if a native primitive was intended — use one of codegen's builtins (`builtin_any_char`, `builtin_ascii_char`, or `builtin_unicode_<CATEGORY>` with the short name of a Unicode general category, such as `L` or `Nd`).",
                 rule, referenced, referenced
             ),
             WellformednessIssue::UncompilableRegexTerminal {
@@ -934,8 +934,7 @@ pub fn detect_undefined_references(
     grammar: &HashMap<String, ASTNode>,
     rule_order: &[String],
 ) -> Vec<WellformednessIssue> {
-    let native: &[&str] =
-        crate::ast_pipeline::ast_based_generator::AstBasedGenerator::NATIVE_UNRESOLVED_REFERENCE_BUILTINS;
+    let native = crate::ast_pipeline::ast_based_generator::AstBasedGenerator::is_native_unresolved_reference;
     let mut issues = Vec::new();
     for rule in rule_order {
         let Some(body) = grammar.get(rule) else {
@@ -945,7 +944,7 @@ pub fn detect_undefined_references(
         collect_node_rule_refs(body, &mut refs);
         let mut undefined: Vec<&String> = refs
             .iter()
-            .filter(|r| !grammar.contains_key(r.as_str()) && !native.contains(&r.as_str()))
+            .filter(|r| !grammar.contains_key(r.as_str()) && !native(r))
             .collect();
         undefined.sort();
         for referenced in undefined {
@@ -2277,7 +2276,7 @@ fn collect_profile_gated_lookaheads(
 /// The fact-query primitives whose FIRST argument is a fact-KIND and which read the store that
 /// `@emit_fact` populates (`semantic_runtime.rs`: each does `self.fact_index...(args[0])`). A kind
 /// consulted via any of these but emitted by nothing can never be established.
-const FACT_QUERY_PRIMITIVES: [&str; 7] = [
+const FACT_QUERY_PRIMITIVES: [&str; 9] = [
     "has_fact",
     "lacks_fact",
     "fact_attribute_equals",
@@ -2285,13 +2284,17 @@ const FACT_QUERY_PRIMITIVES: [&str; 7] = [
     "fact_count_at_least",
     FACT_NUMBER_AT_LEAST,
     FACT_NUMBER_FROM_HERE_AT_LEAST,
+    NAME_STANDS_AT_ANOTHER_NUMBER,
+    NEXT_NUMBER_BEARS_ANOTHER_NAME,
 ];
 
 /// A literal (statically-known) fact-kind value, or `None` for a dynamic/arg-ref value (which we
 /// conservatively skip — under-report, never false-accuse).
 fn literal_fact_kind(value: &PredicateValue) -> Option<String> {
     match value {
-        PredicateValue::StringLit(s) | PredicateValue::IdentLit(s) => Some(s.clone()),
+        PredicateValue::StringLit(s) | PredicateValue::IdentLit(s) | PredicateValue::TruthLit { word: s, .. } => {
+            Some(s.clone())
+        }
         _ => None,
     }
 }
@@ -2302,11 +2305,19 @@ fn collect_consulted_kinds_in_call(call: &PrimitiveCall, out: &mut Vec<(String, 
             out.push((kind, call.name.clone()));
         }
     }
+    // The kind that is numbered and the kind of its regions are consulted too.
+    if matches!(call.name.as_str(), FACT_NUMBER_AT_LEAST | NAME_STANDS_AT_ANOTHER_NUMBER | NEXT_NUMBER_BEARS_ANOTHER_NAME) {
+        for kind in call.args.iter().skip(2).filter_map(literal_fact_kind) {
+            out.push((kind, call.name.clone()));
+        }
+    }
 }
 
 fn collect_consulted_kinds_in_value(value: &PredicateValue, out: &mut Vec<(String, String)>) {
-    if let PredicateValue::AttributeOf { call, .. } = value {
-        collect_consulted_kinds_in_call(call, out);
+    match value {
+        PredicateValue::AttributeOf { call, .. } => collect_consulted_kinds_in_call(call, out),
+        PredicateValue::Loosely { value, .. } => collect_consulted_kinds_in_value(value, out),
+        _ => {}
     }
 }
 
@@ -2330,6 +2341,7 @@ fn collect_consulted_kinds(expr: &PredicateExpr, out: &mut Vec<(String, String)>
                 collect_consulted_kinds_in_value(v, out);
             }
         }
+        PredicateExpr::InWords { lhs, .. } => collect_consulted_kinds_in_value(lhs, out),
     }
 }
 
@@ -2359,6 +2371,11 @@ fn consulted_kinds_in_predicate(spec_name: &str, args: &[super::UnifiedSemanticV
         if matches!(spec_name, FACT_NUMBER_AT_LEAST | FACT_NUMBER_FROM_HERE_AT_LEAST) {
             if let Some(region_kind) = args.get(2).and_then(kind_of) {
                 out.push((region_kind, spec_name.to_string()));
+            }
+        }
+        if matches!(spec_name, NAME_STANDS_AT_ANOTHER_NUMBER | NEXT_NUMBER_BEARS_ANOTHER_NAME) {
+            for kind in args.iter().skip(2).filter_map(kind_of) {
+                out.push((kind, spec_name.to_string()));
             }
         }
     }
@@ -3993,7 +4010,7 @@ fn required_positive_kinds_in_expr(expr: &PredicateExpr) -> std::collections::BT
             let b = required_positive_kinds_in_expr(b);
             a.intersection(&b).cloned().collect()
         }
-        PredicateExpr::Compare { .. } | PredicateExpr::In { .. } => Default::default(),
+        PredicateExpr::Compare { .. } | PredicateExpr::In { .. } | PredicateExpr::InWords { .. } => Default::default(),
     }
 }
 
@@ -4013,6 +4030,9 @@ fn rule_level_required_positive_gate_kinds(
             else {
                 continue;
             };
+            if !spec.is_gate() {
+                continue;
+            }
             let mut kinds: std::collections::BTreeSet<String> = Default::default();
             if let Ok(expr) = parse_predicate_expression(&spec.name) {
                 kinds.extend(required_positive_kinds_in_expr(&expr));
@@ -5326,6 +5346,7 @@ mod tests {
         // non-primitives that were on it, each of which had been hiding a real defect.
         let natives = crate::ast_pipeline::ast_based_generator::AstBasedGenerator::NATIVE_UNRESOLVED_REFERENCE_BUILTINS;
         let mut elements: Vec<ASTNode> = natives.iter().map(|n| rule_ref(n)).collect();
+        elements.push(rule_ref("builtin_unicode_Nd"));
         elements.push(token("string", "x"));
         let mut g = HashMap::new();
         g.insert("program".into(), seq(elements));

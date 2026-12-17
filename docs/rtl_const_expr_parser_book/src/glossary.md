@@ -42,7 +42,7 @@ The CLI wrapper around `pgen::embedding_api` used for terminal-side verification
 
 ## Parser release version
 
-The parser library's release identity, currently `1.0.2`. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the `1.0.2` correctness fix bumped both (release `1.0.1` → `1.0.2`, schema `1` → `2`). Recorded in `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". See [Schema Versioning](schema-versioning.md).
+The parser library's release identity, currently `1.0.3`. Bumped on every functional change to the parser, including bug fixes, performance work, and grammar changes. It moves independently of the schema version: a release can carry the same schema version as the previous one (no shape change) or a bumped one (shape changed) — the `1.0.2` correctness fix bumped both (release `1.0.1` → `1.0.2`, schema `1` → `2`). Recorded in `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". See [Schema Versioning](schema-versioning.md).
 
 ## Profile
 

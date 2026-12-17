@@ -5,11 +5,11 @@ These five rules together describe how the top-level structure of a regex is sha
 ## `regex`
 
 ```ebnf
-regex = entry_alternation xmode_pop?
+regex = entry_alternation
 -> {type: "regex", pattern: $1}
 ```
 
-The entry rule. Always emits `Json(Object({"type": "regex", "pattern": <pattern-content>}))`. Since release `1.1.117` it ends with `xmode_pop?`, an empty rule that closes the scope an option setting `x` or `xx` opened at the pattern's level ([modifiers](rules-modifiers.md)); it returns nothing, and the shape is unchanged.
+The entry rule. Always emits `Json(Object({"type": "regex", "pattern": <pattern-content>}))`.
 
 **REGEX-PCRE2-FIDELITY.4.8 — the entry is `entry_alternation`, not the shared `pattern`.** This is
 the *distinguished entry chain* (grammar design A″) that encodes PCRE2's start-option **position**
@@ -254,8 +254,8 @@ start-option branch, a start option is valid ONLY as a contiguous prefix of the 
 The rule is enforced **purely structurally** — no semantic fact or predicate, so it costs nothing on
 the parse hot path, and the stimuli generator cannot emit a mis-positioned start option either (the
 generator↔parser duality is closed by construction). This replaced the out-of-band validator
-position check (`find_invalid_verb_construct` + `is_start_option_position`, now DELETED — see the
-[compile-contract validator](compile-contract-validator.md)).
+position check (`find_invalid_verb_construct` + `is_start_option_position`, now DELETED — see
+[agreement with PCRE2](compile-contract-validator.md)).
 
 ### Shape
 

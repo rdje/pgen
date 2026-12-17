@@ -71,11 +71,6 @@ fn parse_side_follow_restriction(annotations: &Annotations, rule: &str) -> bool 
         .is_some_and(|restriction| !restriction.forbid)
 }
 
-/// The per-atom layout mirror of `ast_based_generator.rs`: these two rule names never
-/// skip leading layout before a regex token regardless of policy (the generator's
-/// `skip_leading_whitespace = !matches!(rule_name, …)` special case).
-const REGEX_ATOM_NO_SKIP_RULES: &[&str] = &["string_content_double", "string_content_single"];
-
 /// Classification tier of one rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -723,6 +718,8 @@ struct Classifier<'a> {
     trie_cache: HashMap<String, super::first_set::PrefixTrieNode>,
     memo: HashMap<String, RuleOutcome>,
     visiting: HashSet<String>,
+    /// The rules declared `@glued: true`: no layout is skipped before their regex terminals.
+    glued_rules: HashSet<String>,
 }
 
 impl<'a> Classifier<'a> {
@@ -761,7 +758,14 @@ impl<'a> Classifier<'a> {
             }
             None => (HashMap::new(), LayoutSensitivity::default(), None),
         };
+        let mut glued_rules: HashSet<String> = HashSet::new();
+        for rule in tree.keys() {
+            if super::semantic_runtime::rule_is_glued(annotations, rule)? {
+                glued_rules.insert(rule.clone());
+            }
+        }
         Ok(Classifier {
+            glued_rules,
             tree,
             annotations,
             directives_by_rule,
@@ -925,28 +929,16 @@ impl<'a> Classifier<'a> {
         if effective_rule_deterministic_partition_policy(self.annotations, rule).enabled {
             reasons.push("@deterministic_group evaluation-order rotation".to_string());
         }
-        // RGX-0078.5.i.7 (D2-A) — four outcome-relevant rule-policy knobs the compiled
+        // RGX-0078.5.i.7 (D2-A) — three outcome-relevant rule-policy knobs the compiled
         // runtime-directive table does NOT carry (they are codegen-time policies, not
         // store directives), found by the emission slice's soundness audit of every
         // behavior knob `generate_rule_body_inner`/`generate_or_logic` consult. Each is
         // read through the SAME shared registry resolution codegen emits from, so gate
         // and emission cannot drift:
-        // - `@stop_at_rule_boundary` family: quantifier-loop break/error policy;
         // - `@recover`: tournament failure-path recovery;
         // - nonzero `@coverage_target`: an unconditional `record_coverage_target_event`
         //   at the rule tail (observable parser state on every parse);
         // - `@invalid_case`: `record_negative_case_failure` on the method failure path.
-        if super::semantic_directive_registry::effective_rule_bool_directive(
-            self.annotations,
-            rule,
-            &[
-                "stop_at_rule_boundary",
-                "stop_on_rule_boundary",
-                "line_delimited_sequence",
-            ],
-        ) {
-            reasons.push("@stop_at_rule_boundary quantifier break policy".to_string());
-        }
         if super::semantic_directive_registry::effective_rule_recovery_enabled(
             self.annotations,
             rule,
@@ -1261,8 +1253,8 @@ impl<'a> Classifier<'a> {
                         is_lookahead_node: false,
                     },
                     // Regex-literal terminals — `match_regex` skips leading layout iff the
-                    // regex_tokens facet is insensitive AND the rule is not one of the two
-                    // generator-special-cased string-content rules AND the terminal does
+                    // regex_tokens facet is insensitive AND the rule is not declared `@glued: true`
+                    // AND the terminal does
                     // not OWN its layout (GRAMMAR-WELLFORMED.H.16.4a — a whitespace-only,
                     // non-empty-matching terminal, for which codegen emits no skip at all).
                     // All three mirrored exactly.
@@ -1272,7 +1264,7 @@ impl<'a> Classifier<'a> {
                         uses_lookahead: false,
                         arity: Arity::Single,
                         skipping_atom: !self.layout.regex_tokens
-                            && !REGEX_ATOM_NO_SKIP_RULES.contains(&rule)
+                            && !self.glued_rules.contains(rule)
                             && !AstBasedGenerator::regex_pattern_owns_its_layout(token_value),
                         is_text: true,
                         is_lookahead_node: false,
@@ -1288,7 +1280,7 @@ impl<'a> Classifier<'a> {
         match target {
             // The char builtins are single-char recognizers synthesized by codegen —
             // regular, contiguous, text-valued by construction.
-            "builtin_any_char" | "builtin_ascii_char" => NodeFacts {
+            name if AstBasedGenerator::is_native_unresolved_reference(name) && !self.tree.contains_key(name) => NodeFacts {
                 ok: true,
                 reasons: Vec::new(),
                 uses_lookahead: false,
@@ -1297,13 +1289,6 @@ impl<'a> Classifier<'a> {
                 is_text: true,
                 is_lookahead_node: false,
             },
-            _ if AstBasedGenerator::NATIVE_UNRESOLVED_REFERENCE_BUILTINS.contains(&target)
-                && !self.tree.contains_key(target) =>
-            {
-                NodeFacts::fail(format!(
-                    "native builtin '{target}' outside the increment-1 gate"
-                ))
-            }
             _ if !self.tree.contains_key(target) => {
                 NodeFacts::fail(format!("undefined reference '{target}'"))
             }
@@ -4073,7 +4058,7 @@ impl<'a> ScanAudit<'a> {
     fn interior_ref_ok(&mut self, target: &str) -> Result<(), String> {
         if !self.tree.contains_key(target) {
             return match target {
-                "builtin_any_char" | "builtin_ascii_char" => Ok(()),
+                name if AstBasedGenerator::is_native_unresolved_reference(name) => Ok(()),
                 other => Err(format!("unresolved reference '{other}'")),
             };
         }
@@ -4159,17 +4144,6 @@ impl<'a> ScanAudit<'a> {
         }
         if effective_rule_deterministic_partition_policy(self.annotations, rule).enabled {
             return Err(format!("rule '{rule}' has @deterministic_group rotation"));
-        }
-        if super::semantic_directive_registry::effective_rule_bool_directive(
-            self.annotations,
-            rule,
-            &[
-                "stop_at_rule_boundary",
-                "stop_on_rule_boundary",
-                "line_delimited_sequence",
-            ],
-        ) {
-            return Err(format!("rule '{rule}' has a quantifier break policy"));
         }
         if super::semantic_directive_registry::effective_rule_recovery_enabled(
             self.annotations,
@@ -4516,6 +4490,9 @@ fn scanner_rule_directive_audit(
         }
         if compiled.final_predicates_for_rule(rule).next().is_some() {
             reasons.push("final-phase @predicate (enqueues deferred obligations)".to_string());
+        }
+        if compiled.late_choice_for_rule(rule).is_some() {
+            reasons.push("choose-phase @predicate (its node carries a question to the end of the parse)".to_string());
         }
         post_predicates = compiled.post_predicates_for_rule(rule).next().is_some();
         let has_branch_predicates = compiled.branch_predicates_for_rule(rule).next().is_some()

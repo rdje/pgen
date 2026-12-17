@@ -7,6 +7,9 @@ metadata:
   created: 2026-07-26
 ---
 
+> **Both halves are declarable today.** `@glued: true` gives the PARSE half (`ENGINE-UNIVERSAL-SERVICES.103`) and the two rules
+> of `return_annotation.ebnf` declare it since 2026-12-16 (`.161`); the list of rule names in the engine is gone.
+
 **Measured fact, not an opinion.** Re-run: `bash docs/tasks/artifacts/lex_adjacency/run_probes.sh`
 (deterministic, `cmp`-clean). Full design: [`LEX-ADJACENCY-design.md`](../tasks/LEX-ADJACENCY-design.md).
 

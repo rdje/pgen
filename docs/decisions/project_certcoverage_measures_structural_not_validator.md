@@ -9,6 +9,9 @@ metadata:
   corrects: PGEN-EBNF-SOT-0001
 ---
 
+> **Since 2026-12-16 the two paths accept the same** (`PGEN-REGEX-PCRE2-0103`): the regex validator is deleted, and it was the
+> only one. The lesson at the end holds; the two-path distinction below is history.
+
 **The finding (tool-backed, `PGEN-EBNF-SOT-0003`, EBNF-SOURCE-OF-TRUTH.2.1).**
 
 PGEN exposes two parse paths with different acceptance sets:

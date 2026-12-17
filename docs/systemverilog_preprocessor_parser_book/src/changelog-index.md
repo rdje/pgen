@@ -21,6 +21,27 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
 
+### Release 1.0.29 — a directive is read wherever it stands (schema `15`, kept)
+
+Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`, leaves `SV-CORPUS-GRAD.13c.2v.72`, `.73`; ledger `SVPP-0073`, `SVPP-0074`, `SVPP-0075`, `SVPP-0077`, `SVPP-0078` released).
+
+- **Release:** parser release `1.0.29`, contract `1.0.29`, AST-dump schema `15`, unchanged. [Preprocessing service](preprocessing-service.md) `1.1.13`. Released in one chain with SystemVerilog `1.0.255`, VHDL `1.0.10` and regex `1.1.121`.
+- **A comment before a directive.** The service read the line as text, in both its readers, so the macro was never defined:
+
+  ```text
+  /* width */ `define W 7
+  wire [`W:0] a;
+  ```
+
+  Through service `1.1.12` the second line was refused (`W` is not defined). Now it expands to `/* width */wire [7:0] a;`. The same holds for `` `undef ``, `` `include ``, `` `pragma protect `` and the conditionals.
+- **`` `undefineall ``** undefines the macros the source defined. It was passed on and did nothing. A macro given to the service from outside stays defined.
+- **The service's older reader** reads a directive after other text on its line (``wire w; `define M 1``), refuses a condition that is no name (`` `ifdef +X ``) and evaluates the expressions of 1800-2023 §22.6. The default reader did all three.
+- **Two places where a directive may not stand.** `` `include `` after other text and `` `line `` after a comment or text are refused: §22.4 and §22.12 say what may share their line.
+- **This parser: an escaped name** holds the printable ASCII characters, 33 to 126 (§5.6.1). In a block the compiler ignores, `` `\ `` before a vertical tab, a control byte or a letter such as `é` is refused; it was read as a usage.
+- **What did not move.** No tree's shape, no annotation (189), no schema.
+- **What keeps it true.** A table of texts, each with its expansion or its code written by hand, read by both readers under three editions; six cases more in the bank (273). The bank reads `cases=273 accept=160 reject=113 failures=0` on the release probe.
+- **What moved in the corpus.** Over the 16,336 corpus files the parser alone moves nothing: no verdict and no tree under three editions. Through the whole pipeline one file moves, in all three lanes, from refused to accepted: Verilator's own test of `` `undefineall ``, `t_preproc_undefineall.v` (12,707, 12,741 and 12,763 files are accepted now under `sv_2017`, `sv_2023` and `sv_2023_tolerant`).
+
 ### Release 1.0.28 — a form feed is white space (schema `15`, kept)
 
 Landed 2026-11-22 (leaf `SV-CORPUS-GRAD.13c.2v.71`; ledger `SVPP-0072` released; `SVPP-0073` to `SVPP-0075` opened).

@@ -118,11 +118,29 @@ pub enum SemanticConstruct {
     /// ENGINE-UNIVERSAL-SERVICES.135: `fact_number_from_here_at_least` at `phase: final`: N more than the number where
     /// the rule stands, judged at the end. Registering it reads the store, so it stamps the memo entries around it.
     FactNumberFromHere,
+    /// ENGINE-UNIVERSAL-SERVICES.154: `@tree_measure` and `tree_measure_holds` at `phase: final`: a bound on the length
+    /// of what a node can stand for, read over the finished tree and through references.
+    TreeMeasure,
+    /// ENGINE-UNIVERSAL-SERVICES.139: a `@predicate` of `phase: choose`: which of two nodes a rule returns is settled by
+    /// the facts of the whole text.
+    LateChoice,
     /// ENGINE-UNIVERSAL-SERVICES.133: a COMPOSED PREDICATE with arguments — a `@predicate_def`
     /// whose body joins two primitive calls with `&&` and `!` and reads its two arguments
     /// (`$low`, `$high`), attached as a `post` gate. The generated parser must carry the
     /// definition and bind the call's arguments as the interpreter does.
     ComposedPredicate,
+    /// ENGINE-UNIVERSAL-SERVICES.158: `loosely(text, ignored) in [words]`, a name compared without case and without the
+    /// characters its language ignores.
+    LooseWordList,
+    /// ENGINE-UNIVERSAL-SERVICES.144: `builtin_unicode_<CATEGORY>`, one character of a Unicode general category.
+    UnicodeCategory,
+    /// ENGINE-UNIVERSAL-SERVICES.150: a bare truth word (`yes`, `no`) in the body of a `@predicate_def` and as an
+    /// argument of one means what it means in a directive's value.
+    ComposedTruthWord,
+    /// ENGINE-UNIVERSAL-SERVICES.151: a captured text is never a truth value: a name that reads `True` keeps its spelling.
+    CapturedTruthWord,
+    /// ENGINE-UNIVERSAL-SERVICES.140: where white space is significant, a captured blank reaches a question as it was read.
+    CapturedBlank,
     /// `current_scope_is` — the open-scope kind/name is verdict-observable at rule entry.
     ScopeIs,
     /// C3-B: a successful-but-losing tournament branch's nested `@emit_fact` must NOT persist; the
@@ -299,7 +317,14 @@ impl SemanticConstruct {
         SemanticConstruct::ScopeKindDepth,
         SemanticConstruct::FactNumber,
         SemanticConstruct::FactNumberFromHere,
+        SemanticConstruct::TreeMeasure,
+        SemanticConstruct::LateChoice,
         SemanticConstruct::ComposedPredicate,
+        SemanticConstruct::LooseWordList,
+        SemanticConstruct::UnicodeCategory,
+        SemanticConstruct::ComposedTruthWord,
+        SemanticConstruct::CapturedTruthWord,
+        SemanticConstruct::CapturedBlank,
         SemanticConstruct::ScopeIs,
         SemanticConstruct::RollbackLoserBranch,
         SemanticConstruct::ZeroLengthEmit,
@@ -715,6 +740,102 @@ pub const SEMANTIC_CASES: &[SemanticCase] = &[
                abandoned (its markers with it) and read again from its memo entry",
     },
     SemanticCase {
+        name: "sem_late_choice",
+        construct: SemanticConstruct::LateChoice,
+        grammar_body: "@entry: true\n\
+                       program := item ( \";\" item )* -> {first: $1, rest: $2}\n\
+                       item := sum | define\n\
+                       sum := use \"+\" sum -> {left: $1, right: $3} | use \"!\" -> {shout: $1} | use\n\
+                       use := number | apply | named\n\
+                       @predicate: { name: has_fact, args: [def, $if_so.name], phase: choose }\n\
+                       named := word -> {if_so: {kind: use, name: $1}, if_not: {kind: text, text: $1}}\n\
+                       @predicate: { name: fact_count_at_least, args: [def, $if_not], phase: choose }\n\
+                       number := digit -> {if_so: {kind: nth, of: $1}, if_not: $1}\n\
+                       @predicate: { name: has_fact, args: [def, f], phase: choose }\n\
+                       apply := \"f(\" use \")\" -> {if_so: {kind: call, of: $2}, if_not: [$2]}\n\
+                       define := \"=\" defined -> $2\n\
+                       @emit_fact: { kind: def, name: $name }\n\
+                       defined := word -> {kind: def, name: $1}\n\
+                       word := /[a-z]/\n\
+                       digit := /[0-9]/\n",
+        inputs: &[
+            ("a", true),
+            ("a;=a", true),
+            ("=a;a", true),
+            ("a;=b", true),
+            ("a!;=a", true),
+            ("a+b+a;=b", true),
+            ("1;2;=a", true),
+            ("f(a)", true),
+            ("f(a);=a", true),
+            ("f(a);=f", true),
+            ("f(f(2))+a;=f;=a", true),
+            ("a+", false),
+        ],
+        entry_rule: None,
+        note: "`phase: choose`: a letter is a use where the text defines it, before or after, and a text where it does \
+               not; the node is chosen at the end of the parse, also when the memo replayed it, inside another choice, \
+               and when a longer alternative gave up the reading that asked",
+    },
+    SemanticCase {
+        name: "sem_tree_measure",
+        construct: SemanticConstruct::TreeMeasure,
+        grammar_body: "@entry: true\n\
+                       @tree_measure: { name: width, at: body, otherwise: 1, longest: 6, longest_if_varies: 3, alternatives_read: 20, numbered_by: grp, unnumbered_by: plain, rows: [ { when: { kind: times }, repeat: of, least: least, most: most }, { when: { kind: group }, alternatives: body, target: true }, { when: { kind: region }, alternatives: body, renumbers: true }, { when: { kind: bounded }, alternatives: body, bounded: true }, { when: { kind: ahead }, alternatives: body, apart: true }, { when: { kind: ref }, refers_to_number: number, one_target: true } ] }\n\
+                       program := alts -> {body: $1}\n\
+                       alts := seq ( \"|\" seq )*\n\
+                       seq := piece*\n\
+                       piece := atom many -> {kind: times, of: $1, least: $2.least, most: $2.most} | atom -> $1\n\
+                       atom := one | group | plain | region | bounded | ahead | ref\n\
+                       one := \"a\" -> {kind: one}\n\
+                       many := \"*\" -> {least: 0, most: null} | \"?\" -> {least: 0, most: 1} | \"{\" digit \"}\" -> {least: $2, most: $2}\n\
+                       group := group_open alts \")\" -> {kind: group, body: $2}\n\
+                       @emit_fact: { kind: grp, name: g }\n\
+                       group_open := \"(\"\n\
+                       plain := plain_open alts \")\" -> {kind: group, body: $2}\n\
+                       @emit_fact: { kind: plain, name: p }\n\
+                       plain_open := \"_(\"\n\
+                       region := \"[\" alts \"]\" -> {kind: region, body: $2}\n\
+                       bounded := bounded_open alts \">\" -> {kind: bounded, body: $2}\n\
+                       @predicate: { name: tree_measure_holds, args: [width], phase: final }\n\
+                       bounded_open := \"<\"\n\
+                       ahead := \"!(\" alts \")\" -> {kind: ahead, body: $2}\n\
+                       ref := \"#\" digit -> {kind: ref, number: $2}\n\
+                       digit := /[0-9]/\n",
+        inputs: &[
+            ("a*<a>", true),
+            ("<a*>", false),
+            ("<aaaaaa>", true),
+            ("<aaaaaaa>", false),
+            ("<a|aaaa>", true),
+            ("<(a|aaaa)>", false),
+            ("<a?aaa>", false),
+            ("<a?aa>", true),
+            ("<(a|aa){2}>", false),
+            ("(aaa)<#1>", true),
+            ("(a*)<#1>", false),
+            ("<#1>(aa)", true),
+            ("<#1>(a*)", false),
+            ("<#2>(a)", false),
+            ("(<#1>)", false),
+            ("<(#1)>", false),
+            ("<!(a*)a>", true),
+            ("<!(<a*>)>", false),
+            ("_(a)(a*)<#1>", false),
+            ("_(a*)(a)<#1>", true),
+            ("_(a*)<a>", true),
+            ("([(a)|(a*)])<a>", true),
+            ("[(a)|(a)]<#1>", false),
+            ("<(#2)>(#1)", false),
+            ("<(#2)>(a)", true),
+            ("<(a|a|a|a|a|a|a|a|a|a|a|a|a|a|a|a|a|a|a|a|a)>", false),
+        ],
+        entry_rule: None,
+        note: "@tree_measure + tree_measure_holds at phase final: a bracket `<…>` may stand for at most 6 letters, or 3 \
+               where one of its alternatives varies; the length goes through repetitions, groups and references to \
+               groups by number, also ahead, and not through a group that has no number",
+    },
+    SemanticCase {
         name: "sem_fact_number_from_here",
         construct: SemanticConstruct::FactNumberFromHere,
         grammar_body: "@entry: true\n\
@@ -776,6 +897,135 @@ pub const SEMANTIC_CASES: &[SemanticCase] = &[
                !fact_count_at_least(item, $high)` as a `post` gate: two and three items pass, one and four \
                do not; a generated parser that lost the definition, or did not bind `$low` and `$high`, \
                would accept all four",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.158: a name compared loosely with a list of words ──────────────────
+    SemanticCase {
+        name: "sem_loose_word_list",
+        construct: SemanticConstruct::LooseWordList,
+        grammar_body: "@entry: true\n@whitespace_sensitive: true\n\
+                       @predicate_def: { name: is_script, args: [n], body: \"loosely($n, ' _-\\t\\f') in ['oldpersian', 'latin', 'greek']\" }\n\
+                       @predicate_def: { name: is_word, args: [n], body: \"$n in ['on', 'off']\" }\n\
+                       program := script | switch\n\
+                       script := \"s:\" script_name\n\
+                       switch := \"w:\" word_name\n\
+                       @predicate: { name: is_script, args: [$1], phase: post }\n\
+                       script_name := text -> $1\n\
+                       @predicate: { name: is_word, args: [$1], phase: post }\n\
+                       word_name := text -> $1\n\
+                       text := ( 'a' | 'd' | 'e' | 'f' | 'g' | 'i' | 'k' | 'l' | 'n' | 'o' | 'p' | 'r' | 's' | 't' | 'G' | 'L' | 'O' | ' ' | '_' | '-' | '\\f' )+ -> $text\n",
+        inputs: &[
+            ("s:latin", true),
+            ("s:La-ti n", true),
+            ("s:Old_per sian", true),
+            ("s:\u{c}Greek\u{c}", true),
+            ("s:latinf", false),
+            ("s:lati", false),
+            ("s:_", false),
+            ("w:on", true),
+            ("w:off", true),
+            ("w:On", false),
+            ("w:o_n", false),
+        ],
+        entry_rule: None,
+        note: "the left side is compared in lower case without the characters named; the plain list stays exact; a form feed \
+               written as an escape in the directive's string is the character (.160)",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.144: a character by its Unicode general category ───────────────────
+    SemanticCase {
+        name: "sem_unicode_category",
+        construct: SemanticConstruct::UnicodeCategory,
+        grammar_body: "@entry: true\n@whitespace_sensitive: true\n\
+                       program := name | \"#\" upper\n\
+                       name := ( builtin_unicode_L | '_' ) ( builtin_unicode_L | builtin_unicode_Nd | '_' )* -> $text\n\
+                       upper := builtin_unicode_Lu\n",
+        inputs: &[
+            ("ab1", true),
+            ("\u{e9}t\u{e9}_2", true),
+            ("\u{65e5}\u{672c}", true),
+            ("\u{1d49c}\u{1d7d8}", true),
+            ("x\u{663}", true),
+            ("\u{663}x", false),
+            ("1x", false),
+            ("x\u{b2}", false),
+            ("x\u{301}", false),
+            ("\u{20ac}", false),
+            ("#\u{3a9}", true),
+            ("#Z", true),
+            ("#z", false),
+            ("#\u{3c9}", false),
+        ],
+        entry_rule: None,
+        note: "the category is read from the Unicode tables of the build, above and below U+007F, in one to four bytes",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.150: a bare truth word in a composed question ──────────────────────
+    SemanticCase {
+        name: "sem_composed_truth_word",
+        construct: SemanticConstruct::ComposedTruthWord,
+        grammar_body: "@entry: true\n@fact_kind: { name: hdr, attributes: [defaults], description: \"A header.\" }\n\
+                       @predicate_def: { name: may_default, args: [k], body: \"latest_fact_attribute_equals($k, defaults, yes)\" }\n\
+                       @predicate_def: { name: defaults_says, args: [k, w], body: \"latest_fact_attribute_equals($k, defaults, $w)\" }\n\
+                       program := item+\n\
+                       item := reg | wire | bare | shut\n\
+                       @emit_fact: { kind: hdr, name: header, defaults: yes }\n\
+                       reg := \"reg \" word \";\" -> { body: $2.body }\n\
+                       @emit_fact: { kind: hdr, name: header, defaults: no }\n\
+                       wire := \"wire \" word \";\" -> { body: $2.body }\n\
+                       @predicate: { name: may_default, args: [hdr], phase: post }\n\
+                       bare := word \"=1;\" -> { body: $1.body }\n\
+                       @predicate: { name: defaults_says, args: [hdr, no], phase: post }\n\
+                       shut := word \"=0;\" -> { body: $1.body }\n\
+                       word := /[a-z]+/ -> { body: $1 }\n",
+        inputs: &[
+            ("reg a;b=1;", true),
+            ("wire a;b=1;", false),
+            ("wire a;b=0;", true),
+            ("reg a;b=0;", false),
+            ("reg a;b=1;wire c;d=0;", true),
+        ],
+        entry_rule: None,
+        note: "a bare `yes` in a composed body and a bare `no` passed as an argument compare with the truth value a fact \
+               was written with; before .150 the first never held and the second always did",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.151: a captured name is a text, whatever it reads ──────────────────
+    SemanticCase {
+        name: "sem_captured_truth_word",
+        construct: SemanticConstruct::CapturedTruthWord,
+        grammar_body: "@entry: true\n@fact_kind: { name: sym, attributes: [family], description: \"S.\" }\n\
+                       program := decl use\n\
+                       @emit_fact: { kind: sym, name: $body, family: s }\n\
+                       decl := \"def \" word \";\" -> { body: $2.body }\n\
+                       @predicate: { name: has_fact, args: [sym, $body], phase: post, view: shaped }\n\
+                       use := word -> { body: $1.body }\n\
+                       word := /[A-Za-z]+/ -> { body: $1 }\n",
+        inputs: &[
+            ("def True;True", true),
+            ("def True;true", false),
+            ("def false;FALSE", false),
+            ("def false;false", true),
+            ("def Tru;tru", false),
+            ("def yes;yes", true),
+        ],
+        entry_rule: None,
+        note: "a name that reads `true` or `false` is stored and asked by its spelling, as `Tru` is",
+    },
+    // ── ENGINE-UNIVERSAL-SERVICES.140: a captured blank is content where white space is significant ──
+    SemanticCase {
+        name: "sem_captured_blank",
+        construct: SemanticConstruct::CapturedBlank,
+        grammar_body: "@entry: true\n@whitespace_sensitive: true\nprogram := range\n\
+                       @predicate: { name: value_compare_codepoint, args: [$2, le, $4], phase: post }\n\
+                       range := \"[\" atom \"-\" atom \"]\"\n\
+                       atom := /[^\\]-]/\n",
+        inputs: &[
+            ("[ -a]", true),
+            ("[a- ]", false),
+            ("[ - ]", true),
+            ("[a-b]", true),
+            ("[b-a]", false),
+        ],
+        entry_rule: None,
+        note: "the end of a range that is a blank is compared as the blank it is; before .140 it arrived empty, the \
+               question had no answer, and `[a- ]` was accepted",
     },
     // ── Scope kind/name observable at rule entry ────────────────────────────────────────────────────
     SemanticCase {
@@ -1097,6 +1347,293 @@ pub const SEMANTIC_CASES: &[SemanticCase] = &[
                not cached, so a same-position retry after a zero-width store change re-parses fresh \
                and ACCEPTs — the sound composition, pinned differentially",
     },
+    // ── What a remembered reading may answer (`.4`, `.5`, `.6`: `docs/tasks/artifacts/memo_store_soundness/`) ─
+    SemanticCase {
+        name: "sem_memo_hit_value",
+        construct: SemanticConstruct::MemoSuccessStaleness,
+        grammar_body: "@grammar_name: hit_taint_value\n\
+                       @entry: true\n\
+                       s = t -> $1\n\
+                       t = first_try -> [\"first\", $1] | second_try -> [\"second\", $1]\n\
+                       first_try = open_s emit_on body \"!\" close_s -> $3\n\
+                       second_try = open_s emit_off body close_s -> $3\n\
+                       body = &mid mid2 -> $2\n\
+                       mid2 = mid -> [\"mid2\", $1]\n\
+                       mid = leaf -> [\"mid\", $1]\n\
+                       leaf = \"a\" is_on -> \"ON\" | \"a\" is_off -> \"OFF\"\n\
+                       @fact_kind: { name: m, attributes: [flag], visibility: lexical, description: \"probe\" }\n\
+                       @open_scope: { kind: probe_scope }\n\
+                       open_s = \"\" -> \"o\"\n\
+                       @close_scope: { kind: probe_scope }\n\
+                       close_s = \"\" -> \"c\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: yes }\n\
+                       emit_on = \"\" -> \"e1\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: no }\n\
+                       emit_off = \"\" -> \"e0\"\n\
+                       @predicate: { name: latest_fact_attribute_equals, args: [m, flag, yes], phase: pre }\n\
+                       is_on = \"\" -> \"y\"\n\
+                       @predicate: { name: latest_fact_attribute_equals, args: [m, flag, no], phase: pre }\n\
+                       is_off = \"\" -> \"n\"\n",
+        inputs: &[
+            ("a", true),
+            ("a!", true),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.4: a rule whose body gets a store-dependent result from a memo hit is stamped as well; the value is the second alternative's",
+    },
+    SemanticCase {
+        name: "sem_memo_hit_verdict",
+        construct: SemanticConstruct::MemoSuccessStaleness,
+        grammar_body: "@grammar_name: hit_taint_verdict\n\
+                       @entry: true\n\
+                       s = t -> $1\n\
+                       t = first_try -> [\"first\", $1] | second_try -> [\"second\", $1]\n\
+                       first_try = open_s emit_on body \"!\" close_s -> $3\n\
+                       second_try = open_s emit_off body close_s -> $3\n\
+                       body = &mid mid2 -> $2\n\
+                       mid2 = mid -> [\"mid2\", $1]\n\
+                       mid = leaf -> [\"mid\", $1]\n\
+                       leaf = \"a\" \"b\" is_on -> \"AB-ON\" | \"a\" is_off -> \"A-OFF\"\n\
+                       @fact_kind: { name: m, attributes: [flag], visibility: lexical, description: \"probe\" }\n\
+                       @open_scope: { kind: probe_scope }\n\
+                       open_s = \"\" -> \"o\"\n\
+                       @close_scope: { kind: probe_scope }\n\
+                       close_s = \"\" -> \"c\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: yes }\n\
+                       emit_on = \"\" -> \"e1\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: no }\n\
+                       emit_off = \"\" -> \"e0\"\n\
+                       @predicate: { name: latest_fact_attribute_equals, args: [m, flag, yes], phase: pre }\n\
+                       is_on = \"\" -> \"y\"\n\
+                       @predicate: { name: latest_fact_attribute_equals, args: [m, flag, no], phase: pre }\n\
+                       is_off = \"\" -> \"n\"\n",
+        inputs: &[
+            ("a", true),
+            ("ab!", true),
+            ("ab", false),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.4: the same shape where the stale answer accepted `ab`, a text outside the language",
+    },
+    SemanticCase {
+        name: "sem_memo_hit_failure",
+        construct: SemanticConstruct::MemoWrapperStaleness,
+        grammar_body: "@grammar_name: hit_taint_failure\n\
+                       @entry: true\n\
+                       s = t -> $1\n\
+                       t = first_try -> [\"first\", $1] | second_try -> [\"second\", $1]\n\
+                       first_try = open_s emit_off pre \"?\" close_s -> $3\n\
+                       second_try = open_s emit_on mid2 close_s -> $3\n\
+                       pre = !mid !mid2 \"a\" -> $3\n\
+                       mid2 = mid -> [\"mid2\", $1]\n\
+                       mid = leaf -> [\"mid\", $1]\n\
+                       leaf = \"a\" is_on -> \"ON\"\n\
+                       @fact_kind: { name: m, attributes: [flag], visibility: lexical, description: \"probe\" }\n\
+                       @open_scope: { kind: probe_scope }\n\
+                       open_s = \"\" -> \"o\"\n\
+                       @close_scope: { kind: probe_scope }\n\
+                       close_s = \"\" -> \"c\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: yes }\n\
+                       emit_on = \"\" -> \"e1\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: no }\n\
+                       emit_off = \"\" -> \"e0\"\n\
+                       @predicate: { name: latest_fact_attribute_equals, args: [m, flag, yes], phase: pre }\n\
+                       is_on = \"\" -> \"y\"\n",
+        inputs: &[
+            ("a", true),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.4: the same shape where the stale answer is a failure and `a` was refused",
+    },
+    SemanticCase {
+        name: "sem_memo_scope_chain",
+        construct: SemanticConstruct::MemoSuccessStaleness,
+        grammar_body: "@entry: true\n\
+                       s = item+ -> $1\n\
+                       item = plain | group | asks | \"a\"\n\
+                       plain = \"(\" word \".\" -> {k: \"plain\"}\n\
+                       group = \"(\" g_open word \":\" item* g_close \")\" -> {k: \"group\"}\n\
+                       word = \"n\" on -> {k: \"word\"}\n\
+                       word_again = \"n\" on -> {k: \"word\"}\n\
+                       @fact_kind: { name: opt, attributes: [v], visibility: lexical, description: \"an option\" }\n\
+                       @emit_fact: { kind: opt, name: mode, v: on }\n\
+                       on = \"\" -> {k: \"on\"}\n\
+                       @predicate: { name: has_fact, args: [opt, mode], phase: pre }\n\
+                       asks = \"?\" -> {k: \"asks\"}\n\
+                       @predicate: { name: scope_kind_depth_below, args: [grp, 3], phase: pre }\n\
+                       @open_scope: { kind: grp }\n\
+                       g_open = \"\" -> {k: \"open\"}\n\
+                       @close_scope: { kind: grp }\n\
+                       g_close = \"\" -> {k: \"close\"}\n",
+        inputs: &[
+            ("(n:a)", true),
+            ("(n:?)", true),
+            ("(n.a", true),
+            ("(n:a)?", false),
+            ("(n:(n:(n:a)))", true),
+            ("(n:(n:(n:(n:a))))", false),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.5: `word` is read first with no scope open and its effects are replayed inside the scope of `g_open`: the fact ends with the group and the open groups are counted",
+    },
+    SemanticCase {
+        name: "sem_memo_hit_verdict_recursive",
+        construct: SemanticConstruct::MemoSuccessStaleness,
+        grammar_body: "@grammar_name: hit_taint_verdict\n\
+                       @entry: true\n\
+                       s = t -> $1\n\
+                       t = first_try -> [\"first\", $1] | second_try -> [\"second\", $1]\n\
+                       first_try = open_s emit_on body \"!\" close_s -> $3\n\
+                       second_try = open_s emit_off body close_s -> $3\n\
+                       body = &mid mid2 -> $2\n\
+                       mid2 = mid -> [\"mid2\", $1] | \"[\" mid2 \"]\" -> $2\n\
+                       mid = leaf -> [\"mid\", $1] | \"{\" mid \"}\" -> $2\n\
+                       leaf = \"a\" \"b\" is_on -> \"AB-ON\" | \"a\" is_off -> \"A-OFF\"\n\
+                       @fact_kind: { name: m, attributes: [flag], visibility: lexical, description: \"probe\" }\n\
+                       @open_scope: { kind: probe_scope }\n\
+                       open_s = \"\" -> \"o\"\n\
+                       @close_scope: { kind: probe_scope }\n\
+                       close_s = \"\" -> \"c\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: yes }\n\
+                       emit_on = \"\" -> \"e1\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: no }\n\
+                       emit_off = \"\" -> \"e0\"\n\
+                       @predicate: { name: latest_fact_attribute_equals, args: [m, flag, yes], phase: pre }\n\
+                       is_on = \"\" -> \"y\"\n\
+                       @predicate: { name: latest_fact_attribute_equals, args: [m, flag, no], phase: pre }\n\
+                       is_off = \"\" -> \"n\"\n",
+        inputs: &[
+            ("a", true),
+            ("ab!", true),
+            ("ab", false),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.4: with `mid` and `mid2` recursive the generated parser keeps their memo, and answered `ab` wrong as well",
+    },
+    SemanticCase {
+        name: "sem_memo_hit_failure_recursive",
+        construct: SemanticConstruct::MemoWrapperStaleness,
+        grammar_body: "@grammar_name: hit_taint_failure\n\
+                       @entry: true\n\
+                       s = t -> $1\n\
+                       t = first_try -> [\"first\", $1] | second_try -> [\"second\", $1]\n\
+                       first_try = open_s emit_off pre \"?\" close_s -> $3\n\
+                       second_try = open_s emit_on mid2 close_s -> $3\n\
+                       pre = !mid !mid2 \"a\" -> $3\n\
+                       mid2 = mid -> [\"mid2\", $1] | \"[\" mid2 \"]\" -> $2\n\
+                       mid = leaf -> [\"mid\", $1] | \"{\" mid \"}\" -> $2\n\
+                       leaf = \"a\" is_on -> \"ON\"\n\
+                       @fact_kind: { name: m, attributes: [flag], visibility: lexical, description: \"probe\" }\n\
+                       @open_scope: { kind: probe_scope }\n\
+                       open_s = \"\" -> \"o\"\n\
+                       @close_scope: { kind: probe_scope }\n\
+                       close_s = \"\" -> \"c\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: yes }\n\
+                       emit_on = \"\" -> \"e1\"\n\
+                       @emit_fact: { kind: m, name: mode, flag: no }\n\
+                       emit_off = \"\" -> \"e0\"\n\
+                       @predicate: { name: latest_fact_attribute_equals, args: [m, flag, yes], phase: pre }\n\
+                       is_on = \"\" -> \"y\"\n",
+        inputs: &[
+            ("a", true),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.4: the failure form that a generated parser answered wrong as well",
+    },
+    SemanticCase {
+        name: "sem_memo_scope_chain_directive",
+        construct: SemanticConstruct::MemoSuccessStaleness,
+        grammar_body: "@entry: true\n\
+                       s = item+ -> $1\n\
+                       item = plain | group | asks | \"a\"\n\
+                       plain = \"(\" word \".\" -> {k: \"plain\"}\n\
+                       group = \"(\" g_open word \":\" item* g_close \")\" -> {k: \"group\"}\n\
+                       @fact_kind: { name: noted, attributes: [v], visibility: lexical, description: \"a word\" }\n\
+                       @emit_fact: { kind: noted, name: w, v: yes }\n\
+                       word = \"n\" on -> {k: \"word\"}\n\
+                       word_again = \"n\" on -> {k: \"word\"}\n\
+                       @fact_kind: { name: opt, attributes: [v], visibility: lexical, description: \"an option\" }\n\
+                       @emit_fact: { kind: opt, name: mode, v: on }\n\
+                       on = \"\" -> {k: \"on\"}\n\
+                       @predicate: { name: has_fact, args: [opt, mode], phase: pre }\n\
+                       asks = \"?\" -> {k: \"asks\"}\n\
+                       @predicate: { name: scope_kind_depth_below, args: [grp, 3], phase: pre }\n\
+                       @open_scope: { kind: grp }\n\
+                       g_open = \"\" -> {k: \"open\"}\n\
+                       @close_scope: { kind: grp }\n\
+                       g_close = \"\" -> {k: \"close\"}\n",
+        inputs: &[
+            ("(n:a)", true),
+            ("(n:?)", true),
+            ("(n.a", true),
+            ("(n:a)?", false),
+            ("(n:(n:(n:a)))", true),
+            ("(n:(n:(n:(n:a))))", false),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.5: a directive on `word` keeps its memo in the generated parser, which answered wrong as well",
+    },
+    SemanticCase {
+        name: "sem_memo_entry_stamp_recursive",
+        construct: SemanticConstruct::MemoSuccessStaleness,
+        grammar_body: "@entry: true\n\
+                       s = t -> $1\n\
+                       @fact_kind: { name: noted, attributes: [v], visibility: lexical, description: \"n\" }\n\
+                       @emit_fact: { kind: noted, name: w, v: yes }\n\
+                       t = once once \"a\" -> {k: \"s\"}\n\
+                       once = first -> $1 | \"m\" once -> $2\n\
+                       once_again = first -> $1\n\
+                       @fact_kind: { name: seen, attributes: [v], visibility: lexical, description: \"first was read\" }\n\
+                       @predicate: { name: lacks_fact, args: [seen, it], phase: pre }\n\
+                       @emit_fact: { kind: seen, name: it, v: yes }\n\
+                       first = \"\" -> {k: \"first\"}\n",
+        inputs: &[
+            ("a", false),
+            ("ma", false),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.6: the form that a generated parser answered wrong as well",
+    },
+    SemanticCase {
+        name: "sem_memo_lost_answer",
+        construct: SemanticConstruct::MemoSuccessStaleness,
+        grammar_body: "@entry: true\n\
+                       s = t -> $1\n\
+                       @fact_kind: { name: noted, attributes: [v], visibility: lexical, description: \"n\" }\n\
+                       @emit_fact: { kind: noted, name: w, v: yes }\n\
+                       t = group \"x\" -> {k: \"x\"} | group \"y\" -> {k: \"y\"}\n\
+                       @emit_fact: { kind: noted, name: i, v: yes }\n\
+                       item = group \"x\" -> {k: \"x\"} | group \"y\" -> {k: \"y\"} | \"a\" -> {k: \"a\"}\n\
+                       group = g_open item g_close -> $2\n\
+                       @predicate: { name: scope_kind_depth_below, args: [grp, 100], phase: pre }\n\
+                       @open_scope: { kind: grp }\n\
+                       g_open = \"(\" -> {k: \"open\"}\n\
+                       @close_scope: { kind: grp }\n\
+                       g_close = \")\" -> {k: \"close\"}\n",
+        inputs: &[
+            ("((((((((a)y)y)y)y)y)y)y)y", true),
+            ("((((((((a)y)y)y)y)y)y)y", false),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.6: two alternatives begin with one nested group; the second finds the reading of the first",
+    },
+    SemanticCase {
+        name: "sem_memo_entry_stamp",
+        construct: SemanticConstruct::MemoSuccessStaleness,
+        grammar_body: "@entry: true\n\
+                       s = once once \"a\" -> {k: \"s\"}\n\
+                       once = first -> $1\n\
+                       once_again = first -> $1\n\
+                       @fact_kind: { name: seen, attributes: [v], visibility: lexical, description: \"first was read\" }\n\
+                       @predicate: { name: lacks_fact, args: [seen, it], phase: pre }\n\
+                       @emit_fact: { kind: seen, name: it, v: yes }\n\
+                       first = \"\" -> {k: \"first\"}\n",
+        inputs: &[
+            ("a", false),
+        ],
+        entry_rule: None,
+        note: "MEMO-STORE-SOUNDNESS.6: `first` asks and writes; asked again in the store it left, it must be read again and fail",
+    },
     // ── Split-memo SUCCESS cache × store (the `.1`-confirmed sibling, promoted probe grammars) ─────
     SemanticCase {
         name: "sem_memo_success_verdict",
@@ -1381,7 +1918,10 @@ pub const SEMANTIC_CASES: &[SemanticCase] = &[
         // operands as a CODE POINT before comparing: bare char (`a`/`z`), hex `\x30`/`\x{100}`/`\x{FF}`,
         // octal `\101`/`\102`, control `\cA`/`\cB`, named `\a`. Several inputs discriminate code-point
         // from textual/`i64` ordering (a plain `value_compare` would give the OPPOSITE verdict).
-        grammar_body: "@entry: true\nprogram := lt_p le_p gt_p ge_p eq_p ne_p\n\
+        // Which text names which character is the grammar's `@character_spellings` (`ENGINE-UNIVERSAL-SERVICES.161`).
+        grammar_body: "@character_spellings: [ { open: \"\\\\x{\", close: \"}\", base: 16 }, { open: \"\\\\x\", base: 16, most: 2 }, \
+                       { open: \"\\\\c\", upper: true, xor: 64 }, { open: \"\\\\\", base: 8, most: 3 }, { open: \"\\\\a\", value: 7 } ]\n\
+                       @entry: true\nprogram := lt_p le_p gt_p ge_p eq_p ne_p\n\
                        @predicate: { name: value_compare_codepoint, args: [$2, lt, $4], phase: post }\n\
                        lt_p := \"a\" catom \"-\" catom \";\"\n\
                        @predicate: { name: value_compare_codepoint, args: [$2, le, $4], phase: post }\n\

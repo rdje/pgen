@@ -239,3 +239,15 @@ profiles unless said:
 The lists are read with scratch tools for now (`rust/target/routed_in_5/g15/cls_int.py` for the verdicts,
 `xdiff_owned.py` for PCRE2's compiled code). The release's lock test is to be written from these lists; it does not
 exist yet.
+
+## The length of a lookbehind through references (2026-12-17, `PGEN-REGEX-PCRE2-0103`, ledger `REGEX-0161`)
+
+`lookbehind_length.txt`, 190 patterns: the length goes through a group that is called by number or by name, before or after the
+lookbehind. Each pattern was asked of eight PCRE2 libraries (10.47 in 8 bits, 10.48 in 8, 16 and 32 bits, each without and with UTF mode); the eight agree on every verdict. 72 compile; 118 are refused (111 with error 125, no longest length; five with 187, longer than the limit;
+two with 200). Release `1.1.120` accepts 105 of the 118. Release `1.1.121` refuses the 118 and accepts the 72, with the trees they had.
+
+## A verb that ends the branch of a lookbehind (2026-12-17, `PGEN-REGEX-PCRE2-0103`, ledger `REGEX-0174`)
+
+`lookbehind_ended_by_a_verb.txt`, 234 patterns: `(*ACCEPT)`, `(*FAIL)` or `(*F)` in a lookbehind, alone or with a quantifier, and what stands
+behind it. PCRE2 10.47 and 10.48 agree on every verdict: 121 compile, 113 are refused (92 with error 125, 21 with 200). Nothing behind a verb that
+stands alone counts for the length, to the end of its alternative; a verb with a quantifier, `{1}` included, ends nothing. Release `1.1.120` refuses 16 of the texts that compile and accepts 42 of the others; release `1.1.121` reads all 234 as PCRE2 does.

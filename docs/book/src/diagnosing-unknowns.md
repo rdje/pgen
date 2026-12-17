@@ -26,7 +26,7 @@ the generation-input / memo observability.
 | **Does a SystemVerilog file parse AFTER PREPROCESSING — and what does a macro-heavy corpus suite read through the pipeline?** | `--preprocess` / the pipeline lane | `parseability_probe --parse systemverilog f --profile sv_2017 --preprocess --include-dir D…` (a rejection carries `[origin=FILE:LINE:COL]`, exit 3 = the preprocessor refused); for a suite `stimuli/run_pipeline_lane.sh <suite>…` then `stimuli/sv/pipeline_vs_raw.py` → `stimuli/sv/characterization/pipeline_characterization.md` (TOOLBOX §1.1b) |
 | Which rules dominate a slow/stuck parse? | `--dump-rule-call-counts` | `parseability_probe --parse <g> f --dump-rule-call-counts 20` |
 | Why did a `@predicate` reject a branch? | semantic trace | `PGEN_TRACE_VERBOSITY=debug parseability_probe --parse <g> f --trace-rules <rule>` |
-| **Is a (regex) reject grammar-owned or validator-owned (load-bearing)?** | the message-source probe | `parseability_probe --parse regex f --profile pcre2` → classify by the reject MESSAGE (see [below](#is-a-reject-grammar-owned-or-validator-owned-the-message-source-probe)) |
+| **Which rule refuses my text?** | the probe's furthest position, then a trace | `parseability_probe --parse regex f --profile pcre2` (see [below](#is-a-refusal-the-grammars)) |
 | **What is the cert-coverage proof/witness/`UNKNOWN` split?** | `--report-certificate-coverage` | `ast_pipeline g.ebnf --report-certificate-coverage --grammar-profile P --entry-rule R --count 40 --seed 0` |
 | **Union cert-coverage across entries/profiles (certify a rule witnessed-or-proven in ANY supported config)?** | `--cert-union-config` | append `--cert-union-config <entry>[:<profile>]` (repeatable) to the cert command → extra `CERTIFICATE-COVERAGE-UNION:` line |
 | **The FULL list of `UNKNOWN` rules (not the truncated 25)?** | `PGEN_CERT_COVERAGE_DUMP_ALL=1` | prefix the cert command |
@@ -181,84 +181,27 @@ any fix for an `UNKNOWN`.
 
 ---
 
-## Is a reject grammar-owned or validator-owned? The message-source probe
+## Is a refusal the grammar's?
 
-Most PGEN parsers drive acceptance **entirely** from their generated parser. One
-family — **regex** — additionally runs an out-of-band *compile-contract validator*
-(`validate_regex_compile_contract`, `rust/src/regex_compile_validation.rs`) **after**
-the generated parser accepts, to reject a handful of PCRE2-invalid patterns the
-grammar does not yet reject on its own. Why that validator exists, and why it is
-being migrated away one check at a time, is
-[THE EBNF IS THE SINGLE SOURCE OF TRUTH](quality-and-closure-model.md#-the-ebnf-is-the-single-source-of-truth-for-the-accepted-language);
-its regex-specific reference (architecture, the remaining check families, the
-migration roadmap) is the regex parser book's **The Compile-Contract Validator**
-chapter.
-
-The registry runs the two layers **in series** (`parser_registry.rs` calls
-`parse_full_regex()` first, then — only if the grammar accepted — the validator). That
-ordering makes the **rejection message name its own source**, and a one-line probe
-reads it off with zero guessing:
-
-| What you observe | Who rejected | Meaning |
-|---|---|---|
-| exit `0` | nobody | **ACCEPT** — grammar and validator both passed |
-| `Parser did not consume full input …` | the **grammar** | **GRAMMAR-reject** — the validator was never reached (it is *shadowed* / dead for this input) |
-| any other message (e.g. `… character class …`, `unknown POSIX character class name`) | the **validator** | **VALIDATOR-reject** — the grammar *accepted* and only the validator rejected → the reject is **load-bearing** |
-
-**"Load-bearing" is the pivotal concept.** A validator-owned reject is load-bearing
-precisely because *deleting the validator would make that input **accept*** — the
-grammar alone does not reject it. That is the exact test the EBNF-source-of-truth
-migration turns on: the capstone that deletes the validator is safe only once *every*
-load-bearing reject has been re-encoded in the grammar. (A session #72 measurement
-found 8 check families / 54 hand-writable inputs still load-bearing — recorded in the
-decision `project_regex_validator_deletion_blocked_load_bearing`.)
-
-### Running the probe
-
-The release `parseability_probe` embeds the current grammar **and** applies the
-validator, so it is the single authoritative command. Feed each candidate pattern as a
-file and classify by the message — do this on **both** profiles (`pcre2`, `relaxed`)
-when the check is profile-sensitive:
+Yes, always. A verdict of any PGEN parser is its grammar's, under the profile you name. Until 2026-12-16 the regex family had a second
+judge, a checker in Rust that read a pattern again after the parse; it is gone
+([THE EBNF IS THE SINGLE SOURCE OF TRUTH](quality-and-closure-model.md#-the-ebnf-is-the-single-source-of-truth-for-the-accepted-language)).
+So a refusal you do not expect is looked for in the `.ebnf` file and nowhere else.
 
 ```bash
-PROBE=./rust/target/release/parseability_probe
-classify() {   # $1 = pattern, $2 = profile (pcre2 | relaxed)
-  printf '%s' "$1" > /tmp/rgx_in.txt
-  out=$("$PROBE" --parse regex /tmp/rgx_in.txt --profile "$2" 2>&1); rc=$?
-  if   [ "$rc" -eq 0 ];                                     then echo "ACCEPT"
-  elif echo "$out" | grep -q "did not consume full input"; then echo "GRAMMAR-reject"
-  else                                                          echo "VALIDATOR-reject"   # load-bearing
-  fi
-}
-classify '[[:foo:]]' pcre2      # → VALIDATOR-reject (grammar accepts a bad POSIX name; only the validator rejects)
-classify '[\B]'      pcre2      # → VALIDATOR-reject (escape-in-class the grammar does not yet reject)
-classify '\pL'       pcre2      # → ACCEPT
+printf '%s' '[[:foo:]]' > pattern.txt
+./rust/target/release/parseability_probe --parse regex pattern.txt --profile pcre2     # refused
+./rust/target/release/parseability_probe --parse regex pattern.txt --profile relaxed   # ask the other profile too
 ```
 
-⚠️ **Classify by MESSAGE, never by exit code alone.** A grammar reject and a validator
-reject are *both* non-zero exits — a first-pass classifier that reads only the exit
-code reports every reject as the same thing (this exact "too-good-to-be-true, all
-shadowed" mistake was made and caught in session #72). The message text is the only
-thing that distinguishes the two layers.
+1. **Read where the parse stopped.** The message gives the furthest position. A rule with a `@refusal` names its reason there.
+2. **Ask every profile.** A text that one profile takes and another refuses is decided by a rule with `@profiles`.
+3. **Trace the rule at that position** (`--trace-rules`, below). A predicate that answered no prints its question and its arguments.
 
-### The two jobs the probe does
-
-1. **Scope a validator→grammar migration.** Before encoding a validator check in the
-   EBNF, run the probe over that check's inputs: the ones that come back
-   `VALIDATOR-reject` are the **load-bearing set** the grammar must learn to reject; the
-   ones already `GRAMMAR-reject` are shadowed (nothing to migrate).
-2. **Prove a migration is behavior-neutral.** After the grammar edit + regen, re-run the
-   probe: every migrated input must flip `VALIDATOR-reject → GRAMMAR-reject`, and every
-   *control* (the inputs that must stay valid) must stay `ACCEPT`. Pair that with the
-   `regex_pcre2_compile_oracle_gate` tuple staying byte-identical **against your own
-   pre-change run** — the corpus-wide tuple evolves as fidelity fixes land (the gate
-   asserts bounds, so it stays green while the tuple improves; it is
-   `2309/2285/24/0` since regex release `1.1.119`, 2026-12-15), so the
-   proof is before→after equality, never equality to a constant from this book — and
-   you have proven the accept/reject **set** is unchanged — only the reject's source
-   (and its message) moved from the validator into the grammar.
-
-This is the technique behind every `REGEX-PCRE2-FIDELITY.4.x` slice.
+**Changing a rule without changing the language** is proved the same way for every family: ask a kept probe of the old parser and the new
+one about the same texts, and compare verdicts and trees. The regex family also asks PCRE2. Its oracle
+(`regex_pcre2_compile_oracle_gate`) counts cells, matches, false accepts and false rejects: `2309/2308/1/0` since regex release
+`1.1.121`. A moved number is a finding, whichever way it moved.
 
 ---
 
@@ -896,8 +839,7 @@ the shape.
 - [Grammar Well-Formedness & Well-Definedness](grammar-wellformedness.md) — what
   proof / witness / `UNKNOWN` mean and why `UNKNOWN`→0 is the trustworthiness number.
 - [The Quality & Closure Model → THE EBNF IS THE SINGLE SOURCE OF TRUTH](quality-and-closure-model.md#-the-ebnf-is-the-single-source-of-truth-for-the-accepted-language)
-  — why the one out-of-band validator exists, why it is a defect class being migrated
-  away, and the load-bearing / deletability distinction the message-source probe measures.
+  — why nothing but the grammar may judge a text, and how the one exception was removed.
 - [The Semantic Store: Parser Memory](semantic-store.md) — the facts/scope model the
   store-gates query.
 - KM card `cert-coverage-unknown-diagnostics` (`docs/knowledge/`) — the same

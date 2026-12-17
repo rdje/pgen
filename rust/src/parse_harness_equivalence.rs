@@ -370,24 +370,15 @@ pub fn evaluate_grammar_equivalence(
                 }
             };
 
-        // The interpreter reproduces the generated *grammar parse*; `parse_sample` additionally applies
-        // the grammar's post-parse semantic contract (regex's PCRE2-fidelity check — e.g. it rejects a
-        // quantifier on an anchor like `$+`, which the grammar accepts but PCRE2 rejects). Apply that
-        // same contract to the interpreter's verdict so both sides are compared at the identical
-        // "grammar parse + registry contract" layer a downstream consumer sees (PARSE-HARNESS.5.1). For
-        // grammars with no contract this is a no-op (`Ok`), so `interp_accepted == interp.accepted`.
-        let interp_accepted = interp.accepted
-            && crate::parser_registry::post_parse_semantic_contract(grammar_name, sample, profile).is_ok();
-
-        if interp_accepted != oracle_accepted {
+        if interp.accepted != oracle_accepted {
             record(
                 &mut report,
                 cfg,
                 sample,
                 DivergenceKind::Verdict,
                 format!(
-                    "interp.accepted={} (grammar-parse={}) oracle.accepted={} (interp furthest={})",
-                    interp_accepted, interp.accepted, oracle_accepted, interp.furthest_position
+                    "interp.accepted={} oracle.accepted={} (interp furthest={})",
+                    interp.accepted, oracle_accepted, interp.furthest_position
                 ),
             );
             continue;
@@ -730,14 +721,8 @@ mod measurement {
                     interpret_parse_gen_ast_from_ebnf(&g, &inp)
                 }
             });
-            // Reconcile at the same layer the gate uses: grammar-parse + the registry post-parse
-            // contract (PARSE-HARNESS.5.1), so the anchor-quantifier cases show the effective verdict.
             let interp_verdict = match interp {
-                Ok(o) => {
-                    let effective = o.accepted
-                        && crate::parser_registry::post_parse_semantic_contract("regex", input, None).is_ok();
-                    format!("{effective}")
-                }
+                Ok(o) => format!("{}", o.accepted),
                 Err(e) => format!("ERR({e})"),
             };
             let gen_verdict = crate::parser_registry::parse_sample("regex", input);
@@ -935,58 +920,40 @@ mod gate {
         }
     }
 
-    /// PARSE-HARNESS.5.2: the interpreter skips comment layout via codegen's own per-introducer
-    /// suppression predicate (`comment_arm_suppression_for_grammar`). Pin its result for every registered
-    /// grammar against the ground truth read directly from the shipped `generated/*.rs`
-    /// `consume_layout_for_terminal` arms (the `(#, //, /*)` columns), so a codegen predicate change that
-    /// would desync the interpreter from the generated parsers fails HERE (in addition to the differential
-    /// gate). `true` = the grammar claims that introducer as a non-comment token ⇒ its layout arm is
-    /// suppressed.
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: the comments that a parser skips between two tokens are the ones its grammar
+    /// declares with `@comments:`, and no other. The generator and the interpreter read the same declaration; this pins
+    /// it for every registered grammar, so that a comment gained or lost is a decision and never a side effect.
     #[test]
-    fn comment_arm_suppression_matrix_is_pinned() {
-        use crate::ast_pipeline::ast_based_generator::comment_arm_suppression_for_grammar;
-        // (grammar, file, (claims_hash, claims_line_comment, claims_block_comment)) — read from the
-        // generated parsers' `consume_layout_for_terminal`: an ABSENT arm ⇒ claimed ⇒ `true`.
-        let expected: &[(&str, &str, (bool, bool, bool))] = &[
-            ("json", "json.ebnf", (false, false, false)),
-            ("regex", "regex.ebnf", (true, false, false)),
-            ("vhdl", "vhdl.ebnf", (true, false, false)),
-            ("systemverilog", "systemverilog.ebnf", (true, false, false)),
-            ("rtl_frontend", "rtl_frontend.ebnf", (true, false, false)),
-            (
-                "systemverilog_preprocessor",
-                "systemverilog_preprocessor.ebnf",
-                (false, false, false),
-            ),
-            ("rtl_const_expr", "rtl_const_expr.ebnf", (false, false, false)),
-            // GRAMMAR-WELLFORMED.H.16.2: `#` flipped false -> true. `set_value := "#{" /\s*/ …`
-            // always WAS a non-comment claim on `#`; the claim was dropped because the analysis
-            // scored its `/\s*/` SEPARATOR as a comment content TAIL, so the engine's `#`-to-EOL
-            // arm stayed and ate `#{` on every input. This grammar defines no `#` comment rule.
-            ("semantic_annotation", "semantic_annotation.ebnf", (true, true, true)),
-            ("return_annotation", "return_annotation.ebnf", (false, false, false)),
-            ("ebnf", "ebnf.ebnf", (false, false, true)),
+    fn declared_comments_are_pinned() {
+        let expected: &[(&str, &[&str])] = &[
+            // RFC 8259 has no comment.
+            ("json", &[]),
+            // The comments of these three are rules of their grammars, with nodes of their own.
+            ("regex", &[]),
+            ("systemverilog_preprocessor", &[]),
+            ("semantic_annotation", &[]),
+            ("vhdl", &["--", "/* */"]),
+            ("systemverilog", &["//", "/* */"]),
+            ("rtl_frontend", &["//", "/* */"]),
+            ("rtl_const_expr", &["//", "/* */"]),
+            ("return_annotation", &["#", "//", "/* */"]),
+            ("ebnf", &["#", "//"]),
         ];
         let dir = grammars_dir();
-        let mut failures: Vec<String> = Vec::new();
-        for (name, file, (eh, el, eb)) in expected {
-            let (tree, _order, annotations) =
-                load_gen_ast(&dir.join(file)).expect("grammar loads");
-            let sup = comment_arm_suppression_for_grammar(name, &tree, annotations.as_ref());
-            let got = (sup.claims_hash, sup.claims_line_comment, sup.claims_block_comment);
-            if got != (*eh, *el, *eb) {
-                failures.push(format!(
-                    "  {name}: expected (#,//,/*)=({eh},{el},{eb}) but got ({},{},{})",
-                    sup.claims_hash, sup.claims_line_comment, sup.claims_block_comment
-                ));
-            }
+        for (name, comments) in expected {
+            let (_tree, _order, annotations) = load_gen_ast(&dir.join(format!("{name}.ebnf"))).expect("grammar loads");
+            let mut declared: Vec<String> = crate::ast_pipeline::layout_comments::comment_forms_of(annotations.as_ref())
+                .iter()
+                .map(|form| match &form.close {
+                    Some(close) => format!("{} {close}", form.open),
+                    None => form.open.clone(),
+                })
+                .collect();
+            let mut comments = comments.to_vec();
+            declared.sort_unstable();
+            comments.sort_unstable();
+            assert_eq!(declared, comments, "{name}");
         }
-        assert!(
-            failures.is_empty(),
-            "PARSE-HARNESS.5.2: comment-arm suppression desynced from the generated parsers — the \
-             interpreter would skip comment layout differently than codegen emits:\n{}",
-            failures.join("\n")
-        );
     }
 
     /// CERTIFIED: each of these must be byte-identical (verdict + typed AST) between the interpreter and

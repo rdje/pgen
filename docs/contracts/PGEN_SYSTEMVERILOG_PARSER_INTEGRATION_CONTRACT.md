@@ -5,7 +5,7 @@ Define the downstream integration contract for PGEN's main `systemverilog` parse
 
 This is the document downstream projects such as Nexsim should read first when deciding how to embed the PGEN systemverilog parser.
 
-> **Known defect, open (2026-12-16, ledger `SV-0140`, found on release `1.0.254`; no release, contract identity unchanged): two names are not read by their case.** A type or a class that is declared with a name reading `true` or `false`, in any case, answers for every other spelling: `typedef int True; true x;` is accepted, where IEEE 1800-2017 §5.6 says "Identifiers shall be case sensitive" and `true` is declared nowhere. No valid text is known to be refused by it. Every other name is judged by its case. Reproducer: `docs/tasks/artifacts/sv_corpus_grad/a_name_that_reads_true_or_false/run.sh`. The repair is the engine's (`ENGINE-UNIVERSAL-SERVICES.151`) and comes with the next release of this parser.
+> **Current-state note (2026-12-17, `ENGINE-UNIVERSAL-SERVICES.151`, `.68` — ENGINE tier, release `1.0.255`, ledger `SV-0140`, **schema `34` unchanged**, accept set NARROWS under every profile by one shape): a type or class named `True` is not `true`.** IEEE 1800-2017 §5.6: "Identifiers shall be case sensitive." Through `1.0.254` a declared name that reads `true` or `false`, in any case, answered for every other spelling, so `typedef int True; true x;` was accepted. Now it is refused, as `typedef int Tru; tru x;` always was. No valid text was known to be refused by the defect, and none is known to be now. Proof: `docs/tasks/artifacts/sv_corpus_grad/a_name_that_reads_true_or_false/run.sh`. **The time of a deeply nested text grows with its depth, no longer with the square of its depth** (the stack section below has the figures). The parser's own source is 41 % smaller. Ordinary files cost 8.4 % fewer instructions (273 files of the corpus, every 60th, read by both releases). No tree's shape moves. Over the SystemVerilog corpus (16,336 files under `sv_2017` and `sv_2023`, 2,943 under `verilog_2005`) no verdict moves and no tree: 10,022, 10,048 and 2,548 trees are the same.
 >
 > **Current-state note (2026-11-22, `ENGINE-UNIVERSAL-SERVICES.129` — ENGINE + GRAMMAR tier, release `1.0.254`, ledger `SV-0139`, **schema `34` unchanged**, accept set WIDENS under every profile by one LEXICAL shape): a form feed is white space.** IEEE 1800-2017 §5.3 and IEEE 1364-2005 §3.2: "White space shall contain the characters for spaces, tabs, newlines, and formfeeds" (1800-2023 §5.3 adds the end of file). Through `1.0.253` the generated layout skipper took a space, a tab, a line feed and a carriage return for every grammar, so a form feed between two tokens was refused under every profile (`module m;`, a form feed, `wire a;`: `furthest_position=9`). The grammar now DECLARES its white space, as the standard lists it (`@whitespace_characters: ["space", "horizontal_tab", "line_feed", "carriage_return", "form_feed"]`, a grammar-level directive of the engine, `docs/book/src/annotation-system.md`), and the skipper is written from the declaration. A vertical tab stays refused: §5.3 does not name it. An escaped identifier ends at a form feed (§5.6.1). No tree's shape moves and no corpus tree moves (no corpus file holds a form feed). The generated parser moved by one function, `consume_optional_whitespace`. Proof: `docs/tasks/artifacts/sv_corpus_grad/a_form_feed_is_white_space/run.sh` (18 of 18 readings of this family) and the library test `the_declared_white_space_separates_tokens_and_no_other_character_does`. The preprocessor reads the form feed since svpp `1.0.28`, released with it (`SVPP-0072`).
 >
@@ -1080,12 +1080,10 @@ This is the document downstream projects such as Nexsim should read first when d
 > `PGEN_PARSE_STACK_BYTES` (bytes; floored at 96 MiB) to buy more depth on a host that can afford
 > it. A constant of any size cannot produce that curve.
 >
-> ⚠️ **What this costs, stated up front.** Parse cost is **quadratic in depth**: the same cast shape
-> takes 0.13 s at depth 250 and **22.24 s at depth 4 000** (each doubling ≈3.95×), and refusing
-> input one level past the boundary now costs **37.7 s** where it used to cost 0.19 s. The refusal
-> is still bounded and still carries the `.61`(a) ceiling label — but if you feed this parser
-> thousands of nesting levels, plan for seconds-to-minutes, not milliseconds. Tracked as
-> `ENGINE-UNIVERSAL-SERVICES.68`.
+> **What this costs, since release `1.0.255`.** Parse time grows in proportion to the depth: the same cast shape takes 19 ms at
+> depth 250, 49 ms at 1 000 and 180 ms at 4 000, and refusing input just past the boundary takes 345 ms. Through
+> `1.0.254` the time grew with the square of the depth (7.12 s at 4 000, 203 s at 7 500): at every rule the cycle check
+> read the whole stack of open rules. It now stops at the first one that began earlier in the text (`ENGINE-UNIVERSAL-SERVICES.68`).
 >
 > ✅ **The last literal is GONE (2026-08-31, `ENGINE-UNIVERSAL-SERVICES.69`(a)): the reservation's
 > DEFAULT is now derived from your host's physical memory**, not compiled in. ⭐⭐ **And since
@@ -1134,9 +1132,8 @@ This is the document downstream projects such as Nexsim should read first when d
 > no file in the 16 336-file tracked corpus comes near the boundary (p99.9 bracket nesting is 8),
 > so this bites machine-emitted or adversarial input, not ordinary RTL.
 >
-> ⚠️ **AND THE COST SIDE, WHICH MOVES WITH IT.** Parse cost is quadratic in depth, so a bigger host
-> also spends proportionally LONGER before refusing an over-deep input — the boundary it has to
-> reach first is further away. The safety margin moves the other way and in your favour: above
+> ⚠️ **AND THE COST SIDE, WHICH MOVES WITH IT.** A bigger host reaches its boundary later, so
+> refusing an over-deep input takes proportionally longer there. The time is linear in the depth since release `1.0.255`. The safety margin moves the other way and in your favour: above
 > 256 MiB the guard's first stack sample stays at 4 096 frames while the budget keeps growing, so
 > the margin on the worst measured cell goes **2.12× → 3.17×** at 384 MiB.
 > ⭐ Per-frame census anchor: `debug 2.12x @ systemverilog/verilog_2005 · spread 14.81x · separation 5.55x · release 16.57x @ systemverilog/verilog_2005 · debug/release 7.83x @ systemverilog/verilog_2005 · measured 3d292d1a5 2026-08-30 (debug) / d5dc08fb1 2026-08-31 (release)`
@@ -1929,15 +1926,15 @@ This is the document downstream projects such as Nexsim should read first when d
 
 ## Contract Identity
 - Contract version:
-  - `1.0.254`
+  - `1.0.255`
 - Parser release version:
-  - `1.0.254`
-  - history: `1.0.253`; `1.0.252`; `1.0.251`; `1.0.250`; `1.0.249`; `1.0.248`; `1.0.247`; `1.0.246`; `1.0.245`; `1.0.244`; `1.0.243`; `1.0.242`; `1.0.241`; `1.0.240`; `1.0.239`; `1.0.238`; `1.0.237`; `1.0.236`; `1.0.235`; `1.0.234`; `1.0.233`; `1.0.232`; `1.0.231`; `1.0.230`; `1.0.229`; `1.0.228`; `1.0.227`; `1.0.226`; `1.0.225`; `1.0.224`; `1.0.223`; `1.0.222`; `1.0.221`; `1.0.220`; `1.0.219`; `1.0.218`; `1.0.217`; `1.0.216`; `1.0.215`; `1.0.214`; `1.0.213`; `1.0.212`; `1.0.211`; `1.0.210`; `1.0.209`; `1.0.208`; `1.0.207`; `1.0.206`; `1.0.205`; `1.0.204`; `1.0.203`; `1.0.202`; `1.0.201`; `1.0.200`; `1.0.199`; `1.0.198`; `1.0.197`; `1.0.196`; `1.0.195`; `1.0.194`; `1.0.193`; `1.0.192`; `1.0.184`-`1.0.190` were assigned together by `SV-CORPUS-GRAD.13c.2l` (2026-08-19) after this
+  - `1.0.255`
+  - history: `1.0.254`; `1.0.253`; `1.0.252`; `1.0.251`; `1.0.250`; `1.0.249`; `1.0.248`; `1.0.247`; `1.0.246`; `1.0.245`; `1.0.244`; `1.0.243`; `1.0.242`; `1.0.241`; `1.0.240`; `1.0.239`; `1.0.238`; `1.0.237`; `1.0.236`; `1.0.235`; `1.0.234`; `1.0.233`; `1.0.232`; `1.0.231`; `1.0.230`; `1.0.229`; `1.0.228`; `1.0.227`; `1.0.226`; `1.0.225`; `1.0.224`; `1.0.223`; `1.0.222`; `1.0.221`; `1.0.220`; `1.0.219`; `1.0.218`; `1.0.217`; `1.0.216`; `1.0.215`; `1.0.214`; `1.0.213`; `1.0.212`; `1.0.211`; `1.0.210`; `1.0.209`; `1.0.208`; `1.0.207`; `1.0.206`; `1.0.205`; `1.0.204`; `1.0.203`; `1.0.202`; `1.0.201`; `1.0.200`; `1.0.199`; `1.0.198`; `1.0.197`; `1.0.196`; `1.0.195`; `1.0.194`; `1.0.193`; `1.0.192`; `1.0.184`-`1.0.190` were assigned together by `SV-CORPUS-GRAD.13c.2l` (2026-08-19) after this
     document was found seven grammar revisions stale. They are numbered INDIVIDUALLY, newest-first in the
     Current-state notes above, because collapsing them would have left five of the seven owning no release
     number at all and their ledger rows pointing at a release that never described them.
 - SV grammar identity (what this contract describes, and what the `SV-CONTRACT-CURRENCY` doctrine checks):
-  - `773265e17e04dda682f0027249635df5ba6721f071b52a33bf28fab73706d544` (SV grammar semantic digest — sha256 of the
+  - `1bbad93f176d64f7a0dc0ebcf8427ae0fea6d690f8a3a22882a4b194880c0a98` (SV grammar semantic digest — sha256 of the
     EBNF frontend's own `raw_ast` envelope for `grammars/systemverilog.ebnf`, i.e. what the code generator
     consumes, from which comments are absent by construction. Every revision of that grammar carries a row in
     [`PGEN_SV_GRAMMAR_REVISION_REGISTER.tsv`](PGEN_SV_GRAMMAR_REVISION_REGISTER.tsv); `scripts/check_sv_contract_currency.sh`

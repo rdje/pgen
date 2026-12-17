@@ -127,3 +127,21 @@ it refuses are refused.
 `[\N]` stand twice, once among the forms and once among the letters. The figures of this page count lines. The four
 lists written on 2026-12-08 held such repeats too when they were first read (17, 110, 69 and 97 lines); the repeated
 lines were removed before the lists were committed, and every figure given for them counts distinct patterns.
+
+## A letter escape at the end of a class range (2026-12-17, `PGEN-REGEX-PCRE2-0103`, ledger `REGEX-0136`)
+
+`range_letter_escapes.txt`, 36 patterns: `\a`, `\b`, `\e`, `\f`, `\n`, `\r` and `\t` name a control character, and every other escaped
+character is itself. Each pattern was asked of eight PCRE2 libraries (10.47 in 8 bits, 10.48 in 8, 16 and 32 bits, each without and with UTF mode); the eight agree on every verdict. 32 compile and four are refused (error 108, a range out of order). Release `1.1.120` gives
+the right verdict on all 36 and a wrong tree on 19: `[\t-z]` is returned as a range that starts at the letter `t`. Release `1.1.121`
+returns the escape as the end of the range, as a member of a class always was.
+
+## The name of a property (2026-12-17, `PGEN-REGEX-PCRE2-0103`, ledger `REGEX-0151`)
+
+`property_names.txt`, 231 patterns: the name between the braces of `\p{…}` and `\P{…}`, right, altered and foreign. Each was asked of eight
+PCRE2 libraries (10.47 in 8 bits, 10.48 in 8, 16 and 32 bits, each without and with UTF mode). They agree on 220; the other 11 name a
+script of Unicode 17.0 (Beria Erfe, Sidetic, Tai Yo, Tolong Siki), which 10.48 reads and 10.47, of Unicode 16.0, refuses. The grammar reads them.
+76 compile in 10.48 and 155 are refused (error 147). Release `1.1.120` accepts 153 of the 155; release `1.1.121` reads all 231 as 10.48 does.
+The last 20 are the one-word bidirectional classes, `\p{bidiAL}` for `\p{bc:AL}`: PCRE2 has them in its table (`pcre2_ucptables_inc.h`, the 23 rows of type
+`PT_BIDICL`) and does not print them with `-LP`, so a list made of what the tool prints lacks them.
+`property_tables.txt`, eight patterns that compile, the eighth in 10.48 alone (the eight names of those four scripts, bare and after each key). The seven: the 487 names that stand alone (`pcre2test -LP`, `-LS`, the general categories), the same with white space, hyphens,
+underscores, capitals and `^` strewn in, the 336 script names after each of the four keys, the 23 bidirectional classes after each of two.

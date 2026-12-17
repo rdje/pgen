@@ -270,7 +270,11 @@ $(RUST_AST_PIPELINE_BOOTSTRAP): $(AST_PIPELINE_SOURCES)
 # Release runtime binaries (`parseability_probe`, `regex_perf_probe`) are SEPARATE cargo invocations
 # with their own `--features`, and Cargo features are per-invocation — so no parser's runtime can be
 # reached from here. The regex parser's sub-1us runtime is untouchable by this rule, by construction.
-$(RUST_AST_PIPELINE): $(AST_PIPELINE_SOURCES) $(SEMANTIC_ANNOTATION_PARSER) $(RETURN_ANNOTATION_PARSER)
+#
+# The meta-grammar's parser is a source too (`$(wildcard …)`: a cold clone has none yet). The frontend refuses a grammar that
+# this parser refuses, so a binary built with the parser of an older `grammars/ebnf.ebnf` would refuse a grammar that
+# writes a newer construct.
+$(RUST_AST_PIPELINE): $(AST_PIPELINE_SOURCES) $(SEMANTIC_ANNOTATION_PARSER) $(RETURN_ANNOTATION_PARSER) $(wildcard $(GENERATED_DIR)/ebnf.rs)
 	@echo "Building Rust AST pipeline binary (generated parsers + .ebnf frontend)..."
 	cd $(RUST_DIR) && cargo build --features "generated_parsers ebnf_dual_run" --bin ast_pipeline
 
@@ -663,8 +667,8 @@ help:
 	@echo "  sota_release_policy - Show active SOTA release policy file"
 	@echo "  ebnf_frontend_readiness - Report EBNF frontend flow readiness for ebnf/json/regex grammars"
 	@echo "  ebnf_frontend_gate - Strict EBNF frontend gate (fail on any grammar flow failure)"
-	@echo "  ebnf_frontend_dual_run_diff - Report the frontend<->meta-parser RAW-AST ENVELOPE differential across all 14 diffable grammars"
-	@echo "  ebnf_frontend_dual_run_gate - Strict frontend<->meta-parser envelope differential gate (self-hosting + per-grammar divergence ratchet)"
+	@echo "  ebnf_frontend_dual_run_diff - Report the frontend<->meta-parser RAW-AST ENVELOPE differential across every tracked grammar"
+	@echo "  ebnf_frontend_dual_run_gate - Strict frontend<->meta-parser envelope differential gate (both readers give the same tokens for every tracked grammar)"
 	@echo "  hdl_frontend_readiness - Report HDL frontend flow readiness for systemverilog/vhdl grammars"
 	@echo "  hdl_frontend_gate - Strict HDL frontend readiness gate (fails on missing/failing HDL grammar flows)"
 	@echo "  sv_preprocessor_quality_gate - Enforce deterministic closed-loop quality checks for systemverilog_preprocessor grammar"
@@ -1033,6 +1037,13 @@ regex_parser_bootstrap:
 			echo "      make -C rust regex_parser_bootstrap"; \
 			exit 1; \
 		}; \
+		if [ $(GRAMMARS_DIR)/ebnf.ebnf -nt $(GENERATED_DIR)/ebnf.rs ]; then \
+			echo "🌱 grammars/ebnf.ebnf is newer than generated/ebnf.rs: reseeding. The parser of the older file may not know"; \
+			echo "   what the newer one writes, so its verdict is a warning for this one step..."; \
+			PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY=0 $(RUST_EBNF_FRONTEND_BIN) $(GRAMMARS_DIR)/ebnf.ebnf --emit-raw-ast-json $(GENERATED_DIR)/ebnf.json; \
+			PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY=0 $(RUST_EBNF_FRONTEND_BIN) $(GENERATOR_FLAGS_BOOTSTRAP) $(GENERATED_DIR)/ebnf.json -o $(GENERATED_DIR)/ebnf.rs; \
+			cd $(RUST_DIR) && cargo build --target-dir target/ebnf_frontend_build --features ebnf_dual_run --bin ast_pipeline; \
+		fi; \
 	fi
 	@# CI-PARITY-GATE-ROT.30: a binary at the owned path that a NARROWER build wrote (a gate's own
 	@# `cargo build --features <subset> --bin ast_pipeline`, or a tree the pre-fix bootstrap left) has the
@@ -1121,11 +1132,15 @@ regenerate_generated_parsers:
 # and the seed did not, until these two steps (the seed's own B + C, with the ast_pipeline already built)
 # were run by hand. `regenerate_generated_parsers` now runs them, and `focus_scratch` — the blessed slot
 # is in the reproducibility gate's family set but not in GENERATED_PARSER_FAMILIES.
+# This is the one step that reads `ebnf.ebnf` with the parser of an older `ebnf.ebnf`, so that parser's verdict is a warning
+# here. An unchanged seed keeps its date: `$(RUST_AST_PIPELINE)` depends on it.
 .PHONY: reseed_ebnf
 reseed_ebnf:
 	@echo "🌱 Re-seeding generated/ebnf.rs from grammars/ebnf.ebnf with the current generator..."
-	$(RUST_AST_PIPELINE) $(GRAMMARS_DIR)/ebnf.ebnf --emit-raw-ast-json $(GENERATED_DIR)/ebnf.json
-	$(RUST_AST_PIPELINE) $(GENERATOR_FLAGS_BOOTSTRAP) $(GENERATED_DIR)/ebnf.json -o $(GENERATED_DIR)/ebnf.rs
+	PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY=0 $(RUST_AST_PIPELINE) $(GRAMMARS_DIR)/ebnf.ebnf --emit-raw-ast-json $(GENERATED_DIR)/ebnf.json
+	$(RUST_AST_PIPELINE) $(GENERATOR_FLAGS_BOOTSTRAP) $(GENERATED_DIR)/ebnf.json -o $(GENERATED_DIR)/ebnf.rs.new
+	@if cmp -s $(GENERATED_DIR)/ebnf.rs.new $(GENERATED_DIR)/ebnf.rs; then rm -f $(GENERATED_DIR)/ebnf.rs.new; \
+	else mv -f $(GENERATED_DIR)/ebnf.rs.new $(GENERATED_DIR)/ebnf.rs; fi
 	@echo "🌱 generated/ebnf.rs re-seeded."
 
 .PHONY: regex_tests

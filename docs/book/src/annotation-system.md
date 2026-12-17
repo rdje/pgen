@@ -36,7 +36,7 @@ That widened the annotation system from "token-shape nudges" into a real narrow 
 
 #### Grammar-level layout policy: `@whitespace_sensitive` (WS-DIRECTIVE)
 
-By default a generated parser is whitespace-INSENSITIVE — it auto-skips layout (whitespace + unclaimed comment introducers) before terminals and regex tokens and consumes trailing layout. A whitespace-sensitive language (regex is the canonical case: a space is a literal atom) declares its policy **in the grammar** with the grammar-level `@whitespace_sensitive: true` directive, or granularly with `{ terminals: …, regex_tokens: …, trailing: … }` (`grammars/systemverilog_preprocessor.ebnf` declares `{ regex_tokens: true }`). The directive is compile-time only (the policy is burned into the emitted parser; the parse-harness interpreter derives its layout policy from the same compiled declaration), conflicting duplicate declarations are hard errors, and malformed payloads are linted (`W_SEM_INVALID_WHITESPACE_SENSITIVE_PAYLOAD`) and rejected at generation. This replaced the historical engine-internal gate that keyed layout on the grammar's *file name* — any grammar, including a scratch/probe grammar, can now be whitespace-sensitive. Grammar-author reference: the ebnf parser book's *Semantic Annotations* chapter (Layout policy section); proof cases: the structural combinator suite's three `layout_*` cases.
+By default a generated parser is whitespace-INSENSITIVE — it auto-skips layout (white space, and the comments that the grammar declares with [`@comments`](#grammar-level-comments-comments-engine-universal-services161)) before terminals and regex tokens and consumes trailing layout. A whitespace-sensitive language (regex is the canonical case: a space is a literal atom) declares its policy **in the grammar** with the grammar-level `@whitespace_sensitive: true` directive, or granularly with `{ terminals: …, regex_tokens: …, trailing: … }` (`grammars/systemverilog_preprocessor.ebnf` declares `{ regex_tokens: true }`). The directive is compile-time only (the policy is burned into the emitted parser; the parse-harness interpreter derives its layout policy from the same compiled declaration), conflicting duplicate declarations are hard errors, and malformed payloads are linted (`W_SEM_INVALID_WHITESPACE_SENSITIVE_PAYLOAD`) and rejected at generation. This replaced the historical engine-internal gate that keyed layout on the grammar's *file name* — any grammar, including a scratch/probe grammar, can now be whitespace-sensitive. Grammar-author reference: the ebnf parser book's *Semantic Annotations* chapter (Layout policy section); proof cases: the structural combinator suite's three `layout_*` cases.
 
 #### Grammar-level white space: `@whitespace_characters` (`ENGINE-UNIVERSAL-SERVICES.129`)
 
@@ -56,8 +56,9 @@ A grammar now declares its white space, once, as its standard's sentence reads:
 - **The payload is the complete set, by name.** The names are a closed vocabulary: `space`, `horizontal_tab`, `line_feed`,
   `carriage_return`, `vertical_tab`, `form_feed`, `no_break_space`. A name outside it, a name given twice, or a payload that
   is not a list refuses generation. A grammar file holds no invisible byte.
-- **The set holds the engine's four.** The skipper's comment arms end a line at a line feed or a carriage return, and the form
-  that must not cross a line takes a space and a tab. A set without one of the four is refused, not half honoured.
+- **The set holds the engine's four.** A comment that a grammar declares without a closing text ends at a line feed or a carriage
+  return, and the form that must not cross a line takes a space and a tab. A set without one of the four is refused, not half
+  honoured.
 - **A grammar that declares nothing keeps the four**, and its generated parser is byte-identical to the one before the
   directive existed.
 - **A character of several bytes is matched whole.** The no-break space is two bytes in UTF-8; the skipper never takes its
@@ -66,6 +67,59 @@ A grammar now declares its white space, once, as its standard's sentence reads:
   interpreter reads the same compiled value, so the two cannot drift.
 - **What it does not change.** `@whitespace_sensitive` still decides *where* layout is skipped; this directive decides *what*
   layout is. A white-space-sensitive grammar that reads its own layout in its rules names the characters there.
+
+#### Grammar-level comments: `@comments` (`ENGINE-UNIVERSAL-SERVICES.161`)
+
+What a comment looks like is the language's to say as well. RFC 8259 has none, IEEE 1076 opens one with `--`, IEEE 1800 with `//`
+and `/*`, an EBNF file with `#`. **The engine knows no comment mark.** A grammar declares its comments once, and the parser skips
+them between two tokens, as it skips white space:
+
+```text
+@comments: [ { open: "//" }, { open: "/*", close: "*/" } ]
+```
+
+- **Each form has the text that opens a comment.** With `close`, the comment runs to that text. Without it, to the end of the line.
+- **A grammar that declares nothing has no comments.** Its parser skips white space only, and refuses `[1, // two` where the
+  language has no such thing. JSON is the example: `grammars/json.ebnf` declares none.
+- **A comment that never closes is no comment.** The parser stops in front of it, so a file that ends inside one is refused.
+- **Two openings that begin alike** are read longest first, whatever their order in the list.
+- **A token may share its first characters with a comment.** Where a rule asks for `/` and `//` opens a comment, the bytes belong to
+  the token: no comment is skipped in front of a literal that begins as a comment does.
+- **One definition, two readers.** The emitted parser holds the declared table, and the parse-harness interpreter compiles the same
+  one from the same line.
+- **A wrong payload stops generation**: an unknown key, an empty text, a text with white space, an opening given twice, or two
+  different declarations in one grammar.
+
+Until regex `1.1.121`'s release the engine skipped `#`, `//` and `/* */` in every language unless the grammar used the mark for
+something else. A JSON parser therefore accepted comments that no line of its grammar mentions. The grammar file is the only
+definition of a language, so the three marks left the engine and each grammar says what its standard says.
+
+#### How a language writes one character: `@character_spellings` (`ENGINE-UNIVERSAL-SERVICES.161`)
+
+`\n`, `\x41` and `\cA` each stand for one character, and which spelling stands for which is again the language's to say. The predicate
+[`value_compare_codepoint`](semantic-store.md#comparing-by-code-point-value_compare_codepoint) compares two characters by code
+point, for instance the ends of the range in `[a-z]`. A character that stands for itself needs no declaration. Every other
+spelling is read from the grammar's table:
+
+```text
+@character_spellings: [
+  { open: "\\x{", close: "}", base: 16, blanks: true },
+  { open: "\\x", base: 16, most: 2 },
+  { open: "\\n", value: 10 },
+  { open: "\\c", first: " ", last: "~", upper: true, xor: 64 },
+  { open: "\\" }
+]
+```
+
+| Form | Reads | Example |
+| --- | --- | --- |
+| `{ open, value }` | the opening text alone; `value` is the code point | `\n` is 10 |
+| `{ open, base, lead, close, most, blanks }` | digits of `base`, after the text `lead` and before the text `close`, at most `most` of them, with spaces and tabs around them if `blanks` is true; only `base` is required | `\x{ 41 }` is 65 |
+| `{ open, first, last, upper, and, xor }` | one character, from `first` to `last`; its code point is taken in upper case if `upper` is true, then masked by `and`, then inverted by `xor`; all optional | `\cA` is 1, `\-` is 45 |
+
+The forms with the longest opening that a text begins with decide it, in the order of the list: `\x{…}` is read by the first line
+above or names no character, never by the second. A text that names no character makes the comparison *inapplicable*, as before.
+A grammar without the directive compares plain characters only. The regex grammar declares PCRE2's table.
 
 #### Rule-level adjacency: `@glued` (GLUED-DIRECTIVE, `ENGINE-UNIVERSAL-SERVICES.103`)
 
@@ -113,6 +167,80 @@ What follows from that, and is worth knowing before you use it:
 - **It goes one way and one step.** `strict` does not gain what `wide` accepts, and a chain (`a` includes `b`, `b` includes `c`) is a generation error.
 
 The directive is data in the generated parser: the generator writes one line for a grammar that declares it and no byte for one that does not. The hosts act on it: the parser registry and the embedding API, which build a parser for each parse, and the parse-harness interpreter. Code that constructs a generated parser itself gets one reading per parser, as before, and can ask for the second with `ast_pipeline::read_with_profile_inclusion`. The first grammar to declare it is `grammars/regex.ebnf`, with regex release `1.1.118`, which closed ledger `REGEX-0157` by it: `relaxed` refused `[\N{U+41}-Z]`, which the default profile and PCRE2 accept. The two isolating cases of the structural combinator suite are `profile_includes_reads_again` and `profile_includes_one_way`.
+
+#### A bound on how long a construct can be: `@tree_measure` (`ENGINE-UNIVERSAL-SERVICES.154`)
+
+Some languages limit the **length of what a construct can stand for**. A regular expression's lookbehind is the well-known case: PCRE2 refuses `(?<=a*)b`, because the text a lookbehind looks back over must have a longest length. The length goes through references, and these may point anywhere: in `(a*)(?<=\1)b` the lookbehind is as long as group 1, and the group may as well stand after it. No rule can say that, and no fact can: it is a value computed over the finished tree.
+
+A grammar says it with a table. Each row names the nodes it fits by the values of their fields, the first row that fits counts, and the row says how long such a node is. Here is a whole small language. `a` is one letter, `(…)` a group with a number, `#1` the first group again, and `<…>` a bracket that may stand for at most 6 letters, or 3 where one of its alternatives varies:
+
+```ebnf
+@entry: true
+@tree_measure: {
+  name: width, at: body, otherwise: 1,
+  longest: 6, longest_if_varies: 3, alternatives_read: 20,
+  numbered_by: grp,
+  rows: [
+    { when: { kind: times }, repeat: of, least: least, most: most },
+    { when: { kind: group }, alternatives: body, target: true },
+    { when: { kind: bounded }, alternatives: body, bounded: true },
+    { when: { kind: ref }, refers_to_number: number }
+  ]
+}
+program := alts -> {body: $1}
+alts := seq ( "|" seq )*
+seq := piece*
+piece := atom many -> {kind: times, of: $1, least: $2.least, most: $2.most} | atom -> $1
+atom := one | group | bounded | ref
+one := "a" -> {kind: one}
+many := "*" -> {least: 0, most: null} | "?" -> {least: 0, most: 1}
+group := group_open alts ")" -> {kind: group, body: $2}
+@emit_fact: { kind: grp, name: g }
+group_open := "("
+bounded := bounded_open alts ">" -> {kind: bounded, body: $2}
+@predicate: { name: tree_measure_holds, args: [width], phase: final }
+bounded_open := "<"
+ref := "#" digit -> {kind: ref, number: $2}
+digit := /[0-9]/
+```
+
+| Text | Verdict | Why |
+| --- | --- | --- |
+| `a*<a>` | accepted | nothing limits what stands outside a bracket |
+| `<a*>` | refused | `its length has no limit` |
+| `(aaa)<#1>` | accepted | the reference is 3 letters long |
+| `<#1>(a*)` | refused | the group stands after its reference, and it counts all the same |
+| `(<#1>)` | refused | the reference stands in the group it names |
+| `<a\|aaaa>` | accepted | each alternative has one length |
+| `<a?aaa>` | refused | `its length varies and can be too long`: 3 to 4 letters |
+
+The question is `tree_measure_holds`, at `phase: final`, on the rule that opens the bracket. It is answered once the whole text is read; the error names the measure and the reason, at the place where the question was asked. **A text that asks no question pays nothing**: the tree is measured only where a rule left one.
+
+What a row can say about the length of a node:
+
+| Key | The node is as long as |
+| --- | --- |
+| `length: 2`, `length: [1, 2]`, `length: unlimited` | a number, an interval, or nothing limits it |
+| `count: FIELD` | the list in the field has elements |
+| `items: [FIELD, …]` | the fields one after the other |
+| `alternatives: FIELD` | any alternative of a rule `item (separator item)*` |
+| `branches: [[FIELD, …], FIELD]` | any entry; one after the first whose fields are empty is not there |
+| `repeat: FIELD, least: FIELD, most: FIELD` | the field, that many times; no limit where `most` is null |
+| `refers_to_number: FIELD, sign: FIELD` | the target with the number; with a sign it counts from the place of the reference, and `signs: { back: "-", ahead: "+" }` in the table says which text means which direction |
+| `refers_to_name: FIELD` | the first target with the name |
+| `ends: true` | nothing, and neither is the rest of the sequence it stands in; one that a `repeat` row repeats ends nothing outside its own repetition |
+
+And what else it can say: `bounded: true` (the node must stay within the bounds, and adds nothing to what it stands in), `apart: true` (it adds nothing, and nothing limits it: a lookahead), `target: true` with `named: FIELD` (a reference can name it), `renumbers: true` (each of its alternatives numbers its targets from the same number), `within: FIELD` (a field that holds further nodes but adds no length), and `one_target: true` on a reference that must name exactly one target.
+
+Worth knowing before you write one:
+
+- **Numbers come from facts, in the order of the text.** `numbered_by` names the fact kind your rules emit for each target. If some nodes of the same shape have no number, let the rule emit another kind for them and name it in `unnumbered_by`.
+- **Write `"no"`, `"on"` and `"yes"` in quotes.** A bare `no` in a payload is read as `false`, so a field of that name would never be found; the table is refused instead.
+- **The order of the fields in a row is the order of the text.** The finished tree keeps its fields sorted by name.
+- **A grammar may declare several tables, and each question names one.** So a bound can hold under a condition: the rule that reads the condition asks, and where it did not match nobody does. `grammars/regex.ebnf` has a second table, with a stricter row for one escape, that the rules of two start options ask.
+- A malformed table, a measure nobody asks about, a question about an unknown measure and a fact kind no rule emits are all generation errors.
+
+The table is data in the generated parser of a grammar that declares one; every other parser keeps its bytes. The evaluator follows references without recursion, so a chain of them, however long, does not depend on the stack of the thread that parses. The first grammar to declare one is `grammars/regex.ebnf`; the isolating case of the semantic suite is `sem_tree_measure`.
 
 #### ⭐ A lookahead occupies a positional slot — the template must count it (`SV-CORPUS-GRAD.3.61`)
 
@@ -290,9 +418,9 @@ parser and the parse-harness interpreter (both call the shared semantic runtime)
 *Value-comparison predicates* section of [The Semantic Store](semantic-store.md).
 
 A sibling built-in `value_compare_codepoint` takes the same shape but compares its operands by their
-decoded **Unicode code point** — each operand is decoded as a single character literal (a bare scalar
-or a standard C/Perl char escape: `\xHH`/`\x{H..}`, `\o{O..}`/`\NNN`, `\cX`, `\a \b \e \f \n \r \t`,
-or `\X`) before comparing — for constraints like a character-class range order (`[z-a]`, `[\x{100}-z]`)
+decoded **Unicode code point** — each operand is decoded as a single character (one that stands for itself, or a spelling
+that the grammar declares with [`@character_spellings`](#how-a-language-writes-one-character-character_spellings-engine-universal-services161))
+before comparing — for constraints like a character-class range order (`[z-a]`, `[\x{100}-z]`)
 where a textual comparison would mis-order an escape spelling against a bare character. See the same
 Semantic Store section.
 

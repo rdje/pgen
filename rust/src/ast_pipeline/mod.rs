@@ -2782,6 +2782,10 @@ pub struct RecursionGuard {
     /// i.e., in every protocol/legacy parse the lockstep invariant holds
     /// unchanged.
     pub rule_id_stack: Vec<(RuleId, usize)>,
+    /// Every frame pushed so far began where the frame below it did or later. A rule enters its children at or after its
+    /// own start, so this holds in every parse seen; it is checked at each push, not assumed, because
+    /// [`Self::check_cycle_id`] stops early by it and reads the whole stack without it.
+    starts_in_order: bool,
     pub max_depth: usize,
     pub cycle_cache: HashMap<(String, usize), CycleType>,
     /// SV-CORPUS-GRAD.3.12 — the STACK INDEX of the frame that caused the most recent blocking
@@ -2884,6 +2888,7 @@ impl RecursionGuard {
         Self {
             parse_stack: Vec::new(),
             rule_id_stack: Vec::new(),
+            starts_in_order: true,
             max_depth: crate::dedicated_parse_stack::first_stack_sample_depth(max_depth),
             cycle_cache: HashMap::new(),
             last_block_frame: usize::MAX,
@@ -3066,18 +3071,26 @@ impl RecursionGuard {
     /// `depth` alone, and generated bare paths reconstruct complete names
     /// from `rule_id_stack` through their own `RULE_NAMES` table instead.
     pub fn check_cycle_id(&mut self, rule_id: RuleId, position: usize) -> CycleType {
-        for (index, (rid, p)) in self.rule_id_stack.iter().enumerate() {
-            if *rid == rule_id && *p == position {
-                // SV-CORPUS-GRAD.3.12 — record the BLOCKING FRAME's index (see the field). One
-                // store on a path that is already returning an error; the `None` fall-through
-                // below — the hot case — writes nothing.
-                self.last_block_frame = index;
-                return CycleType::Infinite;
+        // `ENGINE-UNIVERSAL-SERVICES.68` — newest frame first. A frame can block only if it began at `position` or
+        // later, and the starts are in order, so the first frame that began before `position` ends the search: what
+        // is read is the chain of rules entered here, which cannot be longer than the grammar has rules, and not the
+        // whole stack, which made a parse of depth D cost D squared. The verdict is the OLDEST blocking frame's, as before.
+        let mut blocking: Option<(usize, usize)> = None;
+        for (index, (rid, p)) in self.rule_id_stack.iter().enumerate().rev() {
+            if *p < position {
+                if self.starts_in_order {
+                    break;
+                }
+            } else if *rid == rule_id {
+                blocking = Some((index, *p));
             }
-            if *rid == rule_id && *p > position {
-                self.last_block_frame = index;
-                return CycleType::LeftRecursive;
-            }
+        }
+        if let Some((index, start)) = blocking {
+            // SV-CORPUS-GRAD.3.12 — record the BLOCKING FRAME's index (see the field). One
+            // store on a path that is already returning an error; the `None` fall-through
+            // below — the hot case — writes nothing.
+            self.last_block_frame = index;
+            return if start == position { CycleType::Infinite } else { CycleType::LeftRecursive };
         }
         if self.rule_id_stack.len() >= self.max_depth || self.stack_floor_breached() {
             // `ENGINE-UNIVERSAL-SERVICES.65` — see `check_cycle`: the threshold
@@ -3101,7 +3114,7 @@ impl RecursionGuard {
     /// [`Self::check_cycle`]).
     pub fn enter(&mut self, rule_name: &'static str, position: usize) {
         self.parse_stack.push((rule_name, position));
-        self.rule_id_stack.push((RuleId::MAX, position));
+        self.push_id(RuleId::MAX, position);
     }
 
     /// RGX-0078.5.i.14 (C1) — id-carrying push used by the protocol + cascade
@@ -3110,6 +3123,14 @@ impl RecursionGuard {
     /// error/trace text, and the three name-reading call sites.
     pub fn enter_id(&mut self, rule_id: RuleId, rule_name: &'static str, position: usize) {
         self.parse_stack.push((rule_name, position));
+        self.push_id(rule_id, position);
+    }
+
+    #[inline]
+    fn push_id(&mut self, rule_id: RuleId, position: usize) {
+        if self.rule_id_stack.last().is_some_and(|(_, start)| *start > position) {
+            self.starts_in_order = false;
+        }
         self.rule_id_stack.push((rule_id, position));
     }
 
@@ -3129,7 +3150,7 @@ impl RecursionGuard {
     /// [`Self::enter_id`]/[`Self::exit`] path unchanged.
     #[inline]
     pub fn enter_id_bare(&mut self, rule_id: RuleId, position: usize) {
-        self.rule_id_stack.push((rule_id, position));
+        self.push_id(rule_id, position);
     }
 
     /// RGX-0078.5.j.4 (`-0200`) — BARE id-only pop, the [`Self::enter_id_bare`]
@@ -5618,6 +5639,9 @@ impl RustASTPipeline {
         Ok(())
     }
 
+    /// Reads the template of a return annotation with the parser of `grammars/return_annotation.ebnf`, which defines that
+    /// language. A template it refuses is an error: until 2026-12-17 it was dropped with a warning, and the rule of the
+    /// generated parser returned its raw match (`LANG-CAPABILITY-AUDIT.10.22`).
     fn parse_return_annotation_ast(
         &self,
         annotation_content: &str,
@@ -5629,13 +5653,6 @@ impl RustASTPipeline {
 
         let logger = runtime_logger("pipeline.return_annotation.bootstrap");
         if !self.config.bootstrap_mode {
-            if !self.validate_return_annotation_backend(content) {
-                crate::pgen_warn!("selected backend could not validate return annotation '{}'",
-                    content
-                );
-                return Ok(None);
-            }
-
             #[cfg(feature = "generated_parsers")]
             {
                 let node_arena = NodeArena::new();
@@ -5644,46 +5661,24 @@ impl RustASTPipeline {
                     &node_arena,
                     runtime_logger_box("pipeline.return_annotation.generated"),
                 );
-                match parser.parse_full_return_annotation() {
-                    Ok(parse_tree) => {
-                        return match UnifiedReturnAST::parse_generated_return_annotation(
-                            content,
-                            &parse_tree,
-                            &logger,
-                        ) {
-                            Ok(ast) => Ok(Some(ast)),
-                            Err(err) => {
-                                crate::pgen_warn!("generated return tree -> typed AST failed for '{}' ({})",
-                                    content, err
-                                );
-                                Ok(None)
-                            }
-                        };
-                    }
-                    Err(err) => {
-                        crate::pgen_warn!("generated parser failed for '{}' ({})",
-                            content, err
-                        );
-                        return Ok(None);
-                    }
-                }
+                return parser
+                    .parse_full_return_annotation()
+                    .map_err(|err| anyhow!("the return template `{}` is refused by grammars/return_annotation.ebnf: {}", content, err))
+                    .and_then(|parse_tree| {
+                        UnifiedReturnAST::parse_generated_return_annotation(content, &parse_tree, &logger)
+                            .map_err(|err| anyhow!("the return template `{}` could not be read: {}", content, err))
+                    })
+                    .map(Some);
             }
 
-            // Reached ONLY when the generated backend is not compiled in: the
-            // cfg block above returns on every path when the feature exists.
+            // Reached ONLY when the generated backend is not compiled in.
             #[cfg(not(feature = "generated_parsers"))]
             Self::require_bootstrap_annotation_fallback_license("return", content)?;
         }
 
-        match UnifiedReturnAST::parse_bootstrap(content, &logger) {
-            Ok(ast) => Ok(Some(ast)),
-            Err(err) => {
-                crate::pgen_warn!("failed to build typed return AST for '{}' ({})",
-                    content, err
-                );
-                Ok(None)
-            }
-        }
+        UnifiedReturnAST::parse_bootstrap(content, &logger)
+            .map(Some)
+            .map_err(|err| anyhow!("the return template `{}` could not be read: {}", content, err))
     }
 
     fn parse_semantic_annotation_entry(
@@ -5871,31 +5866,6 @@ impl RustASTPipeline {
         match value {
             serde_json::Value::String(text) => text.clone(),
             _ => value.to_string(),
-        }
-    }
-
-    fn validate_return_annotation_backend(&self, annotation_content: &str) -> bool {
-        if self.config.bootstrap_mode {
-            return true;
-        }
-
-        #[cfg(feature = "generated_parsers")]
-        {
-            let node_arena = NodeArena::new();
-            let mut parser = Return_annotationParser::new(
-                annotation_content,
-                &node_arena,
-                runtime_logger_box("pipeline.return_annotation.backend_validate"),
-            );
-            return parser.parse_full_return_annotation().is_ok();
-        }
-
-        #[cfg(not(feature = "generated_parsers"))]
-        {
-            let _ = annotation_content;
-            { static ONCE: std::sync::Once = std::sync::Once::new(); ONCE.call_once(|| crate::pgen_warn!("generated parser backend unavailable (build with --features generated_parsers)"
-            )); };
-            true
         }
     }
 
@@ -6924,6 +6894,48 @@ mod tests {
         assert_eq!(guard.parse_stack.len(), 1);
         assert_eq!(guard.rule_id_stack.len(), 1);
         assert_eq!(guard.check_cycle_id(1, 0), CycleType::Infinite);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.68` — the cycle check stops at the first frame that began before the asked position. It
+    /// answers as a reading of the whole stack does, oldest frame first, on 20,000 stacks: the verdict and the blocking
+    /// frame. Half of the stacks hold starts out of order, which no parse was seen to push, and still get the same answer.
+    #[test]
+    fn the_cycle_check_answers_as_a_reading_of_the_whole_stack() {
+        let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut draw = move |below: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % below) as usize
+        };
+        let (mut blocked, mut free) = (0, 0);
+        for stack in 0..20_000 {
+            let ordered = stack % 2 == 0;
+            let mut guard = RecursionGuard::new(usize::MAX);
+            let mut start = 0usize;
+            for _ in 0..draw(12) {
+                start = if ordered { start + draw(3) } else { draw(9) };
+                let rule = draw(6) as RuleId;
+                if draw(2) == 0 { guard.enter_id_bare(rule, start) } else { guard.enter_id(rule, "rule", start) }
+                if draw(5) == 0 {
+                    let kept = draw(guard.rule_id_stack.len() as u64 + 1);
+                    guard.truncate_stacks(0, kept);
+                    start = guard.rule_id_stack.last().map_or(0, |(_, start)| *start);
+                }
+            }
+            let (rule, position) = (draw(6) as RuleId, if ordered { start + draw(2) } else { draw(9) });
+            let oldest = guard.rule_id_stack.iter().position(|(id, start)| *id == rule && *start >= position);
+            let wanted = match oldest {
+                None => CycleType::None,
+                Some(index) if guard.rule_id_stack[index].1 == position => CycleType::Infinite,
+                Some(_) => CycleType::LeftRecursive,
+            };
+            guard.last_block_frame = usize::MAX;
+            assert_eq!(guard.check_cycle_id(rule, position), wanted, "{:?} {rule} {position}", guard.rule_id_stack);
+            assert_eq!(guard.last_block_frame, oldest.unwrap_or(usize::MAX));
+            if oldest.is_some() { blocked += 1 } else { free += 1 }
+        }
+        assert!(blocked > 2_000 && free > 2_000, "both answers are drawn often: {blocked} and {free}");
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.65` — THE CEILING IS THE HOST'S STACK, AND AN
@@ -7975,6 +7987,7 @@ mod tests {
 pub mod annotation_validator;
 pub mod arena_chunk_model;
 pub mod ast_based_generator;
+pub mod unicode_category;
 pub mod pgen_value;
 // SV-EXH-PROOF.3.3.4.b.6.2.22 — live per-rule call-counter dashboard.
 pub mod call_count_dashboard;
@@ -8002,6 +8015,10 @@ pub mod semantic_directive_registry;
 pub mod semantic_runtime;
 pub mod semantic_transform;
 pub mod stimuli_generator;
+pub mod late_choice;
+pub mod character_spellings;
+pub mod layout_comments;
+pub mod tree_measure;
 pub mod unified_return_ast;
 pub mod unified_semantic_ast;
 
@@ -8024,7 +8041,7 @@ pub use semantic_directive_registry::{
 };
 pub use semantic_runtime::{
     CompiledSemanticRuntimeAnnotations, FactFilter, FactKindDecl, FactVisibility, LayoutSensitivity, LayoutWhitespace,
-    QueryExplain,
+    NestingLimitMet, QueryExplain,
     ResolveResult, RollbackLabel, ScopeId, ScopeNode, SemanticCloseScopeSpec, SemanticFactRecord,
     SemanticFactSpec, SemanticLibraryExportSpec, SemanticLibraryImportSpec,
     SemanticPredicateContentView, SemanticPredicatePhase, SemanticPredicateSpec,
@@ -8032,7 +8049,7 @@ pub use semantic_runtime::{
     SemanticRuntimeState, SemanticRuntimeTransaction, SemanticRuntimeValue, SemanticScopeFrame,
     SemanticScopeKind, SemanticScopeSpec, SemanticStoreCounters, compile_default_profile, compile_profile_universe,
     compile_layout_sensitivity, compile_layout_whitespace, compile_profile_aliases,
-    compile_profile_includes, profile_included_for, read_with_profile_inclusion,
+    TREE_MEASURE_DIRECTIVE_NAME, compile_profile_includes, profile_included_for, read_with_profile_inclusion,
     compile_rule_semantic_runtime_directives, compile_semantic_runtime_annotations,
     parse_semantic_runtime_directive, parse_semantic_runtime_directives,
 };

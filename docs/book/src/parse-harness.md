@@ -611,9 +611,14 @@ grammars whose LR-eliminated rules carry object-shaped templates — `return_ann
 
 ### Comment layout is grammar-specific (`PARSE-HARNESS.5.2`)
 
-PGEN's EBNF meta-grammar offers three comment conventions — `#`-to-end-of-line, `//`-to-end-of-line, and
-`/* … */` block comments — which the generated parser normally skips as **layout** (trivia) between tokens.
-But a grammar can also define a *real token* that begins with one of those introducers: SystemVerilog's `#`
+**Today (`ENGINE-UNIVERSAL-SERVICES.161`, 2026-12-16):** a grammar declares its comments with
+[`@comments`](annotation-system.md#grammar-level-comments-comments-engine-universal-services161), the generated parser holds that
+table, and the interpreter compiles the same one from the same line. Neither knows a comment mark of its own. A gate test pins
+the declared table of every registered grammar.
+
+**Before that**, the engine offered three comment conventions to every language — `#`-to-end-of-line, `//`-to-end-of-line, and
+`/* … */` block comments — which the generated parser skipped as **layout** (trivia) between tokens.
+But a grammar could also define a *real token* that begins with one of those introducers: SystemVerilog's `#`
 (delays / parameter lists), VHDL's `#` (based-literal delimiters), or — the case that motivated this leaf —
 the EBNF grammar's own `block_comment := "/*" block_comment_content "*/"`, which makes `"/*"` a genuine
 grammar token, not trivia.
@@ -630,7 +635,7 @@ the generated ebnf parser rejected it. The fix makes the interpreter consult **c
 predicate** — the exact function the code generator uses to decide which arms to emit — so the interpreter's
 two layout skippers gate each comment arm identically to the generated parser, for **every** grammar. Because
 the interpreter now computes the same decision from the same source of truth, it can never drift: a change to
-codegen's rule is automatically reflected, and a dedicated gate test pins the per-grammar `(#, //, /*)` matrix
+codegen's rule is automatically reflected, and a dedicated gate test pinned the per-grammar `(#, //, /*)` matrix
 against the shipped parsers. This is the same discipline as the `.5.1` fidelity work — mirror the generator
 expression-for-expression, keyed on a grammar *property*, never on a grammar name in the interpreter's logic.
 
@@ -654,7 +659,7 @@ grammar with that shape — not just regex:
   consumers on it. Without this, the interpreter skipped a literal space inside `\Q]\E* ?` and bound the
   `?` as a lazy quantifier suffix where the generated parser leaves it empty.
 - **Unresolved-reference built-ins.** A grammar may reference a rule that has no definition because it is a
-  codegen-native matcher (`builtin_any_char`, `builtin_ascii_char`, `true`/`false`, a semantic-annotation
+  codegen-native matcher (`builtin_any_char`, `builtin_ascii_char`, `builtin_unicode_<CATEGORY>`; until `.159` also `true`/`false`, a semantic-annotation
   hook). The interpreter now resolves those references to the same native matchers instead of erroring —
   which is what lets `regex`'s `unicode_char = !builtin_ascii_char builtin_any_char` match non-ASCII input.
 - **`@transform` span coercion + a post-parse contract.** A `@transform` annotation coerces a matched span
@@ -848,6 +853,7 @@ The 44 isolating cases (one or more per construct) cover the orchestration surfa
 | **`phase: final` forward-reference gate** | `program := use decl`, `has_fact(name_decl, $body)` with `phase: final` on `use` (FINAL-PHASE-PREDICATE.2) | a whole-input obligation enqueued at the reference's commit and discharged at parse completion: `use a;decl a;` (definition appears LATER) ACCEPTs — a `post` gate could not — while a reference to a never-declared name REJECTs at completion |
 | **`phase: final` obligation rollback under speculation** | `choice := shortref \| longref`, `phase: final` on the shorter `shortref` only | a `final` obligation enqueued by a SUCCESSFUL-but-LOSING longest-match branch is discarded with its branch (`use a;more` ACCEPTs — the longer `longref` wins, carries none), while the WINNING branch's obligation discharges (`use a;` → `shortref` wins → REJECT: `a` undefined) — the C3-B rollback discipline extended to deferred obligations |
 | **`phase: final` multi-branch shaped-key ref (default view)** | `ref := "k<" word ">" -> {r:$2.body} \| "g<" word ">" -> {r:$2.body}`, `has_fact(name_decl, $r)` with `phase: final` and the DEFAULT `view: raw` (FINAL-PHASE-PREDICATE.3) | on a MULTI-BRANCH rule the winner's raw `Sequence` holds no `r` key, so the shaped-key `$r` resolves only via the **other-view fallback** — `k<a>decl a;` and `g<a>decl a;` (both branches) forward-ACCEPT, `k<a>decl b;` REJECTs; the case the single-branch `.2` cases could not exercise (a single-branch rule resolves the same key by the `semantic_raw_content == None` accident) |
+| **`phase: choose` node** | `named := word -> {if_so: {kind: use, …}, if_not: {kind: text, …}}`, `has_fact(def, $if_so.name)` with `phase: choose` (`ENGINE-UNIVERSAL-SERVICES.139`) | the verdict never depends on the answer, so the byte-identical AST comparison is the whole proof: the definition before and after the use, a node the memo replayed, a choice inside a choice, and a reading that asked and lost to a longer one |
 
 ### Grammar-author facts this suite established (tools-first)
 

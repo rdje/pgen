@@ -3,7 +3,7 @@
 The companion to [Literal `42`](examples-literal-42.md): this one shows
 the **non-empty `rest`** (operator) shape and the consumer left-fold.
 Every JSON value here is the **real captured output** of
-`generated/rtl_const_expr_parser.rs` (parser release `1.0.2`, schema
+`generated/rtl_const_expr_parser.rs` (parser release `1.0.3`, schema
 version `2`) and is the regression-locked sample `binary_addition` in
 `rust/test_data/ast_shape_contract/rtl_const_expr_v1.json`.
 

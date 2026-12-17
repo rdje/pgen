@@ -486,7 +486,14 @@ fn native_builtin_first_set(rule_name: &str) -> Option<FirstSetSummary> {
             byte_decided: true,
             ..FirstSetSummary::default()
         }),
-        _ => None,
+        // a lead byte is shared by members and others, so it admits the character and does not decide it
+        _ => crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(rule_name).map(|category| {
+            FirstSetSummary {
+                first_bytes: category.first_bytes(),
+                byte_decided: false,
+                ..FirstSetSummary::default()
+            }
+        }),
     }
 }
 
@@ -1177,7 +1184,13 @@ fn native_builtin_second_byte_summary(rule_name: &str) -> Option<SecondByteSumma
             len1_possible: true,
             ..SecondByteSummary::default()
         }),
-        _ => None,
+        _ => crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(rule_name).map(|category| {
+            SecondByteSummary {
+                second_bytes: (0x80u8..=0xBF).collect(),
+                len1_possible: category.ascii_members() != 0,
+                ..SecondByteSummary::default()
+            }
+        }),
     }
 }
 
@@ -1971,7 +1984,7 @@ fn rule_prefix_trie(
 /// (their byte sets still reach level 1 through the S1 carrier).
 fn native_builtin_prefix_trie(rule_name: &str) -> Option<PrefixTrieNode> {
     match rule_name {
-        "builtin_ascii_char" | "builtin_any_char" => {
+        name if crate::ast_pipeline::ast_based_generator::AstBasedGenerator::is_native_unresolved_reference(name) => {
             let mut leaf = PrefixTrieNode::unresolved_leaf();
             leaf.truncated = true;
             Some(leaf)

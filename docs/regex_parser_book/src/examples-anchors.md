@@ -157,6 +157,8 @@ The `\K` AST is unchanged — `{"type":"anchor","kind":"keep_out"}` — so the c
 
 PCRE2 forbids `\K` inside any lookaround body — `pcre2test` 10.47 rejects `(?=a\Kb)`, `(?!…)`, `(?<=…)`, `(?<!…)`, `(?*…)`, `(?<*…)`, and every alpha form (`(*pla:a\Kb)`…) with error 199 *"\K is not allowed in lookarounds"*, **including** when the `\K` sits inside a group nested in the lookaround (`(?=a(b\Kc))`, `((?=x\Ky))`). Every such pattern REJECTs with `E_PARSE_FAILURE`.
 
+Since release `1.1.121` the default profile refuses it in two more places that PCRE2 counts among the lookarounds (ledger `REGEX-0177`): the body of a scan-substring group, `(a)(*scs:(1)\Kb)`, and the assertion that is the test of a condition, `(?(?=a\K)b)`. `relaxed` accepts these two.
+
 `\K` is still accepted **everywhere else** — bare (`a\Kb`, `\Kword`), inside an atomic group (`(?>a\Kb)`), a capturing group (`(a\Kb)`), a non-capturing group (`(?:a\Kb)`), and **after** a lookaround has closed (`(?=ab)\K`).
 
 **This release is behavior-neutral for downstream consumers.** The released parser already rejected `\K`-in-lookaround before `1.1.101` — but via an out-of-band host validator (`find_invalid_keep_out_escape_in_lookaround`), while the *grammar alone* accepted it (a single-source-of-truth hole). `1.1.101` migrates the reject **into `grammars/regex.ebnf`** and deletes the standalone validator check, so the EBNF is now the single source of truth. The accept/reject verdict of the released parser is unchanged; only the layer that owns the rule moved.
@@ -180,6 +182,16 @@ Or:
 Consumers walking the typed shape can dispatch uniformly on `obj.type == "anchor"` regardless of whether the source used `\b` (regular word boundary) or `[[:<:]]`/`[[:>:]]` (POSIX-style aliases) — the dispatch shape is identical, only the `kind` value differs.
 
 These are NOT character classes — consumers should NOT recursively descend looking for class items. They're anchors. The typed kind names `posix_word_start` / `posix_word_end` distinguish them from PCRE2's `\b` (which is `kind:"word_boundary"` and is bidirectional, matching at either edge).
+
+### A quantifier on an alias, in a lookbehind (release `1.1.121`, ledger `REGEX-0180`)
+
+PCRE2 reads `[[:<:]]` as `\b(?=\w)` and `[[:>:]]` as `\b(?<=\w)`, so a quantifier that follows belongs to the lookahead or to the lookbehind. A lookahead has no length:
+
+| Pattern | Verdict |
+|---|---|
+| `(?<=a[[:<:]]*)b`, `(?<=a[[:<:]]{2,})b` | ACCEPT (refused through `1.1.120`) |
+| `(?<=a[[:>:]]?)b`, `(?<=a[[:>:]]{3})b` | ACCEPT |
+| `(?<=a[[:>:]]+)b` | REJECT, error 125: the length has no bound |
 
 ## Consumer extraction pattern
 

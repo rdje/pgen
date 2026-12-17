@@ -55,9 +55,8 @@ unresolvable reference fails the rule loudly.
 
 **`value_compare_codepoint` — the same shape, compared by code point.** When the operands are
 character literals whose *code point* order matters (not their text), use `value_compare_codepoint`.
-It decodes each operand as a single character literal — a bare Unicode scalar, or the standard C/Perl
-char-escape vocabulary (hex `\xHH` / `\x{H..}`, octal `\o{O..}` / `\NNN`, control `\cX`, named
-`\a \b \e \f \n \r \t`, or a backslash-escaped literal `\X`) — and compares the two code points
+It reads each operand as a single character — one that stands for itself, or a spelling that the grammar declares with
+`@character_spellings`, such as `{ open: "\\x{", close: "}", base: 16 }` for `\x{41}` — and compares the two code points
 numerically:
 
 ```ebnf
@@ -180,6 +179,17 @@ Relate captures to each other (SC-09):
 | `@requires` | each listed reference must resolve to a non-empty capture |
 | `@implies` | antecedent truth implies consequent truth |
 
+## What the language looks like: comments and character spellings
+
+Two grammar-level directives say what the engine does not know (`ENGINE-UNIVERSAL-SERVICES.161`). Declare each once, by convention at the entry rule:
+
+| Directive | Purpose |
+| --- | --- |
+| `@comments` | the comments the parser skips between two tokens, `[ { open: "//" }, { open: "/*", close: "*/" } ]`; without it, none |
+| `@character_spellings` | the spellings that stand for one character, such as `\n` and `\x41`; read by `value_compare_codepoint` |
+
+Both are described with their rules and examples in the platform book, *The annotation system*.
+
 ## Token steering (regex atom matching)
 
 Steer how a regex-atom rule matches/generates (SC-04), precedence `@pattern` > `@charset` >
@@ -187,7 +197,7 @@ Steer how a regex-atom rule matches/generates (SC-04), precedence `@pattern` > `
 
 | Directive | Purpose |
 | --- | --- |
-| `@token_class` | a known class family (`identifier`, `int`, `float`, `hex`, `whitespace`, …) |
+| `@token_class` | a class of the character table: `digit`, `xdigit`, `word`, `alnum`, `lower`, `upper`, `printable` |
 | `@charset` | a character-class payload, e.g. `"A-Za-z_"` |
 | `@pattern` | an explicit regex payload (highest precedence) |
 

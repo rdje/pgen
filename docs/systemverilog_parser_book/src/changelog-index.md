@@ -32,7 +32,33 @@ When investigating "what changed and why," start with the contract document, dro
 
 This book is **live** and tracks current main HEAD. Versioning summary:
 
-- The most recent **published** parser-release section in the contract is **1.0.0 / Contract 1.0.0** (foundation baseline).
+- The most recent release is the first entry below; the contract's *Contract Identity* section holds its number.
+
+### 1.0.255 / Contract 1.0.255 — ENGINE-UNIVERSAL-SERVICES.151, .68 (`PGEN-REGEX-PCRE2-0103`, 2026-12-17), ledger `SV-0140` (`Released`), **schema 34 unchanged**: names keep their case, and depth costs time in proportion
+
+**A type named `True` is not `true`.** IEEE 1800-2017 §5.6: "Identifiers shall be case sensitive."
+
+```systemverilog
+module m;
+  typedef int True;
+  True a;    // accepted, before and now
+  true b;    // accepted through 1.0.254; refused now: no type `true` is declared
+endmodule
+```
+
+Through `1.0.254` the engine read a captured name that spells `true` or `false`, in any case, as a truth value, so every spelling of it was one name. Every other name was judged by its case already.
+
+**Deeply nested text.** Parse time grows in proportion to the nesting depth. It grew with the square of the depth.
+
+| Nested casts, `int'(int'(…))` | `1.0.254` | `1.0.255` |
+|---|---:|---:|
+| 250 levels | 46 ms | 19 ms |
+| 1 000 levels | 488 ms | 49 ms |
+| 4 000 levels | 7.12 s | 180 ms |
+
+Ordinary files gain a little: 8.4 % fewer instructions over 273 files of the corpus, every 60th. None of them nests more than a few levels.
+
+**Consumers.** Nothing to change, unless your source declares a type or a class named `true` or `false` in some case and uses it in another. No tree's shape moves. Over the SystemVerilog corpus (16,336 files under `sv_2017` and `sv_2023`, 2,943 under `verilog_2005`) no verdict moves and no tree: 10,022, 10,048 and 2,548 trees are the same.
 
 ### 1.0.254 / Contract 1.0.254 — ENGINE-UNIVERSAL-SERVICES.129 (`PGEN-SV-CORPUS-GRAD-0536`, 2026-11-22), ledger `SV-0139` (`Released`), **schema 34 unchanged**: a form feed is white space
 
@@ -1204,7 +1230,7 @@ host that can afford it; the rejection message now names that knob itself.
 fail=6542`, 0 per-file differences, measured on the fused graph that ships); the interpreter stays
 byte-identical to the generated parser; no grammar bytes changed and AST-dump schema stays at `26`.
 
-⚠️ **Bound — the capability is not free and the cost is quadratic in depth.** The same cast shape
+⚠️ **Bound, lifted by release `1.0.255` — the cost was quadratic in depth.** The same cast shape
 parses in **0.13 s** at 250 levels and **22.24 s** at 4 000 (each doubling ≈3.95×), and refusing
 input one level past the boundary now costs **37.7 s** where it cost 0.19 s — still bounded, still
 ceiling-labelled. Plan for seconds, not milliseconds, at thousands of levels. Tracked as

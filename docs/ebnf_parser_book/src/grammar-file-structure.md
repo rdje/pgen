@@ -139,8 +139,22 @@ Comments are ordinary top-level content and may appear between rules or at the e
 ```
 
 The hash form (`#`) is by far the most common in the tracked grammars; the shipped grammars use it for the
-header banners and per-rule rationale you see throughout `grammars/*.ebnf`. Documentation-comment forms
-(`/** … */`, `///`) are recognized by the meta-grammar; the shipped grammars do not rely on them.
+header banners and per-rule rationale you see throughout `grammars/*.ebnf`.
+
+A line comment may stand anywhere, inside a rule too: behind an element, behind the `|` at the end of a line, or on a line of its own
+between two alternatives. A block comment stands **between** rules: it starts in the first column of a line, ends the rule above it,
+and nothing but a line comment may follow its `*/` on that line. It may hold whole rules, which is how a rule is switched off:
+
+```ebnf
+number := /[0-9]+/
+/* not yet:
+hex_number := /0x[0-9a-f]+/
+*/
+name := /[a-z]+/
+```
+
+A block comment inside the body of a rule is refused. These are the comments of a grammar file; what a comment looks like in the language you
+describe is said with [`@comments`](semantic-annotations.md#comments--comments).
 
 ## Whitespace
 
@@ -158,8 +172,8 @@ rule_operator := (
 ```
 
 > Whitespace *inside the language you are describing* is governed by the grammar's **layout policy**.
-> By default a generated parser is whitespace-INSENSITIVE: it automatically skips layout (whitespace
-> and unclaimed comment introducers) before each string terminal and regex token, and consumes
+> By default a generated parser is whitespace-INSENSITIVE: it automatically skips layout (white space, and the
+> comments that the grammar [declares](semantic-annotations.md#comments--comments)) before each string terminal and regex token, and consumes
 > trailing layout after the entry rule — so `start := "a" "b"` accepts `a b` out of the box. A
 > whitespace-SENSITIVE language (regex is the canonical example: every space is a literal atom) opts
 > out with the grammar-level [`@whitespace_sensitive` directive](semantic-annotations.md#layout-policy--whitespace_sensitive).
@@ -174,11 +188,56 @@ Include directives and grammar-level semantic annotations conventionally sit nea
 # pull in shared rule files
 include("tokens", "expressions")
 
-# a grammar-level pragma
-@stop_at_rule_boundary: true
-sequence := sequence_element+
+# a grammar-level declaration: what a comment looks like in the language described here
+@comments: [ { open: "//" }, { open: "/*", close: "*/" } ]
+@entry: true
+source_text := item+
 ```
 
 See [The Include System](includes.md) for composition and [Semantic Annotations](semantic-annotations.md)
-for the steering directives. The `@stop_at_rule_boundary` pragma is a genuine, codegen-consumed grammar
-annotation (it bounds how far a sequence will consume); it appears in `grammars/ebnf.ebnf` itself.
+for the directives.
+
+## Where a rule ends
+
+Nothing closes a rule. It ends where the next item of the file begins, and every item begins in the **first column** of a line: a rule header
+(`name :=`, `name ::=`, `name :-` or `name =`), an annotation line (`@name: …`, `[> … ]`), an include directive or a block comment. So the
+continuation of a rule may stand in any column as long as it does not look like one of these, and two rules never share a line:
+
+```ebnf
+choice := "a"
+| "b"                 # fine: a bar begins no item
+  | "c"
+
+first := "a"
+  second := "b"       # refused: a header that does not start in the first column
+```
+
+Text that belongs to no rule is refused with its line number, and so is an annotation with no rule below it:
+
+```text
+line 7: `stray words` belongs to no rule: a rule (`name := …`), an annotation (`@name: …`, `[> … ]`), an include directive and a
+comment start in the first column
+```
+
+Until 2026-12-16 such a line was skipped without a word, and a rule could lose the rest of its body to one wrong character.
+
+`grammars/ebnf.ebnf` writes the same knowledge as a lookahead, in the rule `sequence_step`. Until 2026-12-16 a directive
+`@stop_at_rule_boundary` asked the engine for it, so every generated parser carried a helper that knew EBNF's own rule header. The
+directive is gone (`ENGINE-UNIVERSAL-SERVICES.161`).
+
+## Two readers and one definition
+
+A grammar file is read twice. The reader written by hand (`rust/src/ebnf_frontend.rs`) makes what the generator works on. Then the parser that PGEN
+generates from `grammars/ebnf.ebnf`, the definition of the notation in the notation itself, reads the file and every file that it includes; if it
+refuses one, the generator refuses the grammar:
+
+```text
+grammars/ebnf.ebnf, the definition of the notation, does not accept 'mine.ebnf': … (line 3: `) c`)
+```
+
+A gate compares what the two readers make of each grammar in the repository, token by token, and allows no difference. So `grammars/ebnf.ebnf` can be
+trusted when this book leaves a question open: what it does not describe is not in the notation.
+
+Only someone who changes the notation itself meets a disagreement: while a new construct is being added, the parser in hand comes from the
+older `ebnf.ebnf`. `PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY=0` turns the refusal into a warning for that step, and
+`make -C rust reseed_ebnf` does it.

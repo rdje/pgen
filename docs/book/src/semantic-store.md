@@ -174,8 +174,8 @@ That's all. The engine now knows:
 | `attributes` | **yes** | — | The keys that fact instances carry. Non-empty list. |
 | `required` | no | `[]` | Subset of `attributes` that must be present at emit time. |
 | `indexes` | no | `[(scope, kind, name)]` | Secondary indexes (composite keys) the engine maintains for fast lookup. |
-| `scope_kind` | no | `current` | Which scope kind these facts default to. |
-| `exportable` | no | `false` | Whether instances are written to library artefacts on scope close. |
+| `scope_kind` | no | `current` | Which scope kind these facts default to: a word that one of this grammar's `@open_scope` rules opens, `enclosing_` and such a word, `global`, or `current`. The engine itself knows `global` (the root) and `current`; every other word is the grammar's. |
+| `exportable` | no | `false` | Whether instances are written to library artefacts on scope close. Only a kind that says `true` is exported; no name is exportable by itself. |
 | `artefact_kind` | no | `name` | Subdirectory under `<lib-dir>` for exported artefacts. |
 | `description` | no | empty | Human-readable description (shown in `--explain` output). |
 | `visibility` | no | `store` | Which facts of this kind an existence query sees: `store` — every fact ever emitted, in an open or a closed scope; `lexical` — only facts whose scope is still open (the root scope always is). Read by `has_fact`, `lacks_fact`, `has_fact_attribute`, `fact_attribute_equals`, `lacks_fact_attribute_equals`, `latest_fact_attribute_equals`, `fact_count_at_least` and `has_fact_in_current_scope` (which, for a lexical kind, means the innermost *open* scope by identity rather than any scope at the same depth). `ENGINE-UNIVERSAL-SERVICES.89`. |
@@ -486,8 +486,8 @@ The four most grammars start with:
 # Are there at least M facts of this kind?
 @predicate fact_count_at_least args:[capture_group, 1] phase: pre
 
-# Resolve a dotted path through scopes (coming in .b.5.1.4).
-@predicate resolve_path args:[$dotted_name] phase: branch
+# Resolve a dotted path through scopes: the text, its separator, the attribute that names a fact's type.
+@predicate resolve_path args:[$dotted_name, ".", type_ref] phase: branch
 ```
 
 Each primitive completes in **average O(1)** thanks to the per-kind secondary
@@ -517,6 +517,9 @@ The `phase:` modifier tells the engine *when* to check:
   input**, against the now-complete store. Use it to validate a **legal forward
   reference** — a reference whose definition may appear *later* in the input
   than the reference itself (see below).
+- `choose` — asked when a `final` question is, and it refuses nothing: its
+  answer **chooses the node** the rule returns, for a text whose meaning depends
+  on a definition that may come later (see below).
 
 #### `phase: final` — whole-input / forward-reference checks
 
@@ -577,6 +580,54 @@ gate no branch during the pass), so a consumer keeps its existing conservative
 `@gen_predicate` draw — the generator only ever references already-emitted
 names, so it never produces an invalid forward reference.
 
+#### `phase: choose` — a node chosen by a fact written anywhere
+
+Sometimes a later definition does not decide whether a text is valid, but **what it is**. In a PCRE2 pattern the condition
+`(?(R)a)` tests for recursion, unless a group of the pattern is named `R`: then it tests that group, and the group
+may stand before the condition or after it. In JavaScript's older regular expressions `\\1` is a back reference
+where the pattern has a group 1 and the character with code 1 where it has none. The characters are the same. Only the
+node in the tree differs, and when the rule commits nobody can know which one is right.
+
+A rule says it by returning **both** nodes and asking a question that picks one. Here is a whole small language, in which a
+word is a *use* where the text defines it and plain *text* where it does not:
+
+```ebnf
+@entry: true
+program := item ( ";" item )* -> {first: $1, rest: $2}
+item := define | use
+@predicate: { name: has_fact, args: [def, $if_so.name], phase: choose }
+use := word -> {if_so: {kind: use, name: $1}, if_not: {kind: text, text: $1}}
+define := "=" defined -> $2
+@emit_fact: { kind: def, name: $name }
+defined := word -> {kind: def, name: $1}
+word := /[a-z]+/
+```
+
+| Text | What the first word becomes |
+| --- | --- |
+| `a` | `{kind: text, text: "a"}`: nothing defines it |
+| `=a;a` | the use `a` after its definition: `{kind: use, name: "a"}` |
+| `a;=a` | `{kind: use, name: "a"}`: the definition comes later and counts all the same |
+| `a;b;=b` | `a` is text and `b` is a use |
+
+Four rules:
+
+- Every alternative of the rule returns an object with the two fields `if_so` and `if_not`, and no other. The tree you get
+  holds one of the two nodes, never both and never the pair.
+- The question names a field of that object, as `$if_so.name` does. A position (`$1`) is refused.
+- The `@predicate` stands on the rule, and there is one. An alternative that needs its own question gets a rule of its own.
+- A rule above may put the node anywhere in its own result. It cannot look **inside** it: while the parse
+  runs the node is undecided, and `$1.kind` gives `null`.
+
+A grammar that breaks one of the first three is refused when it is compiled, with the rule's name and what to write. Any question of the
+store may be asked, a composed predicate too; one that cannot be answered counts as *no*. Choices nest: a node inside
+a chosen node is chosen by its own question. The sample generator reads no gate in a `choose` question, since the rule stands
+whatever the answer is.
+
+Use `final` when the missing definition makes the text wrong, and `choose` when it makes it something else. One rule can ask
+both: the regex grammar's `(?(R2)a)` is a test of the group named `R2` where there is one (`choose`), and otherwise the group with
+number 2 must exist (`final`).
+
 ### Composed predicates
 
 For complex conditions you can define a named predicate that composes the
@@ -586,9 +637,12 @@ primitives:
 @predicate_def: {
   name: receiver_is_array,
   args: [receiver_path],
-  body: resolve_path($receiver_path).attribute("type_kind") in ["array", "queue", "dynamic_array", "assoc_array"]
+  body: resolve_path($receiver_path, ".", "type_ref").attribute("type_kind") in ["array", "queue", "dynamic_array", "assoc_array"]
 }
 ```
+
+`resolve_path` takes the path, the text that separates its names, and the attribute of a fact that names the scope in which the
+next name is looked up (for a variable of a class, its type). All three are the grammar's to say.
 
 Then use it like a primitive — in any phase, including `phase: branch`:
 
@@ -614,8 +668,38 @@ the body so the unknown case returns false instead of indeterminate.
 
 The body language is small on purpose: boolean operators (`&&`, `||`, `!`),
 comparisons (`==`, `!=`, `<`, ...), set membership (`in [...]`), attribute
-access (`.attribute("name")`). No recursion, no arithmetic — predicates are
+access (`.attribute("name")`), a text without case (`loosely(...)`). No recursion, no arithmetic — predicates are
 *decisions*, not computations.
+
+#### Names compared loosely: `loosely(text, ignored)`
+
+Many languages compare some of their names without case, and some also ignore spaces, hyphens or underscores in them: SQL's
+key words, CSS's colour names, the names of the Unicode properties (UAX #44 calls it *loose matching*). Such a name cannot be
+written out as a token, because an ignored character may stand between any two letters. `loosely` gives the text in lower
+case without the characters of its second argument, and the body compares that (`ENGINE-UNIVERSAL-SERVICES.158`, 2026-12-17):
+
+```ebnf
+@whitespace_sensitive: true
+@predicate_def: {
+  name: is_a_script,
+  args: [name],
+  body: "loosely($name, ' _-') in ['latin', 'greek', 'oldpersian']"
+}
+@entry: true
+script = script_name -> $1
+@predicate: { name: is_a_script, args: [$1], phase: post }
+script_name = letters -> $1
+letters = ( 'a' | 'e' | 'g' | 'i' | 'k' | 'l' | 'n' | 'r' | 't' | 'L' | 'G' | ' ' | '_' | '-' )+ -> $text
+```
+
+`Latin`, `la-tin` and `G_reek` are read; `latinn` and `_` are not.
+
+- **Write each word of the list as `loosely` gives it**, lower case and without the ignored characters. `'Latin'` could never
+  be met, so the grammar is refused when it is read, with the form to write.
+- **A list of quoted words may be long.** It is held in order and searched by halving, with `loosely` and without it. A word
+  given twice is refused.
+- `loosely(…)` is a text, so `==` and `!=` take it too: `loosely($a, '') == loosely($b, '')` compares two captures without case.
+- Give the rule a `@sample` with a word of the list: the sample generator writes that, where a random text would be refused.
 
 ### Value-comparison predicates: `value_compare`
 
@@ -672,20 +756,19 @@ class_range := class_atom "-" class_atom -> { start: $1, end: $5 }
 
 It takes the same op words (`lt`·`le`·`gt`·`ge`·`eq`·`ne`) and the same payload
 references. The difference is coercion: each operand is decoded as a single
-**character literal** — a bare Unicode scalar, or the standard C/Perl
-character-escape vocabulary shared across languages (hex `\xHH` / `\x{H..}`,
-octal `\o{O..}` / `\NNN`, control `\cX`, the named escapes `\a \b \e \f \n \r
-\t`, or a backslash-escaped literal `\X`) — to its code point, and the two code
-points are compared numerically. This is essential where a textual comparison
+**character** — one that stands for itself, or a spelling that the grammar
+declares with [`@character_spellings`](annotation-system.md#how-a-language-writes-one-character-character_spellings-engine-universal-services161)
+— to its code point, and the two code points are compared numerically. The engine
+has no escapes of its own: what `\n` or `\x{41}` stands for is in the grammar's table. This is essential where a textual comparison
 misleads: `"\x{100}"` sorts textually *before* `"\x{FF}"` (because `'1' < 'F'`),
-but the code points are `256 > 255`. A control escape `\cX` is the character that PCRE2
+but the code points are `256 > 255`. The regex grammar's table holds PCRE2's spellings. A control escape `\cX` is the character that PCRE2
 and Perl define: the upper-case form of `X` with bit 6 (hex 40) inverted, so `\cA` is 01,
 `\c?` is 7F and `\c;` is 7B. (Until 2026-12-15 the engine took `X & 0x1f`, which is the
 same value for `@`, the letters and the five characters from `[` to `_`, and a wrong one for
 the 37 other printable characters: `ENGINE-UNIVERSAL-SERVICES.147`.) An operand that is not a single decodable
 character literal makes the comparison *inapplicable* (non-blocking), the same
-convention `value_compare` follows. It decodes character literals, not grammar
-constructs, so it is fully parser-agnostic.
+convention `value_compare` follows. A grammar that declares no spellings compares
+plain characters only.
 
 ### Scope-context predicates: `in_scope_kind` / `not_in_scope_kind`
 

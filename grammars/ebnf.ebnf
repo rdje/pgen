@@ -1,55 +1,37 @@
 # ebnf.ebnf
 #
-# Comprehensive Extended Backus-Naur Form Grammar Specification
-# Self-hosting EBNF grammar that can parse itself and other EBNF grammars
+# The notation of PGEN's grammar files, written in itself.
 #
-# This grammar includes support for:
-# - Semantic annotations (@annotation: value)
-# - Include directives (include, include_file, include_dir)
-# - Return annotations (-> expression)
-# - All EBNF constructs (rules, alternatives, sequences, quantifiers, grouping)
-# - Comments and whitespace handling
-# - Advanced features (regex patterns, probability annotations, etc.)
+# The parser generated from this file has the last word on every grammar: the generator refuses a grammar file that this
+# grammar does not accept (`rust/src/ebnf_frontend.rs`, `verify_with_meta_grammar`), and the gate
+# `ebnf_frontend_dual_run_gate` compares what the two readers make of each tracked grammar, token by token. So a new
+# construct of the notation starts here.
 #
-# Version: 2.0
-# Author: EBNF Parser Generator System
-
-# LANG-CAPABILITY-AUDIT.7 — an `include(semantic_annotations)` stood here, and .7
-# deleted it. ⛔ CORRECTED BY .10 (director, session #212): .7 got this wrong twice.
+# A file holds rules, the annotation lines above them, include directives and comments. Two languages stand inside it as
+# text and have grammars of their own: the template of a return annotation, `-> …` (`return_annotation.ebnf`), and the
+# payload of an annotation, `@name: …` (`semantic_annotation.ebnf`).
 #
-# 1. It was a TYPO, not a reference to nothing. Only the PLURAL spelling names a
-#    file that never existed; the SINGULAR `grammars/semantic_annotation.ebnf` is
-#    right here (112 rules, and it DEFINES `semantic_annotation`). That file's own
-#    header still advertises the plural spelling — verbatim, `# semantic_annotations.ebnf`
-#    and `# Usage: include(semantic_annotations) in your language grammars` — so the
-#    include matched the documentation of the very file it should have named.
-#
-# 2. This grammar is NOT self-contained, and `undefined_references=0` never said it
-#    was. Three live references below — in `grammar_file`, `annotation_list` and
-#    `inline_semantic_annotation` — name `semantic_annotation`, which NO rule in this
-#    file defines. The linter reports 0 because `"semantic_annotation"` is hard-coded
-#    into codegen's `NATIVE_UNRESOLVED_REFERENCE_BUILTINS` allowlist (the linter
-#    consumes that const), so the one instrument that would have named the dangling
-#    reference is structurally blind to it.
-#
-# What that allowlist entry actually does: codegen synthesizes a native matcher that
-# takes `@` and slurps to end of line — no annotation structure, no name/value split.
-# Measured: `generated/ebnf.rs` is the ONLY generated parser that carries it, so the
-# const's "used by the annotation grammars" rationale is false — this grammar is its
-# sole consumer, and it consumes it BECAUSE the include is broken.
-#
-# The repair (make the delegation real, then retire the allowlist entry) is owned by
-# LANG-CAPABILITY-AUDIT.10.2 / .10.3. Do not re-delete the reference: the annotation
-# sub-language is DELEGATED by design, and the include was the mechanism.
+# Version: 2.1
 
 # =============================================================================
 # GRAMMAR FILE STRUCTURE
 # =============================================================================
 
 # Root rule - a complete EBNF grammar file
+#
+# The comments that may stand between two tokens of a rule are declared here; through 2026-12-16 the engine skipped them in
+# every grammar (ENGINE-UNIVERSAL-SERVICES.161). A block comment is not among them: it is an item of the file
+# (`block_comment` below), and between the tokens of a rule it is refused.
+@comments: [ { open: "#" }, { open: "//" } ]
 @entry: true
-grammar_file := (include_directive | semantic_annotation | grammar_rule | comment | whitespace)*
+grammar_file := file_item*
     -> {type: "grammar_file", elements: [$1*]}
+
+# A rule of its own, not a group inside `grammar_file`: the engine gives the template of a rule to the first alternative
+# of a group inside it as well (ENGINE-UNIVERSAL-SERVICES.96), and every include directive read as a second
+# `grammar_file` node until 2026-12-16.
+file_item := (include_directive | grammar_rule | comment | whitespace)
+    -> $1
 
 # =============================================================================
 # INCLUDE DIRECTIVES
@@ -92,12 +74,33 @@ string_list := quoted_string ("," quoted_string)*
 # GRAMMAR RULES
 # =============================================================================
 
-# Grammar rule with optional semantic annotations and return annotation
+# A rule and the annotation lines above it. They belong to this rule, not to the one before: such a line ends the body
+# above it (`next_item`).
 grammar_rule := annotation_list? rule_definition
     -> {type: "grammar_rule", annotations: $1, rule: $2}
 
-# List of semantic annotations that can precede a rule
-annotation_list := semantic_annotation+
+annotation_list := annotation_line+
+    -> $1
+
+annotation_line := rule_annotation block_comment*
+    -> $1
+
+# The two kinds of line that steer the rule below them: `@name: payload` and `[> … ]`.
+rule_annotation := (semantic_annotation | lexical_annotation)
+    -> $1
+
+# What may follow a token of the rule below: `[> LIST ]` asks that one item of the list follows, `[>! LIST ]` that none
+# does. An item is a regular expression or a quoted string; commas between the items are optional.
+lexical_annotation := lexical_operator lexical_item lexical_item_more* "]"
+    -> {type: "lexical_annotation", operator: $1, items: [$2, $3*]}
+
+lexical_operator := ("[>!" | "[>")
+    -> $1
+
+lexical_item_more := ","? lexical_item
+    -> $2
+
+lexical_item := (regex_pattern | double_quoted_string | single_quoted_string)
     -> $1
 
 # Core rule definition: name := expression -> return_annotation
@@ -131,13 +134,35 @@ rule_expression := alternation
 # annotation after the LAST branch is left for rule_definition's rule-level
 # return_annotation, so single-branch and last-branch trailing annotations are
 # unchanged. Additive: when no `->` precedes a `|`, the optional matches empty.
-alternation := sequence (return_annotation? "|" sequence)*
+alternation := alternative (return_annotation? "|" alternative)*
     -> {type: "alternation", alternatives: [$1, $2*]}
 
+# `@30% a | @70% b`: how often the sample generator writes each alternative. A weight stands before its alternative and
+# nowhere else (LANG-CAPABILITY-AUDIT.10.20); parsing does not read it.
+alternative := (weighted_sequence | sequence)
+    -> $1
+
+weighted_sequence := alternative_weight sequence
+    -> {type: "weighted", weight: $1, sequence: $2}
+
+alternative_weight := /@[0-9]+%?/
+    -> $1
+
 # Sequence: expr1 expr2 expr3
-@stop_at_rule_boundary: true
-sequence := sequence_element+
+sequence := sequence_step+
     -> {type: "sequence", elements: [$1*]}
+
+# An element, unless the next item of the file begins here: nothing else ends the body of a rule.
+sequence_step := !next_item sequence_element
+    -> $2
+
+# Where the next item of the file begins: in the first column of a line, with the header of a rule (a name and a rule
+# operator), an `@` line, a `[>` line, an include directive or a block comment. Line ends, white space and comments may
+# stand before that line. `@glued` gives the pattern this layout to read: the parser would skip it. Through 2026-12-16
+# the engine itself held the header of a rule, behind a directive that only this grammar wrote
+# (ENGINE-UNIVERSAL-SERVICES.161), and an `@` line was read into the rule above it (LANG-CAPABILITY-AUDIT.10.14).
+@glued: true
+next_item := /(?:[ \t\r\n]|(?:#|\/\/)[^\r\n]*)*[\r\n](?:@|\[>|\/\*|(?:include|include_file|include_dir|file|dir)\(|[a-zA-Z_][a-zA-Z0-9_]*[ \t]*(?:::=|:=|:-|=))/
 
 # Elements that can appear in a sequence
 sequence_element := (
@@ -147,13 +172,11 @@ sequence_element := (
 )
     -> $1
 
-# Inline semantic annotations keep the same surface syntax as rule-level
-# annotations. The frontend/runtime may distinguish them by placement:
-# - branch-start inline annotations can mean branch-local steering
-# - later inline annotations in a sequence can mean true mid-sequence actions
-# while preserving the same `@name: payload` form.
-inline_semantic_annotation := semantic_annotation
-    -> $1
+# An annotation inside the body of a rule, `@name: payload`. Its payload ends with the quoted string, the bracket or the
+# word that opens it, so the rule goes on behind it on the same line. Its place says what it steers: at the start of an
+# alternative that alternative, after an element the point of the sequence where it stands.
+inline_semantic_annotation := "@" annotation_key ":" inline_payload
+    -> {type: "inline_semantic_annotation", name: $2, value: $4}
 
 # Quantified elements: element?, element*, element+, element{n,m}
 quantified_element := primary_element quantifier
@@ -165,8 +188,7 @@ primary_element := (
     non_terminal |
     grouped_expression |
     optional_element |
-    lookahead_assertion |
-    epsilon
+    lookahead_assertion
 ) -> $1
 
 # =============================================================================
@@ -176,8 +198,7 @@ primary_element := (
 # Quantifier patterns
 quantifier := (
     simple_quantifier |
-    bounded_quantifier |
-    probability_quantifier
+    bounded_quantifier
 ) -> $1
 
 # Simple quantifiers: ?, *, +
@@ -210,21 +231,15 @@ max_count := "," /(\d+)/
 range_count := /(\d+)/ "," /(\d+)/
     -> {type: "range", min: $1, max: $3}
 
-# Probability quantifiers: @75% (extension)
-probability_quantifier := "@" /(\d+)/ "%"?
-    -> {type: "probability", percentage: $2}
-
 # =============================================================================
 # TERMINALS AND NON-TERMINALS
 # =============================================================================
 
-# Terminal elements (quoted strings, regex patterns, character classes)
+# Terminal elements. A class of characters is a regular expression, `/[a-z]/`: a bare `[ … ]` is the optional element
+# (LANG-CAPABILITY-AUDIT.6, decided 2026-07-26; a second spelling stood here through 2026-12-16 and no generator read it).
 terminal := (
     quoted_string |
-    regex_pattern |
-    character_class |
-    character_range |
-    special_character
+    regex_pattern
 ) -> $1
 
 # Quoted strings: "literal", 'literal'
@@ -250,59 +265,15 @@ single_quoted_string := /'([^'\\]|\\.)*'/
 raw_quoted_string := /r"([^"]*)"/
     -> {type: "raw_string", value: $1}
 
-# Regular expression patterns: /pattern/flags
-regex_pattern := "/" regex_content "/" regex_flags?
-    -> {type: "regex", pattern: $2, flags: $3}
+# Regular expression patterns: /pattern/. A `/` inside a class, `/[^/]/`, does not end the pattern, and neither does an
+# escaped one. Options are written in the pattern, `/(?i)abc/`: nothing may follow the closing `/`. `/*` opens a block
+# comment, never a pattern. `@glued` keeps the white space at the head of a pattern, `/ +/`.
+regex_pattern := "/" regex_content "/"
+    -> {type: "regex", pattern: $2}
 
-regex_content := /([^\/\\]|\\.)*/
+@glued: true
+regex_content := /(?:[^\/\\\[*]|\\[\s\S]|\[(?:[^\]\\]|\\[\s\S])*\])(?:[^\/\\\[]|\\[\s\S]|\[(?:[^\]\\]|\\[\s\S])*\])*/
     -> $1
-
-regex_flags := /([gimsuyx]*)/
-    -> $1
-
-# Character classes: [abc], [^abc], [a-z]
-character_class := "[" character_class_negation? character_class_content "]"
-    -> {type: "character_class", negated: $2, content: $3}
-
-character_class_negation := "^"
-    -> true
-
-character_class_content := character_class_item+
-    -> $1
-
-character_class_item := (
-    character_range_item |
-    escaped_character |
-    normal_character
-) -> $1
-
-character_range_item := normal_character "-" normal_character
-    -> {type: "character_range", start: $1, end: $3}
-
-# Character ranges: a-z, A-Z, 0-9
-character_range := /([a-zA-Z0-9])-([a-zA-Z0-9])/
-    -> {type: "character_range", start: $1, end: $2}
-
-# Special characters and escapes
-special_character := (
-    escaped_character |
-    unicode_character |
-    named_character
-) -> $1
-
-escaped_character := /\\(.)/
-    -> {type: "escaped_character", character: $1}
-
-unicode_character := /\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})/
-    -> {type: "unicode_character", codepoint: $1}
-
-named_character := (
-    "\\n" | "\\t" | "\\r" | "\\s" | "\\d" | "\\w" |
-    "\\N" | "\\T" | "\\R" | "\\S" | "\\D" | "\\W"
-) -> {type: "named_character", name: $1}
-
-normal_character := /([^\[\]\\^-])/
-    -> {type: "character", value: $1}
 
 # Non-terminal references (rule names)
 non_terminal := rule_name
@@ -320,254 +291,39 @@ grouped_expression := "(" rule_expression ")"
 optional_element := "[" rule_expression "]"  
     -> {type: "optional", expression: $2}
 
-# Epsilon (empty production)
-epsilon := (
-    "ε" |      # Greek epsilon
-    "epsilon" | # English word
-    "empty" |   # Alternative
-    "λ"         # Lambda (sometimes used)
-) -> {type: "epsilon"}
+# Lookahead: &expr, !expr. It looks at the text ahead and consumes nothing.
+lookahead_assertion := lookahead_operator primary_element
+    -> {type: "lookahead", operator: $1, expression: $2}
+
+lookahead_operator := (
+    "&" |     # the text ahead matches
+    "!"       # the text ahead does not match
+) -> $1
 
 # =============================================================================
 # RETURN ANNOTATIONS
 # =============================================================================
 
-# Return annotations: -> expression
-return_annotation := "->" return_expression
-    -> {type: "return_annotation", expression: $2}
+# A return annotation, `-> TEMPLATE`. The template is text here: its language is `grammars/return_annotation.ebnf`, whose
+# parser reads it. A second definition stood in this file until 2026-12-16 and had drifted both ways: it read `$1 + $2`,
+# which that grammar refuses, and refused `$1[$2]`, which that grammar defines. `semantic_annotation` below is opaque for the
+# same reason. A template ends before the `|` or the bracket that ends its alternative, and where the rule ends; a `|`
+# inside its own brackets belongs to it.
+return_annotation := "->" return_template
+    -> {type: "return_annotation", template: $2}
 
-# Return expressions (comprehensive)
-return_expression := (
-    scalar_return |
-    array_return |
-    object_return |
-    expression_return |
-    string_return
-) -> $1
+return_template := template_piece+
+    -> $text
 
-# Scalar returns: $1, $2, $name, dotted property access $1.min / $name.field,
-# and extraction-spread $2::2* / $2::first / $3::last (the return_annotation.ebnf
-# extraction_expression family). extraction_reference is listed FIRST so a "$N::"
-# extraction binds before a bare positional_reference would commit to "$N" and
-# strand the "::target"; a "$N" with no "::" falls through to positional_reference,
-# so existing scalar/array returns are byte-unchanged.
-scalar_return := (
-    extraction_reference |
-    reference_property_access |
-    positional_reference |
-    named_reference |
-    literal_return
-) -> $1
+template_piece := !next_item (template_group | template_text)
 
-positional_reference := "$" /(\d+)/
-    -> {type: "positional_reference", index: $2}
+template_group := "(" template_group_piece* ")"
+    | "[" template_group_piece* "]"
+    | "{" template_group_piece* "}"
 
-named_reference := "$" rule_name
-    -> {type: "named_reference", name: $2}
+template_group_piece := (template_group | template_text | "|")
 
-literal_return := (quoted_string | numeric_literal | boolean_literal | null_literal)
-    -> {type: "literal_return", value: $1}
-
-# Dotted property access on a reference: $1.min, $1.max, $1.value, $name.field.
-# Mirrors grammars/return_annotation.ebnf's property_access_expression / accessor_base
-# (the authoritative return-annotation language), re-expressed in non-left-recursive
-# base + ".field"+ PEG form. Listed FIRST in scalar_return so a postfix ".field" chain
-# binds tighter than a bare positional_reference — otherwise PEG ordered choice commits
-# to the bare "$1" and strands the dangling ".min". The required-first-then-starred shape
-# (the proven array_return/alternation "[$first, $rest*]" idiom) means a bare "$1" with no
-# ".field" falls through to positional_reference, so existing scalar returns are unchanged.
-# (Indexed access $N[i] — the original -0068 gap #6 — is a separate future leaf; no
-# dual-run grammar uses it today, matching the H.13.3 "targeted to the proven gap" rule.)
-reference_property_access := reference_base property_access_suffix property_access_suffix*
-    -> {type: "property_access", base: $1, accessors: [$2, $3*]}
-
-reference_base := (positional_reference | named_reference)
-    -> $1
-
-property_access_suffix := "." identifier_literal
-    -> {type: "property_access_suffix", property: $2}
-
-# Array returns: [$1, $2], [$1*], [expr, ...]
-array_return := "[" (array_element_return ("," array_element_return)*)? "]"
-    -> {type: "array_return", elements: [$2, $3*]}
-
-array_element_return := (
-    flatten_reference |
-    quantified_reference |
-    object_return |
-    scalar_return |
-    spread_reference
-) -> $1
-
-# Flatten-spread reference: [$1**] (recursive-spread). Listed BEFORE
-# quantified_reference because PEG alternation is ordered — "**" must match
-# before quantified_marker's "*" would consume only the first star and strand
-# the second. Mirrors grammars/return_annotation.ebnf's flat_spread_expression.
-flatten_reference := positional_reference "**"
-    -> {type: "flatten_reference", reference: $1}
-
-quantified_reference := positional_reference quantified_marker
-    -> {type: "quantified_reference", reference: $1, quantifier: $2}
-
-quantified_marker := ("*" | "+" | "?")
-    -> $1
-
-spread_reference := "..." scalar_return
-    -> {type: "spread_reference", reference: $2}
-
-# Extraction-spread reference: $2::2*, $2::3*, $2::2, $2::first, $3::last.
-# Extracts element N (or first/last) from a quantified group `$N`, with an
-# optional trailing "*" spread. Mirrors grammars/return_annotation.ebnf's
-# extraction_expression / extraction_target / spread_suffix (the authoritative
-# return-annotation language). The base is a positional_reference because no
-# shipped grammar uses a named-reference extraction ($name::...).
-extraction_reference := positional_reference "::" extraction_target spread_marker?
-    -> {type: "extraction", base: $1, target: $3, spread: $4}
-
-extraction_target := ( extraction_index | "first" | "last" )
-    -> $1
-
-extraction_index := /([1-9][0-9]*)/
-
-spread_marker := "*"
-    -> $1
-
-# Object returns: {key: $1, value: $2}
-object_return := "{" (object_property_return ("," object_property_return)*)? "}"
-    -> {type: "object_return", properties: [$2, $3*]}
-
-object_property_return := (
-    simple_property |
-    computed_property_return |
-    spread_property_return
-) -> $1
-
-simple_property := property_name ":" return_expression
-    -> {type: "property", key: $1, value: $3}
-
-computed_property_return := "[" return_expression "]" ":" return_expression
-    -> {type: "computed_property", key: $2, value: $5}
-
-spread_property_return := "..." return_expression
-    -> {type: "spread_property", expression: $2}
-
-property_name := (
-    identifier_literal |
-    quoted_string
-) -> $1
-
-# Expression returns (complex expressions in return annotations)
-expression_return := (
-    arithmetic_return |
-    conditional_return |
-    function_call_return |
-    member_access_return
-) -> $1
-
-arithmetic_return := return_expression arithmetic_operator return_expression
-    -> {type: "arithmetic_expression", left: $1, operator: $2, right: $3}
-
-arithmetic_operator := ("+" | "-" | "*" | "/" | "%" | "**")
-    -> $1
-
-conditional_return := return_expression "?" return_expression ":" return_expression
-    -> {type: "conditional_expression", condition: $1, true_value: $3, false_value: $5}
-
-function_call_return := function_name_return "(" (return_expression ("," return_expression)*)? ")"
-    -> {type: "function_call", name: $1, arguments: [$3, $4*]}
-
-function_name_return := identifier_literal
-    -> $1
-
-member_access_return := return_expression "." identifier_literal
-    -> {type: "member_access", object: $1, property: $3}
-
-string_return := quoted_string
-    -> {type: "string_return", value: $1}
-
-# =============================================================================
-# LITERALS AND BASIC TYPES
-# =============================================================================
-
-# Numeric literals
-numeric_literal := (
-    integer_literal |
-    decimal_literal |
-    scientific_literal |
-    hexadecimal_literal |
-    binary_literal |
-    octal_literal
-) -> $1
-
-integer_literal := /([+-]?\d+)/
-    -> {type: "integer", value: $1}
-
-decimal_literal := /([+-]?\d*\.\d+)/
-    -> {type: "decimal", value: $1}
-
-scientific_literal := /([+-]?\d+(?:\.\d+)?[eE][+-]?\d+)/
-    -> {type: "scientific", value: $1}
-
-hexadecimal_literal := /(0[xX][0-9a-fA-F]+)/
-    -> {type: "hexadecimal", value: $1}
-
-binary_literal := /(0[bB][01]+)/
-    -> {type: "binary", value: $1}
-
-octal_literal := /(0[oO][0-7]+)/
-    -> {type: "octal", value: $1}
-
-# Boolean literals
-boolean_literal := ("true" | "false")
-    -> {type: "boolean", value: $1}
-
-# Null literal — JSON's sixth value type (e.g. `{min: 0, max: null}` for unbounded
-# `*`/`+` quantifiers in regex.ebnf). Mirrors grammars/return_annotation.ebnf's
-# `null_literal := 'null'`; `null` shares no prefix with the other literal_return
-# alternatives (quote / digit / "true"|"false"), so ordering is non-shadowing.
-null_literal := "null"
-    -> {type: "null"}
-
-# Identifier literal
-identifier_literal := /([a-zA-Z_][a-zA-Z0-9_]*)/
-    -> {type: "identifier", name: $1}
-
-# =============================================================================
-# EXTENDED EBNF FEATURES
-# =============================================================================
-
-# Exception handling (extension): rule except exception_list
-exception_rule := rule_expression "except" exception_list
-    -> {type: "exception_rule", expression: $1, exceptions: $3}
-
-exception_list := "(" rule_expression ("," rule_expression)* ")"
-    -> [$2, $3*]
-
-# Lookahead assertions (extension): &expr, !expr  
-lookahead_assertion := lookahead_operator primary_element
-    -> {type: "lookahead", operator: $1, expression: $2}
-
-lookahead_operator := (
-    "&" |     # Positive lookahead
-    "!"       # Negative lookahead
-) -> $1
-
-# Case sensitivity control (extension): ~"CaseSensitive", ~i"CaseInsensitive"
-case_control := case_modifier quoted_string
-    -> {type: "case_control", modifier: $1, string: $2}
-
-case_modifier := (
-    "~" |     # Case sensitive
-    "~i"      # Case insensitive  
-) -> $1
-
-# Named captures (extension): name:pattern
-named_capture := identifier_literal ":" primary_element
-    -> {type: "named_capture", name: $1, pattern: $3}
-
-# Rule modifiers (extension): @inline, @memoize, @left_recursive
-rule_modifier := "@" identifier_literal
-    -> {type: "rule_modifier", name: $2}
+template_text := /(?:[^()\[\]{}"'|#\/\s]|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')+/
 
 # =============================================================================
 # COMMENTS AND WHITESPACE
@@ -613,10 +369,144 @@ whitespace := /(\s+)/
     -> {type: "whitespace", content: $1}
 
 # =============================================================================
-# ADVANCED FEATURES AND EXTENSIONS
+# EXAMPLES
 # =============================================================================
+#
+# A list, with the elements after the separators gathered by the template:
+#   list := item ("," item)* -> {type: "list", items: [$1, $2::2*]}
+#   optional := element?                  the same as: [ element ]
+#   exactly_three := element{3}           also {2,5}, {2,} and {,10}
+#
+# An annotation line steers the rule below it. `@priority` takes one integer, or a list with one for each alternative;
+# `@associativity` is a directive of its own:
+#   @priority: [1, 2]
+#   @associativity: left
+#   expression := expression "+" expression | expression "*" expression
+#
+# A name must not go on behind this keyword:
+#   [>! /[A-Za-z0-9_]/ ]
+#   kw_end := "end"
+#
+# A class of characters is a regular expression; a bare bracket is the optional element:
+#   letter := /[a-zA-Z]/
+#   special := /[!@#$%^&*()]/
+#
+# Other files of the grammar:
+#   include("common_rules", "operators")
+#   include_dir("shared")
 
-# Semantic predicates (extension): {? condition ?}
+# =============================================================================
+# SEMANTIC ANNOTATIONS
+# =============================================================================
+#
+# The payload is text, by design (LANG-CAPABILITY-AUDIT.10.2). This grammar delimits an annotation; what a payload may say
+# is defined by `grammars/semantic_annotation.ebnf` and by the directive that reads it, and a payload that fits neither is
+# kept as it stands. A second definition of the payload here would drift: measured in July 2026, the structured one
+# refused 9 of the 148 annotation lines that the tracked grammars then held.
+
+semantic_annotation := "@" annotation_key ":" annotation_payload
+    -> {type: "semantic_annotation", name: $2, value: $4}
+
+annotation_key := /([a-zA-Z_][a-zA-Z0-9_]*)/
+    -> {type: "annotation_key", name: $1}
+
+# The payload of an annotation that has a line of its own runs to the end of that line; while a bracket is open it goes on
+# over the next lines. Brackets inside a quoted string do not count. `@glued` keeps every piece on the text right behind
+# the one before: the parser would skip the line end, and the payload would run into the next line.
+@glued: true
+annotation_payload := (payload_group | payload_text)*
+    -> $text
+
+@glued: true
+payload_text := /(?:[^()\[\]{}"'\r\n]|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*')+/
+
+@glued: true
+payload_group := /\(/ payload_body /\)/
+    | /\[/ payload_body /\]/
+    | /\{/ payload_body /\}/
+
+@glued: true
+payload_body := (payload_group | payload_body_text)*
+
+@glued: true
+payload_body_text := /(?:[^()\[\]{}"']|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*')+/
+
+# The payload of an annotation inside a rule: a quoted string, a bracket, or the text up to the next white space.
+@glued: true
+inline_payload := (inline_payload_group | inline_payload_word)
+    -> $text
+
+@glued: true
+inline_payload_group := /[ \t]*/ payload_group
+
+@glued: true
+inline_payload_word := /[ \t]*(?:"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|[^\s"'(\[{][^\s]*)/
+
+# =============================================================================
+# PROPOSALS: NOT PART OF THE NOTATION
+# =============================================================================
+#
+# No rule above refers to a rule below this line, so a grammar that writes one of these constructs is refused. They are a
+# list of wishes that the first version of this file wrote down, kept as that (LANG-CAPABILITY-AUDIT.1 maps them to the
+# needs of real languages). To make one real: implement it, refer to it from a rule above, move it there.
+
+# Numeric literals
+numeric_literal := (
+    integer_literal |
+    decimal_literal |
+    scientific_literal |
+    hexadecimal_literal |
+    binary_literal |
+    octal_literal
+) -> $1
+
+integer_literal := /([+-]?\d+)/
+    -> {type: "integer", value: $1}
+
+decimal_literal := /([+-]?\d*\.\d+)/
+    -> {type: "decimal", value: $1}
+
+scientific_literal := /([+-]?\d+(?:\.\d+)?[eE][+-]?\d+)/
+    -> {type: "scientific", value: $1}
+
+hexadecimal_literal := /(0[xX][0-9a-fA-F]+)/
+    -> {type: "hexadecimal", value: $1}
+
+binary_literal := /(0[bB][01]+)/
+    -> {type: "binary", value: $1}
+
+octal_literal := /(0[oO][0-7]+)/
+    -> {type: "octal", value: $1}
+
+# Identifier literal
+identifier_literal := /([a-zA-Z_][a-zA-Z0-9_]*)/
+    -> {type: "identifier", name: $1}
+
+# Exception handling: rule except exception_list
+exception_rule := rule_expression "except" exception_list
+    -> {type: "exception_rule", expression: $1, exceptions: $3}
+
+exception_list := "(" rule_expression ("," rule_expression)* ")"
+    -> [$2, $3*]
+
+# Case sensitivity control: ~"CaseSensitive", ~i"CaseInsensitive"
+case_control := case_modifier quoted_string
+    -> {type: "case_control", modifier: $1, string: $2}
+
+case_modifier := (
+    "~" |     # Case sensitive
+    "~i"      # Case insensitive  
+) -> $1
+
+# Named captures: name:pattern
+named_capture := identifier_literal ":" primary_element
+    -> {type: "named_capture", name: $1, pattern: $3}
+
+# Rule modifiers: @inline, @memoize, @left_recursive
+rule_modifier := "@" identifier_literal
+    -> {type: "rule_modifier", name: $2}
+
+# Semantic predicates: {? condition ?}
 semantic_predicate := "{?" predicate_content "?}"
     -> {type: "semantic_predicate", condition: $2}
 
@@ -628,7 +518,7 @@ semantic_predicate := "{?" predicate_content "?}"
 predicate_content := ( /[^?}]/ | "?" !"}" )*
     -> $text
 
-# Action blocks (extension): { action_code }
+# Action blocks: { action_code }
 action_block := "{" action_content "}"
     -> {type: "action_block", code: $2}
 
@@ -641,14 +531,14 @@ action_block := "{" action_content "}"
 action_content := ( /[^{}]/ | "{" action_content "}" )*
     -> $text
 
-# Parametric rules (extension): rule[param1, param2]
+# Parametric rules: rule[param1, param2]
 parametric_rule := rule_name "[" parameter_list "]"
     -> {type: "parametric_rule", name: $1, parameters: $3}
 
 parameter_list := identifier_literal ("," identifier_literal)*
     -> [$1, $2*]
 
-# Template instantiation (extension): rule<Type1, Type2>
+# Template instantiation: rule<Type1, Type2>
 template_instantiation := rule_name "<" type_argument_list ">"
     -> {type: "template_instantiation", name: $1, arguments: $3}
 
@@ -661,21 +551,17 @@ type_argument := (
     numeric_literal
 ) -> $1
 
-# Lexer modes (extension): mode lexer_name { rules }
+# Lexer modes: mode lexer_name { rules }
 lexer_mode := "mode" identifier_literal "{" grammar_rule* "}"
     -> {type: "lexer_mode", name: $2, rules: $4}
 
-# Grammar inheritance (extension): grammar extends parent_grammar  
+# Grammar inheritance: grammar extends parent_grammar  
 grammar_inheritance := "grammar" identifier_literal "extends" identifier_literal
     -> {type: "grammar_inheritance", name: $2, parent: $4}
 
-# Import statements (extension): import "grammar.ebnf" as namespace
+# Import statements: import "grammar.ebnf" as namespace
 import_statement := "import" quoted_string ("as" identifier_literal)?
     -> {type: "import", path: $2, alias: $4}
-
-# =============================================================================
-# OPTIMIZATION HINTS AND DIRECTIVES
-# =============================================================================
 
 # Optimization hints for parser generators
 optimization_hint := optimization_directive "(" optimization_parameters? ")"
@@ -702,10 +588,6 @@ optimization_parameter := (
     numeric_literal
 ) -> $1
 
-# =============================================================================
-# ERROR HANDLING AND RECOVERY
-# =============================================================================
-
 # Error productions for parser recovery
 error_production := "error" error_recovery_action?
     -> {type: "error_production", action: $2}
@@ -721,120 +603,3 @@ skip_to := "skip" rule_expression
 
 panic_mode := "panic"
     -> {type: "panic_mode"}
-
-# =============================================================================
-# COMPLETE EBNF GRAMMAR EXAMPLES (Documentation)
-# =============================================================================
-
-# This comprehensive EBNF grammar supports:
-#
-# Basic EBNF:
-# rule := "literal" | other_rule
-# list := item ("," item)*
-# optional := element?
-# 
-# Advanced features:
-# @type: Expression
-# @precedence: 5
-# @associativity: left
-# expression := term (("+" | "-") term)* -> {type: "binary_op", left: $1, ops: [$2*]}
-#
-# (`@priority`/`@precedence` take an INTEGER or an integer list — `5` or `[1, 9, 2]` —
-#  and rank the alternatives INSIDE one rule; `@associativity` is its own directive.
-#  A `{level: …, associativity: …}` object payload is REJECTED with
-#  W_SEM_INVALID_PRIORITY_PAYLOAD. Corrected by LANG-CAPABILITY-AUDIT.5 after `.3b`
-#  measured the object form against the validator.)
-#
-# Includes:
-# include("common_rules", "operators")
-# include_dir("shared", "extensions")
-#
-# Complex returns:
-# function_def := "function" name "(" params ")" body 
-#              -> {type: "function", name: $2, params: $4, body: $6}
-#
-# Regex patterns:
-# identifier := /[a-zA-Z_][a-zA-Z0-9_]*/ -> $1
-# number := /\d+(\.\d+)?/ -> {type: "number", value: $1}
-#
-# Character classes — write them as REGEX ATOMS, not bare brackets:
-# letter := /[a-zA-Z]/
-# digit := /[0-9]/
-# special := /[!@#$%^&*()]/
-#
-# ⛔ A BARE bracket is NOT a character class in the input language PGEN actually
-#    accepts — `[ … ]` is the OPTIONAL-ELEMENT form (`optional_element`, below), so:
-#      letter  := [a-zA-Z]      -> hard lint ERROR (undefined references `Z`, …)
-#      special := [!@#$%^&*()]  -> hard lint ERROR
-#      digit   := [0-9]         -> ⚠️ SILENTLY compiles to an ALWAYS-SUCCEEDING EMPTY
-#                                  OPTIONAL (gen-AST `Quantified{Sequence[], "?"}`),
-#                                  lint-clean and matching nothing.
-#    The `character_class` production at the top of this file is declared but has ZERO
-#    engine consumers, so it never wins against `optional_element`. Corrected by
-#    LANG-CAPABILITY-AUDIT.5; the declared-vs-implemented divergence itself is tracked
-#    as LANG-CAPABILITY-AUDIT.6.
-#
-# Quantifiers:
-# exactly_three := element{3}
-# two_to_five := element{2,5}
-# at_least_two := element{2,}
-# up_to_ten := element{,10}
-#
-# This grammar is self-hosting and can parse itself as well as
-# other EBNF grammars with full semantic annotation support.
-
-# =============================================================================
-# SEMANTIC ANNOTATIONS (LANG-CAPABILITY-AUDIT.10.2 — option B)
-# =============================================================================
-#
-# `grammar_file`, `annotation_list` and `inline_semantic_annotation` have referenced
-# `semantic_annotation` since this grammar was written, and NOTHING defined it. The
-# reference survived only because `"semantic_annotation"` is hard-coded into codegen's
-# `NATIVE_UNRESOLVED_REFERENCE_BUILTINS` allowlist, which synthesized an `@`-to-END-OF-LINE
-# slurp AND blinded the undefined-reference linter to the whole class. That is the
-# `EBNF-SOURCE-OF-TRUTH` breach director #208 named. It is now a real rule.
-#
-# ⭐ WHY THE PAYLOAD IS OPAQUE — this is the design, not a shortcut.
-# A meta-grammar's job is to DELIMIT an annotation so `grammar_file` can consume it, not to
-# validate the payload. Three measurements settle it:
-#   1. NOTHING reads this parser's annotation AST. Every consumer of the generated
-#      `EbnfParser` takes a VERDICT; the sole AST consumer is the interpreter-vs-generated
-#      self-consistency oracle. `ebnf` has no integration contract and no ast_shape_contract.
-#   2. The AUTHORITATIVE hand-written frontend already does exactly this:
-#      `ebnf_frontend.rs:1410 parse_semantic_annotation_text` strips `@`, finds the TOP-LEVEL
-#      colon (brace/bracket/paren-depth AND quote aware) and emits
-#      `["semantic_annotation", [name, payload]]` with payload an OPAQUE String. Modelling
-#      the payload here would model something the real frontend does not do.
-#   3. PGEN's actual annotation contract is "structured if possible, opaque otherwise, never
-#      reject" — `unified_semantic_ast.rs:286 parse_bootstrap` is TOTAL, and
-#      `grammars/builtin_semantic_annotation.ebnf` is its written spec. Duplicating the
-#      payload language a THIRD time is what lets copies diverge: measured,
-#      `grammars/semantic_annotation.ebnf` already REJECTS 9 of the 148 annotation lines the
-#      tracked grammars actually ship, the whole `@transform:` family included.
-#
-# ⛔ Do NOT "improve" this into a structured payload without re-reading `.10.2`. Doing so
-# re-imports a divergent spec and buys no consumer anything.
-
-semantic_annotation := "@" annotation_key ":" annotation_payload
-    -> {type: "semantic_annotation", name: $2, value: $4}
-
-annotation_key := /([a-zA-Z_][a-zA-Z0-9_]*)/
-    -> {type: "annotation_key", name: $1}
-
-# A braced payload may span lines and nest; anything else runs to end of line. Under the
-# default `longest_match` branch policy a multi-line `{ … }` beats the end-of-line reading,
-# and a single-line braced payload ties and takes the earlier arm.
-annotation_payload := (braced_payload | line_payload)
-    -> $1
-
-braced_payload := "{" brace_body "}"
-    -> {type: "braced_payload", body: $2}
-
-brace_body := (braced_payload | brace_text)*
-    -> [$1*]
-
-brace_text := /([^{}]+)/
-    -> $1
-
-line_payload := /([^\r\n]*)/
-    -> {type: "line_payload", text: $1}

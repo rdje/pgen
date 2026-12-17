@@ -4,67 +4,37 @@ PCRE2 has a rich set of group constructs — capturing, non-capturing, named, at
 
 ## Parenthesis nesting limit (since release 1.1.77, PGEN-RGX-0085)
 
-Every `(` form drives one recursive-descent frame-chain
-(`parse_group → parse_capturing_group → parse_pattern → …`), so the
-parser's recursion depth tracks the pattern's `(`-nesting 1:1. To
-bound that recursion deterministically, the regex embedding API
-enforces a **parenthesis-nesting ceiling** *before* the parser is
-invoked:
+Every group construct nests, and the parser goes one level deeper with each. PCRE2 refuses a pattern with more
+than 250 groups open at once (its error 119, "parentheses are too deeply nested"), and so does this grammar.
 
-- **Limit: 250** — the exact PCRE2 `PCRE2_CONFIG_PARENSLIMIT` and
-  Rust `regex` crate `nest_limit` default. This is far beyond any
-  realistic pattern (real-world regexes rarely nest more than a
-  handful of parentheses).
-- A pattern whose `(`-group nesting **exceeds 250** is rejected with
-  a clean `ParseDiagnostic` (`code: "E_PARSE_FAILURE"`) whose
-  `location` (`byte_offset` / `line` / `column`) points at the `(`
-  that crossed the limit — exactly PCRE2's "parentheses are too
-  deeply nested" behaviour. The recursive-descent parser is **never
-  invoked** on input that this check finds over-nested.
-- **Known gap, open (ledger `REGEX-0170`, 2026-12-16).** The check reads
-  the text before the parse and takes a `)` inside `\Q…\E` or a comment
-  for the end of a group. A pattern such as `(\Q)\E` repeated many
-  times, with as many `)` after it, is nested deeply and passes the
-  check: at 300 levels it is accepted, where PCRE2 refuses it. The
-  other way, a comment that holds `\)` counts as a level, so `((?#\)`
-  249 times is refused. Neither ends the process: since embedding API
-  `2.4.1` a parse and its AST dump always run on a stack that suffices
-  (until then a deep one could overflow a small calling thread, ledger
-  `REGEX-0169`).
-- **The AST dump of a deep pattern needs a reader without a depth
-  limit.** `serde_json::from_str` stops at 128 levels of JSON, and a
-  dump reaches them at 24 nested groups. Use
-  `serde_json::Deserializer::from_str(text)` with
-  `disable_recursion_limit()` (feature `unbounded_depth` of
-  `serde_json`); it reads all 250 levels.
-- Escaped parentheses (`\(`, `\)`) and parentheses inside a `[...]`
-  character class are literals and do **not** count toward the
-  nesting depth.
-- Nesting **≤ 250 is unaffected**: the typed AST / JSON dump is
-  byte-identical to prior releases. This is purely a robustness
-  guard — it converts a former host-process abort into a recoverable
-  error; it changes no successful parse.
-
-Examples:
+- **Limit: 250 open groups**, PCRE2's default. Every construct that holds a pattern counts: a plain, named,
+  atomic or branch-reset group, a lookaround in any spelling, a conditional and its assertion, a scoped
+  option setting, a script run.
+- **What opens no group does not count:** a parenthesis after a backslash, in `\Q…\E`, in a class, in a
+  comment, in the name of a verb or the string of a callout, a call such as `(?1)`, an option setting
+  without a colon.
+- **The refusal** has the code `E_PARSE_FAILURE`. Its `location` stands at the group that passes the limit,
+  behind its opening, as PCRE2's own offset does. Its message ends in the limit and the place.
+- Both profiles have the limit. `relaxed` reads `(*name:` with a name it does not know as a verb, so there
+  the last of 251 alphabetic groups is one, and 252 are refused.
 
 ```text
-# Within the limit — parses normally (depth 64):
-((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a)*)*)*…
-  →  ParseStatus::Success  (AST/dump identical to any prior release)
+# 250 open groups — parses
+((((((((((((((((((((((((((((((…a…))))))))))))))))))))))))))))))
+  →  ParseStatus::Success
 
-# Over the limit (251+ nested groups):
-(((… 251 levels …(a)*…)*)*
+# 251 open groups
   →  ParseStatus::Failure
      diagnostic.code     = "E_PARSE_FAILURE"
-     diagnostic.message  = "regex parenthesis nesting exceeds the
-                            maximum supported depth of 250 …"
-     diagnostic.location = { byte_offset: <offset of the 251st `(`>,
-                             line, column }
+     diagnostic.message  = "… nested too deeply: the limit of 250 open `regex_group` was met at position 251"
+     diagnostic.location = { byte_offset: 251, line: 1, column: 252 }
 ```
 
-Prior to 1.1.77 the over-limit case overflowed the thread stack and
-aborted the host process (`SIGABRT`) — see bug ledger `REGEX-0084`
-(downstream `PGEN-RGX-0085`).
+**Until release `1.1.120`** a scan of the text asked the limit before the parse. It took a `)` in a quote or a
+comment for the end of a group, so `(\Q)\E` 300 times was accepted. It took a comment that holds `\)` for an open
+group, so a valid pattern of 249 was refused (ledger `REGEX-0170`). Its message was another text. Before release
+`1.1.77` such a pattern ended the host process (ledger `REGEX-0084`, `PGEN-RGX-0085`); since embedding API
+`2.4.1` a parse and its dump always run on a stack that suffices (ledger `REGEX-0169`).
 
 ## The `body` field — the inner pattern carrier
 
@@ -197,7 +167,7 @@ lookaround = lookbehind_pos | lookbehind_neg | non_atomic_lookbehind_pos | alpha
 
 Since release `1.1.117` `lookaround` holds the lookbehinds alone. The lookaheads are read by
 `lookahead_atom` (`lookahead_pos | lookahead_neg | non_atomic_lookahead_pos | alpha_lookahead |
-scan_substring_group`), a branch of [`piece`](rules-piece.md): PCRE2 gives a lookahead no length, so a
+scan_substring_group`, and since `1.1.121` the anchor `[[:<:]]`, which PCRE2 reads as `\b(?=\w)`), a branch of [`piece`](rules-piece.md): PCRE2 gives a lookahead no length, so a
 quantifier after one is never judged by the lookbehind check. The emitted atoms are unchanged.
 
 **Every spelling of a lookbehind is judged** (release `1.1.118`, ledger `REGEX-0143`). PCRE2 refuses a
@@ -206,6 +176,18 @@ judged `(?<=` and `(?<!` alone. The default profile now refuses `(*plb:a*)b`, `(
 `(*naplb:a*)b`, their long names, `(?<*a*)b`, and the same assertion in a conditional,
 `(?(*plb:a*)b)`. A bounded body stays accepted, `(*plb:a{1,3})b`, and a `DEFINE` group in the body
 counts for nothing, `(*plb:(?(DEFINE)(?<=a*))b)c`. `relaxed` keeps every form it accepted.
+
+**What counts for the length** (release `1.1.121`). Nothing behind a direct `(*ACCEPT)`, `(*FAIL)` or `(*F)` does, to the end of its
+alternative (`REGEX-0174`), and that holds for a lookbehind written there (`REGEX-0186`). A call counts with the length of what it
+calls, but a call that returns groups has no length (`REGEX-0185`):
+
+| Pattern | Verdict |
+|---|---|
+| `(?<=a(*ACCEPT)b*)c`, `(?<=(*F)(?<=b+))c` | ACCEPT |
+| `(?<=(*F)\|(?<=b+))c`, another alternative | REJECT, error 125 |
+| `(?<=(?1))(a)` | ACCEPT, the length is 1 |
+| `(?<=(?1(1)))(a)` | REJECT, error 125 (accepted through `1.1.120`, and by `relaxed`) |
+| `(?<=(?=(?1(1))))(a)` | ACCEPT, a lookahead has no length |
 
 Across the two rules the syntactic branches collapse to FOUR kinds with a `positive` boolean (plus
 the alpha spelling, which keeps its name):
@@ -261,7 +243,7 @@ The `target` object discriminates on its own `kind`:
 ## `scan_substring_group`
 
 ```ebnf
-scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open xmode_push? pattern? xmode_pop? scs_close ")"
+scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open keep_out_barred? pattern? scs_close ")"
 ```
 
 ```json
@@ -270,11 +252,11 @@ scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list 
   "body": <pattern> }
 ```
 
-- Since release `1.1.117` the body is read between `scs_open` and `scs_close` (`xmode_push? pattern?
-  xmode_pop?`, written out in the group's own rule since the speed repair of 2026-12-15; the release's
-  first build read it through a rule `group_body`): it
-  stands in a scope of its own, in which no lookbehind's length is counted, and an option setting
-  inside it ends at the group's `)`. The shape is unchanged.
+- Since release `1.1.117` the body is read between `scs_open` and `scs_close`, two empty rules: it stands in a scope of its
+  own, in which no lookbehind's length is counted, and an option setting inside it ends at the group's `)`. The shape is
+  unchanged.
+- Since release `1.1.121` the default profile refuses `\K` in the body, `(a)(*scs:(1)\Kb)`, as in a lookaround: PCRE2's error 199
+  (ledger `REGEX-0177`). `keep_out_barred` is an empty rule that records it. `relaxed` accepts `\K` there.
 - `name` is the source spelling (`"scs"` or `"scan_substring"`).
 - `captures` is the capture-reference list in its raw list carrier (delimiters
   preserved): each referenced capture appears either as a typed signed-number object
@@ -288,7 +270,8 @@ name REJECTs at parse completion (PCRE2 err 115). This is grammar-owned since
 `REGEX-PCRE2-FIDELITY.4.7.a` via a whole-input `phase: final`
 `has_fact(regex_defined_capture_name, $name)` gate (the second consumer of the
 deferred-obligation primitive after the `.4.11` named backreferences). NUMERIC
-references (`(*scs:(N))`) remain validator-owned pending `.4.7.b`/`.4.7.c`. The
+references (`(*scs:(N))`) are asked by the grammar too since release `1.1.119`, under the default
+profile; `relaxed` does not ask them, as it asks no number of a group. The
 accepted AST shape is unchanged by the gate.
 
 ## `script_run_group`
@@ -337,9 +320,9 @@ conditional = "(?(" condition ")" yes_branch ("|" no_branch)? ")"
 | `(?(?=x)…)` (assertion) | the assertion's own typed lookaround object, e.g. `{"kind":"lookahead","positive":true,"body":<pattern>}` |
 | `(?(?C1)(?=x)…)` (callout-prefixed assertion) | `{"kind":"callout_assertion","callout":{"kind":"callout","arg":1},"assertion":<lookaround object>}` |
 
-**A known wrong tree, open since 2026-12-02 (ledger `REGEX-0133`).** The two `recursion` rows hold when no group of
-the pattern is named `R` or `R2`. Where one is, PCRE2 tests that group and this parser still returns the recursion
-value: see [`condition`](rules-misc.md#condition).
+**The two `recursion` rows hold when no group of the pattern is named `R` or `R2`.** Where one is, before or after
+the condition, PCRE2 tests that group, and the value is its name, `"R"` or `"R2"` (since release `1.1.121`, ledger
+`REGEX-0133`): see [`condition`](rules-misc.md#condition).
 
 ## `python_named_backreference`
 

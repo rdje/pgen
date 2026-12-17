@@ -20,6 +20,13 @@
 # took a space, a horizontal tab, a line feed and a carriage return for every grammar, so a vertical tab, a form feed or a
 # no-break space between two lexical elements was refused.
 @whitespace_characters: ["space", "no_break_space", "horizontal_tab", "vertical_tab", "carriage_return", "line_feed", "form_feed"]
+# ENGINE-UNIVERSAL-SERVICES.161 (release 1.0.10, ledger VHDL-0010): the comments between lexical elements are DECLARED here, as
+# the standard lists them. IEEE 1076-2019 15.9: "A comment is either a single-line comment or a delimited comment. A single-line
+# comment starts with two adjacent hyphens and extends up to the end of the line. A delimited comment starts with a solidus
+# (slash) character immediately followed by an asterisk character and extends up to the first subsequent occurrence of an
+# asterisk character immediately followed by a solidus character." Through 1.0.9 the engine skipped `//` to the end of the
+# line in every grammar, so a VHDL text with a `//` comment was accepted.
+@comments: [ { open: "--" }, { open: "/*", close: "*/" } ]
 @default_profile: vhdl_1076_2019
 @profiles: ["vhdl_1076_2019"]
 @entry: true

@@ -50,7 +50,8 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `concatenation` | `-> [$1**]` | Array (flat, via `**` flatten-spread) |
 | `piece` (branch 0) | `-> $1` | Whatever `piece_quoted_run_quantified` produced |
 | `piece` (branch 1) | `-> {type: "piece", atom: $1, quantifier: $2}` | Object `{type, atom, quantifier}` |
-| `piece_quoted_run_quantified` | `-> [$2**, {type: "piece", atom: $3, quantifier: $5}]` | Array of piece-objects |
+| `piece_quoted_run_quantified` | `-> [$2**, {type: "piece", atom: $3, quantifier: $6}]` | Array of piece-objects |
+| `quoted_run_full_stop` | `-> {type: "escape", kind: "shorthand", char: "."}` | The atom of a full stop in such a run, since release `1.1.121` |
 | `quoted_run_inner_piece` | `-> {type: "piece", atom: $1, quantifier: []}` | Object `{type, atom, quantifier:[]}` |
 | `counted_quantifier` | `-> $3` | Whatever `counted_quantifier_body` produced (transparent passthrough) |
 | `counted_quantifier_body` (branch 0) | `-> {min: $1, max: $5}` | Object `{min, max}` (`{n,m}` form). Index `$5` (not `$3`) since PGEN-RGX-0080 fix added `ws?` slots before/after the comma to accept PCRE2 default-mode whitespace inside `{...}`. |
@@ -75,7 +76,7 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `name_ref` (branch 1, quote) | `-> $2` | Whatever `name` produced (typed name string) |
 | `braced_name_ref` | `-> $3` | Whatever `name` produced (typed name string) |
 | `name` | regex literal `/(...)/` | Terminal of the matched name string (clean, no chain) |
-| `capture_name` | `-> $1` | Whatever `name` produced (typed name string) — the shared capture-NAME carrier of the three named-open markers (generation-side `@gen_emit_fact`; STIMULI-SIGNOFF.13.4). Since release `1.1.114` the three markers return `{name: <capture_name>}` and the group reads `$1.name`; the group's object is unchanged. |
+| `capture_name` | `-> $1` | Whatever `name` produced, read through `group_name_text` (`-> $2`), which since release `1.1.121` notes that a name past ASCII needs UTF mode (typed name string) — the shared capture-NAME carrier of the three named-open markers (generation-side `@gen_emit_fact`; STIMULI-SIGNOFF.13.4). Since release `1.1.114` the three markers return `{name: <capture_name>}` and the group reads `$1.name`; the group's object is unchanged. |
 | `scs_capture_number` | `-> $1` | Whatever `group_ref` produced (the typed `{sign, value}` object `signed_digits` produces; since `1.1.111` the default profile's syntax of a group number) — the scs list's numeric item (generation-side `@gen_predicate`; parse language identical to bare `signed_digits`). |
 | `scs_capture_name_ref` (branch 0, angle) | `-> $2` | Whatever `scs_capture_name` produced (typed name string) — mirrors `name_ref` branch 0 exactly. |
 | `scs_capture_name_ref` (branch 1, quote) | `-> $2` | Whatever `scs_capture_name` produced (typed name string) — mirrors `name_ref` branch 1 exactly. |
@@ -195,18 +196,19 @@ The codegen emits `ParseContent::Shaped(...)` (serialized as `"Json"`) whenever 
 | `directive_payload_suffix` (branch 0, `:`) (`relaxed` profile) | `-> {separator:":", value:$2}` | Object. Relaxed-only since `.3.14` (reachable solely through `directive_relaxed_named`); `value` is `directive_payload_simple` (clean string); `[]` when un-matched. |
 | `directive_payload_suffix` (branch 1, `=`) (`relaxed` profile) | `-> {separator:"=", value:$2}` | Same shape, `separator:"="`. |
 | `directive_payload_simple` | `-> $text` | Terminal of the payload body (any char except the verb-closing `)`). |
-| `condition_assertion` (branch 0, `?=`) | `-> {kind:"lookahead", positive:true, body:$2}` | Object. Surfaces inside `conditional.condition`. |
-| `condition_assertion` (branch 1, `?!`) | `-> {kind:"lookahead", positive:false, body:$2}` | Same kind, `positive:false`. |
-| `condition_assertion` (branch 2, `?<=`) | `-> {kind:"lookbehind", positive:true, body:$2}` | Object. |
-| `condition_assertion` (branch 3, `?<!`) | `-> {kind:"lookbehind", positive:false, body:$2}` | Object. |
-| `alpha_condition_assertion` | `-> {kind:"alpha_lookaround", name:$2, body:$4}` | Object. Parallels slice 23's atom-level `alpha_lookaround`. |
+| `condition_assertion` (branch 0, `?=`) | `-> {kind:"lookahead", positive:true, body:$4}` | Object. Surfaces inside `conditional.condition`. |
+| `condition_assertion` (branch 1, `?!`) | `-> {kind:"lookahead", positive:false, body:$4}` | Same kind, `positive:false`. |
+| `condition_assertion` (branch 2, `?<=`) | `-> {kind:"lookbehind", positive:true, body:$4}` | Object. |
+| `condition_assertion` (branch 3, `?<!`) | `-> {kind:"lookbehind", positive:false, body:$4}` | Object. |
+| `alpha_condition_assertion` (a lookahead's name; a lookbehind's has `body:$3`) | `-> {kind:"alpha_lookaround", name:$2, body:$6}` | Object. Parallels slice 23's atom-level `alpha_lookaround`. |
 | `condition_callout` | `-> {kind:"callout", arg:$2}` | Object. Inside-condition variant of atom-level callout (without `(?` prefix); same `{kind, arg}` shape. |
-| `condition_callout_assertion` | `-> {kind:"callout_assertion", callout:$1, assertion:$4}` | Object. Wraps the typed callout + assertion sub-shapes. Since release `1.1.108` an empty quote `\Q\E` or a stray `\E` may stand between the callout and the assertion, as in PCRE2 (`(?(?C1)\Q\E(?=a)b)`); it is read and not kept in the tree. |
+| `condition_callout_assertion` | `-> {kind:"callout_assertion", callout:$1, assertion:$4}` | Object. Wraps the typed callout + assertion sub-shapes. Since release `1.1.108` an empty quote `\Q\E` or a stray `\E` may stand between the callout and the assertion, as in PCRE2 (`(?(?C1)\Q\E(?=a)b)`), and since release `1.1.121` a comment, and white space under the option `x`; it is read and not kept in the tree. |
+| `condition_behind_comment` | `-> $6` | The condition behind a comment, `(?(?#c)(?=a)b)`, since release `1.1.121`; the comment leaves no node. |
 | `version_number` (branch 0, `digits "." digits`) | `-> {major:$1, minor:$3}` | Object. Both fields are typed ints (digits @transform). |
 | `version_number` (branch 1, `digits`) | `-> {major:$1, minor:null}` | Object. `minor:null` for absent-minor case. |
 | `returned_capture_subroutine` | `-> {subroutine:$1, captures:$2}` | Object. `subroutine` is the typed `subroutine_target` (slice 30); `captures` is the raw `returned_capture_group_list` shape pending follow-up flattening. Inner field named `subroutine` (not `target`) to avoid `target.target.kind` collision with the outer `subroutine_call.target`. |
 | `modifier_group` | `-> [$1**]` | Flat array of `modifier_item+` matches. |
-| `modifier_seq` (branch 0, set+`-`+unset) | `-> {set:$1, unset:$3}` | Object. Set/unset are typed modifier_group arrays. |
+| `modifier_seq` (branch 0, set+`-`+unset) | `-> {set:$1, unset:$3}` | Object. Set/unset are typed modifier_group arrays; `unset` is `[]` where nothing follows the hyphen, `(?i-)`. |
 | `modifier_seq` (branch 1, set-only) | `-> {set:$1, unset:[]}` | Object. `unset:[]` for no `-group` clause. |
 | `modifier_seq` (branch 2, unset-only) | `-> {set:[], unset:$2}` | Object. `set:[]` for leading-`-` form. |
 | `modifier_item` (branch 0, `a` + restrict) | `-> {char:"a", restrict:$2}` | Object for ASCII-restricted `a` form (e.g. `aD`/`aS`/etc.). |

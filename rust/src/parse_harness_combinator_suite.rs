@@ -808,8 +808,8 @@ pub const COMBINATOR_CASES: &[CombinatorCase] = &[
         combinator: Combinator::ProfileUnspecifiedPermissive,
         // No directive = the permissive default: with no profile requested, the
         // `rule_profile_is_enabled` guard treats `None` as "all rules active", so the
-        // `@profiles: ["relaxed"]`-gated branch IS reachable.
-        grammar_body: "@entry: true\nstart := base | relaxed_only\nbase := \"b\"\n@profiles: [\"relaxed\"]\nrelaxed_only := \"R\"\n",
+        // `@profiles: ["wide"]`-gated branch IS reachable.
+        grammar_body: "@entry: true\nstart := base | wide_only\nbase := \"b\"\n@profiles: [\"wide\"]\nwide_only := \"R\"\n",
         inputs: &[("b", true), ("R", true), ("x", false)],
         entry_rule: None,
         requested_profile: None,
@@ -820,10 +820,10 @@ pub const COMBINATOR_CASES: &[CombinatorCase] = &[
         combinator: Combinator::ProfileDefaultGate,
         // `@default_profile: strict` (the regex.ebnf shape, which declares `pcre2`): an
         // UNSPECIFIED profile now resolves to the declared default, so the
-        // `@profiles: ["relaxed"]`-gated branch is EXCLUDED — the same inputs the permissive
+        // `@profiles: ["wide"]`-gated branch is EXCLUDED — the same inputs the permissive
         // case accepts must now REJECT. This is the capability the retired
         // `== "regex" → "pcre2"` name literals closed off from synthetic grammars entirely.
-        grammar_body: "@entry: true\n@default_profile: strict\nstart := base | relaxed_only\nbase := \"b\"\n@profiles: [\"relaxed\"]\nrelaxed_only := \"R\"\n",
+        grammar_body: "@entry: true\n@default_profile: strict\nstart := base | wide_only\nbase := \"b\"\n@profiles: [\"wide\"]\nwide_only := \"R\"\n",
         inputs: &[("b", true), ("R", false), ("x", false)],
         entry_rule: None,
         requested_profile: None,

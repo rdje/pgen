@@ -191,7 +191,7 @@ class_item_visible_core = posix_class
                         | quoted_class_literal_member
                         | class_member_literal
                         | class_escape
-class_item_visible_nocaret = !invalid_class_range class_item_visible_nocaret_core -> $2
+class_item_visible_nocaret = !"^" !invalid_class_range class_item_visible_nocaret_core -> $3
                            | !invalid_class_range class_run_range -> $2
 class_item_visible_nocaret_core = posix_class
                                 | class_range
@@ -206,6 +206,18 @@ the same relative alternative order, each carrying the same `!invalid_class_rang
 first-visible slot of a non-negated class. Their values are the same typed values as the
 matching `class_item` branches — consumers never see a difference.
 
+Since release `1.1.121` a bare `^` cannot begin a **range** there either (`!"^"`, ledger `REGEX-0184`). `[^-z-a]` is the negation of a
+hyphen and a range out of order, which PCRE2 refuses (108); releases `1.1.117` to `1.1.120` read it a second time, as the range
+from `^` to `z`, a hyphen and an `a`.
+
+| Pattern | Verdict | Why |
+|---|---|---|
+| `[^-z-a]`, `[^-a--]` | REJECT | 108, a range out of order behind the negation |
+| `[^-z-\d]` | REJECT | 150, a range that ends at a class |
+| `[^-a-z]`, `[^^-z]` | ACCEPT | negated: a hyphen and `a` to `z`; the range from `^` to `z` |
+| `[\^-z]`, `[\Q^\E-z]` | ACCEPT | an escaped or quoted `^` is a member, and may begin a range |
+
+
 ## Nonliteral class-range endpoints (the `invalid_class_range` guard)
 
 A character-class range whose LEFT or RIGHT endpoint is a **nonliteral** shorthand
@@ -219,8 +231,8 @@ migrates the reject into the EBNF, `REGEX-PCRE2-FIDELITY.4.5.b`, ledger `REGEX-0
 invalid_class_range = class_range_nonliteral_atom class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | class_atom )
                     | class_atom class_zero_width* "-" class_zero_width* class_range_nonliteral_atom
                     | descending_class_range
-                    | posix_class class_zero_width* "-" class_zero_width* class_atom
-                    | class_atom class_zero_width* "-" class_zero_width* posix_class
+                    | posix_class class_zero_width* "-" class_zero_width* ( class_atom | class_range_nonliteral_judged )
+                    | class_atom class_zero_width* "-" class_zero_width* ( posix_class | class_posix_syntax_end )
 class_range_nonliteral_atom = "\\" class_range_nonliteral_shorthand
                             | "\\" property_escape
 class_range_nonliteral_shorthand = 'd' | 'D' | 'h' | 'H' | 's' | 'S' | 'v' | 'V' | 'w' | 'W'
@@ -242,6 +254,19 @@ the `!(…)` lookahead, so they are never positively entered; certificate-covera
 them by **PROOF** (the lookahead-only / positively-unreachable class), keeping regex
 `UNKNOWN=0`.
 
+**Two ends more since release `1.1.121`** (ledger `REGEX-0176`), under the default profile. PCRE2 refuses a range before it looks at
+the name of the POSIX class at its end, so `[A-[:foo:]]` has its error 150 as `[A-[:digit:]]` has; `class_posix_syntax_end` reads any
+text in that syntax. And a range may not go from a POSIX class to a shorthand or a property either: `[[:digit:]-\d]`,
+`[[:digit:]-\p{L}]`. Releases to `1.1.116` refused both forms and `1.1.117` to `1.1.120` accepted them; `relaxed` does, as a range
+to `[` and the characters after it.
+
+| Pattern | Verdict | Why |
+|---|---|---|
+| `[A-[:foo:]]`, `[A-[:digit:]]` | REJECT | 150, a range that ends at POSIX syntax |
+| `[[:digit:]-\d]`, `[[:digit:]-z]` | REJECT | 150, a range that begins with a POSIX class |
+| `[[:digit:]-]`, `[[:digit:]\-\d]` | ACCEPT | the hyphen is a member |
+| `[A-[:]]` | ACCEPT | no POSIX syntax: a range from `A` to `[`, then `:`, then a literal `]` |
+
 ### Descending literal ranges (the `descending_class_range` alternative)
 
 The third `invalid_class_range` alternative rejects a range of two **literal** endpoints whose
@@ -261,7 +286,7 @@ class_range_decodable_escape = "\\" hex_escape | "\\" octal_escape | "\\" contro
 ```
 
 The predicate DECODES each endpoint's RAW spelling (`class_range_endpoint -> $text` re-emits
-the matched text) to its Unicode code point and matches when left > right — so the rule
+the matched text) to its Unicode code point, with the table `@character_spellings` that stands at the grammar's entry rule, and matches when left > right — so the rule
 succeeds exactly for a descending range, and the `!invalid_class_range` guard blocks it. The
 braced `[\x{100}-a]` is the code-point discriminator: a textual compare (`\`=92 < `a`=97) would
 wrongly ACCEPT; only decoding (256 > 97) rejects. `class_range_decodable_atom` is restricted to
@@ -271,7 +296,7 @@ reaches the predicate as `None` or empty — making the gate inapplicable (non-b
 over-blocking a *valid* range: an undecodable escape (`\Q..\E`, `\u{}`) and a **bare whitespace**
 literal (a `class_literal → whitespace` match reaches the predicate with an empty raw spelling —
 a latent pipeline finding). So ascending whitespace ranges (`[ -!]`, `[ --]`, `[\t-a]`) keep
-ACCEPTing, and descending ranges with those endpoints stay validator-owned.
+ACCEPTing. Descending ranges with those endpoints are refused by the grammar since release `1.1.117`.
 
 ### POSIX-class range endpoints (the `posix_class` alternatives)
 
@@ -313,9 +338,8 @@ below (`REGEX-PCRE2-FIDELITY.4.12`).
 
 **Scope:** shorthand + property endpoints (`.4.5.b`), descending literal ranges with a decodable
 non-whitespace endpoint (`.4.5.c`), POSIX-class endpoints (`.4.5.d`), and collating/equivalence
-bracket-tokens (`.4.12`, below) are grammar-owned; only the quoted/`\u{}`/bare-whitespace-endpoint
-descending cases stay validator-owned. The out-of-band `find_invalid_char_class_construct`
-range-check is deleted only once the whole class-range family is grammar-owned.
+bracket-tokens (`.4.12`, below) are rules of the grammar, and so are the quoted and bare-blank endpoints since
+release `1.1.117`. Nothing outside the grammar judges a range.
 
 ### Collating-element / equivalence-class bracket-tokens (the `class_bracket_token` guard)
 
@@ -406,7 +430,7 @@ For `[abc-z]`: `body` = `["a", "b", {"type": "class_range", "start": "c", "end":
 > as a member, or took it for the end of a range. Inside a class nested in an extended class `(?[…])`
 > PCRE2 ignores the blank with no option set; the tree returns that nested class as its run of
 > tokens, blanks included, as before, and since release `1.1.116` a range written with one is no
-> longer refused (`REGEX-0138`, the [validator](compile-contract-validator.md)).
+> longer refused (`REGEX-0138`).
 
 > **A range beside a quoted run (ledgers `REGEX-0147` and `REGEX-0155`, released in `1.1.117`).**
 > PCRE2 forms a range from the LAST character of a quoted run, and to the FIRST character of one.
@@ -726,9 +750,13 @@ Transparent passthrough for escapes acting as range endpoints.
 
 ```ebnf
 class_range_escape_unit = hex_escape
+                        | hex_escape_braced
                         | unicode_escape
                         | octal_escape
+                        | octal_escape_braced
                         | control_escape
+                        | codepoint_escape
+                        | class_range_letter_escape   # \a \b \e \f \n \r \t, since release 1.1.121
                         | class_range_simple_escape
 ```
 
@@ -743,14 +771,18 @@ strict variant already excludes `E`/`Q`, the six `.3.1` PCRE2-unsupported letter
 `relaxed` profile re-admits the six `.3.1` letters only). Consumers rarely walk these — the outer
 `class_range_escape` passthrough is the shape that surfaces.
 
-> **A known wrong tree, open since 2026-12-02 (ledger `REGEX-0136`).** For a punctuation escape the passthrough
-> returns the character, which is its value: `[\!-a]` starts at `"!"`. For the letter escapes `\a \b \e \f \n \r \t`
-> it returns the bare letter, which is not: `[\t-z]` returns `{"type":"class_range","start":"t","end":"z"}`,
-> the very tree of `[t-z]`, where PCRE2 compiles a range from the tab character (`[\x09-z]`). Both profiles;
-> measured on release `1.1.114`. The verdict is right; nothing in the tree tells the two patterns apart. Outside a
-> range the same escape is typed (`[\t]` returns `{"type":"escape","kind":"shorthand","char":"t"}`), and so
-> is a hex endpoint. Until the fix a pattern's author can write the endpoint in hex, `[\x09-\x0d]`. The fix is a
-> tree change in a release of its own, right after `1.1.115`.
+> **A letter escape at an end of a range is typed (release `1.1.121`, ledger `REGEX-0136`).** `\a \b \e \f \n \r \t`
+> name control characters, so `[\t-z]` is not `[t-z]`. The endpoint is the node that the same escape has as a member:
+>
+> | Pattern | `class_range` node |
+> |---|---|
+> | `[t-z]` | `{"type":"class_range","start":"t","end":"z"}` |
+> | `[\t-z]` | `{"type":"class_range","start":{"type":"escape","kind":"shorthand","char":"t"},"end":"z"}` |
+> | `[\n-\r]` | `{"type":"class_range","start":{…"char":"n"},"end":{…"char":"r"}}` |
+>
+> `\b` is the backspace here, as everywhere in a class. An escaped character that stands for itself stays a text:
+> `[\!-a]` starts at `"!"`. Until release `1.1.120` the endpoint was the bare letter under both profiles, and nothing
+> in the tree told `[\t-z]` from `[t-z]`.
 >
 > **A range from an escaped whitespace character (release `1.1.115`, ledger `REGEX-0135`).** Through release
 > `1.1.114` a range whose start or end is a backslash before a whitespace character was refused when its other end
@@ -770,7 +802,7 @@ strict variant already excludes `E`/`Q`, the six `.3.1` PCRE2-unsupported letter
 > In release `1.1.115` alone two places were an exception to the refusal of the escaped spelling: a class that follows
 > an escaped parenthesis and a question mark (`\(?[a-\ ]`), and a class nested in an extended class with a blank
 > before the hyphen (`(?[[a - \ ]])`). Release `1.1.116` refuses both again, as `1.1.114` did; under `relaxed` the
-> nested class is accepted, by that profile's own reading of a blank (the [validator](compile-contract-validator.md)).
+> nested class is accepted, by that profile's own reading of a blank.
 
 ## `posix_negation`, `posix_name`, `letter_no_upper_e`
 

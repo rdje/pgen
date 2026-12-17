@@ -3,10 +3,9 @@
 ## Metadata
 
 - Tree ID: `JSON-RFC8259`
-- Status: **`parked`** (created 2026-07-22, session #189 — director-directed
-  commitment, then explicitly parked the same day: "Do not switch to the JSON
-  full support yet. Log the decision in a task-tree then move on." ⛔ NO work —
-  not even the read-only `.1` audit — until an explicit director GO.)
+- Status: **`active`** (GO by the director on 2026-12-16, ~21:30, verbatim in the log; created and parked 2026-07-22, session #189).
+  ▶ **Order: the first tree after the commit of the shared release `PGEN-REGEX-PCRE2-0103`**, which holds the working tree dirty. Until
+  then only reading and scratch work, under `rust/target/routed_in_5/g24/json_std/`.
 - Roadmap lane: director commitment 2026-07-22
   ([[project_json_rfc8259_full_standard_commitment]], verbatim in the decision
   record): the current `grammars/json.ebnf` is a self-described "Simplified JSON
@@ -24,11 +23,34 @@ surrogate pairs), full number grammar (optional minus, `0` or nonzero-lead
 integer part — NO leading zeros, optional fraction, optional exponent
 `e|E[+|-]digits`), RFC whitespace exactly (space/tab/LF/CR), and the RFC
 rejection surface (raw control chars U+0000–U+001F inside strings, leading
-zeros, trailing commas, lone surrogates as the honest documented boundary if
-byte-level validation is out of grammar scope) — verified by a spec-derived
+zeros, trailing commas) — verified by a spec-derived
 conformance gate (accept + reject matrices, expecteds from the RFC text, never
 from the implementation), cert `fully_certified` re-earned at the new grammar,
 and full book/contract lockstep.
+
+## The standards, read 2026-12-16 from their own texts (rfc-editor.org, ecma-international.org)
+
+| Text | Date | Its JSON text | Differs from RFC 8259 in syntax |
+| --- | --- | --- | --- |
+| **RFC 8259** (STD 90) | December 2017 | `ws value ws` | — |
+| **ECMA-404, 2nd edition** | December 2017 | a JSON value | no: "The JSON syntax specified by this specification and by RFC 8259 are intended to be identical" |
+| RFC 7159 | March 2014 | `ws value ws` | no, every rule of the ABNF is the same; UTF-16 and UTF-32 were allowed in transmission |
+| RFC 7158 | March 2013 | `ws value ws` | no, every rule of the ABNF is the same |
+| ECMA-404, 1st edition | October 2013 | a JSON value | no |
+| **RFC 4627** | July 2006 | `object / array` | **yes: a string, a number or a literal name alone is no JSON text** |
+
+The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-text` is the one that differs. So there are two languages, and two profiles:
+
+- **`rfc_8259`, the default**: the latest standard. A text of RFC 7159, RFC 7158 or either edition of ECMA-404 is a text of this profile, and the book says so; no profile repeats it.
+- **`rfc_4627`**: an object or an array at the top, nothing else differs. Still relevant: a consumer that was written to it relies on the first character.
+
+**What the text settles**
+- **Strict.** ECMA-404 §2: "A conforming processor of JSON texts should not accept any inputs that are not conforming JSON texts." RFC 8259 §9 permits extensions ("MAY"); there are none here.
+- **A lone surrogate, `"\uDEAD"`, is ACCEPTED.** RFC 8259 §8.2: the ABNF "allows member names and string values to contain bit sequences that cannot encode Unicode characters", and §9: a parser "MUST accept all texts that conform to the JSON grammar". (This file said the contrary until today.) How the tree shows it is decided in `.2`.
+- **A byte order mark in front** is not in the grammar; §8.1 lets a parser ignore it ("MAY"). Refused, after the sentence of ECMA-404 above.
+- **Two members of one name** are accepted: §4 says names "SHOULD be unique", which binds no parser.
+- **The encoding is UTF-8** (§8.1); bytes that are no UTF-8 are refused before the parse.
+- **Depth and size** may be limited by an implementation (§9). Here the host's stack sets the depth, and the book gives the figures.
 
 ## Known gap map (pre-audit reading of `grammars/json.ebnf`, 48 lines)
 
@@ -45,7 +67,7 @@ and full book/contract lockstep.
 
 ### `.1` — Tools-first conformance audit (read-only)
 
-- Status: `next`. Build the RFC-derived accept/reject probe matrix (expecteds
+- Status: `next`, on the commit of the shared release. Build the RFC-derived accept/reject probe matrix (expecteds
   from the RFC text per [[feedback_corpus_expected_from_spec_not_fix]]) and run
   it through the REAL generated json parser (`--parse` / AST dumps); bank the
   measured gap matrix as evidence under
@@ -54,6 +76,7 @@ and full book/contract lockstep.
 
 ### `.2` — DESIGN (grammar rewrite plan, annotations incl.)
 
+- The two profiles above, declared with `@profiles:` and `@default_profile: rfc_8259`. A release identity and an integration contract of its own, as every other published parser has (the family has neither).
 - The RFC-faithful `json.ebnf` architecture: token-level string rule with the
   escape alternation + `\uXXXX`; the RFC number rule; explicit `ws` handling;
   AST-shape plan (keep the emitted shape stable where possible — schema-bump
@@ -78,6 +101,8 @@ and full book/contract lockstep.
 
 - json book + umbrella/family contract + LIVE tracker + MEMORY/CHANGES/
   TASK_TREE; the decision record cross-referenced.
+- The done-bar register: `json` is `external-standard` from here (its owner row reads `unadjudicated`, because the grammar was a subset; the
+  director's word of 2026-12-16 makes it the whole standard), and `json_corpus_bundle/` is its declared corpus surface.
 
 ## Acceptance Criteria (tree)
 
@@ -93,8 +118,8 @@ and full book/contract lockstep.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| — | `JSON-RFC8259.1` (conformance audit) | `pending` — ⛔ PARKED with the tree | First leaf on GO: tools-first measured gap matrix (read-only). |
-| — | `.2` DESIGN → `.3` IMPLEMENT → `.4` VERIFY → `.5` lockstep | `pending` | Sequential, after `.1`. |
+| 1 | `JSON-RFC8259.1` (conformance audit) | `next` | Right after the commit of `PGEN-REGEX-PCRE2-0103`. |
+| 2 | `.2` DESIGN → `.3` IMPLEMENT → `.4` VERIFY → `.5` lockstep | `pending` | Sequential, after `.1`. |
 
 ## Log
 
@@ -116,3 +141,17 @@ and full book/contract lockstep.
     first, and speed second with functionality locked."* The standard first (`.2`, `.3`), held by the conformance gate in both directions (`.4`), then the time, with every verdict and tree unchanged.
   - An RFC 8259 form of the grammar exists in the history: `050b4cb2e` (2026-06-08), 95 of 95 must-accept and 181 of 188 must-reject files of `json_corpus_bundle/`, taken back the same day by
     `580601673` so that the full parser be done later. `.2` starts from it. Its list rules are the same ones.
+- `2026-12-16`, ~21:30, the director, verbatim: *"the JSON parser (EBNF) shall capture, implement the whole and latest JSON standard in priority and known previous standard if they are still relevant using
+  @profile... As all PGEN parsers, the JSON parser shall be sota, signoff, production-grade and shall 100% stick the standard(s)."* ⇒ **the GO.** The standards were read the same hour, see above. The
+  comments that the engine let through are gone already (`ENGINE-UNIVERSAL-SERVICES.161`, ledger `JSON-0001`): of the 188 must-reject files of `json_corpus_bundle/` 163 are refused, 158 before.
+  Production-grade includes the time: an array's cost still grows with the square of its length, so the tree closes with that repaired, after `.4`.
+- `2026-12-16`, 21:32, scratch work while the shared release was regenerating (no tracked grammar touched): a draft of 14 rules, one for each production of RFC 8259, both profiles declared, read with the
+  generator's interpreter over the 318 files of `json_corpus_bundle/`. `rfc_8259`: **95 of 95 must-accept accepted, 188 of 188 must-reject refused**. `rfc_4627`: 188 of 188 refused, and 87 of 95 accepted;
+  the eight others are a string, a number or a literal name alone, which is the one difference of that standard. It is the interpreter's reading, not the generated parser's. The list rules are written as
+  repetitions (`value ("," value)*`), so the copy of the rest of a list at each item, the suspected cause of the square growth, is not in it. Draft: `rust/target/routed_in_5/g24/json_std/g/json.ebnf`.
+  - ⚠️ **To settle in `.2`: the file reader.** 13 of the suite's 35 implementation-defined files are no UTF-8, and 11 of them are accepted, because the command line's reader of a source file decodes other encodings and
+    takes a byte order mark away before the parser sees the text. The library takes a Rust string, which is UTF-8 by its type. RFC 8259 §8.1 asks for UTF-8; the reader serves the hardware languages,
+    whose files are often Latin-1. A JSON file that is no UTF-8 is to be refused with its byte position.
+  - **269 texts written from the standard**, clause by clause, each with its verdict under both profiles (117 JSON texts of RFC 8259, 34 of them no text of RFC 4627, and 152 that are none). Two readers
+    of other makers, Python's `json` and Node's `JSON.parse`, give the same verdict on every one. The draft gives 268 under each profile; the one left is the byte order mark, which the command line's
+    reader takes away. They are the rows of the gate `.4`: `rust/target/routed_in_5/g24/json_std/rows.py`, to be moved to `docs/tasks/artifacts/json_rfc8259/` with `.1`.

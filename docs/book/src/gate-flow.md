@@ -1371,7 +1371,8 @@ agree that the input is well-formed.
 The distinction is not academic. `LANG-CAPABILITY-AUDIT.10.6` part 2 built the missing
 output-level differential (`pgen::ebnf_envelope_differential`, §*Where the pieces live*) and
 it found two live `grammars/ebnf.ebnf` defects **on its first run** — both of which parse
-`Ok`, which is exactly why a decade of verdict-level green never saw them:
+`Ok`, which is exactly why years of verdict-level green never saw them (both are repaired, and the differential allows
+no difference at all now):
 
 | defect | what a verdict-level gate saw | what the envelope differential saw |
 |---|---|---|

@@ -23,7 +23,7 @@ piece_tail = quantifier -> $1
 
 - `ignored_run -> []`: a run of text that PCRE2 ignores is matched here and returns NO piece. Such text is a comment `(?#…)` and, under the option `x`, a blank or a `#` comment ([modifiers](rules-modifiers.md)).
 - `strict_setting_or_callout !piece_tail` (the default profile alone): an option setting `(?i)` or a callout `(?C1)` is a piece that takes no quantifier; PCRE2 refuses one with its error 109. Under `relaxed` both are atoms as before (`relaxed_inline_modifiers`, `relaxed_callout`) and may carry one.
-- `lookahead_atom piece_tail_free?`: a lookahead in each of its spellings, or a scan-substring group, with a quantifier that the lookbehind check never judges (`quantifier_free`; see [quantifier](rules-quantifier.md)).
+- `lookahead_atom piece_tail_free?`: a lookahead in each of its spellings, the anchor `[[:<:]]` (since `1.1.121`), or a scan-substring group, with a quantifier that the lookbehind check never judges (`quantifier_free`; see [quantifier](rules-quantifier.md)).
 
 `piece_tail`'s second arm reads `transparent+` where it read `zero_width+`: a quantifier reaches its item through a stray `\E` and an empty `\Q\E` as before, and now also through a comment and, under `x`, through a blank or a `#` comment. `a(?#c)+` is `a+`, and `(?x)a +` is `a+`. The piece of a nested pattern is `inner_piece`: the same branches without the unterminated quote.
 
@@ -41,7 +41,7 @@ The six older branches (the anchor branch landed in release `1.1.82`, `REGEX-PCR
 
    **Why factored** (`RGX-0078.5.j.4` K1c): as sibling `piece` branches, both alternatives began with `atom`, so the FIRST-byte dispatch could never prune the absorption branch — after every plain-atom win the absorption attempt re-ran the fact-emitting atom (memo replay) plus the full tournament rollback/re-apply cycle, which made deeply nested groups quadratic (the PCRE2-corpus maximum cell). Factoring parses `atom` once and runs the tournament over the store-pure tails only; the language and every AST byte are unchanged (proven cross-build over the full 2,189-cell corpus).
 
-For `\Qa\E{3}` (single-char quoted run), the quoted-run branch fails (it requires the inner-piece-list to be non-empty before the trailing char), so the standard-atom branch matches via the `quoted_literal` atom alternative.
+For `\Qa\E{3}`, a run of one character, the quoted-run branch matches too, with no inner piece: one piece, whose atom is the character `a`.
 
 ### `zero_width` — the transparent stray `\E` and empty `\Q\E`
 
@@ -69,7 +69,7 @@ See the escape chapter and the [transparent-binding examples](examples-anchors.m
 ```
 
 - `atom`: the atom rule's output. For currently-unannotated atom alternatives (most of them), this is the raw envelope shape (Terminal / Sequence / etc.). See [Atom Subtree](rules-atom.md).
-- `quantifier`: the `quantifier?` slot — an array of 0 or 1 elements. See [Quantifier Subtree](rules-quantifier.md). When no quantifier was present, this is `[]`.
+- `quantifier`: the quantifier object, `{"type":"quantifier","min":…,"max":…,"greediness":…}`. See [Quantifier Subtree](rules-quantifier.md). When no quantifier was present, this is `[]`.
 
 ### Shape — branch 0 (quoted-run-with-quantifier)
 
@@ -78,7 +78,7 @@ See the escape chapter and the [transparent-binding examples](examples-anchors.m
   { "type": "piece", "atom": <prefix-char>,  "quantifier": [] },
   { "type": "piece", "atom": <prefix-char>,  "quantifier": [] },
   ...
-  { "type": "piece", "atom": <last-char>,    "quantifier": [<the-quantifier>] }
+  { "type": "piece", "atom": <last-char>,    "quantifier": <the-quantifier> }
 ]
 ```
 
@@ -97,30 +97,22 @@ Returned as a Sequence (array) of N piece objects. Lifted by `concatenation`'s `
 ```json
 {
   "atom": "a",
-  "quantifier": [
-    "*",
-    []
-  ],
+  "quantifier": { "type": "quantifier", "min": 0, "max": null, "greediness": [] },
   "type": "piece"
 }
 ```
 
-The `quantifier` array's element 0 is the `quant_base` (raw `"*"` terminal — the rule isn't annotated yet). Element 1 is the `quant_suffix?` slot, empty here because there's no `?` or `+` modifier.
+`max` is `null` where there is no upper bound; `greediness` is `[]` where no `?` or `+` follows. See [Quantifier Subtree](rules-quantifier.md).
 
 #### Lazy `a*?` (branch 1, with lazy quantifier)
 
 ```json
 {
   "atom": "a",
-  "quantifier": [
-    "*",
-    "lazy"
-  ],
+  "quantifier": { "type": "quantifier", "min": 0, "max": null, "greediness": "lazy" },
   "type": "piece"
 }
 ```
-
-Element 1 is now the typed `"lazy"` string from `quant_suffix`'s annotation.
 
 #### `\Qab*\E{2,}` (branch 0, multi-char quoted run with quantifier)
 
@@ -143,8 +135,8 @@ This is the **PGEN-RGX-0074** fix. Pre-fix, this input emitted ONE piece with th
 
 ```ebnf
 piece_quoted_run_quantified
-   = "\\Q" quoted_run_inner_piece* quoted_literal_char "\\E" quantifier
--> [$2**, {type: "piece", atom: $3, quantifier: $5}]
+   = "\\Q" quoted_run_inner_piece* quoted_run_last_char "\\E" transparent* quantifier
+-> [$2**, {type: "piece", atom: $3, quantifier: $6}]
 ```
 
 Matches `\Q` + (zero or more prefix chars) + (one trailing char) + `\E` + a required quantifier. The annotation flat-emits an array of pieces:
@@ -167,27 +159,43 @@ Returned as `Json(Array(...))`.
 
 ### When this rule fires
 
-This rule fires only when `\Q` + at least one char + at least one char (or just one char) + `\E` + a quantifier are all present. Specifically:
+This rule fires where `\Q`, one character or more, `\E` and a quantifier follow each other; a comment, a stray `\E` or an empty quote may stand before the quantifier. Specifically:
 
 - `\Qab*\E{2,}` — fires (3 pieces emitted: a, b, *{2,}).
 - `\Qabc\E?` — fires (3 pieces: a, b, c?).
-- `\Qa\E{3}` — does NOT fire; the rule requires at least one inner piece BEFORE the trailing char. Falls through to `piece`'s branch 1, which matches via `atom = quoted_literal` consuming `\Qa\E`, then `quantifier? = {3}`.
-- `\Q\E{2}` — does NOT fire; empty `\Q\E`. Falls through to branch 1 (`atom = quoted_literal` matches `\Q\E`, quantifier matches `{2}`).
+- `\Qa\E{3}` — fires (1 piece: a{3}); there is no inner piece, and `a` is the last character.
+- `\Q\E{2}` — does NOT fire, and no other branch takes it: an empty quote is nothing a quantifier can repeat, so the pattern is refused (PCRE2's error 109).
 - `\Qab\E` (no trailing quantifier) — does NOT fire; the rule REQUIRES a trailing quantifier. Falls through to branch 1.
 
-The fall-through cases produce a single piece with the whole `\Q...\E` as atom — which is correct for those cases (no quantifier-attachment ambiguity exists).
+A run without a quantifier is a single piece with the whole `\Q...\E` as its atom, a `quoted_literal`.
+
+### A full stop in such a run (release `1.1.121`, ledger `REGEX-0183`)
+
+Each character of the run becomes the atom of a piece, a bare string. One bare string has a meaning of its own: `"."` is the atom of
+the metacharacter that reads any character. So a full stop in the run is returned as `\.` is, through the rule
+`quoted_run_full_stop`. Every release before returned the bare `"."`, and `\Q.\E+` had the tree of `.+`; PCRE2 compiles a literal full stop.
+
+| Pattern | The atoms, in order | Until `1.1.120` |
+|---|---|---|
+| `\Qa.b\E+` | `"a"`, `{"type":"escape","kind":"shorthand","char":"."}`, `"b"` with the quantifier | `"a"`, `"."`, `"b"` |
+| `\Q.\E+` | `{"type":"escape","kind":"shorthand","char":"."}` with the quantifier | `"."` with the quantifier |
+| `a\.b+` | the same three as `\Qa.b\E+` | the same as today |
+| `\Qa.b\E`, no quantifier | one `quoted_literal` with the body `["a",".","b"]` | the same as today |
 
 ## `quoted_run_inner_piece`
 
 ```ebnf
-quoted_run_inner_piece = quoted_literal_char !"\\E"
+quoted_run_inner_piece = quoted_run_full_stop !"\\E"
+-> {type: "piece", atom: $1, quantifier: []}
+   | quoted_literal_char !"\\E"
 -> {type: "piece", atom: $1, quantifier: []}
    | quoted_run_lone_backslash
 -> {type: "piece", atom: $1, quantifier: []}
 quoted_run_lone_backslash = "\\" &quoted_run_last_ahead -> $1
+quoted_run_full_stop = "." -> {type: "escape", kind: "shorthand", char: "."}
 ```
 
-Since the maintenance update of 2026-12-14 the second alternative reads its backslash through a rule of its own,
+Since the maintenance update of 2026-12-14 the last alternative reads its backslash through a rule of its own,
 `quoted_run_lone_backslash`. The rule returns the backslash, so the piece is the one the inline `"\\"` gave: no
 text is read differently and no tree changes. The rule exists for PGEN's sample generator, the tool that writes
 test patterns from the grammar. The generator writes nothing for a lookahead, so after this backslash the

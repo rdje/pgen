@@ -2,13 +2,14 @@
 //!
 //! The engine serves every generated parser through ONE template (`parser_registry`), and the
 //! template never names a language. What is genuinely a fact about one family — the SystemVerilog
-//! standard-library bundle a parse is preloaded with, the regex parser's nesting ceiling and its
-//! PCRE2 compile contract — lives here, one module per family, each naming ONLY its own family
+//! standard-library bundle a parse is preloaded with, the stack a regex parse needs — lives here, one module per family, each naming ONLY its own family
 //! (the `ENGINE-NEUTRALITY` register classes every file under this directory `per-family`), and is
 //! reached by the template through [`FamilyHooks`] keyed on the artifact's own `GRAMMAR_NAME`.
 //!
-//! A family with no module gets [`FamilyHooks::NONE`]: no pre-check, no dedicated stack, no
-//! pre-parse, no post-parse — which is exactly what every family other than the two above had in
+//! ⛔ No hook judges a text. Whether a parser accepts it is its grammar's answer alone (`ENGINE-UNIVERSAL-SERVICES.161`):
+//! there is no hook after the parse, and `pre_parse` only hands the parser what its run starts with.
+//!
+//! A family with no module gets [`FamilyHooks::NONE`]: no dedicated stack, no pre-parse — which is exactly what every family other than the two above had in
 //! the hand-copied helpers this template replaced.
 //!
 //! `ENGINE-UNIVERSAL-SERVICES.113`: a family module is a COMPONENT — `families/<name>.rs` or a
@@ -28,25 +29,16 @@ pub trait ParseTarget {
 pub use crate::embedding_api::FamilyContract;
 
 /// The hook points a family may fill. Every field defaults to a no-op; the template calls them in
-/// this order around a parse: `pre_check(sample)` → (`stack_need(sample)` decides where the
-/// parse runs) → `pre_parse(&mut parser, resolved_profile)` → the parse →
-/// `post_parse(sample, resolved_profile)`.
+/// this order around a parse: (`stack_need(sample)` decides where the
+/// parse runs) → `pre_parse(&mut parser, resolved_profile)` → the parse.
 #[derive(Clone, Copy)]
 pub struct FamilyHooks {
-    /// Refuse an input BEFORE any parser is built (the regex nesting ceiling): `Err(message)` is
-    /// the parse's error, positioned by the family's own text.
-    pub pre_check: fn(&str) -> Result<(), String>,
     /// The stack this input's parse needs: it runs on the caller's thread when that much is left there, on a
     /// thread of its own otherwise ([`StackNeed`]).
     pub stack_need: fn(&str) -> StackNeed,
     /// Touch the parser before the parse begins (the SV stdlib preload), through [`ParseTarget`];
     /// the template calls a family's hook only on that family's own rows.
     pub pre_parse: fn(&mut dyn ParseTarget, Option<&str>) -> Result<(), String>,
-    /// Judge the input after a SUCCESSFUL parse (the PCRE2 compile contract): `Err(message)` turns
-    /// the accepted parse into a failure with the family's own message. It receives the profile the
-    /// parse ran under, resolved as for `pre_parse`: a family whose profiles read one text in two
-    /// ways judges it as the grammar read it.
-    pub post_parse: fn(&str, Option<&str>) -> Result<(), String>,
     /// The family's published downstream contract identity, when it ships one.
     pub contract: fn() -> Option<FamilyContract>,
     /// `.113`: the family's preprocessing stage, when it has one — reached by the operator CLIs
@@ -63,9 +55,6 @@ pub struct StackNeed {
     pub reservation: usize,
 }
 
-fn no_pre_check(_: &str) -> Result<(), String> {
-    Ok(())
-}
 /// The NEUTRAL default: every parse runs on a dedicated thread whose stack is the host-derived
 /// reservation (`dedicated_parse_stack`) — the Stack-Robustness Contract the embedding API
 /// publishes, now for every registry caller; a family whose inputs are small and many may name a
@@ -79,17 +68,12 @@ fn no_contract() -> Option<FamilyContract> {
 fn no_pre_parse(_: &mut dyn ParseTarget, _: Option<&str>) -> Result<(), String> {
     Ok(())
 }
-fn no_post_parse(_: &str, _: Option<&str>) -> Result<(), String> {
-    Ok(())
-}
 
 impl FamilyHooks {
     /// The hooks of a family that declares none.
     pub const NONE: FamilyHooks = FamilyHooks {
-        pre_check: no_pre_check,
         stack_need: host_dedicated,
         pre_parse: no_pre_parse,
-        post_parse: no_post_parse,
         contract: no_contract,
         preprocessing: None,
     };

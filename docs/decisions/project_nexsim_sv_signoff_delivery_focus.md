@@ -4,6 +4,8 @@
 - Category: project (director directive — delivery focus)
 - Status: ACTIVE — the standing mission framing for all SystemVerilog work
 
+> **2026-12-16:** the director's newer word lets every consumed parser progress beside SystemVerilog ([[feedback_every_consumed_parser_progresses]]). The bar in this record, 100 % confidence and no waiver, stays.
+
 ## Context
 
 Mid-session directive from the director (2026-07-22, verbatim): **"NEXSIM needs a

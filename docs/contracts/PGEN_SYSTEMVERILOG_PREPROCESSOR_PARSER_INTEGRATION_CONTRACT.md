@@ -5,9 +5,9 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 ## Contract Identity
 - Contract version:
-  - `1.0.28`
+  - `1.0.29`
 - Parser release version:
-  - `1.0.28`
+  - `1.0.29`
 - systemverilog_preprocessor AST-dump schema version:
   - `15` (first release `1.0.26`; **in a conditional's group a define that does not parse is one `malformed_directive` to the end of its logical line, as the define would extend compiled: `` `define 9 \ `` and the line after it are one item, where schema `14` held a `malformed_directive` and a `non_directive_line`; and under `verilog_2005` `` `define M `\`"abc" `` holds one `macro_reference` `` `\`"abc" `` (1364-2005 has no `` `\`" ``), where schema `14` held `` `\` `` and a text** — `SV-CORPUS-GRAD.13c.2v.68`, ledger `SVPP-0067`; breaking for those two shapes. Schema `14` (first release `1.0.25`; **between two `` `""" `` a string literal is one `text` fragment, as it is between two `` `" `` since `1.0.21`: `` `define T `"""a "(b)" c`""" `` holds `triple_stringize`, one text `a "(b)" c`, `triple_stringize`, where schema `13` held the texts `a "` and `b` and `" c` with an `lparen` and an `rparen` between them** — `SV-CORPUS-GRAD.13c.2v.65`, ledger `SVPP-0064`; breaking for that one shape under the 1800-2023 profiles. No corpus file holds `` `""" ``, so no corpus tree moves. Release `1.0.25` also refuses a define whose text is split across a string literal, which changes no tree of an accepted text.) Schema `13`: first release `1.0.23`, kept by `1.0.24`; **an escaped name in a define ends before a backslash that stands immediately before a line end: the macro's own name, and the name of a usage in its text** — `SV-CORPUS-GRAD.13c.2v.58`, ledger `SVPP-0055`; breaking for a define that writes such a name directly before a backslash-newline (the name held the backslash and the define ended at that line; the name is without it and the define continues). No corpus define holds the shape, so no corpus tree moves. Schema `12`: first release `1.0.22`; **a string literal of macro text that a backslash-newline continues is one lexeme of its `text` fragment, and a backslash immediately before a line end is a `line_continuation` wherever it stands, after another backslash too** — `SV-CORPUS-GRAD.13c.2v.54`, ledger `SVPP-0049` and `SVPP-0050`; breaking for a define that continues a string literal over a line (its later lines were fragments of their own) and for one whose line ends in two backslashes (it ended at that line). One corpus define holds the first shape, in a file the parser refuses earlier, for a macro string outside macro text, so no corpus tree moves; none holds the second. Schema `11`: first release `1.0.21`; **a macro string is read as the string it builds: between a `` `" `` and the `` `" `` that closes it, `//` and `/*` are text of the fragments there and open no comment, and the layout before a fragment there is white space alone; under the 1800-2023 profiles `` `""" `` is one fragment of a new kind, `"triple_stringize"`, and a triple-quoted string in macro text is one lexeme of its text fragment** — `SV-CORPUS-GRAD.13c.2v.50` and `.13c.2v.52`, ledger `SVPP-0040` and `SVPP-0044`; breaking for a text that writes `//` or `/*` inside a macro string, and for `` `""" `` under the 1800-2023 profiles; no corpus define holds either. Schema `10` was first release `1.0.19`, kept by `1.0.20`, which moved no tree of an accepted text; **in a macro's default value, a parenthesis inside brackets or braces opens a nested group, as it does outside every pair: `x[f(1)]` holds a `square_group` whose atoms are the text `f` and a `paren_group`, where schema `9` held the text atoms `f`, `(`, `1`, `)`** — `SV-CORPUS-GRAD.13c.2v.46`, ledger `SVPP-0036`; breaking for that one shape, which no corpus default holds. Schema `9` was first release `1.0.17`; **the tree holds every byte of an accepted file**: each position an annotation did not name is a named field now, added beside the existing ones, and a file's text rebuilds from its tree — `SV-CORPUS-GRAD.13c.2v.35`, ledger `SVPP-0032`. Schema `8` was first release `1.0.11`; **the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says** — `SV-CORPUS-GRAD.13c.2v.22`, ledger `SVPP-0017` – `SVPP-0021`; see the Release 1.0.11 highlights). Previous: `7` (first release `1.0.9`; **per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group's unparsable line recorded, and five corrected trees** — `SV-CORPUS-GRAD.13c.2v.8` – `.14`, ledger `SVPP-0010` – `SVPP-0014`; see [Editions and Profiles](#editions-and-profiles-release-109) and the schema-`7` row). Schema `6` (first release `1.0.8`) derived every IEEE 1800 clause-22 directive.
 - Annotation count:
@@ -39,7 +39,7 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 The systemverilog_preprocessor parser carries two version axes:
 
-1. **Parser release version** (`1.0.28`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.29`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`15`). Tracks the AST output shape. Schema `15` (first release `1.0.26`) reads a define in a conditional's group that does not parse to the end of its logical line, and a 1364-2005 `` `\`"... `` as one escaped name (see the schema-`15` row). Schema `14` (first release `1.0.25`) reads a string literal between two `` `""" `` as one text fragment (see the schema-`14` row). Schema `13` (first release `1.0.23`) ends an escaped name before a backslash-newline (see the schema-`13` row). Schema `12` (first release `1.0.22`) reads a string literal continued over a line in macro text as one lexeme, and a backslash before a line end as a continuation wherever it stands (see the schema-`12` row). Schema `11` (first release `1.0.21`) reads a macro string as the string it builds and adds the fragment kind `triple_stringize` (see the schema-`11` row). Release `1.0.20` kept schema `10`: it changes which texts are accepted under the 1800-2023 profiles and the tree of none that was accepted before. Schema `10` (first release `1.0.19`) nests a parenthesis inside brackets or braces in a default value (see the schema-`10` row). Schema `9` (first release `1.0.17`) holds every byte of an accepted file in a field, by added fields only (see the schema-`9` row). Schema `8` (first release `1.0.11`) carries what the tree dropped and adds the default groups (see the schema-`8` row). Schema `7` (first release `1.0.9`) adds the per-edition profiles and corrects five trees (see the schema-`7` row). Schema `6` (first release `1.0.8`) derives every clause-22 directive and corrects three trees (see the schema-`6` row). Schema `5` (first release `1.0.7`) is the `SVPP-0004` macro-default balanced-parentheses correction. Schema `4` (first release `1.0.5`) annotated `condition_text -> $text`; release `1.0.6` kept schema `4`. Schema `3` spanned releases `1.0.3`–`1.0.4`.
 
 | Schema version | First parser release | Notable changes |
@@ -222,6 +222,32 @@ The systemverilog_preprocessor parser carries two version axes:
 - **Consumer impact:** breaking ONLY for consumers that relied on the two buggy shapes (empty-formals
   body-text for default-on-last-formal; flat `lparen`/`rparen` atoms in paren-bearing defaults) —
   hence schema `4 → 5`. All other inputs are byte-identical.
+
+## Release 1.0.29 / Contract 1.0.29 Highlights — a directive is read wherever it stands, and an escaped name holds printable characters (`SV-CORPUS-GRAD.13c.2v.72`, `.73`)
+
+AST-dump schema `15`, unchanged. Preprocessing service `1.1.13`. Five ledger entries are closed: `SVPP-0074` in this parser, and
+`SVPP-0073`, `SVPP-0075`, `SVPP-0077`, `SVPP-0078` in the service. None is open.
+
+- **This parser: an escaped name.** An escaped identifier holds "any of the printable ASCII characters … (the decimal values 33
+  through 126)" (1800 §5.6.1, 1364-2005 §3.7.1). Every class of the grammar that reads one now names those characters; through
+  `1.0.28` it took every character that is no white space. In a block the compiler ignores, `` `\ `` before a vertical tab, the byte
+  0x01 or a letter such as `é` is refused, as the standard's own reading has it. Elsewhere the name ends where its characters end.
+- **The service: a directive after a comment, in both readers.** `` /* x */ `define W 7 `` defines `W`, and so do `` `undef ``,
+  `` `include ``, `` `pragma protect `` and every conditional after a comment. The comment is passed on as text. Through `1.1.12` the whole
+  line was passed on and the directive was lost.
+- **The service: `` `undefineall ``, in both readers.** It undefines the macros that a `` `define `` of the source defined (1800 §22.5.3: "all
+  text macros previously defined" by that directive). A macro given to the service from outside stays.
+- **The service's older reader.** It reads a directive after other text on its line, refuses a condition that is no name, and
+  evaluates an expression of 1800-2023 §22.6. On all of these it now gives the default reader's text and code.
+- **Refused, as the standard says.** `` `include `` after other text ("Only white space or a comment may appear on the same line", §22.4)
+  and `` `line `` after a comment or text ("Comments are not allowed on the same line", §22.12), in a group that is compiled.
+- **What did not change.** No annotation and no shape: 189 annotations, schema `15`.
+- **What keeps it true.** The library test `a_directive_is_read_wherever_it_stands_and_undefineall_undefines`: each text with its
+  expansion or code written by hand, under three editions, in both readers. `docs/tasks/artifacts/sv_corpus_grad/what_the_readers_read_apart/` (`run.sh`): 72 of 72
+  readings as the standard reads. Six cases more in the bank (273). The bank reads `cases=273 accept=160 reject=113 failures=0` on the release probe.
+- **What moves in the corpus.** Over the 16,336 corpus files the parser alone moves nothing: no verdict and no tree under three editions. Through the whole pipeline one file moves, in all three lanes, from refused to accepted: Verilator's own test of `` `undefineall ``, `t_preproc_undefineall.v` (12,707, 12,741 and 12,763 files are accepted now under `sv_2017`, `sv_2023` and `sv_2023_tolerant`).
+- **What a consumer does.** Pin release `1.0.29`; schema `15` is unchanged. A source with a directive behind a comment is expanded
+  now: if you had moved such comments to a line of their own, you need not.
 
 ## Release 1.0.28 / Contract 1.0.28 Highlights — white space is the standard's list, and a form feed is in it (`SV-CORPUS-GRAD.13c.2v.71`)
 
@@ -1312,7 +1338,7 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 - A build without the generated parser does not register the family: `GrammarFamily::from_str("systemverilog_preprocessor")` then returns a diagnostic, and so does every named entry point.
 
 ## Validation / Release Gates
-- `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --bank --probe rust/target/release/parseability_probe` — the reproducer bank (267 cases, ACCEPT and REJECT, each with its clause and, for 88, the profile it is read under); needs no corpus.
+- `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --bank --probe rust/target/release/parseability_probe` — the reproducer bank (273 cases, ACCEPT and REJECT, each with its clause and, for 88, the profile it is read under); needs no corpus.
 - the same census under each edition: `--profile sv_2023`, and `--profile verilog_2005` over the v2005 lane's own population — each with its own disposition table, `--check-dispositions --profile P`; every reading prints `SVPP-CORPUS-CENSUS-ERROR-TESTS:` and refuses an accepted suite error test without a written reason.
 - `python3 docs/tasks/artifacts/sv_corpus_grad/svpp_corpus_census/census.py --probe rust/target/release/parseability_probe --before <the previous release's probe>` then `--check-dispositions` — the generated parser over the 16,336-file SystemVerilog corpus, transitions and AST identity against the previous release, every rejection adjudicated (run at every release of this family; it reads the SV raw lane's dump).
 - `make -C rust SHELL=/bin/bash sv_preprocessor_quality_gate`
@@ -1341,27 +1367,9 @@ those of [Contract Identity](#contract-identity). Where this prose and the inven
 
 ## Known Gaps
 
-**Five are open. Three were found by the test release `1.0.28` wrote for white space (leaf `SV-CORPUS-GRAD.13c.2v.72`), two
-while those were repaired (`.13c.2v.73`); all five go with the next release.** Reproducers of the three:
-`docs/tasks/artifacts/sv_corpus_grad/what_the_readers_read_apart/` (`run.sh`).
-
-- **`SVPP-0077`, the service, both readers: a block comment before a directive on its line.** `` /* x */ `define W 7 `` defines
-  nothing, `` /* x */ `undef W `` undefines nothing, `` /* x */ `include "f" `` includes nothing: the line is passed on as text. This
-  parser reads the directive. *Until the release:* put the comment on a line of its own, or after the directive.
-- **`SVPP-0078`, the service, both readers: `` `undefineall ``.** It is passed on and undefines nothing (1800 §22.5.3). *Until the
-  release:* write one `` `undef `` for each macro.
-
-- **`SVPP-0074`, this parser and the service's default reader: a control character in an escaped name.** An escaped identifier
-  holds "any of the printable ASCII characters … (the decimal values 33 through 126)" (1800 §5.6.1, 1364-2005 §3.7.1). The
-  grammar's escaped names take every character that is no white space, so in a block the compiler ignores `` `\ `` before a
-  vertical tab, or before the byte 0x01, is read as an escaped usage where the older reader refuses it.
-- **`SVPP-0073`, the service's older reader: a condition that is no name.** `` `ifdef +X `` is accepted by it with a warning
-  (`W_SVPP_INVALID_CONDITIONAL_SYMBOL`) and read as a name that is not defined; this parser and the default reader refuse
-  it. Under the 1800-2023 profiles the same path never evaluates a legal `` `ifdef ( ZERO ) ``, so the older reader drops a
-  group the default reader keeps.
-- **`SVPP-0075`, the service's older reader: a `` `define `` after other text on its line.** `wire w;` then `` `define M 1 ``
-  on one line defines `M` for this parser, the default reader, Verilator and Icarus; the older reader reads no directive
-  there and refuses the later usage as undefined.
+**None is open.** Release `1.0.29` closed five (highlights above): a control character in an escaped name (`SVPP-0074`, this
+parser); and in the service a condition that is no name (`SVPP-0073`), a directive after other text (`SVPP-0075`), a directive
+after a block comment (`SVPP-0077`) and `` `undefineall `` (`SVPP-0078`).
 
 Release `1.0.28` closed `SVPP-0072`: a form feed is white space (highlights above). Release `1.0.27` closed the four
 entries open since release `1.0.26`, and one found while it was prepared

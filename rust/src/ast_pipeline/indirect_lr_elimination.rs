@@ -498,8 +498,8 @@ pub(super) fn eliminate_indirect_left_recursion_admitting_starvation_safe_only(
         "[indirect_lr_elimination] ⚠️  STARVATION-SAFE-ONLY ADMISSION IS ON (`.17` slice 9 A/B \
          lever). Guard-feasible candidates are REFUSED and no call-site guarded clone chain is \
          emitted, which is the pre-slice-9 policy. This is NOT the shipped policy — no `make` \
-         target enables it, and a parser built this way REJECTS LRM-legal SystemVerilog \
-         (`8'(1)` in a constant expression). Measurement arm only; never a deliverable."
+         target enables it, and a parser built this way REJECTS texts that its grammar derives. \
+         Measurement arm only; never a deliverable."
     );
     eliminate_indirect_left_recursion_with_admission(
         grammar_tree,

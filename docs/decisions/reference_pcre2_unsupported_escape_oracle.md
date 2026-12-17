@@ -39,8 +39,9 @@ Key facts:
 2. **Two error codes, one PGEN verdict.** PCRE2 distinguishes a documented-unsupported set
    (`\F \L \l \U \u` + `\N{name}` → 137) from "everything else unrecognized" (→ 103). PGEN reproduces
    only **accept/reject**, not error codes, so both map to a single hard REJECT.
-3. **`find_invalid_escape_i` is a strict SUBSET.** The out-of-band validator
-   (`rust/src/regex_compile_validation.rs::find_invalid_escape_i`) rejects exactly six letters
+3. **`find_invalid_escape_i` was a strict SUBSET** (history: the validator is deleted since 2026-12-16, the whitelist of
+   point 4 is in the grammar). The out-of-band validator
+   (`rust/src/regex_compile_validation.rs::find_invalid_escape_i`) rejected exactly six letters
    (`i F l L u U`) context-insensitively. PCRE2 rejects a much larger set (every unrecognized letter:
    `\I \J \m \M \y …`). PGEN's `simple_escape`/`class_simple_escape` are "accept ANY letter except a few
    guarded forms" catch-alls, so **PGEN-default accepts a large set PCRE2 rejects** — a pre-existing

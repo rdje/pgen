@@ -3,13 +3,14 @@
 // GUARANTEES: No unbalanced braces, no syntax errors, type-safe code generation
 
 use super::Logger;
+use super::character_spellings::CHARACTER_SPELLINGS_DIRECTIVE_NAME;
 use crate::ast_pipeline::{
     ASTNode, ASTValue, Annotations, BranchAnnotation, LayoutSensitivity,
     SemanticAnnotation, SemanticAssociativity, SemanticBranchPolicy, SemanticRuntimeDirective,
     SemanticRuntimeValue, SemanticScopeKind, SemanticTokenClass, SemanticValueConstraints,
     TokenValue, UnifiedSemanticAST, UnifiedSemanticProperty, UnifiedSemanticValue,
     ast_return_transform::AstReturnTransformer, compile_default_profile,
-    compile_layout_sensitivity, compile_profile_aliases, compile_profile_universe,
+    TREE_MEASURE_DIRECTIVE_NAME, compile_layout_sensitivity, compile_profile_aliases, compile_profile_universe,
     compile_semantic_runtime_annotations,
     parse_canonical_transform_expression,
     parse_semantic_bool, parse_semantic_charset,
@@ -88,67 +89,20 @@ fn generated_source_label_value(registered_grammar_name: &str) -> String {
 }
 
 
-/// The per-introducer comment-arm suppression decision for the two layout skippers
-/// (`consume_layout_for_terminal` / `consume_layout_for_regex`).
-///
-/// Codegen emits a comment-skip arm for an introducer (`#` / `//` / `/*`) **only** when the grammar
-/// does NOT claim that introducer as a non-comment token (GRAMMAR-WELLFORMED.H.11.5 — see
-/// [`AstBasedGenerator::grammar_claims_introducer_as_non_comment`]). A `true` field means the grammar
-/// DOES claim the introducer, so its layout arm is **suppressed** and those bytes must be matched
-/// structurally instead of skipped as trivia.
-///
-/// This is the single source of truth shared by codegen (which emits the arms) and the parse-harness
-/// interpreter (`PARSE-HARNESS.5.2`, which must skip layout byte-identically to the generated parser).
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct CommentArmSuppression {
-    /// The grammar claims `#` as a non-comment token ⇒ the `#`-to-EOL layout arm is suppressed.
-    pub claims_hash: bool,
-    /// The grammar claims `//` as a non-comment token ⇒ the `//`-to-EOL layout arm is suppressed.
-    pub claims_line_comment: bool,
-    /// The grammar claims `/*` as a non-comment token ⇒ the `/* */` block-comment layout arm is suppressed.
-    pub claims_block_comment: bool,
-}
-
-/// Compute a grammar's [`CommentArmSuppression`] — the exact per-introducer arm-emission decision the
-/// shipped codegen makes for the layout skippers — **without** running codegen, so the parse-harness
-/// interpreter (`PARSE-HARNESS.5.2`) can skip layout byte-identically to the generated parser.
-///
-/// This reconstructs codegen's *minimal relevant* generator config so it calls codegen's own predicate
-/// with the same inputs: `AstBasedGenerator::new(snake_to_pascal(grammar_name))` sets `self.grammar_name`
-/// exactly as the real generation path does (`ast_generator_direct.rs:109-110`), and `annotations` is
-/// set exactly as `generator.annotations = Some(annotations.clone())` there (`:177`). The predicate
-/// `grammar_claims_introducer_as_non_comment` reads only those two fields (via `effective_regex_pattern`
-/// → `rule_token_steering_policy`), so the result is provably identical to what codegen emits — reusing
-/// codegen's kernel means the interpreter can never drift from the generated parser.
-pub(crate) fn comment_arm_suppression_for_grammar(
-    grammar_name: &str,
-    grammar_tree: &HashMap<String, ASTNode>,
-    annotations: Option<&Annotations>,
-) -> CommentArmSuppression {
-    let mut generator =
-        AstBasedGenerator::new(crate::ast_pipeline::ast_generator_direct::snake_to_pascal(
-            grammar_name,
-        ));
-    generator.annotations = annotations.cloned();
-    generator.comment_arm_suppression(grammar_tree)
-}
-
 /// GRAMMAR-WELLFORMED.H.22 — the complete emission decision for ONE regex atom: the pattern the
 /// generated parser will actually match, and whether it skips leading layout first.
 ///
 /// ⛔ Both halves are codegen's, and the interpreter used to mirror NEITHER: it matched the RAW
 /// grammar pattern (missing `effective_regex_pattern`'s per-rule `@token_class` / `@charset` /
-/// `@pattern` steering and the `semantic_annotation` `identifier_literal` special case) and always
-/// passed `skip_leading_layout = true` (missing the `string_content_double` /
-/// `string_content_single` allowlist). Measured: `return_annotation` — one of the grammars
+/// `@pattern` steering) and always passed `skip_leading_layout = true` (missing the rules whose text
+/// begins where the token before it ends, `@glued: true` today). Measured: `return_annotation` — one of the grammars
 /// `parse_harness_equivalence_gate` certifies BYTE-IDENTICAL — emits
 /// `match_regex("[^']*", false)` ×5 while the interpreter passed `true`, and on
 /// `-> {k: ' abc'}` the generated parser captured `" abc"` where the interpreter captured `"abc"`.
 /// The gate was green only because the generated corpus never produced that input.
 ///
-/// Reconstructs codegen's *minimal relevant* config exactly as
-/// [`comment_arm_suppression_for_grammar`] does, so the answer is codegen's own rather than a second
-/// implementation of it. Build it ONCE per parse — it clones `annotations` — and query per atom.
+/// Reconstructs codegen's *minimal relevant* config, the grammar's name and its annotations, so the
+/// answer is codegen's own rather than a second implementation of it. Build it ONCE per parse — it clones `annotations` — and query per atom.
 pub(crate) struct RegexAtomEmitter {
     generator: AstBasedGenerator,
 }
@@ -212,7 +166,7 @@ pub struct AstBasedGenerator {
     /// was throwing it away.
     ///
     /// `None` only for generators constructed directly (unit tests, and
-    /// `comment_arm_suppression_for_grammar`, which computes a predicate and emits no parser). The
+    /// [`RegexAtomEmitter::for_grammar`], which answers one question and emits no parser). The
     /// label then falls back to the Pascal name, which is visibly not a registered spelling rather
     /// than a plausible wrong one — and every shipped artifact is asserted to carry the registered
     /// form by the `es31_label_meaning` bank.
@@ -446,6 +400,9 @@ impl AstBasedGenerator {
                     // alone; nothing about it survives into the parse.
                     && normalized
                         != crate::ast_pipeline::semantic_runtime::DECLARED_WITNESS_DIRECTIVE_NAME
+                    // `ENGINE-UNIVERSAL-SERVICES.161`: facts about the language, not about the rule they stand on.
+                    && normalized != crate::ast_pipeline::layout_comments::COMMENTS_DIRECTIVE_NAME
+                    && normalized != CHARACTER_SPELLINGS_DIRECTIVE_NAME
             })
         };
         let Some(annotations) = &self.annotations else {
@@ -692,6 +649,7 @@ impl AstBasedGenerator {
 
         // GLUED-DIRECTIVE: refuse a glued rule that spells a literal terminal before any code exists.
         self.refuse_glued_rules_with_literal_atoms(grammar_tree)?;
+        self.refuse_comments_that_another_token_claims(grammar_tree)?;
 
         let parser_tokens = self.generate_parser_tokens(grammar_tree, rule_order, filename)?;
 
@@ -1683,6 +1641,14 @@ impl AstBasedGenerator {
     pub const NATIVE_UNRESOLVED_REFERENCE_BUILTINS: &'static [&'static str] =
         &["builtin_any_char", "builtin_ascii_char"];
 
+    /// Whether a reference that no rule defines is answered natively: a name of the list above, or
+    /// `builtin_unicode_<CATEGORY>` (`ENGINE-UNIVERSAL-SERVICES.144`), one character of a Unicode general category.
+    /// The generator, the interpreter, the linter and the sample generator ask this, so they cannot part.
+    pub fn is_native_unresolved_reference(name: &str) -> bool {
+        Self::NATIVE_UNRESOLVED_REFERENCE_BUILTINS.contains(&name)
+            || crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(name).is_some()
+    }
+
     fn generate_unresolved_reference_methods(
         &self,
         grammar_tree: &HashMap<String, ASTNode>,
@@ -1711,7 +1677,7 @@ impl AstBasedGenerator {
         // covers the direct `--generate-parser` path. Unconditional per the
         // severity doctrine (never gated by verbosity).
         for rule in &unresolved {
-            if !Self::NATIVE_UNRESOLVED_REFERENCE_BUILTINS.contains(&rule.as_str()) {
+            if !Self::is_native_unresolved_reference(rule) {
                 crate::pgen_warn!(
                     "grammar '{}': reference to UNDEFINED rule '{}' — codegen emits a \
                      never-matching stub (every path through it always fails). Define the rule \
@@ -1843,6 +1809,42 @@ impl AstBasedGenerator {
                     })
                 }
             },
+            // ENGINE-UNIVERSAL-SERVICES.144: one character of a Unicode general category. Below U+0080 the answer is a
+            // constant of the emitted method; above it the engine's table is searched.
+            name if crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(name).is_some() => {
+                let category = crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(name)
+                    .expect("the guard of this arm asked");
+                let variant = format_ident!("{}", category.short_name());
+                let ascii_members = category.ascii_members();
+                quote! {
+                    #[allow(non_snake_case)]
+                    pub fn #method_name(&mut self) -> ParseResult<ParseNode<'input>> {
+                        const ASCII_MEMBERS: u128 = #ascii_members;
+                        let start_pos = self.position;
+                        let matched_char = match self.input[start_pos..].chars().next() {
+                            Some(ch) if ch.is_ascii() && (ASCII_MEMBERS >> (ch as u32)) & 1 == 1 => ch,
+                            Some(ch)
+                                if !ch.is_ascii()
+                                    && crate::ast_pipeline::unicode_category::UnicodeCategory::#variant.contains(ch) =>
+                            {
+                                ch
+                            }
+                            _ => {
+                                return Err(ParseError::Backtrack {
+                                    position: start_pos,
+                                });
+                            }
+                        };
+                        let end_pos = start_pos + matched_char.len_utf8();
+                        self.position = end_pos;
+                        Ok(ParseNode {
+                            rule_name: &#rule_name,
+                            content: ParseContent::Terminal(&self.input[start_pos..end_pos]),
+                            span: Span::new(start_pos, end_pos),
+                        })
+                    }
+                }
+            }
             _ => quote! {
                 pub fn #method_name(&mut self) -> ParseResult<ParseNode<'input>> {
                     Err(ParseError::Backtrack {
@@ -1856,6 +1858,15 @@ impl AstBasedGenerator {
     fn generate_constructor(&self) -> Result<TokenStream> {
         let compiled_semantic_runtime_annotations =
             self.generate_compiled_semantic_runtime_annotations_tokens()?;
+        // `ENGINE-UNIVERSAL-SERVICES.161`: a grammar that declares no `@character_spellings` pays nothing for them.
+        let character_spellings_seed = if self.declares_directive(CHARACTER_SPELLINGS_DIRECTIVE_NAME) {
+            quote! {
+                semantic_runtime_state
+                    .set_character_spellings(semantic_runtime_annotations.character_spellings());
+            }
+        } else {
+            quote! {}
+        };
         let recursion_guard_max_depth = GENERATED_RECURSION_GUARD_STACK_PROBE_FLOOR;
         // RGX-0078.5.i.7 (D2-A) — twin-routing state init (plan-active only; see
         // `generate_parser_struct`). `bare_parse` starts false: the real verdict is
@@ -2007,6 +2018,7 @@ impl AstBasedGenerator {
                 // untouched by the per-parse reset.
                 semantic_runtime_state
                     .set_lexical_fact_kinds(semantic_runtime_annotations.lexical_fact_kinds());
+                #character_spellings_seed
                 Self {
                     input,
                     // RGX-0078.5.d.4.i — the per-parse node arena (candidate B).
@@ -2326,6 +2338,13 @@ impl AstBasedGenerator {
             .unwrap_or_default()
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.140`: does a blank at the end of a captured text belong to the text? It does where
+    /// neither the terminals nor the regex tokens of the grammar skip layout (`@whitespace_sensitive: true`).
+    fn captured_blank_is_content(&self) -> bool {
+        let sensitivity = self.layout_sensitivity();
+        sensitivity.terminals && sensitivity.regex_tokens
+    }
+
     /// `ENGINE-UNIVERSAL-SERVICES.129`: the grammar's declared white space, the grammar-level
     /// `@whitespace_characters:` directive compiled from `self.annotations`; the engine's four when absent. A
     /// malformed payload is not swallowed by the `.ok()` here: the same compile aborts generation with its
@@ -2339,6 +2358,12 @@ impl AstBasedGenerator {
                     .flatten()
             })
             .unwrap_or_default()
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: the language's comments, the grammar-level `@comments:` directive compiled
+    /// from `self.annotations`; none when absent, and a malformed payload aborts generation as above.
+    fn comment_forms(&self) -> Vec<super::layout_comments::CommentForm<String>> {
+        super::layout_comments::comment_forms_of(self.annotations.as_ref())
     }
 
     /// `DEFAULT-PROFILE.2`: the grammar's declared default dialect profile —
@@ -2389,6 +2414,33 @@ impl AstBasedGenerator {
             .and_then(|annotations| compile_profile_aliases(annotations).ok().flatten())
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.139`: does a rule of the grammar choose its node at the end of the parse? A malformed
+    /// choice is refused where the annotations are compiled.
+    fn declares_late_choice(&self) -> bool {
+        self.annotations.as_ref().is_some_and(|annotations| {
+            annotations.semantic_annotations.values().flatten().any(|annotation| {
+                crate::ast_pipeline::parse_semantic_runtime_directive(annotation)
+                    .is_ok_and(|directive| directive.is_some_and(|directive| directive.late_choice().is_some()))
+            })
+        })
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.154`: does the grammar declare a `@tree_measure:`? A malformed one is refused where
+    /// the annotations are compiled (`generate_compiled_semantic_runtime_annotations_tokens`).
+    fn declares_tree_measure(&self) -> bool {
+        self.declares_directive(TREE_MEASURE_DIRECTIVE_NAME)
+    }
+
+    fn declares_directive(&self, directive: &str) -> bool {
+        self.annotations.as_ref().is_some_and(|annotations| {
+            let is_one = |annotation: &SemanticAnnotation| {
+                annotation.name().is_some_and(|name| name.trim().eq_ignore_ascii_case(directive))
+            };
+            annotations.semantic_annotations.values().flatten().any(is_one)
+                || annotations.branch_semantic_annotations.values().flatten().flatten().any(is_one)
+        })
+    }
+
     /// `PROFILE-ALIAS.2`: the emitted alias carrier for an alias-declaring
     /// grammar — the sorted `GRAMMAR_PROFILE_ALIASES` const (deterministic:
     /// `BTreeMap` iteration order) plus the case-insensitive resolver
@@ -2435,12 +2487,70 @@ impl AstBasedGenerator {
         // codegen-time constant (`@whitespace_sensitive:`), so the emitted
         // `if true { … }` / `if false { … }` is decided here instead. A
         // trailing-layout-sensitive grammar simply does not get the skip.
+        // `ENGINE-UNIVERSAL-SERVICES.154`: a grammar that measures its tree hands the finished one to the final phase.
+        let (final_phase_tree, final_phase_discharge, final_phase_argument) = if self.declares_tree_measure() {
+            (
+                quote! { , parsed: &ParseNode<'input> },
+                quote! {
+                    discharge_deferred_obligations_on(
+                        self.semantic_runtime_annotations.tree_measures(),
+                        || parsed.content.to_shaped_value(self.arena),
+                    )
+                },
+                quote! { &parsed },
+            )
+        } else {
+            (quote! {}, quote! { discharge_deferred_obligations() }, quote! {})
+        };
+        // `ENGINE-UNIVERSAL-SERVICES.139`: the parser of a grammar with a `phase: choose` question keeps the question
+        // at the rule's commit, marks the rule's node with it, and settles every such node in the tree that leaves the
+        // parse. A grammar without one gets the parser it had.
+        let (late_choice_slot, late_choice_enqueue, late_choice_node, late_choices_settle) = if self.declares_late_choice() {
+            (
+                quote! { let mut late_question: Option<String> = None; },
+                quote! {
+                    if let Some(spec) = self.semantic_runtime_annotations.late_choice_for_rule_id(rule_id) {
+                        let resolved_spec = self.resolve_semantic_predicate_spec_against_content(
+                            spec,
+                            semantic_raw_content,
+                            &node.content,
+                        )?;
+                        late_question = Some(
+                            semantic_runtime_transaction
+                                .state_mut()
+                                .enqueue_late_choice(resolved_spec, node.span.start as usize),
+                        );
+                    }
+                },
+                quote! {
+                    let node = match late_question {
+                        Some(question) => ParseNode {
+                            content: crate::ast_pipeline::late_choice::undecided(&node.content, question, self.arena),
+                            ..node
+                        },
+                        None => node,
+                    };
+                },
+                quote! {
+                    let parse_outcome = parse_outcome.map(|parsed| {
+                        crate::ast_pipeline::late_choice::settled(
+                            parsed,
+                            &self.semantic_runtime_state.late_answers(),
+                            self.arena,
+                        )
+                    });
+                },
+            )
+        } else {
+            (quote! {}, quote! {}, quote! {}, quote! {})
+        };
         let trailing_layout_skip = if self.layout_sensitivity().trailing {
             quote! {}
         } else {
             quote! {
                 // Allow trailing layout/comments so the parse reports structural completeness.
-                self.consume_layout_for_terminal("<EOF>");
+                // No terminal follows: the empty text shares its beginning with no comment opening.
+                self.consume_layout_for_terminal("");
             }
         };
 
@@ -2666,6 +2776,14 @@ impl AstBasedGenerator {
         // helper). The companion per-rule call loop in `generate_or_logic` is
         // gated the same way, so the parse logic of non-feature rules is also
         // byte-identical.
+        // `ENGINE-UNIVERSAL-SERVICES.140` and `.151`: a captured text reaches the store and a question as it was read. It
+        // is a text, so no word of the input is ever a truth value. Its outer blanks are layout where the grammar skips
+        // layout, and content in a grammar that declares white space significant.
+        let captured_text_normalization: TokenStream = if self.captured_blank_is_content() {
+            quote! { let normalized = value; }
+        } else {
+            quote! { let normalized = value.trim(); }
+        };
         let branch_start_effect_helper: TokenStream = if self.grammar_has_branch_start_effects() {
             quote! {
                 /// INLINE-ACTIONS.2: apply a single branch-start inline ACTION
@@ -2842,6 +2960,7 @@ impl AstBasedGenerator {
                 self.prepare_parse_state();
                 #bare_parse_compute
                 let parse_outcome = self.#parse_method();
+                #late_choices_settle
                 // PARSE-TERMINATION.6 (WHY+WHERE): opt-in memo footprint report.
                 // RGX-0078.5.i.7 P-env: process-once cached (was a per-parse getenv).
                 if crate::ast_pipeline::report_memo_stats_enabled() {
@@ -2875,6 +2994,7 @@ impl AstBasedGenerator {
                     #( #entry_arm_names => self.#entry_arm_methods(), )*
                     _ => self.#parse_method(),
                 };
+                #late_choices_settle
                 if crate::ast_pipeline::report_memo_stats_enabled() {
                     self.report_memo_stats();
                 }
@@ -2946,8 +3066,8 @@ impl AstBasedGenerator {
             /// source position (validator first-error-by-position semantics). A
             /// no-op — and byte-identical to before — for any grammar with no
             /// `phase: final` predicate (the worklist is empty).
-            fn discharge_final_phase_obligations(&self) -> ParseResult<()> {
-                match self.semantic_runtime_state.discharge_deferred_obligations() {
+            fn discharge_final_phase_obligations(&self #final_phase_tree) -> ParseResult<()> {
+                match self.semantic_runtime_state.#final_phase_discharge {
                     Ok(()) => Ok(()),
                     Err((position, message)) => Err(ParseError::ContextualError {
                         message,
@@ -3038,7 +3158,7 @@ impl AstBasedGenerator {
                     // FINAL-PHASE-PREDICATE.2: whole-input obligations discharge
                     // here, after full consumption is confirmed and the store is
                     // complete.
-                    self.discharge_final_phase_obligations()?;
+                    self.discharge_final_phase_obligations(#final_phase_argument)?;
                     Ok(parsed)
                 } else {
                     // `ENGINE-UNIVERSAL-SERVICES.61`(a): this is the arm the over-ceiling
@@ -3081,7 +3201,7 @@ impl AstBasedGenerator {
                     // FINAL-PHASE-PREDICATE.2: whole-input obligations discharge
                     // on the entry-aware path too (drives cert witnesses +
                     // `--entry-rule`), byte-identical to `parse_full`.
-                    self.discharge_final_phase_obligations()?;
+                    self.discharge_final_phase_obligations(#final_phase_argument)?;
                     Ok(parsed)
                 } else {
                     Err(self.label_recursion_ceiling_contact(
@@ -3459,6 +3579,7 @@ impl AstBasedGenerator {
                         {
                             Some(true) => {}
                             Some(false) => {
+                                self.semantic_runtime_state.note_refused_pre_predicate(directive, self.position);
                                 if self.trace_enabled() {
                                     if let crate::ast_pipeline::SemanticRuntimeDirective::Predicate(spec) =
                                         directive
@@ -3513,6 +3634,7 @@ impl AstBasedGenerator {
                         // valid; the closure borrows `node`/`semantic_raw_content` read-only.
                         let mut semantic_runtime_state =
                             std::mem::take(&mut self.semantic_runtime_state);
+                        #late_choice_slot
                         let semantic_txn_result: ParseResult<()> = (|| -> ParseResult<()> {
                         // SV-EXH-PROOF.3.3.4.b.6.2.36.2 — name the
                         // transaction with the owning rule so its Drop
@@ -3680,6 +3802,7 @@ impl AstBasedGenerator {
                                         );
                                 }
                             }
+                            #late_choice_enqueue
                             // `SV-EXH-PROOF.3.3.4.a` MVP-0: process
                             // `@export_to_library` here — AFTER the rule's
                             // body has emitted all its facts (so the artifact
@@ -3712,6 +3835,7 @@ impl AstBasedGenerator {
                         // POPULATED state — no lost-facts hole.
                         self.semantic_runtime_state = semantic_runtime_state;
                         semantic_txn_result?;
+                        #late_choice_node
                         Ok(node)
                     }
                 })();
@@ -4111,13 +4235,7 @@ impl AstBasedGenerator {
                 &self,
                 value: &str,
             ) -> crate::ast_pipeline::SemanticRuntimeValue {
-                let normalized = value.trim();
-                if normalized.eq_ignore_ascii_case("true") {
-                    return crate::ast_pipeline::SemanticRuntimeValue::Boolean(true);
-                }
-                if normalized.eq_ignore_ascii_case("false") {
-                    return crate::ast_pipeline::SemanticRuntimeValue::Boolean(false);
-                }
+                #captured_text_normalization
                 if normalized.parse::<f64>().is_ok() {
                     return crate::ast_pipeline::SemanticRuntimeValue::Number(
                         normalized.to_string(),
@@ -4135,13 +4253,7 @@ impl AstBasedGenerator {
                 &self,
                 value: &str,
             ) -> crate::ast_pipeline::UnifiedSemanticValue {
-                let normalized = value.trim();
-                if normalized.eq_ignore_ascii_case("true") {
-                    return crate::ast_pipeline::UnifiedSemanticValue::Boolean(true);
-                }
-                if normalized.eq_ignore_ascii_case("false") {
-                    return crate::ast_pipeline::UnifiedSemanticValue::Boolean(false);
-                }
+                #captured_text_normalization
                 if normalized.parse::<f64>().is_ok() {
                     return crate::ast_pipeline::UnifiedSemanticValue::Number(
                         normalized.to_string(),
@@ -4877,20 +4989,13 @@ impl AstBasedGenerator {
                 match &result {
                     Ok(node) => {
                         if self.trace_enabled() {
-                            let consumed = node.span.end as usize - start_pos;
-                            if consumed > 0 {
-                                let consumed_preview = self.byte_window_lossy(start_pos, node.span.end as usize);
-                                self.logger.log_success(#file_label, self.position as u32, &format!("✅ Rule '{}' successfully parsed from {} to {} (consumed {} bytes: '{}')", #rule_name, start_pos, node.span.end, consumed, consumed_preview));
-                            } else {
-                                self.logger.log_warning(#file_label, self.position as u32, &format!("⚠️ Rule '{}' matched with zero length at position {}", #rule_name, start_pos));
-                            }
-                            self.logger.log_success(#file_label, self.position as u32, &format!("✅ Exiting rule '{}' successfully - advanced from {} to {}", #rule_name, start_pos, self.position));
+                            self.trace_rule_matched(#rule_name, start_pos, node.span.end as usize);
                         }
                     }
                     Err(e) => {
                         #negative_case_record
                         if self.trace_enabled() {
-                            self.logger.log_error(#file_label, self.position as u32, &format!("❌ Exiting rule '{}' with error: {:?} - cursor left at {}", #rule_name, e, self.position));
+                            self.trace_rule_failed(#rule_name, e);
                         }
                     }
                 }
@@ -5064,12 +5169,7 @@ impl AstBasedGenerator {
                     });
                 }
                 if parser.trace_enabled() {
-                    parser.logger.log_debug(#file_label, parser.position as u32, &format!(
-                        "👀 Rule '{}' satisfied {} at position {}",
-                        #rule_name,
-                        #lookahead_kind,
-                        lookahead_start
-                    ));
+                    parser.trace_lookahead_satisfied("👀", #rule_name, #lookahead_kind, lookahead_start);
                 }
                 let result = ParseContent::Sequence(Vec::new());
             })
@@ -5093,12 +5193,7 @@ impl AstBasedGenerator {
                     });
                 }
                 if parser.trace_enabled() {
-                    parser.logger.log_debug(#file_label, parser.position as u32, &format!(
-                        "🚫 Rule '{}' satisfied {} at position {}",
-                        #rule_name,
-                        #lookahead_kind,
-                        lookahead_start
-                    ));
+                    parser.trace_lookahead_satisfied("🚫", #rule_name, #lookahead_kind, lookahead_start);
                 }
                 let result = ParseContent::Sequence(Vec::new());
             })
@@ -5476,6 +5571,47 @@ impl AstBasedGenerator {
                 super::first_set::PrefixTrieNode,
             > = std::collections::HashMap::new();
 
+            let has_branch_phase_predicates =
+                self.rule_has_branch_phase_predicates(rule_name, branch_count);
+            // ENGINE-UNIVERSAL-SERVICES.153 (3) — an alternative's content before its
+            // transform is read by a branch-phase predicate and by a raw-view `post` or
+            // `final` predicate, by nothing else. Where the rule has neither, the transform
+            // takes the content itself: no copy of it is made for each alternative that
+            // matched, and no code to keep one is emitted.
+            let keeps_raw_content = !self.rule_needs_raw_capture_statically_false(rule_name);
+            let (raw_content_binding, raw_content_copy) =
+                if keeps_raw_content || has_branch_phase_predicates {
+                    (
+                        quote! { let raw_content = content; },
+                        quote! { let content = raw_content.clone(); },
+                    )
+                } else {
+                    (quote! {}, quote! {})
+                };
+            let only_raw_content_kept = if keeps_raw_content {
+                quote! {
+                    if semantic_capture_raw_for_post {
+                        semantic_raw_content = Some(raw_content.clone());
+                    }
+                }
+            } else {
+                quote! {}
+            };
+            let (best_raw_content_decl, raw_content_kept, best_raw_content_commit) =
+                if keeps_raw_content {
+                    (
+                        quote! { let mut best_raw_content: Option<ParseContent<'input>> = None; },
+                        quote! {
+                            if semantic_capture_raw_for_post {
+                                best_raw_content = Some(raw_content.clone());
+                            }
+                        },
+                        quote! { semantic_raw_content = best_raw_content; },
+                    )
+                } else {
+                    (quote! {}, quote! {}, quote! {})
+                };
+
             // RGX-0078.5.i.3 (P2) — DEGENERATE-TOURNAMENT BYTE-SWITCH DISPATCH.
             // When FIRST-set pairwise-disjointness proves at most ONE branch can
             // begin a match at any next byte (gates a–e; see
@@ -5530,44 +5666,41 @@ impl AstBasedGenerator {
                             if let Some(content) = parser.try_parse(|p| {
                                 let parser = p;
                                 if parser.trace_enabled() {
-                                    parser.logger.log_info(#file_label, parser.position as u32, &format!("🚪 Entering branch {}/{} for rule '{}' at position {}", #branch_num, #branch_count, #rule_name, parser.position));
+                                    parser.trace_branch_entered(#branch_num, #branch_count, #rule_name);
                                 }
                                 #branch_logic;
                                 if parser.trace_enabled() {
-                                    parser.logger.log_info(#file_label, parser.position as u32, &format!("✅ Leaving branch {}/{} for rule '{}' at position {} (success)", #branch_num, #branch_count, #rule_name, parser.position));
+                                    parser.trace_branch_left(#branch_num, #branch_count, #rule_name);
                                 }
                                 Ok(result)
                             }) {
                                 let candidate_end = parser.position;
-                                let raw_content = content;
+                                #raw_content_binding
                                 // BRANCH-BROADCAST-FIX.3 order preserved trivially:
                                 // the transform runs at candidate_end and nothing
                                 // rolls the position back, so `$text` sees the same
                                 // span as the general tournament emission.
                                 let transformed = {
-                                    let content = raw_content.clone();
+                                    #raw_content_copy
                                     #transform
                                 };
                                 semantic_selected_branch_index = Some(#branch_num);
-                                if semantic_capture_raw_for_post {
-                                    semantic_raw_content = Some(raw_content.clone());
-                                }
+                                #only_raw_content_kept
                                 if parser.trace_enabled() {
-                                    parser.logger.log_info(#file_label, parser.position as u32, &format!(
-                                        "🏁 Rule '{}' selected branch {}/{} consuming {} chars (priority={}, associativity={}, branch_policy={})",
+                                    parser.trace_branch_selected(
                                         #rule_name,
                                         #branch_num,
                                         #branch_count,
                                         candidate_end.saturating_sub(parse_start),
                                         #branch_priority,
                                         #associativity_mode,
-                                        #branch_policy_mode
-                                    ));
+                                        #branch_policy_mode,
+                                    );
                                 }
                                 result = transformed;
                             } else {
                                 if parser.trace_enabled() {
-                                    parser.logger.log_info(#file_label, parser.position as u32, &format!("❌ Branch {}/{} for rule '{}' failed at position {}", #branch_num, #branch_count, #rule_name, parser.position));
+                                    parser.trace_branch_failed(#branch_num, #branch_count, #rule_name);
                                 }
                                 #recovery_failure_path
                             }
@@ -5644,63 +5777,21 @@ impl AstBasedGenerator {
                 // `"longest_match" == "ordered" && best_content.is_some()` —
                 // a statically-false guard around the branch body that every
                 // multi-branch rule paid for in emitted bytes.
-                let arm_body = quote! {
-                            // RGX-0078.5.j.4 K1 — deferred cleanup of the LIVE
-                            // best branch: this branch's body is about to run,
-                            // so the previous winner's effects must leave the
-                            // store (branch isolation). Its delta is extracted
-                            // NOW (it may still win the tournament) and the
-                            // store returns to the checkpoint state — exactly
-                            // what the eager per-branch cleanup used to do,
-                            // paid only when a later branch actually runs.
-                            if live_semantic_branch {
-                                best_semantic_delta = Some(
-                                    parser
-                                        .semantic_runtime_state
-                                        .extract_delta_since(&tournament_semantic_checkpoint),
-                                );
-                                parser
-                                    .semantic_runtime_state
-                                    .rollback_to_labeled(
-                                        tournament_semantic_checkpoint.clone(),
-                                        crate::ast_pipeline::RollbackLabel::C3bBranchCleanup {
-                                            rule: #rule_name,
-                                            branch: #branch_num,
-                                            total: #branch_count,
-                                        },
-                                    );
-                                live_semantic_branch = false;
-                            }
-                            parser.position = parse_start;
-                            if let Some(content) = parser.try_parse(|p| {
-                                let parser = p;
-                                if parser.trace_enabled() {
-                                    parser.logger.log_info(#file_label, parser.position as u32, &format!("🚪 Entering branch {}/{} for rule '{}' at position {}", #branch_num, #branch_count, #rule_name, parser.position));
-                                }
-                                #branch_logic;
-                                if parser.trace_enabled() {
-                                    parser.logger.log_info(#file_label, parser.position as u32, &format!("✅ Leaving branch {}/{} for rule '{}' at position {} (success)", #branch_num, #branch_count, #rule_name, parser.position));
-                                }
-                                Ok(result)
-                            }) {
-                                let candidate_end = parser.position;
-                                let candidate_priority: i64 = #branch_priority;
-                                let current_branch_index: usize = #branch_index;
-                                let raw_content = content;
-                                // BRANCH-BROADCAST-FIX.3 — evaluate the branch
-                                // transform BEFORE rolling the position back to
-                                // parse_start: `$text`/MatchedText slices
-                                // `parser.input[start_pos..parser.position]`, so
-                                // the rollback-first order made every branch-level
-                                // `$text` in a tournament return the EMPTY span.
-                                // All other transform forms read the captured
-                                // `content` only, so the order is observable to
-                                // MatchedText alone.
-                                let transformed = {
-                                    let content = raw_content.clone();
-                                    #transform
-                                };
-                                parser.position = parse_start;
+                // ENGINE-UNIVERSAL-SERVICES.153 (3) — the block that asks an alternative's
+                // branch-phase predicates is emitted only where the rule has one: it was
+                // some 1,200 bytes of source per alternative, compiled in every grammar and
+                // run over an empty list. The question is the one the degenerate dispatch
+                // asks (`rule_has_branch_phase_predicates`: yes when it cannot know).
+                let current_branch_index_decl =
+                    if has_branch_phase_predicates || tracks_best_branch_index {
+                        quote! { let current_branch_index: usize = #branch_index; }
+                    } else {
+                        quote! {}
+                    };
+                let (branch_predicate_check, should_take_expr, branch_predicate_note) =
+                    if has_branch_phase_predicates {
+                        (
+                            quote! {
                                 let mut branch_predicate_blocked = false;
                                 let mut blocked_branch_predicate: Option<String> = None;
                                 for directive in parser
@@ -5826,14 +5917,85 @@ impl AstBasedGenerator {
                                 | crate::ast_pipeline::SemanticRuntimeDirective::DefinePredicate(_) => {}
                                     }
                                 }
-                                // GENERATED-LINT-CORRECTNESS.1 — only the CONFIGURED
-                                // policy's selection cascade is emitted; see
-                                // `should_take_policy_expr` above.
-                                let should_take = if branch_predicate_blocked {
+                            },
+                            quote! {
+                                if branch_predicate_blocked {
                                     false
                                 } else {
                                     #should_take_policy_expr
+                                }
+                            },
+                            quote! {
+                                if !should_take && branch_predicate_blocked && parser.logger_enabled {
+                                    parser.logger.log_info(#file_label, parser.position as u32, &format!(
+                                        "🚫 Branch {}/{} for rule '{}' rejected by branch predicate '{}' at position {}",
+                                        #branch_num,
+                                        #branch_count,
+                                        #rule_name,
+                                        blocked_branch_predicate
+                                            .as_deref()
+                                            .unwrap_or("<unknown>"),
+                                        candidate_end
+                                    ));
+                                }
+                            },
+                        )
+                    } else {
+                        (quote! {}, quote! { #should_take_policy_expr }, quote! {})
+                    };
+                let arm_body = quote! {
+                            // RGX-0078.5.j.4 K1 — deferred cleanup of the LIVE
+                            // best branch: this branch's body is about to run,
+                            // so the previous winner's effects must leave the
+                            // store (branch isolation). Its delta is extracted
+                            // NOW (it may still win the tournament) and the
+                            // store returns to the checkpoint state — exactly
+                            // what the eager per-branch cleanup used to do,
+                            // paid only when a later branch actually runs.
+                            if live_semantic_branch {
+                                best_semantic_delta = Some(parser.set_aside_live_branch(
+                                    &tournament_semantic_checkpoint,
+                                    #rule_name,
+                                    #branch_num,
+                                    #branch_count,
+                                ));
+                                live_semantic_branch = false;
+                            }
+                            parser.position = parse_start;
+                            if let Some(content) = parser.try_parse(|p| {
+                                let parser = p;
+                                if parser.trace_enabled() {
+                                    parser.trace_branch_entered(#branch_num, #branch_count, #rule_name);
+                                }
+                                #branch_logic;
+                                if parser.trace_enabled() {
+                                    parser.trace_branch_left(#branch_num, #branch_count, #rule_name);
+                                }
+                                Ok(result)
+                            }) {
+                                let candidate_end = parser.position;
+                                let candidate_priority: i64 = #branch_priority;
+                                #current_branch_index_decl
+                                #raw_content_binding
+                                // BRANCH-BROADCAST-FIX.3 — evaluate the branch
+                                // transform BEFORE rolling the position back to
+                                // parse_start: `$text`/MatchedText slices
+                                // `parser.input[start_pos..parser.position]`, so
+                                // the rollback-first order made every branch-level
+                                // `$text` in a tournament return the EMPTY span.
+                                // All other transform forms read the captured
+                                // `content` only, so the order is observable to
+                                // MatchedText alone.
+                                let transformed = {
+                                    #raw_content_copy
+                                    #transform
                                 };
+                                parser.position = parse_start;
+                                #branch_predicate_check
+                                // GENERATED-LINT-CORRECTNESS.1 — only the CONFIGURED
+                                // policy's selection cascade is emitted; see
+                                // `should_take_policy_expr` above.
+                                let should_take = #should_take_expr;
 
                                 // SV-EXH-PROOF.3.3.4.b.6.2.33 (C3-B FIX) +
                                 // RGX-0078.5.j.4 K1 (lazy refinement) — the
@@ -5856,40 +6018,23 @@ impl AstBasedGenerator {
                                     best_priority = candidate_priority;
                                     #best_branch_index_update
                                     best_branch = #branch_num;
-                                    if semantic_capture_raw_for_post {
-                                        best_raw_content = Some(raw_content.clone());
-                                    }
+                                    #raw_content_kept
                                     best_content = Some(transformed);
                                 } else {
                                     // SV-EXH-PROOF.3.3.4.b.6.2.36.2 — the
                                     // cleanup rollback stays tagged with the
                                     // owning rule + branch index (deferred
                                     // `RollbackLabel`, the P0 discipline).
-                                    parser
-                                        .semantic_runtime_state
-                                        .rollback_to_labeled(
-                                            tournament_semantic_checkpoint.clone(),
-                                            crate::ast_pipeline::RollbackLabel::C3bBranchCleanup {
-                                                rule: #rule_name,
-                                                branch: #branch_num,
-                                                total: #branch_count,
-                                            },
-                                        );
-                                }
-                                if !should_take && branch_predicate_blocked && parser.logger_enabled {
-                                    parser.logger.log_info(#file_label, parser.position as u32, &format!(
-                                        "🚫 Branch {}/{} for rule '{}' rejected by branch predicate '{}' at position {}",
+                                    parser.drop_losing_branch(
+                                        &tournament_semantic_checkpoint,
+                                        #rule_name,
                                         #branch_num,
                                         #branch_count,
-                                        #rule_name,
-                                        blocked_branch_predicate
-                                            .as_deref()
-                                            .unwrap_or("<unknown>"),
-                                        candidate_end
-                                    ));
+                                    );
                                 }
+                                #branch_predicate_note
                             } else if parser.trace_enabled() {
-                                parser.logger.log_info(#file_label, parser.position as u32, &format!("❌ Branch {}/{} for rule '{}' failed at position {}", #branch_num, #branch_count, #rule_name, parser.position));
+                                parser.trace_branch_failed(#branch_num, #branch_count, #rule_name);
                             }
                 };
                 let arm_inner = if matches!(branch_policy, SemanticBranchPolicy::Ordered) {
@@ -5961,7 +6106,7 @@ impl AstBasedGenerator {
                 // Multi-branch parsing logic (branch-policy guided)
                 let parse_start = parser.position;
                 let mut best_content: Option<ParseContent<'input>> = None;
-                let mut best_raw_content: Option<ParseContent<'input>> = None;
+                #best_raw_content_decl
                 let mut best_end = parse_start;
                 let mut best_priority: i64 = i64::MIN;
                 #best_branch_index_decl
@@ -6029,16 +6174,15 @@ impl AstBasedGenerator {
                     parser.position = best_end;
                     semantic_selected_branch_index = Some(best_branch);
                     if parser.trace_enabled() {
-                        parser.logger.log_info(#file_label, parser.position as u32, &format!(
-                            "🏁 Rule '{}' selected branch {}/{} consuming {} chars (priority={}, associativity={}, branch_policy={})",
+                        parser.trace_branch_selected(
                             #rule_name,
                             best_branch,
                             #branch_count,
                             best_end.saturating_sub(parse_start),
                             best_priority,
                             #associativity_mode,
-                            #branch_policy_mode
-                        ));
+                            #branch_policy_mode,
+                        );
                     }
                     // SV-EXH-PROOF.3.3.4.b.6.2.33 (C3-B FIX) + RGX-0078.5.j.4
                     // K1 — commit ONLY the winning branch's semantic effects.
@@ -6062,7 +6206,7 @@ impl AstBasedGenerator {
                     // for rules without branch-start actions (byte-identical).
                     #branch_start_effect_application
                     result = content;
-                    semantic_raw_content = best_raw_content;
+                    #best_raw_content_commit
                 } else {
                     #recovery_failure_path
                 }
@@ -6832,39 +6976,6 @@ impl AstBasedGenerator {
         let file_label = source_label_ident();
         crate::pgen_trace_debug!();
         let element_logic = self.generate_node_parsing_logic(element, rule_name, filename)?;
-        // Optional semantic guard for line-delimited declaration grammars.
-        // Example usage in a grammar:
-        //   @stop_at_rule_boundary: true
-        //   sequence := sequence_element+
-        let stop_at_rule_boundary = self.rule_has_semantic_bool_directive(
-            rule_name,
-            &[
-                "stop_at_rule_boundary",
-                "stop_on_rule_boundary",
-                "line_delimited_sequence",
-            ],
-        );
-        let stop_at_rule_boundary_on_break = if stop_at_rule_boundary {
-            quote! {
-                if parser.looks_like_rule_definition_boundary() {
-                    break;
-                }
-            }
-        } else {
-            quote! {}
-        };
-        let stop_at_rule_boundary_on_error = if stop_at_rule_boundary {
-            quote! {
-                if parser.looks_like_rule_definition_boundary() {
-                    return Err(ParseError::Backtrack {
-                        position: parser.position,
-                    });
-                }
-            }
-        } else {
-            quote! {}
-        };
-
         // SV-EXH-PROOF.3.3.4.b.3 (Layer 0, PGEN-SV-EXH-PROOF-0029, 2026-05-21):
         // Unified quantifier codegen — replaces the prior three special-cased
         // arms for `*` / `+` / `?` with a single (min, max)-parameterised
@@ -6991,15 +7102,11 @@ impl AstBasedGenerator {
             loop {
                 if iteration_count >= __pgen_iteration_ceiling {
                     if parser.trace_enabled() {
-                        parser.logger.log_warning(#file_label, parser.position as u32, &format!(
-                            "⚠️ input-derived iteration ceiling ({}) reached in quantifier {} at position {} — this is unreachable for an advancing repetition and indicates a zero-width iteration escaping the zero-length guard",
-                            __pgen_iteration_ceiling, #quantifier_label, parser.position
-                        ));
+                        parser.trace_repetition_ceiling(__pgen_iteration_ceiling, #quantifier_label);
                     }
                     break;
                 }
 
-                #stop_at_rule_boundary_on_break
                 #max_check_tokens
                 #quant_guard_tokens
 
@@ -7018,10 +7125,7 @@ impl AstBasedGenerator {
                     // that can match the empty string.
                     if current_position == last_position {
                         if parser.trace_enabled() {
-                            parser.logger.log_warning(#file_label, parser.position as u32, &format!(
-                                "⚠️ ZERO-LENGTH MATCH in quantifier {} at position {}: breaking to prevent infinite loop",
-                                #quantifier_label, current_position
-                            ));
+                            parser.trace_repetition_stalled(#quantifier_label, current_position);
                         }
                         break;
                     }
@@ -7210,56 +7314,48 @@ impl AstBasedGenerator {
     //     format!("{:?}", node.content)
     // }
 
-    /// GRAMMAR-WELLFORMED.H.11.5: does any terminal token of `grammar_tree`
-    /// assign `introducer` a NON-COMMENT meaning?
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: a declared comment whose opening another token of the grammar can begin
+    /// with is refused at generation.
     ///
-    /// This is the static emit-time input for per-introducer comment-arm
-    /// suppression in the generated layout skippers. The engine's hard-coded
-    /// comment convention (`#`-to-EOL, `//`-to-EOL, `/* */`) is an EBNF
-    /// meta-grammar convenience; when a grammar defines a real token that can
-    /// begin with one of those introducers (SV `#` delays/param lists, VHDL
-    /// `#` based-literal delimiters), the corresponding arm can steal that
-    /// token while the parser is speculatively attempting a DIFFERENT token —
-    /// the dynamic `regex_token_matches_at_cursor` guard (H.11.3) only
-    /// protects the active token, not the dual case — and the stolen span can
-    /// be memoized as bogus trivia, poisoning the whole parse (released SV
-    /// parser bug, `PGEN-GRAMMAR-WELLFORMED-0074`). Such an arm is wrong for
-    /// that grammar on EVERY input, so it is not emitted at all.
+    /// The layout skipper lets the token being attempted win over a comment (`regex_token_matches_at_cursor`), but
+    /// it cannot know of the OTHER token: where the parser first tries something else, the skipper would take that
+    /// token's bytes as a comment, and the memo could keep the stolen span for the whole parse
+    /// (`PGEN-GRAMMAR-WELLFORMED-0074`: a delay's `#`, while the engine still read `#` as a comment in every
+    /// grammar). A language with both meanings writes its comment as a rule, where it can say which holds.
     ///
-    /// The discriminator is non-comment MEANING, not mere prefix overlap: a
-    /// claiming terminal that is itself COMMENT-DEFINING — a regex whose
-    /// every match starts with the introducer and runs an unbounded content
-    /// tail (SV `line_comment`/`block_comment`), or an introducer literal
-    /// followed by an unbounded content terminal (the ebnf meta-grammar's
-    /// `("#" | "//") comment_content`) — agrees with the arm about what those
-    /// bytes mean, so the arm stays (shipped status quo; measured by the
-    /// decisive stash A/B, suppressing the ebnf grammar's arms regressed the
-    /// generated ebnf parser on real grammar files whose mid-rule comments
-    /// the meta-grammar does not yet structurally own).
-    fn grammar_claims_introducer_as_non_comment(
+    /// What counts is a non-comment MEANING, not the shared opening: a token that is itself the comment, i.e. a
+    /// regex whose every match begins with the opening and runs an unbounded tail, or the opening as a literal with
+    /// an unbounded content terminal behind it, agrees with the declaration.
+    fn refuse_comments_that_another_token_claims(
         &self,
         grammar_tree: &HashMap<String, ASTNode>,
-        introducer: &str,
-    ) -> bool {
-        grammar_tree.iter().any(|(rule_name, node)| {
-            self.node_has_non_comment_claim(rule_name, node, introducer, grammar_tree, None)
-        })
+    ) -> Result<()> {
+        for form in self.comment_forms() {
+            if let Some(rule) = self.rule_that_claims_the_opening(grammar_tree, &form.open) {
+                anyhow::bail!(
+                    "'@comments' declares {:?} as the opening of a comment, but rule '{rule}' has a token that \
+                     begins with it and is no comment: the parser could take that token for a comment. Drop the \
+                     declaration and write the comment as a rule, which can say where each of the two is meant",
+                    form.open
+                );
+            }
+        }
+        Ok(())
     }
 
-    /// The three per-introducer comment-arm suppression decisions for the layout skippers — codegen's
-    /// own kernel, exposed so the parse-harness interpreter (`PARSE-HARNESS.5.2`) mirrors the generated
-    /// parser's layout skipping byte-for-byte. See [`CommentArmSuppression`] +
-    /// [`comment_arm_suppression_for_grammar`]. Used by codegen's layout-skipper emission (H.11.5) is
-    /// left inline for a byte-identical emit path; this method is the shared read-only query.
-    pub(crate) fn comment_arm_suppression(
+    /// The first rule, by name, with a token that begins with `introducer` and is not itself the comment.
+    fn rule_that_claims_the_opening<'t>(
         &self,
-        grammar_tree: &HashMap<String, ASTNode>,
-    ) -> CommentArmSuppression {
-        CommentArmSuppression {
-            claims_hash: self.grammar_claims_introducer_as_non_comment(grammar_tree, "#"),
-            claims_line_comment: self.grammar_claims_introducer_as_non_comment(grammar_tree, "//"),
-            claims_block_comment: self.grammar_claims_introducer_as_non_comment(grammar_tree, "/*"),
-        }
+        grammar_tree: &'t HashMap<String, ASTNode>,
+        introducer: &str,
+    ) -> Option<&'t str> {
+        grammar_tree
+            .iter()
+            .filter(|(rule_name, node)| {
+                self.node_has_non_comment_claim(rule_name, node, introducer, grammar_tree, None)
+            })
+            .map(|(rule_name, _)| rule_name.as_str())
+            .min()
     }
 
     /// Walk `node` looking for a terminal that can START a match with
@@ -7630,8 +7726,7 @@ impl AstBasedGenerator {
         if glued {
             return Ok(false);
         }
-        Ok(!matches!(rule_name, "string_content_double" | "string_content_single")
-            && !effective_owns)
+        Ok(!effective_owns)
     }
 
     /// GLUED-DIRECTIVE: a `@glued: true` rule may spell only regex terminals and rule references.
@@ -7855,6 +7950,12 @@ impl AstBasedGenerator {
         // packrat memo (probes + inserts; the body runs directly, result-neutral
         // by the memo's soundness contract; counters change truthfully where
         // former hits re-execute). The rule METHOD keeps its memoized_call.
+        // `ENGINE-UNIVERSAL-SERVICES.140`: a sequence whose merged text is blank has a text where a blank is content.
+        let merged_text_is_absent: TokenStream = if self.captured_blank_is_content() {
+            quote! { merged.is_empty() }
+        } else {
+            quote! { merged.trim().is_empty() }
+        };
         let inlined_frame_call_helper: TokenStream = if self.inline_plan_active() {
             quote! {
                 fn inlined_frame_call<F>(
@@ -7940,107 +8041,42 @@ impl AstBasedGenerator {
             quote! {}
         };
         let allow_layout_skip_for_regexes = !layout_sensitivity.regex_tokens;
-        // GRAMMAR-WELLFORMED.H.11.5: per-introducer static comment-arm
-        // suppression — see `grammar_claims_introducer_as_non_comment`. An
-        // introducer the grammar assigns a non-comment meaning loses its arm
-        // in BOTH layout skippers (`consume_layout_for_regex` /
-        // `consume_layout_for_terminal`).
-        let claims_hash = self.grammar_claims_introducer_as_non_comment(grammar_tree, "#");
-        let claims_line_comment =
-            self.grammar_claims_introducer_as_non_comment(grammar_tree, "//");
-        let claims_block_comment =
-            self.grammar_claims_introducer_as_non_comment(grammar_tree, "/*");
-        let any_comment_arm = !(claims_hash && claims_line_comment && claims_block_comment);
-        // GRAMMAR-WELLFORMED.H.11.5: the regex-side layout skipper's comment
-        // arms, each emitted ONLY when the grammar does not claim the arm's
-        // introducer. Each remaining arm keeps the dynamic H.11.3 guard
-        // (active token wins over the comment convention) as defense in
-        // depth.
-        let regex_hash_arm = if claims_hash {
-            quote! {}
-        } else {
-            quote! {
-                if bytes[self.position] == b'#' {
-                    if self.regex_token_matches_at_cursor(pattern) {
-                        break;
-                    }
-                    while self.position < self.input.len() {
-                        let b = bytes[self.position];
-                        if b == b'\n' || b == b'\r' {
-                            break;
-                        }
-                        self.position += 1;
-                    }
-                    continue;
+        // `ENGINE-UNIVERSAL-SERVICES.161`: the comments are the grammar's declaration (`@comments:`), written into the
+        // parser as a table that the two skippers hand to `layout_comments`. A grammar that declares none gets
+        // skippers that take white space alone: the engine has no comment mark of its own.
+        let comment_forms = self.comment_forms();
+        let comment_table = {
+            let count = comment_forms.len();
+            let rows = comment_forms.iter().map(|form| {
+                let open = &form.open;
+                match &form.close {
+                    Some(close) => quote! { CommentForm { open: #open, close: Some(#close) } },
+                    None => quote! { CommentForm { open: #open, close: None } },
                 }
+            });
+            quote! {
+                use crate::ast_pipeline::layout_comments::{self, CommentForm};
+                const COMMENTS: [CommentForm<&'static str>; #count] = [#(#rows),*];
             }
         };
-        let regex_line_comment_arm = if claims_line_comment {
-            quote! {}
-        } else {
+        let layout_skip_regex_fns = if comment_forms.is_empty() {
             quote! {
-                if self.position + 1 < bytes.len()
-                    && bytes[self.position] == b'/'
-                    && bytes[self.position + 1] == b'/'
-                {
-                    if self.regex_token_matches_at_cursor(pattern) {
-                        break;
-                    }
-                    self.position += 2;
-                    while self.position < self.input.len() {
-                        let b = bytes[self.position];
-                        if b == b'\n' || b == b'\r' {
-                            break;
-                        }
-                        self.position += 1;
-                    }
-                    continue;
+            fn consume_layout_for_regex(&mut self, can_match_empty: bool, _pattern: &str) {
+                if can_match_empty {
+                    // Empty-matching regexes must not cross line boundaries implicitly.
+                    self.consume_horizontal_whitespace();
+                    return;
                 }
+                self.consume_optional_whitespace();
             }
-        };
-        let regex_block_comment_arm = if claims_block_comment {
-            quote! {}
+            }
         } else {
-            quote! {
-                if self.position + 1 < bytes.len()
-                    && bytes[self.position] == b'/'
-                    && bytes[self.position + 1] == b'*'
-                {
-                    if self.regex_token_matches_at_cursor(pattern) {
-                        break;
-                    }
-                    // `ENGINE-UNIVERSAL-SERVICES.107`: IEEE 1800-2017 §5.4 — "A block comment
-                    // shall start with /* and end with */." An opener with no closer before
-                    // the end of input is NOT layout, so the scan REWINDS to the `/*` and
-                    // stops skipping; the grammar's own comment terminal (or the entry rule's
-                    // end-of-input) then refuses it where it stands. Keeping the bytes
-                    // consumed made `/*` alone, and any file ending inside a block comment,
-                    // parse — an accepts-invalid in every grammar this engine emits.
-                    let opener = self.position;
-                    self.position += 2;
-                    while self.position + 1 < bytes.len()
-                        && !(bytes[self.position] == b'*' && bytes[self.position + 1] == b'/')
-                    {
-                        self.position += 1;
-                    }
-                    if self.position + 1 < bytes.len() {
-                        self.position += 2;
-                        continue;
-                    }
-                    self.position = opener;
-                    break;
-                }
-            }
-        };
-        let layout_skip_regex_fns = if any_comment_arm {
             quote! {
             // GRAMMAR-WELLFORMED.H.11.3: does the active token's own (anchored)
-            // pattern match at the current cursor? Used by the layout skipper's
-            // comment arms so a token that IS a comment introducer (e.g. the VHDL
-            // based-literal `#`) wins over the engine's comment convention —
-            // the regex-side mirror of the introducer guard
-            // `consume_layout_for_terminal` already applies to string terminals.
-            // Cold path: only reached when a comment introducer sits at the
+            // pattern match at the current cursor? A token that itself begins
+            // as a comment does wins over the comment: the regex-side mirror of
+            // the test that `consume_layout_for_terminal` makes for a literal.
+            // Cold path: only reached when a comment's opening sits at the
             // cursor, so it keeps a small sibling cache instead of widening the
             // function-scoped cache inside `match_regex`.
             fn regex_token_matches_at_cursor(&self, pattern: &str) -> bool {
@@ -8066,118 +8102,27 @@ impl AstBasedGenerator {
                 })
             }
             fn consume_layout_for_regex(&mut self, can_match_empty: bool, pattern: &str) {
+                #comment_table
                 if can_match_empty {
                     // Empty-matching regexes must not cross line boundaries implicitly.
                     self.consume_horizontal_whitespace();
                     return;
                 }
-
                 loop {
-                    let before = self.position;
                     self.consume_optional_whitespace();
-
-                    if self.position >= self.input.len() {
+                    let rest = &self.input.as_bytes()[self.position..];
+                    let Some(form) = layout_comments::comment_form_at(&COMMENTS, rest) else {
+                        break;
+                    };
+                    if self.regex_token_matches_at_cursor(pattern) {
                         break;
                     }
-
-                    let bytes = self.input.as_bytes();
-
-                    #regex_hash_arm
-                    #regex_line_comment_arm
-                    #regex_block_comment_arm
-
-                    if self.position == before {
+                    let Some(length) = form.length_at(rest) else {
                         break;
-                    }
+                    };
+                    self.position += length;
                 }
             }
-            }
-        } else {
-            // GRAMMAR-WELLFORMED.H.11.5: every comment introducer is claimed
-            // by a grammar token, so NO engine comment arm is emitted — the
-            // grammar owns its comment/`#` surface explicitly, and the
-            // skipper reduces to whitespace skipping. The dynamic-guard
-            // helper would be dead code here, so it is elided too.
-            quote! {
-            fn consume_layout_for_regex(&mut self, can_match_empty: bool, _pattern: &str) {
-                if can_match_empty {
-                    // Empty-matching regexes must not cross line boundaries implicitly.
-                    self.consume_horizontal_whitespace();
-                    return;
-                }
-                self.consume_optional_whitespace();
-            }
-            }
-        };
-        // GRAMMAR-WELLFORMED.H.11.5: the string-terminal-side layout skipper,
-        // with the same per-introducer static arm suppression as the
-        // regex side. Remaining arms keep the original expected-token guard
-        // (`allow_comment_skip`) — the terminal-side dynamic defense.
-        let terminal_hash_arm = if claims_hash {
-            quote! {}
-        } else {
-            quote! {
-                if bytes[self.position] == b'#' {
-                    while self.position < self.input.len() {
-                        let b = bytes[self.position];
-                        if b == b'\n' || b == b'\r' {
-                            break;
-                        }
-                        self.position += 1;
-                    }
-                    continue;
-                }
-            }
-        };
-        let terminal_line_comment_arm = if claims_line_comment {
-            quote! {}
-        } else {
-            quote! {
-                if self.position + 1 < bytes.len()
-                    && bytes[self.position] == b'/'
-                    && bytes[self.position + 1] == b'/'
-                {
-                    self.position += 2;
-                    while self.position < self.input.len() {
-                        let b = bytes[self.position];
-                        if b == b'\n' || b == b'\r' {
-                            break;
-                        }
-                        self.position += 1;
-                    }
-                    continue;
-                }
-            }
-        };
-        let terminal_block_comment_arm = if claims_block_comment {
-            quote! {}
-        } else {
-            quote! {
-                if self.position + 1 < bytes.len()
-                    && bytes[self.position] == b'/'
-                    && bytes[self.position + 1] == b'*'
-                {
-                    // `ENGINE-UNIVERSAL-SERVICES.107`: IEEE 1800-2017 §5.4 — "A block comment
-                    // shall start with /* and end with */." An opener with no closer before
-                    // the end of input is NOT layout, so the scan REWINDS to the `/*` and
-                    // stops skipping; the grammar's own comment terminal (or the entry rule's
-                    // end-of-input) then refuses it where it stands. Keeping the bytes
-                    // consumed made `/*` alone, and any file ending inside a block comment,
-                    // parse — an accepts-invalid in every grammar this engine emits.
-                    let opener = self.position;
-                    self.position += 2;
-                    while self.position + 1 < bytes.len()
-                        && !(bytes[self.position] == b'*' && bytes[self.position + 1] == b'/')
-                    {
-                        self.position += 1;
-                    }
-                    if self.position + 1 < bytes.len() {
-                        self.position += 2;
-                        continue;
-                    }
-                    self.position = opener;
-                    break;
-                }
             }
         };
         // GENERATED-LINT-CORRECTNESS.2 — the terminal-side skipper has exactly two
@@ -8244,50 +8189,30 @@ impl AstBasedGenerator {
         };
         let consume_layout_for_terminal_fn = if !emit_consume_layout_for_terminal {
             quote! {}
-        } else if any_comment_arm {
-            quote! {
-            fn consume_layout_for_terminal(&mut self, expected: &str) {
-                // Skip comments as layout for structural terminals, but avoid swallowing
-                // comment-introducer tokens themselves.
-                //
-                // GRAMMAR-WELLFORMED.H.16.2b: a PREFIX test, not an exact-equality allowlist.
-                // The old list named six exact spellings, so a terminal that merely STARTS with
-                // an introducer -- `#{`, `##`, `/**`, `///` -- was not equal to any of them and
-                // kept comment skipping ENABLED in front of itself. The prefix test is a strict
-                // SUPERSET of those six (`/**` starts with `/*`, `///` with `//`), so it can only
-                // ever disable skipping in more cases, never enable it in fewer.
-                let allow_comment_skip = expected != "/"
-                    && !expected.starts_with('#')
-                    && !expected.starts_with("//")
-                    && !expected.starts_with("/*");
-
-                loop {
-                    let before = self.position;
-                    self.consume_optional_whitespace();
-
-                    if !allow_comment_skip || self.position >= self.input.len() {
-                        break;
-                    }
-
-                    let bytes = self.input.as_bytes();
-
-                    #terminal_hash_arm
-                    #terminal_line_comment_arm
-                    #terminal_block_comment_arm
-
-                    if self.position == before {
-                        break;
-                    }
-                }
-            }
-            }
-        } else {
-            // GRAMMAR-WELLFORMED.H.11.5: every comment introducer is claimed
-            // by a grammar token — no engine comment arm; layout is
-            // whitespace only.
+        } else if comment_forms.is_empty() {
             quote! {
             fn consume_layout_for_terminal(&mut self, _expected: &str) {
                 self.consume_optional_whitespace();
+            }
+            }
+        } else {
+            quote! {
+            fn consume_layout_for_terminal(&mut self, expected: &str) {
+                #comment_table
+                loop {
+                    self.consume_optional_whitespace();
+                    let rest = &self.input.as_bytes()[self.position..];
+                    let Some(form) = layout_comments::comment_form_at(&COMMENTS, rest) else {
+                        break;
+                    };
+                    if layout_comments::terminal_shares_a_comment_opening(&COMMENTS, expected) {
+                        break;
+                    }
+                    let Some(length) = form.length_at(rest) else {
+                        break;
+                    };
+                    self.position += length;
+                }
             }
             }
         };
@@ -8651,6 +8576,97 @@ impl AstBasedGenerator {
             quote! {}
         };
         quote! {
+            // The winner so far leaves the store before the next alternative runs: what it
+            // wrote is kept as a delta, and the store is the one the tournament began with.
+            fn set_aside_live_branch(
+                &mut self,
+                checkpoint: &crate::ast_pipeline::SemanticRuntimeCheckpoint,
+                rule: &'static str,
+                branch: usize,
+                total: usize,
+            ) -> crate::ast_pipeline::SemanticRuntimeDelta {
+                let delta = self.semantic_runtime_state.extract_delta_since(checkpoint);
+                self.drop_losing_branch(checkpoint, rule, branch, total);
+                delta
+            }
+            // What an alternative wrote is taken back.
+            fn drop_losing_branch(
+                &mut self,
+                checkpoint: &crate::ast_pipeline::SemanticRuntimeCheckpoint,
+                rule: &'static str,
+                branch: usize,
+                total: usize,
+            ) {
+                self.semantic_runtime_state.rollback_to_labeled(
+                    checkpoint.clone(),
+                    crate::ast_pipeline::RollbackLabel::C3bBranchCleanup { rule, branch, total },
+                );
+            }
+            // ENGINE-UNIVERSAL-SERVICES.153 (3) — the trace lines every rule and every
+            // alternative can write, each in one function that stands apart from the parse
+            // path. The formatting code was emitted at each of their sites.
+            #[cold]
+            #[inline(never)]
+            fn trace_branch_entered(&self, branch: usize, total: usize, rule: &str) {
+                self.logger.log_info(#file_label, self.position as u32, &format!("🚪 Entering branch {}/{} for rule '{}' at position {}", branch, total, rule, self.position));
+            }
+            #[cold]
+            #[inline(never)]
+            fn trace_branch_left(&self, branch: usize, total: usize, rule: &str) {
+                self.logger.log_info(#file_label, self.position as u32, &format!("✅ Leaving branch {}/{} for rule '{}' at position {} (success)", branch, total, rule, self.position));
+            }
+            #[cold]
+            #[inline(never)]
+            fn trace_branch_failed(&self, branch: usize, total: usize, rule: &str) {
+                self.logger.log_info(#file_label, self.position as u32, &format!("❌ Branch {}/{} for rule '{}' failed at position {}", branch, total, rule, self.position));
+            }
+            #[cold]
+            #[inline(never)]
+            #[allow(clippy::too_many_arguments)]
+            fn trace_branch_selected(&self, rule: &str, branch: usize, total: usize, consumed: usize, priority: i64, associativity: &str, policy: &str) {
+                self.logger.log_info(#file_label, self.position as u32, &format!(
+                    "🏁 Rule '{}' selected branch {}/{} consuming {} chars (priority={}, associativity={}, branch_policy={})",
+                    rule, branch, total, consumed, priority, associativity, policy
+                ));
+            }
+            #[cold]
+            #[inline(never)]
+            fn trace_rule_matched(&self, rule: &str, start: usize, end: usize) {
+                let consumed = end - start;
+                if consumed > 0 {
+                    let consumed_preview = self.byte_window_lossy(start, end);
+                    self.logger.log_success(#file_label, self.position as u32, &format!("✅ Rule '{}' successfully parsed from {} to {} (consumed {} bytes: '{}')", rule, start, end, consumed, consumed_preview));
+                } else {
+                    self.logger.log_warning(#file_label, self.position as u32, &format!("⚠️ Rule '{}' matched with zero length at position {}", rule, start));
+                }
+                self.logger.log_success(#file_label, self.position as u32, &format!("✅ Exiting rule '{}' successfully - advanced from {} to {}", rule, start, self.position));
+            }
+            #[cold]
+            #[inline(never)]
+            fn trace_rule_failed(&self, rule: &str, error: &ParseError) {
+                self.logger.log_error(#file_label, self.position as u32, &format!("❌ Exiting rule '{}' with error: {:?} - cursor left at {}", rule, error, self.position));
+            }
+            #[cold]
+            #[inline(never)]
+            fn trace_lookahead_satisfied(&self, mark: &str, rule: &str, kind: &str, at: usize) {
+                self.logger.log_debug(#file_label, self.position as u32, &format!("{} Rule '{}' satisfied {} at position {}", mark, rule, kind, at));
+            }
+            #[cold]
+            #[inline(never)]
+            fn trace_repetition_ceiling(&self, ceiling: usize, quantifier: &str) {
+                self.logger.log_warning(#file_label, self.position as u32, &format!(
+                    "⚠️ input-derived iteration ceiling ({}) reached in quantifier {} at position {} — this is unreachable for an advancing repetition and indicates a zero-width iteration escaping the zero-length guard",
+                    ceiling, quantifier, self.position
+                ));
+            }
+            #[cold]
+            #[inline(never)]
+            fn trace_repetition_stalled(&self, quantifier: &str, at: usize) {
+                self.logger.log_warning(#file_label, self.position as u32, &format!(
+                    "⚠️ ZERO-LENGTH MATCH in quantifier {} at position {}: breaking to prevent infinite loop",
+                    quantifier, at
+                ));
+            }
             fn byte_window_lossy(&self, start: usize, end: usize) -> String {
                 if start >= end || start >= self.input.len() {
                     return String::new();
@@ -9119,11 +9135,11 @@ impl AstBasedGenerator {
                                 normalized
                             ))
                         })?;
-                    return Ok(Self::semantic_truthy(&value));
+                    return Ok(!value.is_empty());
                 }
 
                 if let Some(unquoted) = Self::semantic_unquote(normalized) {
-                    return Ok(Self::semantic_truthy(unquoted));
+                    return Ok(!unquoted.is_empty());
                 }
 
                 if let Ok(number) = normalized.parse::<f64>() {
@@ -9138,7 +9154,7 @@ impl AstBasedGenerator {
                     return Ok(false);
                 }
 
-                Ok(Self::semantic_truthy(normalized))
+                Ok(true)
             }
             fn evaluate_relational_comparison(
                 &self,
@@ -9560,7 +9576,7 @@ impl AstBasedGenerator {
                                 merged.push_str(&value);
                             }
                         }
-                        if merged.trim().is_empty() {
+                        if #merged_text_is_absent {
                             None
                         } else {
                             Some(merged)
@@ -9857,21 +9873,6 @@ impl AstBasedGenerator {
                 }
                 None
             }
-            fn semantic_truthy(value: &str) -> bool {
-                let normalized = value.trim();
-                if normalized.is_empty() {
-                    return false;
-                }
-                let lowered = normalized
-                    .trim_matches('"')
-                    .trim_matches('\'')
-                    .trim()
-                    .to_ascii_lowercase();
-                !matches!(
-                    lowered.as_str(),
-                    "" | "false" | "0" | "no" | "off" | "none" | "null"
-                )
-            }
             #consume_optional_whitespace_fn
             fn consume_horizontal_whitespace(&mut self) {
                 while self.position < self.input.len() {
@@ -9884,75 +9885,6 @@ impl AstBasedGenerator {
                 }
             }
             #consume_layout_for_terminal_fn
-            fn looks_like_rule_definition_boundary(&self) -> bool {
-                let bytes = self.input.as_bytes();
-                let len = bytes.len();
-                let mut i = self.position;
-                let mut saw_newline = false;
-
-                while i < len {
-                    match bytes[i] {
-                        b' ' | b'\t' => {
-                            i += 1;
-                            continue;
-                        }
-                        b'\n' | b'\r' => {
-                            saw_newline = true;
-                            i += 1;
-                            continue;
-                        }
-                        b'#' => {
-                            while i < len && bytes[i] != b'\n' && bytes[i] != b'\r' {
-                                i += 1;
-                            }
-                            continue;
-                        }
-                        b'/' if i + 1 < len && bytes[i + 1] == b'/' => {
-                            i += 2;
-                            while i < len && bytes[i] != b'\n' && bytes[i] != b'\r' {
-                                i += 1;
-                            }
-                            continue;
-                        }
-                        b'/' if i + 1 < len && bytes[i + 1] == b'*' => {
-                            i += 2;
-                            while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
-                                i += 1;
-                            }
-                            if i + 1 < len {
-                                i += 2;
-                            }
-                            continue;
-                        }
-                        _ => {
-                            break;
-                        }
-                    }
-                }
-
-                if !saw_newline || i >= len {
-                    return false;
-                }
-
-                let is_ident_start = |b: u8| b == b'_' || (b as char).is_ascii_alphabetic();
-                let is_ident_continue = |b: u8| b == b'_' || (b as char).is_ascii_alphanumeric();
-
-                if !is_ident_start(bytes[i]) {
-                    return false;
-                }
-                i += 1;
-                while i < len && is_ident_continue(bytes[i]) {
-                    i += 1;
-                }
-                while i < len && matches!(bytes[i], b' ' | b'\t') {
-                    i += 1;
-                }
-
-                (i + 2 <= len && &bytes[i..i + 2] == b":=")
-                    || (i + 3 <= len && &bytes[i..i + 3] == b"::=")
-                    || (i + 2 <= len && &bytes[i..i + 2] == b":-")
-                    || (i + 1 <= len && bytes[i] == b'=')
-            }
             /// RGX-0078.5.i.12 — the terminal-literal fast path for constant
             /// literals codegen proved non-empty, all-ASCII, and ≤8 bytes at
             /// emission. `bare_parse ⇒ !logger_enabled ⇒ !trace_enabled`, so
@@ -10349,6 +10281,9 @@ impl AstBasedGenerator {
                         if self.coverage_enabled {
                             self.semantic_runtime_state.record_memo_hit(rule_id as usize);
                         }
+                        // MEMO-STORE-SOUNDNESS.4 — the caller's result depends on
+                        // the store through this hit.
+                        self.semantic_runtime_state.note_store_dependence();
                         return Err(ParseError::Backtrack {
                             position: key.1,
                         });
@@ -10379,6 +10314,10 @@ impl AstBasedGenerator {
                 }
                 if let Some(entry) = self.memo.get(&key) {
                     if let Some(node) = &entry.result {
+                        // MEMO-STORE-SOUNDNESS.4 — as for the failure above.
+                        if entry.tainted_at_epoch.is_some() {
+                            self.semantic_runtime_state.note_store_dependence();
+                        }
                         self.position = entry.end_pos;
 
                         if self.trace_enabled() {
@@ -10486,7 +10425,7 @@ impl AstBasedGenerator {
                 // them fresh on every hit); inline branch predicates evaluate
                 // INSIDE the body and taint it — correct, they steer which
                 // branch's content wins.
-                let memo_taint_snapshot = self.semantic_runtime_state.predicate_evaluations();
+                let memo_taint_snapshot = self.semantic_runtime_state.store_dependence();
                 // SV-CORPUS-GRAD.3.12 — RECURSION-TAINT scope. This rule's own
                 // frame is already pushed (`enter_id` runs before the rule
                 // transaction), so `entry_depth - 1` IS its index.
@@ -10499,7 +10438,7 @@ impl AstBasedGenerator {
                 let memo_recursion_depth_events = self.recursion_depth_block_events;
                 let result = f(self);
                 let memo_store_tainted =
-                    self.semantic_runtime_state.predicate_evaluations() != memo_taint_snapshot;
+                    self.semantic_runtime_state.store_dependence() != memo_taint_snapshot;
                 // SV-CORPUS-GRAD.3.12 — the body was blocked by a frame
                 // OUTSIDE itself, so its outcome depended on which rules its
                 // CALLER had on the stack — state the memo key
@@ -10622,13 +10561,17 @@ impl AstBasedGenerator {
                             result: Some(node.clone()),
                             raw_semantic_content: raw_semantic_content.clone(),
                             end_pos: node.span.end as usize,
-                            semantic_delta: Some(semantic_delta),
-                            coverage_delta,
-                            tainted_at_epoch: if memo_store_tainted {
-                                Some(self.semantic_runtime_state.write_epoch())
+                            // MEMO-STORE-SOUNDNESS.6 — the stamp names the store
+                            // the body was read UNDER, not the one it left.
+                            tainted_at_epoch: if memo_store_tainted
+                                || semantic_delta.closes_an_outer_scope()
+                            {
+                                Some(memo_entry_checkpoint.write_epoch())
                             } else {
                                 None
                             },
+                            semantic_delta: Some(semantic_delta),
+                            coverage_delta,
                         },
                     );
                     if self.trace_enabled() {
@@ -10639,7 +10582,7 @@ impl AstBasedGenerator {
                     // cached with its epoch stamp; valid only while the store
                     // is unchanged.
                     self.memo_fail_tainted
-                        .insert(key, self.semantic_runtime_state.write_epoch());
+                        .insert(key, memo_entry_checkpoint.write_epoch());
                     if self.trace_enabled() {
                         self.logger.log_warning(#file_label, self.position as u32, &format!("💾 Memoized TAINTED failed result for rule {} at position {} (epoch-stamped)", rule_id, self.position));
                     }
@@ -10702,7 +10645,11 @@ impl AstBasedGenerator {
             )
         })?;
 
-        if compiled.is_empty() && compiled.profile_includes().is_none() {
+        if compiled.is_empty()
+            && compiled.profile_includes().is_none()
+            && compiled.tree_measures().is_empty()
+            && compiled.character_spellings().is_empty()
+        {
             return Ok(quote! {
                 crate::ast_pipeline::CompiledSemanticRuntimeAnnotations::default()
             });
@@ -10800,6 +10747,23 @@ impl AstBasedGenerator {
             None => quote! {},
         };
 
+        // `ENGINE-UNIVERSAL-SERVICES.154`: the `@tree_measure:` tables ride in the compiled annotations as data, the
+        // serialized form of what was compiled here, so a table costs a generated parser one string.
+        let tree_measures_install = if compiled.tree_measures().is_empty() {
+            quote! {}
+        } else {
+            let tables = compiled.tree_measures().iter().map(serde_json::to_string).collect::<Result<Vec<_>, _>>()?;
+            quote! { compiled.install_tree_measures(&[#(#tables),*]); }
+        };
+
+        // `ENGINE-UNIVERSAL-SERVICES.161`: the `@character_spellings:` table rides the same way.
+        let character_spellings_install = if compiled.character_spellings().is_empty() {
+            quote! {}
+        } else {
+            let table = serde_json::to_string(&*compiled.character_spellings())?;
+            quote! { compiled.install_character_spellings(#table); }
+        };
+
         Ok(quote! {
             {
                 let mut directives_by_rule = std::collections::HashMap::new();
@@ -10816,6 +10780,8 @@ impl AstBasedGenerator {
                 compiled.set_fact_kinds(fact_kinds);
                 #predicate_def_install
                 #profile_includes_install
+                #tree_measures_install
+                #character_spellings_install
                 compiled
             }
         })
@@ -10874,6 +10840,16 @@ impl AstBasedGenerator {
                     crate::ast_pipeline::PredicateExpr::Compare { lhs: #lhs, op: #op, rhs: #rhs }
                 }
             }
+            PredicateExpr::InWords { lhs, words } => {
+                let lhs = Self::generate_predicate_value_tokens(lhs);
+                let words = words.iter().map(|word| proc_macro2::Literal::string(word));
+                quote! {
+                    crate::ast_pipeline::PredicateExpr::InWords {
+                        lhs: #lhs,
+                        words: [#(#words),*].into_iter().map(str::to_string).collect(),
+                    }
+                }
+            }
             PredicateExpr::In { lhs, set } => {
                 let lhs = Self::generate_predicate_value_tokens(lhs);
                 let set = set.iter().map(Self::generate_predicate_value_tokens);
@@ -10909,6 +10885,13 @@ impl AstBasedGenerator {
                 let name = name.as_str();
                 quote! { crate::ast_pipeline::PredicateValue::ArgRef(#name.to_string()) }
             }
+            PredicateValue::Loosely { value, ignored } => {
+                let value = Self::generate_predicate_value_tokens(value);
+                let ignored = proc_macro2::Literal::string(ignored);
+                quote! {
+                    crate::ast_pipeline::PredicateValue::Loosely { value: Box::new(#value), ignored: #ignored.to_string() }
+                }
+            }
             PredicateValue::StringLit(text) => {
                 let text = text.as_str();
                 quote! { crate::ast_pipeline::PredicateValue::StringLit(#text.to_string()) }
@@ -10920,6 +10903,16 @@ impl AstBasedGenerator {
             PredicateValue::IdentLit(text) => {
                 let text = text.as_str();
                 quote! { crate::ast_pipeline::PredicateValue::IdentLit(#text.to_string()) }
+            }
+            PredicateValue::TruthLit { word, value } => {
+                let word = proc_macro2::Literal::string(word);
+                let value = match value {
+                    Some(truth) => quote! { Some(#truth) },
+                    None => quote! { None },
+                };
+                quote! {
+                    crate::ast_pipeline::PredicateValue::TruthLit { word: #word.to_string(), value: #value }
+                }
             }
         }
     }
@@ -11142,6 +11135,9 @@ impl AstBasedGenerator {
             crate::ast_pipeline::SemanticPredicatePhase::Final => {
                 quote! { crate::ast_pipeline::SemanticPredicatePhase::Final }
             }
+            crate::ast_pipeline::SemanticPredicatePhase::Choose => {
+                quote! { crate::ast_pipeline::SemanticPredicatePhase::Choose }
+            }
         }
     }
 
@@ -11184,20 +11180,6 @@ impl AstBasedGenerator {
     fn generate_semantic_scope_kind_tokens(kind: &SemanticScopeKind) -> TokenStream {
         match kind {
             SemanticScopeKind::Global => quote! { crate::ast_pipeline::SemanticScopeKind::Global },
-            SemanticScopeKind::File => quote! { crate::ast_pipeline::SemanticScopeKind::File },
-            SemanticScopeKind::Package => {
-                quote! { crate::ast_pipeline::SemanticScopeKind::Package }
-            }
-            SemanticScopeKind::Class => quote! { crate::ast_pipeline::SemanticScopeKind::Class },
-            SemanticScopeKind::Interface => {
-                quote! { crate::ast_pipeline::SemanticScopeKind::Interface }
-            }
-            SemanticScopeKind::Type => quote! { crate::ast_pipeline::SemanticScopeKind::Type },
-            SemanticScopeKind::Function => {
-                quote! { crate::ast_pipeline::SemanticScopeKind::Function }
-            }
-            SemanticScopeKind::Task => quote! { crate::ast_pipeline::SemanticScopeKind::Task },
-            SemanticScopeKind::Block => quote! { crate::ast_pipeline::SemanticScopeKind::Block },
             SemanticScopeKind::Custom(text) => quote! {
                 crate::ast_pipeline::SemanticScopeKind::Custom(#text.to_string())
             },
@@ -11254,17 +11236,6 @@ impl AstBasedGenerator {
                 }
             }
         }
-    }
-
-    fn rule_has_semantic_bool_directive(&self, rule_name: &str, names: &[&str]) -> bool {
-        // RGX-0078.5.i.7 (D2-A): the derivation moved to the shared registry function so the
-        // fusibility census's cascade gate reads the exact resolution codegen emits from
-        // (the `effective_rule_branch_policy` shared-delegate precedent).
-        crate::ast_pipeline::semantic_directive_registry::effective_rule_bool_directive(
-            self.annotations.as_ref(),
-            rule_name,
-            names,
-        )
     }
 
     fn semantic_directive_parts(annotation: &SemanticAnnotation) -> Option<(String, String)> {
@@ -11724,15 +11695,6 @@ impl AstBasedGenerator {
     }
 
     fn effective_regex_pattern(&self, rule_name: &str, grammar_pattern: &str) -> String {
-        let mut effective = if self.grammar_name == "semantic_annotation"
-            && rule_name == "identifier_literal"
-            && grammar_pattern == "([a-zA-Z_][a-zA-Z0-9_]*)"
-        {
-            "([a-zA-Z_][a-zA-Z0-9_]*(?:\\.[a-zA-Z_][a-zA-Z0-9_]*)*)".to_string()
-        } else {
-            grammar_pattern.to_string()
-        };
-
         let policy = self.rule_token_steering_policy(rule_name);
         if let Some(pattern) = policy.explicit_pattern {
             return pattern;
@@ -11744,8 +11706,7 @@ impl AstBasedGenerator {
             return token_class.regex_pattern().to_string();
         }
 
-        effective.shrink_to_fit();
-        effective
+        grammar_pattern.to_string()
     }
 
     /// RGX-0078.5.i.7 D0 — clone `node` with every regex atom's pattern replaced by
@@ -12304,7 +12265,7 @@ fn generate_tests(parser_name: &Ident) -> TokenStream {
 
             #[test]
             fn test_basic_parsing() {
-                let input = "$1";
+                let input = "";
                 let logger = Box::new(crate::ast_pipeline::NoOpLogger);
                 let node_arena = crate::ast_pipeline::NodeArena::new();
                 let mut parser = #parser_name::new(input, &node_arena, logger);
@@ -12331,12 +12292,9 @@ fn generate_tests(parser_name: &Ident) -> TokenStream {
 /// resolves against parse content (it can even reject the rule when
 /// unresolved), so it is never a constant. It must NOT parse as `f64`
 /// (numeric truthiness: `0`/`inf`/`nan`-class values decide differently)
-/// and must not be one of the boolean/falsy words the evaluator special-
-/// cases (`true`/`false` and `semantic_truthy`'s falsy set) — a deliberate
-/// boolean or a (defective) constant-false constraint keeps its exact
-/// runtime behavior. Every surviving expression provably runs the emitted
-/// evaluator into `semantic_truthy(non-empty prose) == true` with zero side
-/// effects.
+/// and must not be the notation's `true` or `false` — a deliberate boolean
+/// keeps its exact runtime behavior. Every surviving expression provably runs
+/// the emitted evaluator into its last answer, `true`, with zero side effects.
 fn relational_constraint_is_provably_truthy(expression: &str) -> bool {
     let normalized = expression.trim();
     if normalized.is_empty() {
@@ -12365,11 +12323,7 @@ fn relational_constraint_is_provably_truthy(expression: &str) -> bool {
     if normalized.parse::<f64>().is_ok() {
         return false;
     }
-    let lowered = normalized.to_ascii_lowercase();
-    !matches!(
-        lowered.as_str(),
-        "true" | "false" | "0" | "no" | "off" | "none" | "null"
-    )
+    !normalized.eq_ignore_ascii_case("true") && !normalized.eq_ignore_ascii_case("false")
 }
 
 /// LANG-CAPABILITY-AUDIT.8 — the codegen failure localizer.
@@ -13684,7 +13638,7 @@ mod semantic_usage_tests {
 
     #[test]
     fn semantic_usage_codegen_token_class_overrides_regex_atom_pattern() {
-        let generator = generator_with_named_semantic("ident", vec![("token_class", "identifier")]);
+        let generator = generator_with_named_semantic("ident", vec![("token_class", "word")]);
 
         let logic = generator
             .generate_node_parsing_logic(&regex_atom("[0-9]+"), "ident", "semantic_usage.rs")
@@ -13695,7 +13649,7 @@ mod semantic_usage_tests {
         // the slot's, in the table the parser matches from.
         assert_eq!(
             regex_pattern_the_logic_matches(&generator, &rendered),
-            "[A-Za-z_][A-Za-z0-9_]*",
+            "[A-Za-z0-9_]+",
             "token_class steering should replace grammar regex with token-class matcher, got: {}",
             rendered
         );
@@ -14014,23 +13968,36 @@ mod semantic_usage_tests {
         // scr1_core_top, session #49).
         assert!(
             nospace.contains(
-                "letmemo_taint_snapshot=self.semantic_runtime_state.predicate_evaluations()"
+                "letmemo_taint_snapshot=self.semantic_runtime_state.store_dependence()"
             ),
-            "memoized_call must snapshot the predicate-evaluation counter before the rule body"
+            "memoized_call must snapshot the store-dependence counter before the rule body"
         );
         assert!(
             nospace.contains(
-                "self.semantic_runtime_state.predicate_evaluations()!=memo_taint_snapshot"
+                "self.semantic_runtime_state.store_dependence()!=memo_taint_snapshot"
             ),
-            "memoized_call must compare the predicate-evaluation counter after the rule body"
+            "memoized_call must compare the store-dependence counter after the rule body"
         );
         assert!(
             nospace.contains("memo_fail_tainted:rustc_hash::FxHashMap<(RuleId,usize),u64>"),
             "the parser must carry the epoch-stamped tainted-failure map beside the lean pure set"
         );
         assert!(
-            nospace.contains("tainted_at_epoch:ifmemo_store_tainted{"),
-            "a memoized success must be epoch-stamped when the body was store-tainted"
+            nospace.contains(
+                "tainted_at_epoch:ifmemo_store_tainted||semantic_delta.closes_an_outer_scope(){Some(memo_entry_checkpoint.write_epoch())"
+            ),
+            "a memoized success must be stamped with the store it was read UNDER (`.6`) when the body was \
+             store-tainted or closes a scope it did not open (`.5`)"
+        );
+        assert!(
+            nospace.contains(
+                "self.memo_fail_tainted.insert(key,memo_entry_checkpoint.write_epoch())"
+            ),
+            "a store-tainted failure must be stamped with the store it was read UNDER (`.6`)"
+        );
+        assert!(
+            !nospace.contains("Some(self.semantic_runtime_state.write_epoch())"),
+            "no stamp may name the store a body LEFT"
         );
         assert!(
             nospace.contains("self.memo_fail_tainted.remove(&key)"),
@@ -14488,6 +14455,12 @@ mod semantic_usage_tests {
             "generated parser should coerce resolved capture text into semantic runtime scalar values, got: {}",
             rendered
         );
+        // `ENGINE-UNIVERSAL-SERVICES.151`: no word of the input is a truth value.
+        assert!(
+            !rendered.contains("eq_ignore_ascii_case(\"true\")"),
+            "generated parser must not read a captured text as a truth value, got: {}",
+            rendered
+        );
         let effect_pos = rendered
             .find("apply_semantic_runtime_effect_directive(")
             .expect("generated parser should apply semantic runtime effects");
@@ -14741,6 +14714,69 @@ mod semantic_usage_tests {
         assert!(!profile_guard_rendered_parser().contains("profile_includes"));
     }
 
+    // `ENGINE-UNIVERSAL-SERVICES.161`: the table rides in the compiled annotations of the grammar that declares it, its
+    // parser hands it to the state, and the rule it stands on is entered as before.
+    #[test]
+    fn generated_parser_carries_character_spellings_only_when_the_grammar_declares_them() {
+        let mut generator = generator_with_named_semantic("entry", vec![]);
+        let mut annotations = Annotations::default();
+        let named = |name: &str, payload: &str| SemanticAnnotation::Named {
+            name: name.to_string(),
+            ast: UnifiedSemanticAST::from_named_payload(name, payload),
+        };
+        annotations.semantic_annotations.insert(
+            "entry".to_string(),
+            vec![named(CHARACTER_SPELLINGS_DIRECTIVE_NAME, r#"[{ open: "%", base: 16, most: 2 }]"#)],
+        );
+        generator.annotations = Some(annotations);
+        let mut grammar_tree = HashMap::new();
+        grammar_tree.insert("entry".to_string(), token("quoted_string", "x"));
+        let rendered = generator
+            .generate_parser(&grammar_tree, &["entry".to_string()], "semantic_character_spellings_usage.rs")
+            .expect("parser generation should succeed");
+        assert!(rendered.contains("install_character_spellings"), "{rendered}");
+        assert!(rendered.contains("set_character_spellings"), "{rendered}");
+        assert!(!rendered.contains("with_semantic_runtime_rule_transaction(Self::RULE_ENTRY"), "{rendered}");
+        for other in [profile_alias_rendered_parser(), profile_guard_rendered_parser()] {
+            assert!(!other.contains("character_spellings"));
+        }
+    }
+
+    // `ENGINE-UNIVERSAL-SERVICES.154`: the table rides in the compiled annotations of the grammar that declares it, and
+    // only its parser hands the finished tree to the final phase.
+    #[test]
+    fn generated_parser_carries_a_tree_measure_only_when_the_grammar_declares_it() {
+        let mut generator = generator_with_named_semantic("entry", vec![]);
+        let mut annotations = Annotations::default();
+        let named = |name: &str, payload: &str| SemanticAnnotation::Named {
+            name: name.to_string(),
+            ast: UnifiedSemanticAST::from_named_payload(name, payload),
+        };
+        annotations.semantic_annotations.insert(
+            "entry".to_string(),
+            vec![
+                named(
+                    "tree_measure",
+                    "{ name: w, at: body, otherwise: 1, longest: 9, longest_if_varies: 4, alternatives_read: 9, \
+                       rows: [{ when: { kind: b }, alternatives: body, bounded: true }] }",
+                ),
+                named("predicate", "{ name: tree_measure_holds, args: [w], phase: final }"),
+            ],
+        );
+        generator.annotations = Some(annotations);
+        let mut grammar_tree = HashMap::new();
+        grammar_tree.insert("entry".to_string(), token("quoted_string", "x"));
+        let rendered = generator
+            .generate_parser(&grammar_tree, &["entry".to_string()], "semantic_tree_measure_usage.rs")
+            .expect("parser generation should succeed");
+        assert!(rendered.contains("install_tree_measures"), "{rendered}");
+        assert!(rendered.contains("discharge_deferred_obligations_on"), "{rendered}");
+        for other in [profile_alias_rendered_parser(), profile_guard_rendered_parser()] {
+            assert!(!other.contains("tree_measure") && !other.contains("discharge_deferred_obligations_on"));
+            assert!(other.contains("discharge_deferred_obligations()"));
+        }
+    }
+
     // `PROFILE-ALIAS.2`: an alias-declaring grammar's parser CARRIES its
     // request-spelling map. The payload is the STRUCTURED object form the real
     // `.ebnf` pipeline produces (`from_named_payload` parses the map literal);
@@ -14856,7 +14892,7 @@ mod semantic_usage_tests {
     fn semantic_usage_codegen_charset_overrides_token_class_pattern() {
         let generator = generator_with_named_semantic(
             "ident",
-            vec![("token_class", "identifier"), ("charset", "[A-F0-9]")],
+            vec![("token_class", "word"), ("charset", "[A-F0-9]")],
         );
 
         let logic = generator
@@ -14878,7 +14914,7 @@ mod semantic_usage_tests {
         let generator = generator_with_named_semantic(
             "ident",
             vec![
-                ("token_class", "identifier"),
+                ("token_class", "word"),
                 ("charset", "[A-F0-9]"),
                 ("pattern", "^[A-Z]{2}$"),
             ],
@@ -15483,22 +15519,21 @@ mod semantic_usage_tests {
             "ident".to_string(),
             h115_atom("regex", "[a-zA-Z_][a-zA-Z0-9_]*"),
         );
-        assert!(generator.grammar_claims_introducer_as_non_comment(&tree, "#"));
-        // line/block comment tokens AGREE with the engine's comment arms —
-        // they must not suppress them.
-        assert!(!generator.grammar_claims_introducer_as_non_comment(&tree, "//"));
-        assert!(!generator.grammar_claims_introducer_as_non_comment(&tree, "/*"));
+        assert_eq!(generator.rule_that_claims_the_opening(&tree, "#"), Some("hash"));
+        // line/block comment tokens AGREE with a declaration of the same
+        // comments: they claim nothing.
+        assert!(generator.rule_that_claims_the_opening(&tree, "//").is_none());
+        assert!(generator.rule_that_claims_the_opening(&tree, "/*").is_none());
 
         // vhdl-shaped: `hash := /#/` (based-literal delimiter, no unbounded
         // tail) is a non-comment claim.
         let mut vhdl_tree: HashMap<String, ASTNode> = HashMap::new();
         vhdl_tree.insert("hash".to_string(), h115_atom("regex", "#"));
-        assert!(generator.grammar_claims_introducer_as_non_comment(&vhdl_tree, "#"));
+        assert!(generator.rule_that_claims_the_opening(&vhdl_tree, "#").is_some());
 
         // ebnf-meta-grammar-shaped: the two-token comment shape
-        // `("#" | "//") comment_content` is comment-DEFINING, so the arms
-        // stay (the decisive stash A/B showed suppressing them regresses the
-        // generated ebnf parser on real grammar files).
+        // `("#" | "//") comment_content` is comment-DEFINING, so the grammar
+        // may declare both.
         let mut ebnf_tree: HashMap<String, ASTNode> = HashMap::new();
         ebnf_tree.insert(
             "line_comment".to_string(),
@@ -15518,13 +15553,13 @@ mod semantic_usage_tests {
             "comment_content".to_string(),
             h115_atom("regex", r"([^\r\n]*)"),
         );
-        assert!(!generator.grammar_claims_introducer_as_non_comment(&ebnf_tree, "#"));
-        assert!(!generator.grammar_claims_introducer_as_non_comment(&ebnf_tree, "//"));
+        assert!(generator.rule_that_claims_the_opening(&ebnf_tree, "#").is_none());
+        assert!(generator.rule_that_claims_the_opening(&ebnf_tree, "//").is_none());
 
         // The same literal WITHOUT a content tail is a real token — claim.
         let mut bare_tree: HashMap<String, ASTNode> = HashMap::new();
         bare_tree.insert("hash".to_string(), h115_atom("quoted_string", "#"));
-        assert!(generator.grammar_claims_introducer_as_non_comment(&bare_tree, "#"));
+        assert!(generator.rule_that_claims_the_opening(&bare_tree, "#").is_some());
 
         // A lookahead-only occurrence must not claim (nothing is consumed).
         let mut la_tree: HashMap<String, ASTNode> = HashMap::new();
@@ -15535,7 +15570,7 @@ mod semantic_usage_tests {
                 positive: true,
             },
         );
-        assert!(!generator.grammar_claims_introducer_as_non_comment(&la_tree, "#"));
+        assert!(generator.rule_that_claims_the_opening(&la_tree, "#").is_none());
     }
 
     #[test]
@@ -15645,84 +15680,84 @@ mod semantic_usage_tests {
         assert!(!body.contains("self . bare_parse"), "without a plan the `bare_parse` field is not read: {body}");
     }
 
-    #[test]
-    fn claimed_introducers_suppress_their_comment_arms_in_both_skippers() {
-        let generator = h115_generator();
+    /// `h115_generator` for a grammar that declares `@comments:` with these openings and closings.
+    fn generator_declaring_comments(forms: &[(&str, Option<&str>)]) -> AstBasedGenerator {
+        let text = |value: &str| crate::ast_pipeline::UnifiedSemanticValue::String(value.to_string());
+        let property = |key: &str, value: &str| crate::ast_pipeline::UnifiedSemanticProperty {
+            key: key.to_string(),
+            value: text(value),
+        };
+        let payload = crate::ast_pipeline::UnifiedSemanticValue::Array(
+            forms
+                .iter()
+                .map(|(open, close)| {
+                    let mut properties = vec![property("open", open)];
+                    properties.extend(close.map(|close| property("close", close)));
+                    crate::ast_pipeline::UnifiedSemanticValue::Object(properties)
+                })
+                .collect(),
+        );
+        let mut annotations = Annotations::default();
+        annotations.semantic_annotations.insert(
+            "entry_rule".to_string(),
+            vec![SemanticAnnotation::Named {
+                name: "comments".to_string(),
+                ast: crate::ast_pipeline::UnifiedSemanticAST::Structured { canonical: String::new(), value: payload },
+            }],
+        );
+        let mut generator = h115_generator();
+        generator.annotations = Some(annotations);
         generator.uses_match_regex.set(true);
-
-        // No claims: both skippers carry all three comment arms.
-        let rendered_all = generator
-            .generate_helper_methods(&HashMap::new())
-            .to_string();
-        // (`== b'#'` is the comparison form only the skipper arms use —
-        // `looks_like_rule_definition_boundary` pattern-matches `b'#' =>`.)
-        assert!(rendered_all.contains("== b'#'"));
-        assert!(rendered_all.contains("regex_token_matches_at_cursor"));
-        assert!(rendered_all.contains("allow_comment_skip"));
-
-        // Three standalone (non-comment) claims: NO comment arm and no dead
-        // dynamic-guard helper; both skippers reduce to whitespace skipping.
-        let mut tree: HashMap<String, ASTNode> = HashMap::new();
-        tree.insert("hash".to_string(), h115_atom("quoted_string", "#"));
-        tree.insert("dslash".to_string(), h115_atom("quoted_string", "//"));
-        tree.insert("copen".to_string(), h115_atom("quoted_string", "/*"));
-        let rendered_none = generator
-            .generate_helper_methods(&tree)
-            .to_string();
-        assert!(!rendered_none.contains("== b'#'"));
-        assert!(!rendered_none.contains("regex_token_matches_at_cursor"));
-        assert!(!rendered_none.contains("allow_comment_skip"));
-        assert!(rendered_none.contains("fn consume_layout_for_regex"));
-        assert!(rendered_none.contains("fn consume_layout_for_terminal"));
-
-        // SV-shaped claims: only the `#` arm disappears — the grammar's
-        // line/block comment tokens agree with the `//` / `/*` arms.
-        let mut sv_tree: HashMap<String, ASTNode> = HashMap::new();
-        sv_tree.insert("hash".to_string(), h115_atom("quoted_string", "#"));
-        sv_tree.insert(
-            "line_comment".to_string(),
-            h115_atom("regex", r"\/\/[^\n]*(\n|$)"),
-        );
-        sv_tree.insert(
-            "block_comment".to_string(),
-            h115_atom("regex", r"\/\*([^*]|\*+[^*\/])*\*+\/"),
-        );
-        let rendered_sv = generator
-            .generate_helper_methods(&sv_tree)
-            .to_string();
-        assert!(!rendered_sv.contains("== b'#'"));
-        assert!(rendered_sv.contains("== b'*'"));
-        assert!(rendered_sv.contains("regex_token_matches_at_cursor"));
+        generator
     }
 
-    /// `ENGINE-UNIVERSAL-SERVICES.107`: IEEE 1800-2017 §5.4 — *"A block comment shall start with
-    /// /* and end with */."* Both emitted skippers must REWIND to the opener when the scan reaches
-    /// the end of input with no closer, so an unterminated block comment is refused where it
-    /// stands instead of being swallowed as layout. The rewind is the whole fix, so it is asserted
-    /// on the rendered text of BOTH arms rather than on one.
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: the emitted skippers hold the comments the grammar declares and no other.
+    /// The engine had `#`, `//` and `/* */` of its own, so a JSON parser accepted `{} // x`.
     #[test]
-    fn an_unterminated_block_comment_rewinds_in_both_skippers() {
+    fn both_skippers_hold_the_declared_comments_and_no_other() {
         let generator = h115_generator();
         generator.uses_match_regex.set(true);
-        let mut sv_tree: HashMap<String, ASTNode> = HashMap::new();
-        sv_tree.insert(
-            "block_comment".to_string(),
-            h115_atom("regex", r"\/\*([^*]|\*+[^*\/])*\*+\/"),
-        );
-        let rendered = generator.generate_helper_methods(&sv_tree).to_string();
-        // both arms open with the same rewind preamble and close with the same rewind
-        assert_eq!(
-            rendered.matches("let opener = self . position").count(),
-            2,
-            "both the terminal-side and the regex-side block-comment arms capture the opener"
-        );
-        assert_eq!(
-            rendered.matches("self . position = opener").count(),
-            2,
-            "both arms rewind when no `*/` is found before the end of input"
-        );
-        // and the consuming path still exists, so a TERMINATED comment is still layout
-        assert!(rendered.contains("self . position += 2 ; continue ;"));
+        let none = generator.generate_helper_methods(&HashMap::new()).to_string();
+        assert!(none.contains("fn consume_layout_for_regex") && none.contains("fn consume_layout_for_terminal"));
+        for absent in ["CommentForm", "layout_comments", "regex_token_matches_at_cursor", "b'#'", "b'*'", "b'/'"] {
+            assert!(!none.contains(absent), "a grammar without `@comments:` gets no trace of one, found {absent}");
+        }
+
+        // Marks that the engine never had: they come from the declaration alone.
+        let ml = generator_declaring_comments(&[("(*", Some("*)")), ("%", None)]);
+        let rendered = ml.generate_helper_methods(&HashMap::new()).to_string();
+        let table = "const COMMENTS : [CommentForm < & 'static str > ; 2usize] = [\
+                     CommentForm { open : \"(*\" , close : Some (\"*)\") } , CommentForm { open : \"%\" , close : None }]";
+        assert_eq!(rendered.matches(table).count(), 2, "one table in each skipper: {rendered}");
+        for absent in ["b'#'", "\"#\"", "\"//\"", "\"/*\""] {
+            assert!(!rendered.contains(absent), "an undeclared mark {absent}");
+        }
+        // A comment that never closes is not skipped, in either skipper (`ENGINE-UNIVERSAL-SERVICES.107`).
+        assert_eq!(rendered.matches("let Some (length) = form . length_at (rest) else { break ; }").count(), 2);
+        // The token being attempted wins over the comment, in each skipper in its own way.
+        assert!(rendered.contains("if self . regex_token_matches_at_cursor (pattern) { break ; }"));
+        assert!(rendered.contains("terminal_shares_a_comment_opening (& COMMENTS , expected)"));
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: a declared comment whose opening another token begins with refuses the
+    /// generation, with the rule's name. SystemVerilog's `#` (delays, parameter lists) is the case that cost a
+    /// release (`PGEN-GRAMMAR-WELLFORMED-0074`).
+    #[test]
+    fn a_declared_comment_that_another_token_claims_is_refused() {
+        let mut tree: HashMap<String, ASTNode> = HashMap::new();
+        tree.insert("hash".to_string(), h115_atom("quoted_string", "#"));
+        tree.insert("line_comment".to_string(), h115_atom("regex", r"\/\/[^\n]*(\n|$)"));
+        let refused = generator_declaring_comments(&[("#", None)])
+            .refuse_comments_that_another_token_claims(&tree)
+            .expect_err("`#` is a token of this grammar")
+            .to_string();
+        assert!(refused.contains("\"#\"") && refused.contains("rule 'hash'"), "{refused}");
+        for allowed in [&[("//", None)][..], &[("/*", Some("*/"))][..], &[][..]] {
+            generator_declaring_comments(allowed)
+                .refuse_comments_that_another_token_claims(&tree)
+                .unwrap_or_else(|err| panic!("{allowed:?}: {err}"));
+        }
+        h115_generator().refuse_comments_that_another_token_claims(&tree).expect("nothing declared, nothing refused");
     }
 
     #[test]
@@ -17374,10 +17409,6 @@ mod semantic_usage_tests {
             "nan",                 // parses as f64
             "true",                // boolean special case
             "false",               // boolean special case
-            "no",                  // semantic_truthy falsy word
-            "off",                 // semantic_truthy falsy word
-            "none",                // semantic_truthy falsy word
-            "null",                // semantic_truthy falsy word
         ] {
             assert!(
                 !relational_constraint_is_provably_truthy(expression),
@@ -17480,7 +17511,7 @@ mod layout_owning_terminal_tests {
     #[test]
     fn eus133_a_composed_predicate_is_serialised_node_for_node() {
         let body = crate::ast_pipeline::predicate_expr::parse_predicate_expression(
-            "!fact_count_at_least(level, 14) && (resolve_path($p).attribute('k') in ['a', b] || $p != 3)",
+            "!fact_count_at_least(level, 14) && (resolve_path($p, '.', type_ref).attribute('k') in ['a', b] || $p != 3)",
         )
         .expect("the body parses");
         let def = crate::ast_pipeline::PredicateDef {
@@ -17497,7 +17528,7 @@ mod layout_owning_terminal_tests {
             "PredicateExpr::And(Box::new(crate::ast_pipeline::PredicateExpr::Not(Box::new(crate::ast_pipeline::PredicateExpr::Call(",
             "PrimitiveCall{name:\"fact_count_at_least\".to_string(),args:vec![crate::ast_pipeline::PredicateValue::IdentLit(\"level\".to_string()),crate::ast_pipeline::PredicateValue::IntLit(14i64)]",
             "PredicateExpr::Or(Box::new(crate::ast_pipeline::PredicateExpr::In{lhs:crate::ast_pipeline::PredicateValue::AttributeOf{call:",
-            "PrimitiveCall{name:\"resolve_path\".to_string(),args:vec![crate::ast_pipeline::PredicateValue::ArgRef(\"p\".to_string())]",
+            "PrimitiveCall{name:\"resolve_path\".to_string(),args:vec![crate::ast_pipeline::PredicateValue::ArgRef(\"p\".to_string()),crate::ast_pipeline::PredicateValue::StringLit(\".\".to_string()),crate::ast_pipeline::PredicateValue::IdentLit(\"type_ref\".to_string())]",
             "key:\"k\".to_string()",
             "set:vec![crate::ast_pipeline::PredicateValue::StringLit(\"a\".to_string()),crate::ast_pipeline::PredicateValue::IdentLit(\"b\".to_string())]",
             "PredicateExpr::Compare{lhs:crate::ast_pipeline::PredicateValue::ArgRef(\"p\".to_string()),op:crate::ast_pipeline::CompareOp::Ne,rhs:crate::ast_pipeline::PredicateValue::IntLit(3i64)}",

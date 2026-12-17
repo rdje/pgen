@@ -131,26 +131,26 @@ From loosest to tightest binding:
 Use `( … )` to override — e.g. `( a | b )+` repeats the *choice*, whereas `a | b+` is "`a`, or one-or-more
 `b`".
 
-## Constructs the codegen does NOT implement
+## What the notation does not have
 
-The self-hosting meta-grammar `grammars/ebnf.ebnf` *describes* a number of extension constructs so that it
-can parse grammars that use them, but the PGEN code generators **do not act on them**. Do **not** rely on
-these — they are silently inert (or a defect) in a real grammar:
+The definition of the notation, `grammars/ebnf.ebnf`, ends in a section of proposals. They are no part of the notation, and a
+grammar that writes one is refused with the rule and the place. Until 2026-12-16 some of them were skipped in silence, so a rule could
+lose half of its body without a word.
 
-| Construct | Surface in `ebnf.ebnf` | Status |
+| Proposal | Written | What to write instead |
 | --- | --- | --- |
-| Exception rules | `expr except (…)` | not implemented |
-| Case control | `~"X"`, `~i"X"` | not implemented |
-| Named captures (as syntax) | `name:pattern` | not implemented as an element |
-| Parametric rules | `rule[param, …]` | not implemented |
-| Template instantiation | `rule<Type, …>` | not implemented |
-| Lexer modes | `mode name { … }` | not implemented |
-| Grammar inheritance | `grammar X extends Y` | not implemented — use [includes](includes.md) |
-| Import statements | `import "…" as ns` | not implemented — use [includes](includes.md) |
-| Error productions | `error : sync/skip/panic` | not implemented |
-| Semantic predicates | `{? … ?}` | not implemented — use a `@predicate` annotation instead |
-| Action blocks | `{ … }` | not implemented — use `-> …` / `@…` instead |
-| Epsilon as a construct | `ε` / `epsilon` / `empty` | recognized, but not a codegen primitive — express "optional" with `?`/`[ … ]` |
+| Exception rules | `expr except (…)` | a negative [lookahead](lookaheads.md): `!( … ) expr` |
+| Case control | `~"X"`, `~i"X"` | a [regex literal](terminals.md) with its option inside: `/(?i)x/` |
+| Named captures | `name:pattern` | the key of a [return annotation](return-annotations.md): `-> {name: $1}` |
+| Parametric rules | `rule[param, …]` | one rule for each use |
+| Template instantiation | `rule<Type, …>` | one rule for each use |
+| Lexer modes | `mode name { … }` | `@open_scope`, and a `@predicate` that asks `in_scope_kind` (see [Semantic Annotations](semantic-annotations.md)) |
+| Grammar inheritance | `grammar X extends Y` | [includes](includes.md) |
+| Import statements | `import "…" as ns` | [includes](includes.md) |
+| Error productions | `error : sync/skip/panic` | nothing: a parser of PGEN stops at the first error |
+| Semantic predicates | `{? … ?}` | a [`@predicate`](semantic-annotations.md) annotation |
+| Action blocks | `{ … }` | `-> …` and `@…` |
+| A sign for "nothing" | `ε` | `?` or `[ … ]`. `epsilon` and `empty` are ordinary rule names |
 
 Two near-misses worth calling out so you reach for the supported mechanism:
 

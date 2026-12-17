@@ -8,6 +8,8 @@
 # - binary arithmetic / shift / comparison / equality / bitwise / logical ops
 # - ternary `?:`
 
+# The comments of the language, IEEE 1800 5.4, declared (ENGINE-UNIVERSAL-SERVICES.161).
+@comments: [ { open: "//" }, { open: "/*", close: "*/" } ]
 @entry: true
 rtl_const_expr := conditional_expr
 -> {type: "rtl_const_expr", expr: $1}

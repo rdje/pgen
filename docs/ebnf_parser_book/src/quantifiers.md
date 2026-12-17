@@ -167,19 +167,25 @@ operators to collect, spread, and flatten those lists — `$N*`, `$N**`, and the
 items := item ( "," item )* -> [ $1, $2* ]      # [first, ...rest]
 ```
 
-## Not to be used: the probability quantifier `@N%`
+## The weight of an alternative: `@N%`
 
-The meta-grammar `grammars/ebnf.ebnf` describes a probability quantifier (`@75%`), written **after** an
-element. In that place it is read and has no effect: not on a generated parser, and not on the samples the
-stimuli generator writes.
+A weight is not a quantifier, but it is written with the same economy: `@N%` **before** an alternative says how often the
+sample generator writes that alternative, in percent.
 
-Written **before** an alternative (`item = @0% "a" | "b"`) it does have an effect, and that is a defect, not a
-feature: the stimuli generator takes it as that alternative's weight, while the parser generated from the
-meta-grammar refuses the grammar, and the tool then skips its check that the two frontends agree (it prints
-`generated-parser verification skipped` and goes on). Measured on a two-rule grammar, 400 samples: the letters
-`a` and `b` are written 691 and 320 times without a probability, 0 and 1,011 times with `@0%` before the first
-alternative, and 691 and 320 times with `@0%` after its literal.
+```ebnf
+greeting := @70% "hello" | @20% "hi" | "good morning"
+```
 
-Use neither spelling. Steer what the generator writes through the
-[semantic-annotation](semantic-annotations.md) `@…` directives instead. The two readings are tracked as leaf
-`LANG-CAPABILITY-AUDIT.10.20`, which owes one reading in both frontends.
+The weights of one rule or group add up to 100, or less when an alternative has none: those share what is left, so `"good
+morning"` above is written in 10 % of the samples. `@0%` keeps an alternative out of the samples. The percent sign may be left out.
+A weight steers samples and nothing else: the parser reads the three greetings alike.
+
+A weight anywhere else is refused. `item := "a" @30%` is no grammar:
+
+```text
+the weight `@30%` at byte 4 of the rule body does not stand at the start of an alternative: `@30% a | @70% b`
+```
+
+> **Changed on 2026-12-16.** The notation's own definition, `grammars/ebnf.ebnf`, read `@30%` behind an element, where it had no
+> effect, and refused it before an alternative, where it had one. Both readers now read the one place
+> (`LANG-CAPABILITY-AUDIT.10.20`).

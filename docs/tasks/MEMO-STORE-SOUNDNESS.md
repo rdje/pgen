@@ -292,7 +292,7 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
   Since 2026-12-08 it comes after `.4`, whose repair changes which entries carry a stamp.
 
 - `.4` — **DEFECT: a result that depends on the store, reached through a memo hit, is cached
-  without its stamp — `open` (found 2026-12-08, recorded by `PGEN-REGEX-PCRE2-0082`; evidence
+  without its stamp — `done` (2026-12-17, `PGEN-REGEX-PCRE2-0103`, regex `1.1.121`) (found 2026-12-08, recorded by `PGEN-REGEX-PCRE2-0082`; evidence
   `docs/tasks/artifacts/memo_store_soundness/hit_taint/`).** It reopens the soundness that `.2`
   closed. Owner: the PGEN agent.
   - **WHAT.** `.2` learns that a rule's body asked the store from one counter: the number of
@@ -367,7 +367,7 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
   - **NOT DONE.** Everything but the finding, its three reproducers and this record.
 
 - `.5` — **DEFECT: a remembered reading that wrote facts or scopes is replayed with the scopes of
-  the place where it was first read — `open` (found 2026-12-16, recorded by
+  the place where it was first read — `done` (2026-12-17, `PGEN-REGEX-PCRE2-0103`, regex `1.1.121`) (found 2026-12-16, recorded by
   `PGEN-REGEX-PCRE2-0100`; evidence `docs/tasks/artifacts/memo_store_soundness/scope_chain/`).**
   Owner: the PGEN agent.
   - **WHAT.** A memo entry keeps what its reading did to the store (`SemanticRuntimeDelta`) and a
@@ -418,7 +418,7 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
   - **NOT DONE.** Everything but the finding, its reproducer and this record.
 
 - `.6` — **DEFECT: the stamp of a store-dependent success is the write epoch after the reading, not
-  the one it was read under — `open` (found 2026-12-16, recorded by `PGEN-REGEX-PCRE2-0100`;
+  the one it was read under — `done` (2026-12-17, `PGEN-REGEX-PCRE2-0103`, regex `1.1.121`) (found 2026-12-16, recorded by `PGEN-REGEX-PCRE2-0100`;
   evidence `docs/tasks/artifacts/memo_store_soundness/entry_stamp/`).** Owner: the PGEN agent.
   - **WHAT.** `.2` stamps an entry with `write_epoch()` when it is inserted, which is after the body
     ran. For a body that only asks, the two are the same. For a body that asks and also writes, the
@@ -459,7 +459,9 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
     The regex grammar was read with the whole candidate of `1.1.121`: no tree of an accepted text moved. No ledger entry is opened for a family:
     the defects are real in the engine and no file read here meets one. For SystemVerilog that is a sample and not the corpus; the chain of the release reads the
     whole corpus with the repaired parser, and its verdicts and trees are compared with those of `1.0.254` there.
-  - **NOT DONE.** The cost, and the repair in the tree.
+  - **LANDED 2026-12-17 (`PGEN-REGEX-PCRE2-0103`), `.4`, `.5` AND `.6`.** Both implementations. The whole corpora were read with the repaired parsers: Over the SystemVerilog corpus (16,336 files under `sv_2017` and `sv_2023`, 2,943 under `verilog_2005`) no verdict moves and no tree: 10,022, 10,048 and 2,548 trees are the same. Over the VHDL corpus (13,720 files) 23 files move, all from refused to accepted, and each ends in a `--` comment: 4,393 are accepted and 9,327 refused (4,370 and 9,350 before).
+    *The cost*, instructions retired per parse on the regex reference patterns, with everything else of that release: A parse costs more: +28.1 % instructions on the oracle's patterns without a backslash and +19.1 % on those with one, against `1.1.120` (+62.3 % and +61.1 % against `1.1.116`). The bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`): functionality comes first, speed is a later step. The checklist
+    of this emission change stands in `ENGINE-UNIVERSAL-SERVICES.md` under `.154`.
 
 ## 5. Current Frontier
 
@@ -468,9 +470,9 @@ external corpus (hit-rate + wall-clock) — the fix must NOT materially regress 
 | 1 | `.1` (success-side probe + design check + perf baseline) | `done` | Success-side staleness CONFIRMED (both observables × both implementations); hook points + monotonicity audited; corpus baseline locked. |
 | 2 | `.2` (taint-gated memo fix, both implementations) | `done` | Epoch-stamped VALIDATION (pivoted from exclusion — 117× measured). Probe ABSENT×4; suite 22/22; full battery GREEN; perf +15% uvm accepted (correctness-before-speed), headroom → `.3`. |
 | 3 | `.3` (memo taint-validation perf headroom) | `not-started` | OPTIONAL follow-up, after `.4`: single-probe hit path; finer-grained epoch scoping (stop cross-region eviction — the friscv_pipeline 4× outlier); re-measure vs the `.2` after-table. |
-| 4 | `.4` (a store-dependent result reached through a memo hit is cached without its stamp) | `open` (**frontier**) | Found 2026-12-08. Three forms reproduced on the interpreter beside controls, two of them on a generated parser too (2026-12-16); no file of the VHDL and preprocessor corpora meets it (with `.5` and `.6`), nor one of 283 SystemVerilog files. Its first schedule was missed; with `.5` in the slot of regex release `1.1.121`. |
-| 5 | `.5` (a remembered reading replays the scopes of the place where it was first read) | `open` (**frontier**, with `.4`) | Found 2026-12-16. A fact outlives its scope and a count of open scopes starts again; reproduced on the interpreter and on a generated parser. One emission batch with `.4`. |
-| 6 | `.6` (the stamp names the store after the reading, not the one it was read under) | `open` (**frontier**, with `.4` and `.5`) | Found 2026-12-16. A wrong verdict on the interpreter and on a generated parser; and a reading taken back is not found again, so nested alternatives can double the time with each level. |
+| 4 | `.4` (a store-dependent result reached through a memo hit is cached without its stamp) | `done` (2026-12-17, `PGEN-REGEX-PCRE2-0103`) | Found 2026-12-08. Three forms reproduced on the interpreter beside controls, two of them on a generated parser too (2026-12-16); no file of the VHDL and preprocessor corpora meets it (with `.5` and `.6`), nor one of 283 SystemVerilog files. Its first schedule was missed; with `.5` in the slot of regex release `1.1.121`. |
+| 5 | `.5` (a remembered reading replays the scopes of the place where it was first read) | `done` (2026-12-17, `PGEN-REGEX-PCRE2-0103`) | Found 2026-12-16. A fact outlives its scope and a count of open scopes starts again; reproduced on the interpreter and on a generated parser. One emission batch with `.4`. |
+| 6 | `.6` (the stamp names the store after the reading, not the one it was read under) | `done` (2026-12-17, `PGEN-REGEX-PCRE2-0103`) | Found 2026-12-16. A wrong verdict on the interpreter and on a generated parser; and a reading taken back is not found again, so nested alternatives can double the time with each level. |
 
 ## 6. Relationships
 

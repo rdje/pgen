@@ -64,6 +64,31 @@ does not claim the introducer as a token of its own. Such a change has no gramma
 per-family release to hang itself on, so it is recorded here once, per-family ledger rows link to it,
 and each family's own contract keeps its own version.
 
+### 2026-12-17 — a parser skips the comments its grammar declares, and no other (`ENGINE-UNIVERSAL-SERVICES.161`)
+
+Through the artifacts shipped before this date the engine skipped three comment marks in every language: `#` and `//` to the end
+of the line, and `/* … */`. A grammar lost one of them only when it used the mark as a token of its own. So JSON had comments,
+VHDL had `//`, and a constant expression had `#`, and no line of those grammars said so. The engine knows no comment now. A
+grammar declares the comments of its language in one line, and the generated parser skips those:
+
+```ebnf
+@comments: [ { open: "--" }, { open: "/*", close: "*/" } ]
+```
+
+A grammar without the line has no comments. A declared comment is skipped behind the last token too.
+
+**What a consumer sees**, measured on ten parsers before and after with each mark between two tokens and behind the last one:
+
+| Family | Refused now | Accepted now | Ledger |
+|---|---|---|---|
+| `json` | `#`, `//`, `/* */` | nothing new | `JSON-0001` |
+| `vhdl` | `//` | a `--` comment behind the last token | `VHDL-0010` |
+| `rtl_const_expr` | `#` | nothing new | `RTL-CE-0002` |
+| `systemverilog`, `systemverilog_preprocessor`, `rtl_frontend`, `regex`, `return_annotation`, `semantic_annotation` | nothing | nothing new | none |
+
+(`ebnf`, not a published family, refuses a block comment between the tokens of a rule, where its notation never allowed one.) No tree
+of a text that was accepted before and is accepted now moves by this change.
+
 ### 2026-09-15 — an unterminated block comment is no longer layout (`ENGINE-UNIVERSAL-SERVICES.107`)
 
 Through the artifacts shipped before this date, the built-in comment arm advanced past a `/*`, scanned

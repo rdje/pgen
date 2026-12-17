@@ -9,7 +9,7 @@
 //   @predicate_def: {
 //     name: receiver_is_array,
 //     args: [receiver_path],
-//     body: "resolve_path($receiver_path).attribute('type_kind') in ['array','queue','dynamic_array','assoc_array']"
+//     body: "resolve_path($receiver_path, '.', type_ref).attribute('type_kind') in ['array','queue','dynamic_array','assoc_array']"
 //   }
 //
 // This module owns the AST for that expression plus the lexer + recursive-
@@ -73,6 +73,9 @@ pub enum PredicateExpr {
         lhs: PredicateValue,
         set: Vec<PredicateValue>,
     },
+    /// `<lhs> in [ "word", … ]` where every member is a quoted word (`ENGINE-UNIVERSAL-SERVICES.158`). The words
+    /// ascend and none stands twice, so a question halves the list: a language's own table of names may be long.
+    InWords { lhs: PredicateValue, words: Vec<String> },
 }
 
 /// A value-valued sub-expression — appears on either side of a comparison
@@ -84,12 +87,20 @@ pub enum PredicateValue {
     AttributeOf { call: PrimitiveCall, key: String },
     /// `$name` — an argument reference, substituted at call time.
     ArgRef(String),
+    /// `loosely(<value>, "<characters>")` — the value's text in lower case without the characters named: how a language
+    /// compares names whose case, spaces or hyphens it ignores (`ENGINE-UNIVERSAL-SERVICES.158`; the Unicode Standard
+    /// calls it loose matching, UAX #44).
+    Loosely { value: Box<PredicateValue>, ignored: String },
     /// A quoted string literal (`'text'` or `"text"`).
     StringLit(String),
     /// An integer literal.
     IntLit(i64),
     /// A bare identifier literal (e.g. `array`, `class`).
     IdentLit(String),
+    /// A bare word that a directive's value reads as a truth value (`Some`) or as no value (`None`): `yes`, `off`,
+    /// `none` (`ENGINE-UNIVERSAL-SERVICES.150`). Where the question reads a name, of a kind or of an attribute, it is its
+    /// spelling; where it reads a value, it is what the word stands for.
+    TruthLit { word: String, value: Option<bool> },
 }
 
 /// A call to one of the four built-in predicate primitives.
@@ -110,6 +121,14 @@ impl Default for PredicateExpr {
         PredicateExpr::Call(PrimitiveCall::default())
     }
 }
+
+/// The text as `loosely` compares it: lower case, without the ignored characters.
+pub fn loose_text(text: &str, ignored: &str) -> String {
+    text.chars().filter(|ch| !ignored.contains(*ch)).flat_map(char::to_lowercase).collect()
+}
+
+/// The name of the value function of `PredicateValue::Loosely`.
+const LOOSELY: &str = "loosely";
 
 /// Comparison operators.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -414,13 +433,16 @@ impl Parser {
                     }
                 }
                 self.expect(&Token::RBracket)?;
-                Ok(PredicateExpr::In { lhs: value, set })
+                membership(value, set)
             }
             _ => {
                 // No comparison follows — the value must itself be a bare
                 // boolean primitive call. `AttributeOf` / literals / arg
                 // refs are not booleans, so they are a type error here.
                 match value {
+                    PredicateValue::Loosely { .. } => Err(
+                        "predicate body: `loosely(...)` is a text, not a boolean — use it in a comparison or `in [...]`".to_string(),
+                    ),
                     PredicateValue::AttributeOf { .. } => Err(
                         "predicate body: an `.attribute(...)` value cannot stand alone as a boolean — use it in a comparison or `in [...]`".to_string(),
                     ),
@@ -431,7 +453,7 @@ impl Parser {
                     PredicateValue::StringLit(_) | PredicateValue::IntLit(_) => Err(
                         "predicate body: a literal cannot stand alone as a boolean".to_string(),
                     ),
-                    PredicateValue::IdentLit(_) => {
+                    PredicateValue::IdentLit(_) | PredicateValue::TruthLit { .. } => {
                         // A bare identifier that wasn't a call is a dangling
                         // identifier — only `ident(...)` is a boolean term.
                         Err(
@@ -477,6 +499,23 @@ impl Parser {
             Some(Token::Int(n)) => {
                 self.advance();
                 Ok(PredicateValue::IntLit(n))
+            }
+            Some(Token::Ident(name)) if name == LOOSELY && self.tokens.get(self.pos + 1) == Some(&Token::LParen) => {
+                self.advance();
+                self.expect(&Token::LParen)?;
+                let value = Box::new(self.parse_value()?);
+                self.expect(&Token::Comma)?;
+                let ignored = match self.advance() {
+                    Some(Token::Str(ignored)) => ignored,
+                    other => {
+                        return Err(format!(
+                            "predicate body: the second argument of `loosely(...)` is a quoted string of the characters to ignore, found {:?}",
+                            other
+                        ));
+                    }
+                };
+                self.expect(&Token::RParen)?;
+                Ok(PredicateValue::Loosely { value, ignored })
             }
             Some(Token::Ident(name)) => {
                 self.advance();
@@ -529,7 +568,10 @@ impl Parser {
                     }
                 } else {
                     // Bare identifier literal.
-                    Ok(PredicateValue::IdentLit(name))
+                    Ok(match super::unified_semantic_ast::bare_word_value(&name) {
+                        Some(value) => PredicateValue::TruthLit { word: name, value },
+                        None => PredicateValue::IdentLit(name),
+                    })
                 }
             }
             other => Err(format!(
@@ -570,7 +612,10 @@ pub fn builtin_arity(name: &str) -> Option<usize> {
         "fact_attribute_equals" => Some(4), // (kind, name, attr, value)
         "latest_fact_attribute_equals" => Some(3), // (kind, attr, value) — ENGINE-UNIVERSAL-SERVICES.108
         "fact_count_at_least" => Some(2),   // (kind, minimum)
-        "resolve_path" => Some(1),          // (dotted_path)
+        "fact_number_at_least" => Some(3),  // (kind, number, region_kind) — ENGINE-UNIVERSAL-SERVICES.139
+        "resolve_path" => Some(3), // (path, separator, the attribute that names the next scope) — ENGINE-UNIVERSAL-SERVICES.161
+        // (kind, name, number_kind, region_kind) — ENGINE-UNIVERSAL-SERVICES.135, part 5
+        "name_stands_at_another_number" | "next_number_bears_another_name" => Some(4),
         _ => None,
     }
 }
@@ -582,7 +627,7 @@ pub fn builtin_arity(name: &str) -> Option<usize> {
 /// @predicate_def: {
 ///   name: receiver_is_array,
 ///   args: [receiver_path],
-///   body: "resolve_path($receiver_path).attribute('type_kind') in ['array','queue']"
+///   body: "resolve_path($receiver_path, '.', type_ref).attribute('type_kind') in ['array','queue']"
 /// }
 /// ```
 ///
@@ -662,6 +707,7 @@ fn validate_expr_calls(expr: &PredicateExpr, def_name: &str) -> Result<(), Strin
             }
             Ok(())
         }
+        PredicateExpr::InWords { lhs, .. } => validate_value_calls(lhs, def_name),
     }
 }
 
@@ -677,10 +723,12 @@ fn validate_value_calls(value: &PredicateValue, def_name: &str) -> Result<(), St
             }
             validate_primitive_call(call, def_name, true)
         }
+        PredicateValue::Loosely { value, .. } => validate_value_calls(value, def_name),
         PredicateValue::ArgRef(_)
         | PredicateValue::StringLit(_)
         | PredicateValue::IntLit(_)
-        | PredicateValue::IdentLit(_) => Ok(()),
+        | PredicateValue::IdentLit(_)
+        | PredicateValue::TruthLit { .. } => Ok(()),
     }
 }
 
@@ -692,7 +740,7 @@ fn validate_primitive_call(
     // V-QDEF-3: known built-in with correct arity.
     let Some(arity) = builtin_arity(&call.name) else {
         return Err(format!(
-            "@predicate_def '{}': V-QDEF-3 violation — `{}` is not a built-in predicate primitive (composable primitives: has_fact, fact_attribute_equals, fact_count_at_least, resolve_path).",
+            "@predicate_def '{}': V-QDEF-3 violation — `{}` is not a built-in predicate primitive (composable primitives: has_fact, fact_attribute_equals, latest_fact_attribute_equals, fact_count_at_least, resolve_path, name_stands_at_another_number, next_number_bears_another_name).",
             def_name, call.name
         ));
     };
@@ -736,6 +784,7 @@ fn collect_arg_refs_expr(expr: &PredicateExpr, out: &mut Vec<String>) {
                 collect_arg_refs_value(v, out);
             }
         }
+        PredicateExpr::InWords { lhs, .. } => collect_arg_refs_value(lhs, out),
     }
 }
 
@@ -751,10 +800,43 @@ fn collect_arg_refs_value(value: &PredicateValue, out: &mut Vec<String>) {
                 collect_arg_refs_value(arg, out);
             }
         }
+        PredicateValue::Loosely { value, .. } => collect_arg_refs_value(value, out),
         PredicateValue::StringLit(_)
         | PredicateValue::IntLit(_)
-        | PredicateValue::IdentLit(_) => {}
+        | PredicateValue::IdentLit(_)
+        | PredicateValue::TruthLit { .. } => {}
     }
+}
+
+/// A membership test. A list of quoted words is held in order; a word that stands twice, or one that `loosely` could
+/// never produce, is refused here, because no text would ever show the mistake.
+fn membership(lhs: PredicateValue, set: Vec<PredicateValue>) -> Result<PredicateExpr, String> {
+    let words: Option<Vec<String>> = set
+        .iter()
+        .map(|member| match member {
+            PredicateValue::StringLit(word) => Some(word.clone()),
+            _ => None,
+        })
+        .collect();
+    let Some(mut words) = words.filter(|words| !words.is_empty()) else {
+        if matches!(lhs, PredicateValue::Loosely { .. }) {
+            return Err("predicate body: `loosely(...) in [...]` takes a list of quoted words".to_string());
+        }
+        return Ok(PredicateExpr::In { lhs, set });
+    };
+    if let PredicateValue::Loosely { ignored, .. } = &lhs
+        && let Some(word) = words.iter().find(|word| loose_text(word, ignored) != **word)
+    {
+        return Err(format!(
+            "predicate body: the word {word:?} can never be met: `loosely(...)` gives {:?} for it. Write it that way",
+            loose_text(word, ignored)
+        ));
+    }
+    words.sort_unstable();
+    if let Some(pair) = words.windows(2).find(|pair| pair[0] == pair[1]) {
+        return Err(format!("predicate body: the word {:?} stands twice in one list", pair[0]));
+    }
+    Ok(PredicateExpr::InWords { lhs, words })
 }
 
 /// Parse a `@predicate_def` `body:` expression string into a `PredicateExpr`.
@@ -830,7 +912,9 @@ fn parse_primary_with_bool_calls(parser: &mut Parser) -> Result<PredicateExpr, S
     // A bare `ident(...)` with no `.attribute` is a boolean primitive call.
     // Detect it by lookahead: Ident followed by LParen, and after the call
     // there is NO Dot.
-    if let Some(Token::Ident(name)) = parser.peek().cloned() {
+    if let Some(Token::Ident(name)) = parser.peek().cloned()
+        && name != LOOSELY
+    {
         // Peek for `(`
         if parser.tokens.get(parser.pos + 1) == Some(&Token::LParen) {
             // Tentatively consume the call.
@@ -918,30 +1002,62 @@ mod tests {
     fn parses_attribute_in_set() {
         // The motivating receiver_is_array body.
         let expr = parse_predicate_expression(
-            "resolve_path($p).attribute('type_kind') in ['array', 'queue', 'dynamic_array']",
+            "resolve_path($p, '.', type_ref).attribute('type_kind') in ['array', 'queue', 'dynamic_array']",
         )
         .expect("parse");
         match expr {
-            PredicateExpr::In { lhs, set } => {
+            PredicateExpr::InWords { lhs, words } => {
                 match lhs {
                     PredicateValue::AttributeOf { call, key } => {
                         assert_eq!(call.name, "resolve_path");
-                        assert_eq!(call.args, vec![arg("p")]);
+                        assert_eq!(
+                            call.args,
+                            vec![arg("p"), PredicateValue::StringLit(".".to_string()), PredicateValue::IdentLit("type_ref".to_string())]
+                        );
                         assert_eq!(key, "type_kind");
                     }
                     other => panic!("expected AttributeOf lhs, got {:?}", other),
                 }
-                assert_eq!(set.len(), 3);
-                assert_eq!(set[0], PredicateValue::StringLit("array".to_string()));
+                assert_eq!(words.len(), 3);
+                assert!(words.is_sorted(), "the words are held in order: {words:?}");
             }
-            other => panic!("expected In, got {:?}", other),
+            other => panic!("expected InWords, got {:?}", other),
         }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.158`.
+    #[test]
+    fn a_loose_comparison_is_read_and_a_word_it_cannot_meet_is_refused() {
+        let read = parse_predicate_expression;
+        assert_eq!(
+            read("loosely($name, ' _-') in ['latin', 'greek']"),
+            Ok(PredicateExpr::InWords {
+                lhs: PredicateValue::Loosely { value: Box::new(arg("name")), ignored: " _-".to_string() },
+                words: vec!["greek".to_string(), "latin".to_string()],
+            })
+        );
+        assert_eq!(loose_text("Old_ Per-sian", " _-"), "oldpersian");
+        assert!(read("loosely($a, '') == loosely($b, '')").is_ok(), "two texts compared without case");
+        for (body, why) in [
+            ("loosely($name, ' _-') in ['old_persian']", "can never be met"),
+            ("loosely($name, '') in ['Latin']", "can never be met"),
+            ("$name in ['a', 'b', 'a']", "stands twice"),
+            ("loosely($name, '') in [$other]", "a list of quoted words"),
+            ("loosely($name)", "Comma"),
+            ("loosely($name, x) in ['a']", "a quoted string of the characters to ignore"),
+            ("loosely($name, '')", "not a boolean"),
+        ] {
+            let error = read(body).expect_err(body);
+            assert!(error.contains(why), "{body}: {error}");
+        }
+        let unbound = PredicateDef { name: "p".into(), args: vec!["a".into()], body: read("loosely($b, '') in ['x']").expect("reads") };
+        assert!(unbound.validate_local().expect_err("unbound").contains("V-QDEF-4"));
     }
 
     #[test]
     fn parses_comparison() {
         let expr = parse_predicate_expression(
-            "resolve_path($p).attribute('type_kind') == 'class'",
+            "resolve_path($p, '.', type_ref).attribute('type_kind') == 'class'",
         )
         .expect("parse");
         match expr {
@@ -963,7 +1079,7 @@ mod tests {
             ("> 5", CompareOp::Gt),
             (">= 5", CompareOp::Ge),
         ] {
-            let body = format!("resolve_path($p).attribute('n') {}", text);
+            let body = format!("resolve_path($p, '.', type_ref).attribute('n') {}", text);
             let expr = parse_predicate_expression(&body).unwrap_or_else(|e| panic!("{}: {}", body, e));
             match expr {
                 PredicateExpr::Compare { op: parsed, .. } => assert_eq!(parsed, op),
@@ -987,8 +1103,8 @@ mod tests {
 
     #[test]
     fn accepts_single_and_double_quoted_strings() {
-        let a = parse_predicate_expression("resolve_path($p).attribute('k') == 'v'").expect("single");
-        let b = parse_predicate_expression("resolve_path($p).attribute(\"k\") == \"v\"").expect("double");
+        let a = parse_predicate_expression("resolve_path($p, '.', type_ref).attribute('k') == 'v'").expect("single");
+        let b = parse_predicate_expression("resolve_path($p, '.', type_ref).attribute(\"k\") == \"v\"").expect("double");
         assert_eq!(a, b);
     }
 
@@ -1006,7 +1122,7 @@ mod tests {
 
     #[test]
     fn rejects_unterminated_string() {
-        let err = parse_predicate_expression("resolve_path($p).attribute('k").expect_err("unterminated");
+        let err = parse_predicate_expression("resolve_path($p, '.', type_ref).attribute('k").expect_err("unterminated");
         assert!(err.contains("unterminated"), "got: {}", err);
     }
 
@@ -1035,7 +1151,7 @@ mod tests {
     fn rejects_bare_call_in_value_position() {
         // resolve_path used as a value without .attribute is an error.
         let err = parse_predicate_expression(
-            "resolve_path($p) == 'x'",
+            "resolve_path($p, '.', type_ref) == 'x'",
         )
         .expect_err("bare call value");
         assert!(err.contains("boolean"), "got: {}", err);

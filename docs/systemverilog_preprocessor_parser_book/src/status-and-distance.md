@@ -37,32 +37,17 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 <!-- BEGIN DERIVED: scripts/report_family_status.sh systemverilog_preprocessor --markdown -->
 <!-- END DERIVED -->
 
-## Why the label reads `Mostly Done` after release `1.0.28`
+## Why the label reads `Provisional (corpus pending)` since release `1.0.29`
 
-Release `1.0.28`, with preprocessing service `1.1.12`, closes the entry on white space (`SVPP-0072`): a form feed is read as a space
-wherever white space may stand inside a line, by this parser and both readers of the service, and the service's older reader no
-longer takes a vertical tab or a no-break space for white space. The release's own test found three more entries, none about
-white space, and they are open (leaf `SV-CORPUS-GRAD.13c.2v.72`, the next release):
+Release `1.0.29`, with preprocessing service `1.1.13`, closes the five entries that were open after `1.0.28`: the parser read a
+control character into an escaped name (`SVPP-0074`); the service lost a directive behind a block comment (`SVPP-0077`) and did
+nothing on `` `undefineall `` (`SVPP-0078`); its older reader read a condition that is no name (`SVPP-0073`) and no directive after
+other text (`SVPP-0075`). The ledger holds no open entry of this family. What is left to the bar is its corpus leg.
 
-- the service's older reader accepts a condition that is no name, `` `ifdef +X ``, with a warning, and under the 2023 edition never
-  evaluates a legal `` `ifdef ( ZERO ) ``, so it drops a group the default reader keeps (`SVPP-0073`);
-- this parser takes a control character into an escaped name, where the standard admits the printable characters alone (`SVPP-0074`);
-- the service's older reader reads no `` `define `` that follows other text on its line (`SVPP-0075`).
+## Why the label read `Mostly Done` from release `1.0.28` to release `1.0.29`
 
-Two more were found on 2026-12-16 (leaf `SV-CORPUS-GRAD.13c.2v.73`, the same release), in the service's two readers alike:
-
-- a block comment before a directive on its line makes the line text (`SVPP-0077`):
-
-  ```text
-  /* width */ `define W 7
-  wire [`W:0] a;             // refused: `W is not defined
-  ```
-
-  This parser reads the directive. Until the release, put the comment on a line of its own or after the directive;
-- `` `undefineall `` undefines nothing (`SVPP-0078`). Until the release, write one `` `undef `` for each macro.
-
-The reproducers are `docs/tasks/artifacts/sv_corpus_grad/what_the_readers_read_apart/`. Leg 2 of the bar counts open entries, so
-the label stays one step down.
+Five entries of the released-parser bug ledger were open, and leg 2 of the bar counts open entries. Three were found by the test
+that release `1.0.28` wrote for white space, two while those were repaired.
 
 ## Why the label read `Mostly Done` from 2026-11-21 to release `1.0.28`
 

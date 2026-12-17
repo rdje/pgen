@@ -57,48 +57,23 @@ generated-but-rejected =  EBNF structure \ validator   ← silent inconsistency
 A grammar-driven generator emitting parser-rejected output is therefore never "normal" — it is a
 red flag that the grammar is not the whole spec, and it must be root-caused immediately, not waved through.
 
-**Worked example (regex).** `grammars/regex.ebnf` structurally accepts `\u{…}`
-(`unicode_escape = "u{" hex_digits "}"`) and `(*<any-name>)`
-(`directive_verb = "(*" directive_body ")"`), so the generator emits them. But a separate hand-written
-validator, `rust/src/regex_compile_validation.rs`, rejects `\u` ("unsupported regex escape") and
-unrecognized `(*verb)` names — a constraint the EBNF never states and the generator never sees. The fix
-direction is always one of: **encode the constraint in the EBNF** (a semantic annotation shared by
-generation and parsing — the preferred resolution), or **relax/remove the out-of-band validator**. Never
-leave the two out of sync. (PCRE2's actual braced form `\x{…}` parses fine; only the EBNF-modelled-but-
-unsupported `\u` and arbitrary verb names fail.)
+**Worked example (regex).** Until 2026-12-16 a regex pattern was judged twice: by the parser generated from `grammars/regex.ebnf`, and
+then by a checker written in Rust, `regex_compile_validation.rs`. The grammar accepted `\u{…}` and any `(*verb)`, so the generator
+wrote them, and the checker refused them: a rule that no line of the grammar stated. The fix direction is always one of: **say it in the
+EBNF** (with a directive that generation and parsing share — the preferred way), or **drop it**. Never leave the two apart. It took the
+regex family from release `1.1.90` to `1.1.119` to bring the checker's ten rules into the grammar under the default profile, and
+release `1.1.121` deleted the file. On the way the grammar became the better judge: it knows the options in force at each position
+and the number of each group, which a second reader of the bytes had to guess.
 
 This rule is owned by the `EBNF-SOURCE-OF-TRUTH` task tree and recorded as a binding decision; you can
 inspect what the generator is deriving with `--trace high` (or `--trace debug`).
 
-**Audit scope (2026-06-07).** A repo-wide audit of every grammar's parse path (`parser_registry.rs`,
-the `parse_*_detail` dispatch) found that **`regex` is the *only* family that applies an out-of-band
-acceptance check** — `validate_regex_compile_contract` (10 PCRE2-compile sub-checks, of which the `\u`
-escape and the unrecognized-`(*verb)` cases are the ones the generator currently trips). Every other
-family (SystemVerilog, the SV preprocessor, VHDL, the RTL frontends, JSON, EBNF, and the annotation
-grammars) drives acceptance purely from its generated parser, with no hand-written post-parse rejection.
-So the inconsistency is bounded to one grammar, and the fix is tracked there.
+**Scope.** Regex was the only family that ever had such a second judge (audit of 2026-06-07 over every parse path). Today none has:
+a verdict of any PGEN parser is its grammar's.
 
-**Enforcement (2026-06-07).** A mechanical gate, `scripts/check_ebnf_source_of_truth.sh` (run in the
-pre-commit hook and CI), flags any *new* out-of-band acceptance validator wired into the parser registry
-— concretely, a `crate::*_validation::` reference in `rust/src/parser_registry.rs` beyond the one tracked
-instance (regex's `validate_regex_compile_contract`, pending its EBNF-encoding). So the defect class
-cannot silently reappear: a future grammar cannot quietly grow a hand-written post-parse gate the stimuli
-generator can't see.
-
-**Migration progress + capstone re-scope (2026-07-09).** The `REGEX-PCRE2-FIDELITY` tree has since
-migrated several of the original checks into `regex.ebnf` (so the `\u`/`(*verb)` cases the generator once
-tripped are now grammar-owned and the *generator no longer trips the validator at all* — generation is
-faithful). But a tools-first probe (session #72, `PGEN-REGEX-PCRE2-0022`) established the honest remaining
-state: `validate_regex_compile_contract` still dispatches **8 live checks that are all LOAD-BEARING** —
-for **54 hand-writable inputs** (e.g. `[z-a]`, `x{5,4}`, `\pA`, `(?<=a+)b`, `(?=a\Kb)`, `a(*CR)b`,
-`(*scs:(1)a)`) the *grammar accepts* and only the validator rejects. So the validator is NOT residual, and
-the capstone that deletes it must first encode all 8 families in the EBNF (several need a new
-parser-agnostic primitive: value-comparison over decoded ranges, whole-pattern two-pass capture/start-option
-inventories, contextual `\K`/lookbehind analysis). Method + full map:
-`docs/decisions/project_regex_validator_deletion_blocked_load_bearing.md` and the
-`REGEX-PCRE2-FIDELITY.4` SCOPING LOG. Note the distinction: generator↔parser **duality** is clean (the
-generator never *emits* these), but that is not the same as the validator being **deletable** (a user can
-*hand-write* them).
+**Enforcement.** `scripts/check_ebnf_source_of_truth.sh` (in the pre-commit hook and in CI) refuses a `*_validation` module on any
+parse path, and a family hook that judges a text after its parse. `ENGINE-NEUTRALITY` guards the other side: what the engine itself may
+know ([Developer architecture](developer-architecture.md#the-responsibility-boundary-and-its-guard)).
 
 ## Why PGEN Works This Way
 

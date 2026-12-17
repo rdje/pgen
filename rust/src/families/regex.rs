@@ -1,28 +1,26 @@
 //! The regex family's hooks (`ENGINE-UNIVERSAL-SERVICES.112` slice 2). This module may name its
 //! own family and nothing else; the engine reaches it only through `HOOKS`.
 //!
-//! Two facts of this family the registry's template used to carry as a hand-copied helper set:
-//! (1) a regex parse names the stack it may need and runs on the caller's thread where that much is
-//! left, on a thread of [`STACK_BYTES`] otherwise (`stack_need`) — the regex grammar's recursion
-//! depth on nested groups exceeds a default thread stack; (2) an ACCEPTED parse
-//! is then held to the PCRE2 compile contract (`regex_compile_validation`,
-//! `REGEX-PCRE2-FIDELITY`): a contract failure is an oracle disagreement reported with the
-//! family's own message and no invented byte offset (`CORPUS-GRAD-ALL.2.0`). Since release
-//! 1.1.116 the contract reads the pattern as the profile's grammar read it: the hook receives
-//! the resolved profile, and this module, which may name it, hands the validator its reading.
+//! One fact of this family that the registry's template used to carry as a hand-copied helper:
+//! a regex parse names the stack it may need and runs on the caller's thread where that much is left, on a thread of
+//! [`STACK_BYTES`] otherwise (`stack_need`): the regex grammar's recursion depth on nested groups exceeds a default
+//! thread stack.
 //!
-//! Slice 3 moved the rest of the family's facts here from the embedding API: the nesting ceiling
-//! (`PGEN-RGX-0085`), the stack a parse needs on its caller's thread, the
+//! Whether a text is a pattern is the grammar's answer alone (`ENGINE-UNIVERSAL-SERVICES.161`, release 1.1.121). Until
+//! then a hook of this module could refuse a pattern the grammar had accepted (the PCRE2 compile contract, a walk over
+//! the bytes); the checks moved into `grammars/regex.ebnf` one by one, and the hook and the walk are gone.
+//!
+//! Slice 3 moved the rest of the family's facts here from the embedding API: the stack a parse needs on its caller's thread, the
 //! downstream contract identity (`CONTRACT`) and the convenience entry points (`embed`).
 
 use super::{FamilyContract, FamilyHooks, StackNeed};
-use crate::regex_compile_validation::{RegexProfileReading, validate_regex_compile_contract_as};
 
 /// The dedicated worker stack a deep regex parse runs on (the value the registry and the embedding
 /// API have always used).
 pub const STACK_BYTES: usize = 64 * 1024 * 1024;
-/// `PGEN-RGX-0085`: the parenthesis nesting depth PCRE2 and Rust-`regex` both refuse beyond; an
-/// input past it is refused BEFORE a parser is built.
+/// How deep the groups of a pattern may nest: PCRE2's own limit, and the grammar's since release 1.1.121
+/// (`scope_kind_depth_below` in `grammars/regex.ebnf`, ledger REGEX-0170). Nothing here refuses a pattern by it. It says how
+/// many openings a parse can have open at once, and a test holds it equal to what the parser does.
 pub const MAX_NESTING_DEPTH: usize = 250;
 /// The most a parse of a flat pattern uses on its thread, its AST dump included, and the most each further opening
 /// adds: MEASURED (`ENGINE-UNIVERSAL-SERVICES.152`), published in `rust/docs/EMBEDDING_API_CONTRACT.md` and held by the
@@ -33,8 +31,8 @@ pub const CALLER_STACK_BYTES_PER_OPENING: usize = if cfg!(debug_assertions) { 12
 
 /// This family's downstream contract identity (`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`
 /// carries the same pair; the ledger drift test holds them equal).
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.1.123";
-pub const PARSER_RELEASE_VERSION: &str = "1.1.120";
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.1.124";
+pub const PARSER_RELEASE_VERSION: &str = "1.1.121";
 pub const AST_DUMP_SCHEMA_VERSION: u32 = 1;
 
 pub fn contract() -> Option<FamilyContract> {
@@ -50,93 +48,24 @@ pub fn contract() -> Option<FamilyContract> {
     })
 }
 
-/// The byte offset at which `input` first nests deeper than [`MAX_NESTING_DEPTH`], if it does
-/// (escapes and character classes open nothing, as the regex lexer reads them).
-pub fn nesting_violation_offset(input: &str) -> Option<usize> {
-    let bytes = input.as_bytes();
-    let mut depth: usize = 0;
-    let mut i = 0usize;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'\\' => {
-                i += 2;
-                continue;
-            }
-            b'[' => {
-                i += 1;
-                if i < bytes.len() && bytes[i] == b'^' {
-                    i += 1;
-                }
-                if i < bytes.len() && bytes[i] == b']' {
-                    i += 1; // leading `]` is a literal class member (PCRE2)
-                }
-                while i < bytes.len() && bytes[i] != b']' {
-                    if bytes[i] == b'\\' {
-                        i += 1;
-                    }
-                    i += 1;
-                }
-            }
-            b'(' => {
-                depth += 1;
-                if depth > MAX_NESTING_DEPTH {
-                    return Some(i);
-                }
-            }
-            b')' => {
-                depth = depth.saturating_sub(1);
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    None
-}
-
-fn pre_check(sample: &str) -> Result<(), String> {
-    match nesting_violation_offset(sample) {
-        Some(offset) => Err(format!(
-            "regex parenthesis nesting exceeds the maximum supported depth of {} at position {} (PGEN-RGX-0085 ceiling; PCRE2 / Rust-`regex` parity)",
-            MAX_NESTING_DEPTH, offset
-        )),
-        None => Ok(()),
-    }
-}
-
 /// The most `sample` can need. Every construct that nests opens with a `(`, and inside an extended class `(?[…])` with a
 /// `[` too, so the count of those characters, wherever they stand and whatever they mean there, is never below the real
 /// nesting. (Until release 1.1.119 a scan of the text followed the closings as well: it took a `)` in a quote, a class or
 /// a comment for the end of a group, read `(\Q)\E` repeated as one level, and the parse overflowed the caller's stack;
-/// ledger REGEX-0169.) The need is never more than the thread it would get instead: groups side by side count too, and a
-/// caller with that much left is no worse off than that thread.
+/// ledger REGEX-0169.) Groups side by side count too. Without an extended class no more than [`MAX_NESTING_DEPTH`] can be
+/// open, and one more is read before it is refused, so no more than that is counted; with one, a nested bracket has no
+/// limit under `relaxed`, and the need is never more than the thread it would get instead.
 fn stack_need(sample: &str) -> StackNeed {
     let classes_nest = sample.contains("(?[");
     let openings = sample.bytes().filter(|byte| *byte == b'(' || (classes_nest && *byte == b'[')).count();
+    let openings = if classes_nest { openings } else { openings.min(MAX_NESTING_DEPTH + 1) };
     let need = CALLER_STACK_BASE_BYTES.saturating_add(openings.saturating_mul(CALLER_STACK_BYTES_PER_OPENING));
     StackNeed { on_the_caller: Some(need.min(STACK_BYTES)), reservation: STACK_BYTES }
 }
 
-/// The compile contract's reading under the profile a parse ran under. `relaxed` reads a class
-/// nested in an extended class as its grammar does (a blank is a member). The default profile,
-/// and a call that resolves no profile, read as PCRE2 does.
-fn compile_contract_reading(profile: Option<&str>) -> RegexProfileReading {
-    match profile {
-        Some("relaxed") => RegexProfileReading::RELAXED,
-        _ => RegexProfileReading::PCRE2,
-    }
-}
-
-fn post_parse(sample: &str, profile: Option<&str>) -> Result<(), String> {
-    validate_regex_compile_contract_as(sample, compile_contract_reading(profile))
-        .map_err(|err| err.message)
-}
-
-/// This family's hooks: the stack a parse needs, the PCRE2 compile contract after an
-/// accepted one.
+/// This family's hooks: the stack a parse needs and the published contract.
 pub const HOOKS: FamilyHooks = FamilyHooks {
-    pre_check,
     stack_need,
-    post_parse,
     contract,
     ..FamilyHooks::NONE
 };
@@ -159,7 +88,7 @@ pub mod embed {
 /// `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`, part 4 (ledger REGEX-0169): no pattern ends the host process, on any stack.
 #[cfg(all(test, feature = "generated_parsers", has_generated_regex_parser))]
 mod caller_stack {
-    use super::{embed::parse_regex_default_ast_dump, stack_need};
+    use super::{MAX_NESTING_DEPTH, embed::parse_regex_default_ast_dump, stack_need};
     use crate::embedding_api::{AstDumpOptions, ParseStatus};
 
     fn nested(prefix: &str, opening: &str, levels: usize) -> String {
@@ -200,11 +129,14 @@ mod caller_stack {
         }
     }
 
-    /// Ten thousand groups side by side name no more than the thread that they would get instead.
+    /// Ten thousand groups side by side name what the deepest pattern needs, which in release a main thread of 8 MiB has left; a
+    /// class nested in an extended class has no limit, and then the thread that the parse would get instead is the limit.
     #[test]
     fn a_need_is_never_more_than_a_thread_of_its_own() {
         let need = |pattern: &str| stack_need(pattern).on_the_caller.expect("a regex parse names its need");
-        assert_eq!(need(&"()".repeat(10_001)), super::STACK_BYTES);
+        let deepest = super::CALLER_STACK_BASE_BYTES + (MAX_NESTING_DEPTH + 1) * super::CALLER_STACK_BYTES_PER_OPENING;
+        assert_eq!([need(&"()".repeat(10_001)), need(&"(".repeat(251)), need(&"(".repeat(9_999))], [deepest; 3]);
+        assert_eq!(need(&format!("(?[{}", "[".repeat(10_001))), super::STACK_BYTES);
         assert_eq!(need("a"), super::CALLER_STACK_BASE_BYTES);
         assert_eq!(need("(a)[b]"), super::CALLER_STACK_BASE_BYTES + super::CALLER_STACK_BYTES_PER_OPENING);
         assert_eq!(need("(?[[a]&[b]])"), super::CALLER_STACK_BASE_BYTES + 4 * super::CALLER_STACK_BYTES_PER_OPENING);
@@ -212,6 +144,46 @@ mod caller_stack {
 
     /// The forms that used the most in the measurement; the last is the widest of the 422.
     const WIDEST: [&str; 10] = ["(", "(?:", "(?i:", "(?>", "(?=", "(?<=", "(?|", "(?<!", "(?(?=a)", "(*plb:"];
+
+    /// [`MAX_NESTING_DEPTH`] is what the parser does, and PCRE2: that many groups are read and one more is refused, in each
+    /// form, under both profiles. A parenthesis in a quote, a class or a comment is none (ledger REGEX-0170).
+    #[test]
+    fn the_grammar_refuses_one_group_more_than_the_limit() {
+        for opening in WIDEST {
+            // a conditional opens one group and its assertion another, closed before the branch
+            for (beyond, wanted) in [(0, true), (1, false)] {
+                for profile in [None, Some("relaxed")] {
+                    // `relaxed` takes the last `(*plb:a)` for a verb with a name it does not know, which opens no group
+                    let verb = usize::from(profile.is_some() && beyond == 1 && opening.starts_with("(*"));
+                    let levels = MAX_NESTING_DEPTH + beyond + verb - usize::from(opening == "(?(?=a)");
+                    let pattern = nested("", opening, levels);
+                    let read = crate::parser_registry::parse_sample_detail_with_profile("regex", &pattern, profile).expect("regex registered");
+                    assert_eq!(read.is_ok(), wanted, "{levels} of {opening:?} under {profile:?}: {read:?}");
+                }
+            }
+        }
+        for item in [r"\Q(\E", "[(]", "(?#()", r"\("] {
+            let pattern = format!("{}{item}{}", "(".repeat(MAX_NESTING_DEPTH - 1), ")".repeat(MAX_NESTING_DEPTH - 1));
+            assert_eq!(crate::parser_registry::parse_sample("regex", &pattern), Some(true), "{item:?} opens no group");
+        }
+    }
+
+    /// `relaxed` reads each nested construct once (ledger REGEX-0171). Releases 1.1.117 to 1.1.120 read the body of these six
+    /// in two alternatives, so the time to refuse a pattern doubled with each level: 18 levels took 7.5 s, and 60 would not end.
+    #[test]
+    fn a_refused_nest_is_read_in_bounded_time_under_relaxed() {
+        for opening in ["(?(DEFINE)", "(*scs:(1)", "(?<*", "(*plb:", "(*naplb:", "(?(*plb:a)"] {
+            let (said, heard) = std::sync::mpsc::channel();
+            let pattern = format!("(a){}b{}", opening.repeat(60), ")".repeat(59));
+            let read = move || {
+                let verdict = crate::parser_registry::parse_sample_detail_with_profile("regex", &pattern, Some("relaxed"));
+                let _ = said.send(verdict.expect("regex registered").is_ok());
+            };
+            std::thread::Builder::new().stack_size(64 * 1024 * 1024).spawn(read).expect("a host thread");
+            let verdict = heard.recv_timeout(std::time::Duration::from_secs(60));
+            assert_eq!(verdict, Ok(false), "{opening:?}: 60 levels and 59 closings are refused within a minute");
+        }
+    }
 
     /// The stack named by `stack_need` is enough: each form runs on a host thread that has little more than that, so it
     /// runs there, and the recursion guard, which measures that thread, does not refuse it. A long pattern without a group

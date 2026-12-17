@@ -842,9 +842,9 @@ This is a live document, not an archival write-up. It should be amended whenever
   - downstream regex hardening under `regex_corpus_bundle/` now also has two distinct external-corpus roles:
     - `regex_pcre2_textsafe_corpus_gate` for accepted-syntax widening
     - `regex_pcre2_compile_oracle_gate` for compile-truth comparison against pinned PCRE2 source truth
-  - the 2026-04-14/2026-04-15 regex audits deliberately split grammar syntax from compile-contract enforcement:
+  - the 2026-04-14/2026-04-15 regex audits split grammar syntax from compile-contract enforcement, a split that release `1.1.121` ended:
     - `grammars/regex.ebnf` now models more PCRE2 source-derived syntax such as short Unicode property escapes, quoted class literals, quoted class range endpoints, escaped quoted-literal body characters, bounded variable-length lookbehind surface, Unicode capture-name characters, orphan class `\E` as `stray_class_end_quote`, `\C` as `single_byte_escape`, callout-prefixed conditional assertions, `\K`, one-digit and whitespace-braced hex/octal escapes, string callouts, `(*atomic:...)`, non-atomic symbolic and alpha lookarounds, scan-substring groups, script-run groups, strict inline modifier letters, strict no-whitespace `VERSION>=...` / `VERSION=...` conditionals, and comma-only `{,}` as literal text rather than a counted quantifier
-    - `rust/src/regex_compile_validation.rs` now mirrors PCRE2 compile-time checks that are not clean grammar productions: unbounded lookbehind rejection, malformed named references, PCRE2 capture-name byte/first-character limits, malformed short Unicode properties, empty quoted or orphan-quote class regions, plain class `\N` rejection, shorthand/property class range endpoint rejection, numeric callout range, start-option and verb-name tables, non-ACCEPT verb quantification, `\K` in lookaround, forbidden character-class escapes, POSIX class-name validation, scan-substring capture-list existence, unsupported default escapes, and `(?R1)` rejection
+    - the compile-time checks of PCRE2 that are no plain productions (unbounded lookbehind, named and numbered references, capture-name limits, class ranges, callout numbers, verb names and positions, scan-substring lists) were a hand-written walk behind the parser, `rust/src/regex_compile_validation.rs`, until release `1.1.121`; they are annotations and rules of `grammars/regex.ebnf` now, so the sample generator and the interpreter read them too, and the module is gone
     - the maintained `regex_pcre2_compile_oracle_gate` baseline is ratcheted to the measured `pcre2-10.47` result of `1843` matches, `352` mismatches, `307` false accepts, and `45` false rejects over `2195` normalized compile-oracle cases
   - the current HDL closure tactic has now shifted away from broad hint sweeps:
     - when a family is down to a small stubborn replay/rejection set, prefer the new branch-level triage tooling over more blanket grammar/sample nudges
@@ -981,7 +981,7 @@ Operational rule:
   - `rust/src/ast_pipeline/mod.rs` owns `TraceVerbosity`, `PGEN_TRACE_VERBOSITY` resolution, trace-log routing, and the `pgen_trace*` macro family
   - `rust/src/main.rs`, `rust/src/bin/pgen_ast.rs`, `rust/src/bin/ebnf_dual_run_diff.rs`, and `rust/src/bin/parseability_probe.rs` already consume that common surface instead of inventing separate verbosity models
 - The main architectural risk is concentration of complexity in a few very large modules and a few repeated adapter seams.
-- The newest downstream-trust expansion for `regex` is no longer just synthetic or narrative: `regex_corpus_bundle/` now feeds a maintained compile-oracle lane through `normalize_pcre2_compile_oracle.py`, `regex_corpus_probe`, `regex_pcre2_compile_oracle_gate.sh`, and a dedicated post-parse compile-contract layer in `rust/src/regex_compile_validation.rs`; the generated regex host path also retains a larger bounded worker stack plus widened generated recursion guard for legal deep PCRE2 conformance inputs.
+- The newest downstream-trust expansion for `regex` is no longer just synthetic or narrative: `regex_corpus_bundle/` now feeds a maintained compile-oracle lane through `normalize_pcre2_compile_oracle.py`, `regex_corpus_probe` and `regex_pcre2_compile_oracle_gate.sh`; the generated regex host path also retains a larger bounded worker stack plus widened generated recursion guard for legal deep PCRE2 conformance inputs.
 
 ## Snapshot Metrics
 - Rust maintained source surface inspected in this pass: about `44k` lines.
@@ -1627,7 +1627,6 @@ Assessment:
     - these are not the first place to look for most tasks, but they still represent real maintained seams
 - Legacy-adjacent or carryover surfaces
   - `pgen`
-  - older test-layer pieces like `rust/src/test_registry.rs` and `rust/src/test_discovery.rs`
   - Why:
     - they still exist and can matter for compatibility or historical behavior, but they should not be assumed to define the repo’s main modern workflow
 - Canonical proof/verification surfaces
@@ -2343,7 +2342,7 @@ Operational rule:
   - parser-family quality and contract gates
   - SOTA/aggregate proof surfaces
 - `rust/src/test_runner/round_trip_tests.rs` is the more modern JSON-driven testing spine.
-- `rust/src/test_registry.rs` and `rust/src/test_discovery.rs` look older and more limited by comparison.
+- The older `rust/src/test_registry.rs` and `rust/src/test_discovery.rs`, which nothing called, are gone (`ENGINE-UNIVERSAL-SERVICES.161`).
 
 Assessment:
 - The repo is very strong on proof surfaces.
@@ -2523,7 +2522,7 @@ Operational rule:
     - CLI consumers
 - Which older/carryover test layers still provide unique value, and which are just maintenance drag?
   - Main seam:
-    - `test_runner` versus `rust/src/test_registry.rs` / `rust/src/test_discovery.rs`
+    - `test_runner`
 - How much of the proof spine should remain in shell versus moving into Rust?
   - Main seam:
     - `rust/scripts/*.sh`

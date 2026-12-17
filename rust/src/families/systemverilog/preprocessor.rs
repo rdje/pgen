@@ -599,6 +599,10 @@ pub(super) struct PreprocessorState {
     pub(super) config: SvPreprocessorConfig,
     pub(super) expansion: ExpansionSettings,
     pub(super) macros: HashMap<String, MacroDefinition>,
+    /// `SV-CORPUS-GRAD.13c.2v.73` (ledger `SVPP-0078`): the names that a `` `define `` of the unit gave a text. IEEE 1800 §22.5.3:
+    /// `` `undefineall `` "shall undefine all text macros previously defined by `define compiler directives within the
+    /// compilation unit", so a macro the context or the standard predefines stays.
+    pub(super) defined_by_directive: HashSet<String>,
     pub(super) output: String,
     pub(super) source_map: Vec<SourceMapEntry>,
     /// `SV-CORPUS-GRAD.13c.2v.55` (ledger `SVPP-0051`): how many characters of its physical line stand before the
@@ -680,6 +684,7 @@ impl PreprocessorState {
             config,
             expansion,
             macros,
+            defined_by_directive: HashSet::new(),
             output: String::new(),
             source_map: Vec::new(),
             column_base: 0,
@@ -695,8 +700,22 @@ impl PreprocessorState {
     /// Hand this state's macro table to the next file of the same compilation unit
     /// (`SVPP-EXPANSION.2`(b)). Everything else — output text, source map, events, diagnostics,
     /// the include stack and the included-file list — is per FILE and starts fresh.
-    fn into_carried_macros(self) -> HashMap<String, MacroDefinition> {
-        self.macros
+    fn into_carried_macros(self) -> (HashMap<String, MacroDefinition>, HashSet<String>) {
+        (self.macros, self.defined_by_directive)
+    }
+
+    /// A `` `define `` gives `name` its text.
+    pub(super) fn define_by_directive(&mut self, name: String, definition: MacroDefinition) {
+        self.defined_by_directive.insert(name.clone());
+        self.macros.insert(name, definition);
+    }
+
+    /// `` `undefineall `` (IEEE 1800-2017 / 1800-2023 §22.5.3). Through service 1.1.12 both readers passed the directive on and
+    /// undefined nothing, so a later `` `ifndef `` of such a name was false.
+    pub(super) fn undefine_all(&mut self) {
+        for name in std::mem::take(&mut self.defined_by_directive) {
+            self.macros.remove(&name);
+        }
     }
 
     fn take_output(&mut self) -> PreprocessedOutput {
@@ -1497,14 +1516,15 @@ pub fn preprocess_systemverilog_unit_with(
     provider: Arc<dyn FileProvider>,
 ) -> Result<Vec<PreprocessedOutput>> {
     let mut outputs = Vec::with_capacity(files.len());
-    let mut carried: Option<HashMap<String, MacroDefinition>> = None;
+    let mut carried: Option<(HashMap<String, MacroDefinition>, HashSet<String>)> = None;
     // `SVPP-EXPANSION.8`: §22.14's region stack is UNIT state — "even across source code file
     // boundaries" — so it is carried between the unit's files exactly as the macro table is.
     let mut keyword_regions: Vec<KeywordVersion> = Vec::new();
     for (index, file) in files.iter().enumerate() {
         let mut state = PreprocessorState::with_provider(config.clone(), provider.clone());
-        if let Some(macros) = carried.take() {
+        if let Some((macros, defined_by_directive)) = carried.take() {
             state.macros = macros;
+            state.defined_by_directive = defined_by_directive;
         }
         state.keyword_regions = std::mem::take(&mut keyword_regions);
         preprocess_file_internal(file, &mut state, 0).with_context(|| {
@@ -1741,7 +1761,7 @@ pub(super) fn preprocess_text_internal(
         // decrypt. Before this the base64 payload reached the parser as source.
         if protected_depth > 0 {
             if let Some(("pragma", rest)) =
-                parse_directive_line(raw_line.trim_start_matches(WHITE_SPACE_IN_A_LINE))
+                parse_directive_line(after_inline_trivia(&raw_line))
             {
                 if protect_pragma_has_keyword(rest, "end_protected") {
                     protected_depth -= 1;
@@ -1884,7 +1904,6 @@ pub(super) fn preprocess_text_internal(
             // rule, and §5.3 white space includes newlines. 1800-2023 §22.2 holds the directive to its line, and
             // `` `include `` / `` `line `` own theirs in every edition (§22.4, §22.12).
             if !lrm_2023
-                && !from_pending
                 && matches!(
                     directive,
                     "timescale" | "default_nettype" | "unconnected_drive" | "undef" | "ifdef" | "ifndef" | "elsif"
@@ -1896,8 +1915,15 @@ pub(super) fn preprocess_text_internal(
                 raw_line = joined;
                 line_index = last;
             }
-            if directive == "define" && !from_pending {
-                let define_first_line = line_index;
+            if directive == "undefineall" && active && state.expansion.standard != Standard::V2005 {
+                state.undefine_all();
+            }
+            if directive == "define" {
+                // `SV-CORPUS-GRAD.13c.2v.72`: the define's physical lines, as written. The first one is what this reader
+                // holds, the rest of its line where the define follows text: through service 1.1.12 such a define was
+                // not joined with the lines its backslashes continue it on, and a word `define` before it on the
+                // physical line (in a comment that closes there) was taken for the directive's.
+                let mut define_lines: Vec<String> = vec![raw_line.clone()];
                 let mut continuation_index = line_index;
                 loop {
                     // `SVPP-EXPANSION.5`(a): a formal-argument list may span lines with no backslash —
@@ -1911,6 +1937,7 @@ pub(super) fn preprocess_text_internal(
                         // one line end is the line's own; an empty line before it is a line of the text
                         define_joins.hard_nls.push(without_last_line_end(&raw_line).len());
                         raw_line = format!("{}\n{}", without_last_line_end(&raw_line), lines[continuation_index + 1]);
+                        define_lines.push(lines[continuation_index + 1].clone());
                         continuation_index += 1;
                         continue;
                     }
@@ -1936,6 +1963,7 @@ pub(super) fn preprocess_text_internal(
                             define_joins.hard_nls.push(line.len());
                             format!("{line}\n{}", lines[continuation_index + 1])
                         };
+                        define_lines.push(lines[continuation_index + 1].clone());
                         continuation_index += 1;
                         continue;
                     }
@@ -1957,6 +1985,7 @@ pub(super) fn preprocess_text_internal(
                             "\n"
                         };
                         raw_line = format!("{}{}{}", stripped, joiner, lines[continuation_index + 1]);
+                        define_lines.push(lines[continuation_index + 1].clone());
                         continuation_index += 1;
                         continue;
                     }
@@ -1973,7 +2002,7 @@ pub(super) fn preprocess_text_internal(
                             define_leaves_block_comment_open_joined(&raw_line, Lex::SV2023, &define_joins)
                         } else {
                             ignored_define_ends_in_block_comment(
-                                &lines[define_first_line..=continuation_index],
+                                &define_lines,
                                 lrm_2023,
                                 state.expansion.standard,
                             )
@@ -1982,6 +2011,7 @@ pub(super) fn preprocess_text_internal(
                         // one line end is the line's own; an empty line before it is a line of the text
                         define_joins.hard_nls.push(without_last_line_end(&raw_line).len());
                         raw_line = format!("{}\n{}", without_last_line_end(&raw_line), lines[continuation_index + 1]);
+                        define_lines.push(lines[continuation_index + 1].clone());
                         continuation_index += 1;
                         continue;
                     }
@@ -1992,7 +2022,6 @@ pub(super) fn preprocess_text_internal(
                     // `SV-CORPUS-GRAD.13c.2v.67` (ledger `SVPP-0065`): an ignored define is not processed; its lines, as
                     // written (each continuation's backslash kept), are held to the lexical conventions, its text from
                     // after the directive's name, and a macro string must close on its logical line
-                    let define_lines = &lines[define_first_line..=continuation_index];
                     let mut carry = IgnoredCarry::default();
                     let mut stopped_at = define_lines.len();
                     for (k, physical) in define_lines.iter().enumerate() {
@@ -2043,7 +2072,7 @@ pub(super) fn preprocess_text_internal(
                 // refused where its text is read.
                 if active {
                     let mut carry = IgnoredCarry::default();
-                    for (k, physical) in lines[define_first_line..=continuation_index].iter().enumerate() {
+                    for (k, physical) in define_lines.iter().enumerate() {
                         let from = if k == 0 { physical.find("define").map(|at| at + "define".len()) } else { Some(0) };
                         match ignored_line_breach(physical, from, carry, lrm_2023, state.expansion.standard) {
                             Ok(left) if left.left_open != LineCarry::Nothing => break,
@@ -2058,12 +2087,26 @@ pub(super) fn preprocess_text_internal(
             }
         }
 
-        // `SVPP-EXPANSION.5`(b): a conditional directive AFTER text on the same line splits the line:
-        // the text before it is this logical line, the directive and what follows it is the next
-        // one (same line number). A `` `define `` line is exempt — its conditionals belong to the
-        // macro text and are honoured when the macro is expanded.
-        let line_is_define = matches!(parse_directive_line(&initial_trimmed), Some(("define", _)));
-        if !line_is_define && let Some(split_at) = first_midline_conditional(&raw_line, lrm_2023) {
+        // `SVPP-EXPANSION.5`(b): a directive AFTER text on the same line splits the line: the text before it is this logical
+        // line, the directive and what follows it is the next one (same line number). Through service 1.1.12 a conditional
+        // directive alone did; `SV-CORPUS-GRAD.13c.2v.72` and `.73` (ledger `SVPP-0075`, `SVPP-0077`): every directive does, and
+        // a comment before a directive is text. A line that begins with a directive which reads its own remainder
+        // ([`OWN_REMAINDER`]) is exempt: a define's text holds its conditionals, the others hand the rest of the line on.
+        let split = match parse_directive_line(&initial_trimmed) {
+            Some((directive, _)) if OWN_REMAINDER.contains(&directive) => None,
+            _ => first_midline_directive(&raw_line, state.expansion.standard, active),
+        };
+        if let Some(MidLine::Misplaced(rule, kind)) = split {
+            refuse!(
+                kind, Some(file_path), Some(line_no);
+                "misplaced directive at {}:{} — {}; got '{}'",
+                file_path.display(),
+                line_no,
+                rule.cite(state.expansion.standard),
+                raw_line.trim_white_space()
+            );
+        }
+        if let Some(MidLine::At(split_at)) = split {
             let head = raw_line[..split_at].to_string();
             let tail = raw_line[split_at..].to_string();
             if active {
@@ -2192,7 +2235,7 @@ pub(super) fn preprocess_text_internal(
                                 )?,
                             }
                         }
-                        state.macros.insert(name, definition);
+                        state.define_by_directive(name, definition);
                     }
                 }
                 "undef" => {
@@ -2333,9 +2376,16 @@ pub(super) fn preprocess_text_internal(
                         None
                     };
                     let rest: &str = argument.as_deref().unwrap_or(rest);
-                    let (name, remainder) = split_conditional_argument(rest);
+                    let read = match argument {
+                        Some(_) => None,
+                        None => super::expander::condition_on_a_line("ifdef", rest, state, file_path, line_no, (exp_file.as_path(), exp_line))?,
+                    };
+                    let (name, remainder) = match &read {
+                        Some(read) => (read.written, read.remainder),
+                        None => split_conditional_argument(rest),
+                    };
                     pending_tail = remainder_as_pending(remainder);
-                    if !is_conditional_symbol_as_written(rest, name) {
+                    if read.is_none() && !is_conditional_symbol_as_written(rest, name) {
                         state.push_warning(
                             "W_SVPP_INVALID_CONDITIONAL_SYMBOL",
                             file_path,
@@ -2344,7 +2394,10 @@ pub(super) fn preprocess_text_internal(
                             name.to_string(),
                         )?;
                     }
-                    let cond = eval_symbol_condition(name, state, file_path, line_no, "ifdef")?;
+                    let cond = match &read {
+                        Some(read) => read.value,
+                        None => eval_symbol_condition(name, state, file_path, line_no, "ifdef")?,
+                    };
                     let parent_active = active;
                     let current_active = parent_active && cond;
                     conditionals.push(ConditionalFrame {
@@ -2376,9 +2429,16 @@ pub(super) fn preprocess_text_internal(
                         None
                     };
                     let rest: &str = argument.as_deref().unwrap_or(rest);
-                    let (name, remainder) = split_conditional_argument(rest);
+                    let read = match argument {
+                        Some(_) => None,
+                        None => super::expander::condition_on_a_line("ifndef", rest, state, file_path, line_no, (exp_file.as_path(), exp_line))?,
+                    };
+                    let (name, remainder) = match &read {
+                        Some(read) => (read.written, read.remainder),
+                        None => split_conditional_argument(rest),
+                    };
                     pending_tail = remainder_as_pending(remainder);
-                    if !is_conditional_symbol_as_written(rest, name) {
+                    if read.is_none() && !is_conditional_symbol_as_written(rest, name) {
                         state.push_warning(
                             "W_SVPP_INVALID_CONDITIONAL_SYMBOL",
                             file_path,
@@ -2391,11 +2451,15 @@ pub(super) fn preprocess_text_internal(
                     // trigger undefined-symbol diagnostics for the "missing" branch. `SVPP-EXPANSION.5`(t):
                     // a compiler directive's name is a PREDEFINED macro name (IEEE 1800-2017 §22.5.1), so
                     // `` `ifndef __FILE__ `` is false (ispras 22.13_01.sv guards its redefinition with it).
-                    let cond = !(state.macros.contains_key(name)
+                    let defined = match &read {
+                        Some(read) => read.value,
+                        None => state.macros.contains_key(name)
                         || is_compiler_directive_name(
                             name,
                             version_for_profile(state.config.parse_profile.as_deref()),
-                        ));
+                        ),
+                    };
+                    let cond = !defined;
                     let parent_active = active;
                     let current_active = parent_active && cond;
                     conditionals.push(ConditionalFrame {
@@ -2429,7 +2493,14 @@ pub(super) fn preprocess_text_internal(
                         None
                     };
                     let rest: &str = argument.as_deref().unwrap_or(rest);
-                    let (expr, remainder) = split_conditional_expression(rest);
+                    let read = match argument {
+                        Some(_) => None,
+                        None => super::expander::condition_on_a_line("elsif", rest, state, file_path, line_no, (exp_file.as_path(), exp_line))?,
+                    };
+                    let (expr, remainder) = match &read {
+                        Some(read) => (read.written, read.remainder),
+                        None => split_conditional_expression(rest),
+                    };
                     pending_tail = remainder_as_pending(remainder);
                     let frame = conditionals.last_mut().with_context(|| {
                         format!(
@@ -2439,7 +2510,10 @@ pub(super) fn preprocess_text_internal(
                             Rule::ConditionalOrphan.cite(state.expansion.standard)
                         )
                     })?;
-                    let cond = evaluate_elsif_expression(expr, state, file_path, line_no)?;
+                    let cond = match &read {
+                        Some(read) => read.value,
+                        None => evaluate_elsif_expression(expr, state, file_path, line_no)?,
+                    };
                     if frame.branch_taken {
                         frame.current_active = false;
                     } else {
@@ -2718,10 +2792,24 @@ pub(super) fn preprocess_text_internal(
 
 const CONDITIONAL_DIRECTIVES: [&str; 5] = ["ifdef", "ifndef", "elsif", "else", "endif"];
 
-/// `SVPP-EXPANSION.5`(b): the byte index of the first conditional directive that sits AFTER
-/// non-blank text on this line (outside strings and comments), or `None`. A directive at the
-/// line's start is not "mid-line" — the line-oriented path handles it.
-fn first_midline_conditional(line: &str, triple: bool) -> Option<usize> {
+/// The directives whose arm reads what follows them on the line and hands it on as a logical line of its own.
+const OWN_REMAINDER: [&str; 9] = ["define", "undef", "include", "line", "ifdef", "ifndef", "elsif", "else", "endif"];
+
+/// What [`first_midline_directive`] found on a line.
+enum MidLine {
+    /// the byte where the text before the directive ends
+    At(usize),
+    /// `` `include `` after text, or `` `line `` after text or a comment, in compiled source: the clause it breaks
+    Misplaced(Rule, RefusalKind),
+}
+
+/// `SVPP-EXPANSION.5`(b): the first directive that stands after something other than white space on this line, outside
+/// strings and escaped names, or `None`. After a comment alone the line is cut where the comment ends, after text at the
+/// directive. 1800-2017 §22.4: "Only white space or a comment may appear on the same line as the `include compiler
+/// directive"; §22.12: "Only white space may appear on the same line as the `line directive".
+fn first_midline_directive(line: &str, standard: Standard, active: bool) -> Option<MidLine> {
+    let triple = standard == Standard::Sv2023;
+    let mut comment_end = None;
     let bytes = line.as_bytes();
     let mut i = 0usize;
     let mut seen_text = false;
@@ -2754,6 +2842,7 @@ fn first_midline_conditional(line: &str, triple: bool) -> Option<usize> {
             match find_after(line, i + 2, "*/") {
                 Some(end) => {
                     i += 2 + end + 2;
+                    comment_end = Some(i);
                     continue;
                 }
                 None => return None,
@@ -2782,12 +2871,17 @@ fn first_midline_conditional(line: &str, triple: bool) -> Option<usize> {
                 end += 1;
             }
             let name = &line[start..end];
-            if CONDITIONAL_DIRECTIVES.contains(&name) {
-                if seen_text {
-                    return Some(i);
-                }
-                // a line-start directive: the rest of the line belongs to it
-                return None;
+            let directive = DIRECTIVES_1364_2005.contains(&name) || (name == "undefineall" && standard != Standard::V2005);
+            let after = seen_text || comment_end.is_some();
+            match name {
+                _ if !directive || !after => {}
+                // an ignored group's line is read for its lexemes alone (§22.6)
+                "line" if !active => {}
+                "include" if !active && seen_text => {}
+                "line" => return Some(MidLine::Misplaced(Rule::MalformedLine, RefusalKind::Other)),
+                "include" if seen_text => return Some(MidLine::Misplaced(Rule::MalformedInclude, RefusalKind::IncludeMalformed)),
+                _ if seen_text => return Some(MidLine::At(i)),
+                _ => return comment_end.map(MidLine::At),
             }
             i = end.max(i + 1);
             seen_text = true;
@@ -3119,8 +3213,8 @@ pub(super) fn ignored_line_breach(line: &str, macro_text_from: Option<usize>, ca
                     // inside a macro string, and `` `define M `\`"/* `` in an ignored block held no comment opener.
                     Some(b'\\') if escaped_quote && in_macro_text => i += 4,
                     Some(b'"') | Some(b'`') => return Err(IgnoredBreach::MacroTokenOutsideMacroText(i)),
-                    // a usage by an escaped name; the default reader takes a byte past ASCII there too
-                    Some(b'\\') if i + 2 < names.len() && bytes[i + 2] > b' ' && bytes[i + 2] != 0x7f => i = escaped_identifier_end(names, i + 1),
+                    // a usage by an escaped name, whose characters are printable ASCII
+                    Some(b'\\') if i + 2 < names.len() && bytes[i + 2].is_ascii_graphic() => i = escaped_identifier_end(names, i + 1),
                     _ => return Err(IgnoredBreach::LoneBacktick(i)),
                 }
             }
@@ -3363,6 +3457,32 @@ pub(super) fn parse_line_directive(rest: &str) -> Option<(usize, String)> {
     Some((number, filename.to_string()))
 }
 
+/// The line past its inline trivia — spaces, tabs and block comments closed on the line — as the
+/// grammar's `inline_trivia` reads it before a directive keyword (`.9.3`(d) part 3: iverilog's
+/// `br_gh782*.v` write `` /* comment */ `timescale … ``, and the clause pass had looked for the
+/// backtick at the line's first byte). A block comment the line does not close is not trivia: the
+/// lexical clause names it.
+pub(super) fn after_inline_trivia(line: &str) -> &str {
+    let mut rest = line;
+    loop {
+        let stripped = rest.trim_start_matches(WHITE_SPACE_IN_A_LINE);
+        match stripped.strip_prefix("/*").and_then(|after| after.find("*/").map(|close| &after[close + 2..])) {
+            Some(after_comment) => rest = after_comment,
+            None => return stripped,
+        }
+    }
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.73` (ledger `SVPP-0077`): the bytes of a directive's text up to the end of the last block comment
+/// before its keyword, 0 where none stands there. A comment is layout (IEEE 1800-2017 §5.4, IEEE 1364-2005 §3.3), so the
+/// directive after it is a directive; the comment itself is passed on as text. Through service 1.1.12 both readers asked for
+/// the grave accent at the line's first character that is no white space, and read the whole line as text where a comment
+/// stood first.
+pub(super) fn comment_before_a_directive(text: &str) -> usize {
+    let layout = &text[..text.len() - after_inline_trivia(text).len()];
+    layout.rfind("*/").map_or(0, |close| close + 2)
+}
+
 pub(super) fn parse_directive_line(input: &str) -> Option<(&str, &str)> {
     if !input.starts_with('`') {
         return None;
@@ -3526,7 +3646,7 @@ pub(super) fn evaluate_elsif_expression(
 pub(super) fn parse_macro_name_token(input: &str) -> Option<(&str, &str)> {
     if let Some(after_backslash) = input.strip_prefix('\\') {
         let end = after_backslash
-            .find(|c: char| c.is_ascii_whitespace())
+            .find(|c: char| !c.is_ascii_graphic())
             .unwrap_or(after_backslash.len());
         if end == 0 {
             return None;
@@ -3615,7 +3735,7 @@ pub(super) fn reads_1800_2023(config: &SvPreprocessorConfig) -> bool {
 /// string literal, and under 1800-2023 `` `define C(n) \n/**/_x `` lost the comment from inside the name.
 pub(super) fn escaped_name_end(bytes: &[u8], at: usize) -> usize {
     let mut end = at + 1;
-    while end < bytes.len() && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n' | 0x0C) && !begins_backtick_token(bytes, end) {
+    while end < bytes.len() && bytes[end].is_ascii_graphic() && !begins_backtick_token(bytes, end) {
         end += 1;
     }
     end
@@ -3672,10 +3792,11 @@ pub(super) fn begins_backtick_token(bytes: &[u8], at: usize) -> bool {
 /// space, "any of the printable ASCII characters" between them, a backtick among them. Through service `1.1.3` the
 /// scanners of a source line read a quotation mark, `//` and `/*` inside the identifier as live: `` wire \a"b ;
 /// wire c = `M ; `` was refused as an internal expansion gap, and after `wire \a/* ;` the older reader read the
-/// following lines as comment text.
+/// following lines as comment text. `SV-CORPUS-GRAD.13c.2v.72` (ledger `SVPP-0074`): the characters are those, 33 to 126, in the
+/// grammar's escaped names too; through service 1.1.12 every character that is no white space went on with the name.
 pub(super) fn escaped_identifier_end(bytes: &[u8], at: usize) -> usize {
     let mut end = at + 1;
-    while end < bytes.len() && !matches!(bytes[end], b' ' | b'\t' | b'\r' | b'\n' | 0x0C) {
+    while end < bytes.len() && bytes[end].is_ascii_graphic() {
         end += 1;
     }
     end
@@ -5128,7 +5249,7 @@ pub(super) fn expand_macros_in_text(
         let mut escaped_run_end: Option<usize> = None;
         if ident_start < bytes.len() && bytes[ident_start] == b'\\' {
             let mut e = ident_start + 1;
-            while e < bytes.len() && !bytes[e].is_ascii_whitespace() {
+            while e < bytes.len() && bytes[e].is_ascii_graphic() {
                 e += 1;
             }
             if e > ident_start + 1 && macros.contains_key(&text[ident_start + 1..e]) {
@@ -5378,7 +5499,7 @@ fn expand_usage_at(
     // quotation mark, substitution of actual arguments, and expansions of embedded macros".
     let (name, n_end) = if bytes[n_start] == b'\\' {
         let mut e = n_start + 1;
-        while e < bytes.len() && !bytes[e].is_ascii_whitespace() {
+        while e < bytes.len() && bytes[e].is_ascii_graphic() {
             e += 1;
         }
         if e == n_start + 1 || !macros.contains_key(&text[n_start + 1..e]) {
@@ -6056,7 +6177,7 @@ fn scan_macro_invocation_arg_list_reading(input: &str, open_paren_idx: usize, re
                 // byte of it the identifier's — a `)` or a `,` inside it delimits nothing
                 let s = i;
                 i += 1;
-                while i < bytes.len() && !bytes[i].is_ascii_whitespace() {
+                while i < bytes.len() && bytes[i].is_ascii_graphic() {
                     i += 1;
                 }
                 if bytes[s + 1..i].iter().any(|&c| c == b')' || c == b',') {
@@ -6350,7 +6471,7 @@ fn substitute_function_macro_body(
         |token: &str| -> &[u8] { binding_masks.get(token).map(Vec::as_slice).unwrap_or(&[]) };
 
     while i < bytes.len() {
-        if in_escaped_name && (matches!(bytes[i], b' ' | b'\t' | b'\r' | b'\n' | 0x0C) || begins_backtick_token(bytes, i)) {
+        if in_escaped_name && (!bytes[i].is_ascii_graphic() || begins_backtick_token(bytes, i)) {
             in_escaped_name = false;
         }
         if i + 2 <= bytes.len() && bytes[i] == b'`' && bytes[i + 1] == b'`' {

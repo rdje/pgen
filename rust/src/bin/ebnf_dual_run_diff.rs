@@ -284,7 +284,18 @@ fn run_envelope_differential(
     let arm2_ast = emit_meta_parser_ast_json(input)?;
 
     let arm1 = differential::read_arm1_envelope(&arm1_envelope);
-    let projection = differential::project_meta_parser_ast(&arm2_ast);
+    // Arm 1 composes the included files behind the grammar's own rules. Arm 2 reads the same files, one by one, in the
+    // order arm 1 names.
+    let mut included = Vec::new();
+    for file in pgen::ebnf_frontend::composing_grammar_files(&grammar_path.display().to_string())? {
+        let text = pgen::source_text::read_source_file(&file)
+            .with_context(|| format!("failed to read included file '{}'", file.display()))?
+            .text;
+        let ast = emit_meta_parser_ast_json(&text)
+            .with_context(|| format!("arm 2 failed on the included file '{}'", file.display()))?;
+        included.push(differential::project_meta_parser_ast(&ast));
+    }
+    let projection = differential::project_meta_parser_ast(&arm2_ast).compose(included);
     Ok((
         differential::diff_envelopes(grammar_name, &arm1, &projection),
         ground_truth,

@@ -55,15 +55,20 @@ removed:
 string_literal := ('"' string_content_double '"' | "'" string_content_single "'")
 -> {type: "string", value: $2}
 
+@glued: true
 string_content_double := /[^"]*/
+@glued: true
 string_content_single := /[^']*/
 ```
+
+`@glued: true` says that the text begins right behind its quote, so a blank there belongs to it.
 
 | You write | Parsed value |
 | --- | --- |
 | `"node"` | `{type: "string", value: "node"}` |
 | `'x'` | `{type: "string", value: "x"}` |
 | `""` | `{type: "string", value: ""}` |
+| `" a"` | `{type: "string", value: " a"}` |
 
 Two important constraints:
 

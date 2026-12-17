@@ -172,7 +172,7 @@ A brace whose text is **syntactically-valid quantifier shape** — digits with s
 | `a{2,5}` · `a{ 2 , 5 }` · `a{\t2\t,\t5\t}` | ACCEPT (quantifier) | valid syntax, in-range, repeatable atom precedes |
 | `a{0000000000065535}` | ACCEPT (quantifier `{65535,65535}`) | the bound is the VALUE, not the digit count |
 | `a{65536}` · `a{4294967296}` · `a{0,65536}` | REJECT (err-105 class) | value > 65535; `1.1.84` wrongly accepted the >u32 forms |
-| `a{5,2}` · `a{\t5\t,\t2\t}` | REJECT (err-104 class) | min > max (validator-owned; tab-aware since `1.1.85`) |
+| `a{5,2}` · `a{\t5\t,\t2\t}` | REJECT (err-104 class) | min > max (tab-aware since `1.1.85`) |
 | `{2,5}` at start · `x\|{2,5}` · `a{2}{3}` | REJECT (err-109 class) | valid-syntax brace at a non-repeatable position; `1.1.84` wrongly accepted these as literals |
 | `a{}` · `a{,}` · `a{ }` · `{a}` · `a{1,2,3}b` · `a{65536` (unterminated) | ACCEPT (literal pieces) | not quantifier syntax — literal `{` exactly as PCRE2 |
 | `a{\n2\n}` · `a{\n5,2\n}` | ACCEPT (literal pieces) | a `\n`/`\f`/`\r`/`\v` inside the brace makes it literal; `1.1.84` wrongly order-rejected `a{\n5,2\n}` |

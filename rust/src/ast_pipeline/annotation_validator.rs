@@ -585,6 +585,38 @@ impl AnnotationValidator {
                     });
                 }
             }
+            // `ENGINE-UNIVERSAL-SERVICES.161`: how the language spells a character, linted the same way.
+            "character_spellings" => {
+                if let Err(err) = crate::ast_pipeline::character_spellings::parse_character_spellings_payload(
+                    semantic_annotation.ast(),
+                ) {
+                    report.diagnostics.push(AnnotationDiagnostic {
+                        code: "W_SEM_INVALID_CHARACTER_SPELLINGS_PAYLOAD",
+                        severity: AnnotationSeverity::Warning,
+                        kind: AnnotationKind::Semantic,
+                        rule_name: rule_name.to_string(),
+                        annotation_index: Some(annotation_index),
+                        message: err,
+                        annotation: Some(raw_annotation),
+                    });
+                }
+            }
+            // `ENGINE-UNIVERSAL-SERVICES.161`: the language's comments, linted the same way.
+            "comments" => {
+                if let Err(err) =
+                    crate::ast_pipeline::layout_comments::parse_comment_forms_payload(semantic_annotation.ast())
+                {
+                    report.diagnostics.push(AnnotationDiagnostic {
+                        code: "W_SEM_INVALID_COMMENTS_PAYLOAD",
+                        severity: AnnotationSeverity::Warning,
+                        kind: AnnotationKind::Semantic,
+                        rule_name: rule_name.to_string(),
+                        annotation_index: Some(annotation_index),
+                        message: err,
+                        annotation: Some(raw_annotation),
+                    });
+                }
+            }
             // `GLUED-DIRECTIVE`: lint the rule-level `@glued` payload through the
             // SAME parser codegen compiles it with
             // (`semantic_runtime::parse_glued_payload`), so the lint and the
@@ -636,6 +668,22 @@ impl AnnotationValidator {
                 ) {
                     report.diagnostics.push(AnnotationDiagnostic {
                         code: "W_SEM_INVALID_PROFILE_ALIAS_PAYLOAD",
+                        severity: AnnotationSeverity::Warning,
+                        kind: AnnotationKind::Semantic,
+                        rule_name: rule_name.to_string(),
+                        annotation_index: Some(annotation_index),
+                        message: err,
+                        annotation: Some(raw_annotation),
+                    });
+                }
+            }
+            // `ENGINE-UNIVERSAL-SERVICES.154`: the same parser codegen compiles the directive with.
+            "tree_measure" => {
+                if let Err(err) =
+                    crate::ast_pipeline::semantic_runtime::parse_tree_measure_payload(semantic_annotation.ast())
+                {
+                    report.diagnostics.push(AnnotationDiagnostic {
+                        code: "W_SEM_INVALID_TREE_MEASURE_PAYLOAD",
                         severity: AnnotationSeverity::Warning,
                         kind: AnnotationKind::Semantic,
                         rule_name: rule_name.to_string(),
@@ -971,7 +1019,7 @@ impl AnnotationValidator {
                         kind: AnnotationKind::Semantic,
                         rule_name: rule_name.to_string(),
                         annotation_index: Some(annotation_index),
-                        message: "Directive '@token_class' expects a known token class such as identifier/int/float/bool/word/alnum/lower/upper/whitespace/hex/binary/printable.".to_string(),
+                        message: "Directive '@token_class' expects a known token class: digit, xdigit, word, alnum, lower, upper or printable. A name, a number or a truth value is the grammar's to spell: write it with '@pattern' or '@charset'.".to_string(),
                         annotation: Some(raw_annotation),
                     });
                 }
@@ -3001,6 +3049,26 @@ mod tests {
         }));
     }
 
+    // `ENGINE-UNIVERSAL-SERVICES.154`: the payload is linted through the parser codegen compiles it with.
+    #[test]
+    fn semantic_validator_warns_on_invalid_tree_measure_payload() {
+        let mut annotations = Annotations::default();
+        annotations.semantic_annotations.insert(
+            "start".to_string(),
+            vec![SemanticAnnotation::Named {
+                name: "tree_measure".to_string(),
+                ast: UnifiedSemanticAST::from_named_payload("tree_measure", "{ name: w }"),
+            }],
+        );
+
+        let report = AnnotationValidator::default().validate_annotations(&annotations);
+        assert!(report.diagnostics.iter().any(|d| {
+            d.code == "W_SEM_INVALID_TREE_MEASURE_PAYLOAD"
+                && d.severity == AnnotationSeverity::Warning
+                && d.message.contains("has no `rows`")
+        }));
+    }
+
     // `PROFILE-ALIAS.2`: the `@profile_alias:` payload is linted through the
     // SAME parser codegen compiles it with, so lint and codegen agree.
     #[test]
@@ -3877,7 +3945,7 @@ mod tests {
                 SemanticAnnotation::Named {
                     name: "token_class".to_string(),
                     ast: UnifiedSemanticAST::Raw {
-                        content: "identifier".to_string(),
+                        content: "word".to_string(),
                     },
                 },
                 SemanticAnnotation::Named {
@@ -4008,7 +4076,7 @@ mod tests {
             vec![SemanticAnnotation::Named {
                 name: "token_class".to_string(),
                 ast: UnifiedSemanticAST::Raw {
-                    content: "identifier".to_string(),
+                    content: "word".to_string(),
                 },
             }],
         );
@@ -4042,7 +4110,7 @@ mod tests {
                 SemanticAnnotation::Named {
                     name: "token_class".to_string(),
                     ast: UnifiedSemanticAST::Raw {
-                        content: "identifier".to_string(),
+                        content: "word".to_string(),
                     },
                 },
                 SemanticAnnotation::Named {

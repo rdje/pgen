@@ -16,7 +16,7 @@ A grammar-level concept and a rule name in `regex.ebnf`. The `atom` rule's right
 
 ## Atom-fallback
 
-The behavior where `piece`'s branch 0 (`piece_quoted_run_quantified`) fails for degenerate inputs (zero or one quoted char) and the parser falls through to `piece`'s branch 1 (`atom quantifier?`), matching the entire `\Q...\E` block as a single `quoted_literal` atom. Documented in [\Q...\E Quoted Literals](examples-quoted-literal.md).
+A quoted run that no quantifier follows, `\Qab\E`: the rule `piece_quoted_run_quantified` needs a quantifier, so the run is read as one atom, a `quoted_literal`. With a quantifier the rule reads a run of any length from one character on; an empty run takes no quantifier. Documented in [\Q...\E Quoted Literals](examples-quoted-literal.md).
 
 ## Bootstrap mode
 

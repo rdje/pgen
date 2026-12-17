@@ -262,7 +262,7 @@ let root = &node["content"]["Json"];
 // for. When you bump PGEN, diff the contract's Schema Versioning table; if the
 // integer schema version moved, update the constant and the walker together.
 match RTL_CONST_EXPR_AST_SCHEMA_VERSION {
-    // schema 2 is current (parser release 1.0.2): clean binop_chain `rest`,
+    // schema 2 is current (since parser release 1.0.2): clean binop_chain `rest`,
     // clean identifier/literal `text`.
     2 => walk_schema_v2(&root),
     // schema 1 (parser release 1.0.1) had the pre-correctness shapes

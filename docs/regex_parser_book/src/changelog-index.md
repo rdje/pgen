@@ -35,17 +35,17 @@ oracle gate holds them case by case in a tracked table,
 `rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv`: one row per cell of
 the PCRE2 oracle (the patterns of PCRE2's own `testinput2`, each asked under PCRE2's default
 options), with PCRE2's error code and a class. A row leaves in the release that closes it. At
-release `1.1.120` the tuple is `2309/2285/24/0` (see
+release `1.1.121` the tuple is `2309/2308/1/0` (see
 [The Compile-Contract Validator](compile-contract-validator.md)):
 
 | Class | Rows | Examples (PGEN accepts, PCRE2 refuses) |
 |---|---|---|
-| References and names | 5 | two groups of one name where the number of a group decides, `(?\|(?<a>x)\|(b)(?<a>y))` (3); two names for one number, `(?\|(?<a>x)\|(?<b>y))` (1); a `DEFINE` group with two branches (1) |
-| Lookbehind length | 18 | `(?<=a(?1))b` with a group of no fixed length |
-| Other syntax | 1 | a `(?{` block |
+| Other syntax | 1 | `a(?{"{"})b`: an embedded code block, a published feature of this grammar that PCRE2 does not have (a decided divergence) |
 | PCRE2 compiles, PGEN refuses | 0 | none since release `1.1.109` |
 
-Each is a defect to close, class by class. Where closing one narrows what the default profile
+Release `1.1.121` closed the last 23 defects of this table. The corpus does not show every form: a property
+name that does not exist (`REGEX-0151`) and a character that no group name may hold (`REGEX-0152`) were found beside
+it and closed in the same release. Where closing one narrows what the default profile
 accepts, the `relaxed` profile keeps the old verdict and a second tracked table lists the cell.
 
 > The table this section held until release `1.1.108` named two "deferred" families: collating members
@@ -61,6 +61,12 @@ accepts, the `relaxed` profile keeps the old verdict and a second tracked table 
 references stay legal.
 
 **The numeric family followed in release `1.1.118`** (ledger `REGEX-0163`): `\1`…`\9`, `\g1`, `(?1)` and `(?(1)a)` ask that the group exists. Until `1.1.117` the one-digit reference asked nothing by design (`REGEX-0083`, `REGEX-0086`).
+
+### 1.1.121 / Contract 1.1.124 — REGEX-0133, REGEX-0136, REGEX-0151, REGEX-0152, REGEX-0161, REGEX-0163, REGEX-0166, REGEX-0170, REGEX-0171, REGEX-0172, REGEX-0173, REGEX-0174, REGEX-0175, REGEX-0176, REGEX-0177, REGEX-0178, REGEX-0179, REGEX-0180, REGEX-0181, REGEX-0182, REGEX-0183, REGEX-0184, REGEX-0185, REGEX-0186, REGEX-0187 (`PGEN-REGEX-PCRE2-0103`, 2026-12-17): the last defects that PCRE2's own patterns show, and the grammar alone decides
+
+> **For RGX maintainers**: BEHAVIOR-CHANGING and **TREE-CHANGING** (release bump 1.1.120→1.1.121 / contract 1.1.123→1.1.124; **schema stays `1`**, no new node type), PCRE2-convergent. (1) **Trees, both profiles**, each from a wrong one: `(?<R>b)(?(R)a)` carries `"condition":"R"`, the group, where it carried a recursion test, and so `(?(R1)…)` beside a group `R1`; `[\t-z]` carries `"start":{"type":"escape","kind":"shorthand","char":"t"}` where it carried `"t"`, and so every letter escape at an end of a range; a run of twenty digits after a backslash is the octal escape PCRE2 compiles, where it was a reference to group 0; and **a full stop in a quoted run that a quantifier follows**, `\Q.\E+` or `\Qa.b\E+`, is the escape node of `\.`, where it was the bare `"."` that reads any character (`REGEX-0183`). (2) **Refused now by default** (opt-out `relaxed`): a property name PCRE2 does not have, `\p{Foo}` and also `\p{Letter}` (147); a group name with a character above U+007F that is neither a letter nor a decimal digit, `(?<a×>x)` (142, 162); a lookbehind whose longest text has no bound or is too long, also through a call or a reference (errors 125, 135, 187, 200); groups named `true` or `false` twice; names after a branch reset; a `DEFINE` group with two alternatives; the recursion test of a missing group; a `VERSION` above 1000. (3) **The limit of 250 open groups is the grammar's** and counts as PCRE2 does. The message of that refusal has a new text; its `code` stays, and its `location` stands behind the group's opening. (4) Under `relaxed` the time to refuse a nested pattern no longer doubles with each level. (5) **`relaxed` widens** (`REGEX-0173`): the checker in Rust behind the parser is deleted, so a wrong group number in `(*scs:(5)a)`, a code point above `U+FFFFFFFF` in a class and a bare `\o` at the end of a range are accepted there, as their like were everywhere else in that profile. The default profile does not move. (6) **Accepted now** (`REGEX-0174`, your report `PGEN-RGX-0099`): an unlimited repeat in a lookbehind behind a direct `(*ACCEPT)`, `(*FAIL)` or `(*F)`, as in `(?<=a(*ACCEPT)b*)c`; nothing behind the verb counts for the length. A quantified verb, `(*ACCEPT){1}`, ends nothing, as in PCRE2. (7) **Seven faults found by comparing random patterns with PCRE2**, in every release since `1.1.117`. Accepted now: an option setting with nothing behind its hyphen, `(?i-)a` (`REGEX-0175`, `unset` is `[]`); a raw control character in a nested class, `(?[[a` U+0001 `]])` (`REGEX-0178`); a quantifier on `[[:<:]]` in a lookbehind (`REGEX-0180`). Refused now by default, and kept by `relaxed`: `[A-[:foo:]]` and `[[:digit:]-\d]` (150, `REGEX-0176`); `\K` in a scan-substring group and in a condition's assertion (199, `REGEX-0177`); `\c` before a raw tab or line end (168, `REGEX-0179`); `\N{U+41}\x{110000}`, `(*UTF8)(*UTF16)` and `(*TURKISH_CASING)(*CASELESS_RESTRICT)`, which no library compiles (`REGEX-0181`). And beside them `\C` in a lookbehind after `(*UTF8)` or `(*UTF16)` (136, `REGEX-0182`). **Four more from narrow alphabets and from pairs of them.** Refused now: `[^-z-a]`, `[^-a--]` and `[^-z-\d]`, under both profiles, where `^` was read a second time as a member (108, 150, `REGEX-0184`, a regression of `1.1.117`); a call that returns groups in a lookbehind, `(?<=(?1(1)))(a)`, by default (125, `REGEX-0185`). Accepted now: a lookbehind behind `(*F)` or `(*ACCEPT)` in a lookbehind, `(?<=(*F)(?<=b+))` (`REGEX-0186`); and a comment in front of a condition's assertion, `(?(?#c)(?<=a)b)` (`REGEX-0187`).
+
+**Speed.** A parse costs more: +28.1 % instructions on the oracle's patterns without a backslash and +19.1 % on those with one, against `1.1.120` (+62.3 % and +61.1 % against `1.1.116`). The bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`): functionality comes first, speed is a later step.
 
 ### 1.1.120 / Contract 1.1.123 — REGEX-0167, REGEX-0169 (`PGEN-REGEX-PCRE2-0100`, 2026-12-16): an `\E` is never a character of a quote, and no pattern ends the host process
 

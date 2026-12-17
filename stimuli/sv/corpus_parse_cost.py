@@ -190,7 +190,12 @@ INSTRUMENT_FILE = "stimuli/sv/corpus_parse_cost.py"
 # enters once per integer-vector / implicit data type and the instance's value-assignment twin once per `#(`, so the
 # denominator (every rule entry over the corpus) grows by +349,  958 entries while the LR family's own entries do not
 # (25,748,896 of 978,075,732; the ratchet's `profile_split_respelling` row names the four rules).
-CORPUS_FAMILY_SHARE_PCT = "2.633"
+# ENGINE-UNIVERSAL-SERVICES.161 and MEMO-STORE-SOUNDNESS.4 to .6 (release 1.0.255): adopted 2.633 -> 2.618 from family_share.json - a
+# memoized answer is stamped with the store it was read under, so some answers replay that the old counter evicted, and some are read
+# again that it replayed. Both sums fell, the family's for the first time: 25,748,896 -> 25,478,482 of 978,075,732 -> 973,033,138
+# entries. Read file by file on both probes: 3,955 of 16,336 files move (1,480 up), no verdict moves, and committed entries move in two
+# files, whose trees are byte-identical.
+CORPUS_FAMILY_SHARE_PCT = "2.618"
 FAMILY_SHARE_ARTIFACT = (
     "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json"
 )

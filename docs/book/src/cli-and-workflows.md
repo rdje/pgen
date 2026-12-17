@@ -94,8 +94,8 @@ rewritten with one deprecation line on stderr, and removed after it.
 
 Real SystemVerilog is parsed **after** preprocessing, so the SystemVerilog deliverable is a
 pipeline: `ast_pipeline INPUT.sv --preprocess systemverilog` is the expansion stage on its own
-(macros, `` `include ``, conditionals; an expanded file plus a source map; give it `--output FILE`, because
-without it the tool's summary line follows the text on standard output), and
+(macros, `` `include ``, conditionals; an expanded file plus a source map; with no `--output` the text
+is what standard output holds, and the tool's notes go to standard error), and
 `parseability_probe --parse systemverilog FILE --preprocess` runs expansion and parse in one
 command, mapping a rejection back to the source line it came from (`[origin=FILE:LINE:COL]`).
 Both take the same compilation context — `--include-dir DIR`, `--symbol NAME[=VALUE]`,

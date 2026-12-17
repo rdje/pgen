@@ -523,10 +523,16 @@ words of the languages it parses:
 - **The forbidden vocabulary is derived, never typed.** On every run the grammars under `grammars/` are classed
   by `rust/test_data/grammar_quality/engine_neutrality_register_v0.json` as *language* (a parser built for users:
   SystemVerilog, its preprocessor, the LRM-extracted twins, VHDL, the RTL grammars) or *meta* (the engine's own
-  languages: the EBNF meta-grammar, the semantic- and return-annotation languages, the example grammars). A
-  language grammar's name, its `@profiles` values, its `kw_*` keyword tokens and its multi-word rule names are
-  forbidden in the engine; a meta grammar's words are engine vocabulary by construction and are subtracted —
-  `quoted_string` and `string_literal` are the EBNF frontend's own token types, not leaks.
+  languages: the EBNF meta-grammar, the semantic- and return-annotation languages). A language grammar's name, its
+  `@profiles` values, its `kw_*` keyword tokens, its multi-word rule names and the names its directives give to facts,
+  attributes and scopes are forbidden in the engine. A meta grammar's rule names are forbidden too, outside the files
+  that read that grammar's tree; the node kinds every grammar's tree is made of (`quoted_string`, `rule_reference`)
+  are a closed list.
+- **Syntax is guarded as well as names.** Comment marks, operators and escapes are facts about one language just as its
+  rule names are. Every character literal and every short literal of punctuation in the files that write a parser, run
+  in one or stand in for one is listed in the register by function, with the class that says why the engine may know
+  it: PGEN's own notation, its quantifiers, the default white space, the end of a line, a path, or the text of a
+  message. A literal without a row fails the commit, and so does a row without its literal.
 - **The engine is every `rust/src` source the register does not class otherwise**, and it may carry none of the
   vocabulary in production code. Test modules and comments may name families freely: they are fixtures and
   prose, not behaviour. The allow-list is empty by design.
@@ -534,7 +540,7 @@ words of the languages it parses:
   own family only — its name, its profiles, its rules — and it is classed by WHERE it lives:
   `rust/src/families/<name>.rs` or anything under `rust/src/families/<name>/` is that family's, with no
   register row to type (the SystemVerilog preprocessor and its IEEE 1800-2017 §22.14 keyword tables live at
-  `rust/src/families/systemverilog/`, the regex nesting ceiling and PCRE2 contract at `families/regex.rs`, the
+  `rust/src/families/systemverilog/`, the stack a regex parse needs and the PCRE2 contract at `families/regex.rs`, the
   preprocessor grammar's contract identity at `families/systemverilog_preprocessor.rs`; a component may also
   publish its family's *contract identity* — the release and AST schema number of the parser a build links,
   which the embedding API hands to a consumer; a
@@ -553,7 +559,7 @@ words of the languages it parses:
   map, an event log and diagnostics in the engine's shapes. The CLIs reach a stage only by family name
   (`ast_pipeline INPUT --preprocess <family>`, `parseability_probe --parse <grammar> … --preprocess`), so a
   second language with a preprocessor adds a component directory and nothing to the engine.
-- **Thirteen self-test arms run before the tree is read**, so a guard that has stopped refusing is caught by its
+- **Twenty-eight self-test arms run before the tree is read**, so a guard that has stopped refusing is caught by its
   own run.
 
 How to read a breach: `ENGINE source <file>:<line> names the <kind> <token> of a language grammar in production
@@ -569,6 +575,14 @@ parsed, (3) a family component shaped to be lifted later. A "neutral" service wi
 a family capability in the engine's clothes; the guard reads names, not concept flavour (`--define` passed
 it while carrying one family's word, and became `--symbol`), so the ladder is a line in the task-acceptance
 template rather than a gate.
+
+**What the first guard missed** (`ENGINE-UNIVERSAL-SERVICES.161`, 2026-12-16). It read names, and it took the words of the meta grammars and of the
+two example grammars for the engine's own. Behind it the engine skipped `#`, `//` and `/* */` in every language, so a JSON parser
+accepted comments that no line of `json.ebnf` mentions; every generated parser carried a helper that knew EBNF's rule header; a
+table of C and Perl escapes served one regex predicate; a fact kind called `type_name` was exportable by its name; and a regex
+pattern was judged a second time, after the parse, by a checker written in Rust. The director's ruling was: *"The sole source of
+trust is the EBNF input file that precisely and unambiguously defines, describes the parser to build"*. Each of these is now a line
+of a grammar, or gone. On the engine as it stood that morning today's guard reports 83 places.
 
 The grammar-side direction — a grammar carrying what the engine should provide — is held by the earned
 left-recursion verdict of `--lint-grammar` and `LR-ELIMINATION-RATCHET`, and owed a census of its own

@@ -14,6 +14,8 @@
 # - value / target expressions for signals, members, selects, concatenations, repetitions, and
 #   the same unary/binary/ternary constant-expression core already used by `rtl_const_expr`
 
+# The comments of the language, IEEE 1800 5.4, declared (ENGINE-UNIVERSAL-SERVICES.161).
+@comments: [ { open: "//" }, { open: "/*", close: "*/" } ]
 @branch_policy: priority_first
 @entry: true
 rtl_frontend_file := trivia design_item* trivia

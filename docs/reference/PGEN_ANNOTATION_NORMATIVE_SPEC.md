@@ -204,6 +204,25 @@ Source contract references:
 - `rust/src/ast_pipeline/unified_semantic_ast.rs` (`StructuredSemanticValueParser::parse_rule_reference`)
 - `rust/src/ast_pipeline/ast_based_generator.rs` (resolver helpers: `lex_semantic_reference_segments_suffix`, `lex_semantic_reference_segments_named`, `parse_bracketed_index`, `find_semantic_indexed_child`, `resolve_positional_semantic_reference`, `resolve_named_semantic_reference`)
 
+## A Node Chosen at the End of the Parse (Normative)
+
+`ENGINE-UNIVERSAL-SERVICES.139` (2026-12-16). `@predicate: { name, args, phase: choose }` settles which of two nodes a rule returns.
+
+1. **Both nodes are returned.** Each alternative of the rule has a return annotation that is an object with exactly the fields
+   `if_so` and `if_not`. Anything else is a compile error.
+2. **One question, on the rule.** A second one on the rule, one on an alternative, and an argument that is a captured position are compile errors.
+3. **When it is resolved and when it is answered.** The arguments are resolved at the rule's commit, against what the rule returned; the
+   question is answered once the parse ends, against every fact of the text. It rolls back and is replayed as a `phase: final` obligation is.
+4. **The answer.** *Yes* gives `if_so`; *no*, and a question that has no answer, give `if_not`. It never refuses the text.
+5. **No undecided node leaves the parse.** `parse`, `parse_from`, `parse_full` and `parse_full_from` return a settled tree, and the questions of `phase: final`
+   (a tree measure among them) are asked of the settled one. A parse that does not read its whole input settles on the facts it has.
+6. **It is no gate.** The sample generator and the well-formedness pass read no requirement in it.
+7. A grammar with no such question gets a generated parser with the bytes it had.
+
+Source contract references: `rust/src/ast_pipeline/late_choice.rs`; `SemanticRuntimeState::enqueue_late_choice`, `late_answers` and
+`check_late_choices` in `rust/src/ast_pipeline/semantic_runtime.rs`; the case `sem_late_choice` of `rust/src/parse_harness_semantic_suite.rs`.
+Worked example: the platform book, *The semantic store*.
+
 ## The Number of a Fact (Normative)
 
 `ENGINE-UNIVERSAL-SERVICES.135` (2026-12-15). Two built-in predicates ask for the number a fact of a kind has, where
@@ -297,6 +316,12 @@ Normative runtime leverage behavior for semantic annotations:
   - Canonical parse transforms (`str::parse::<T>().unwrap_or(default)`) emit `TransformedTerminal` code paths.
   - Target type parsing is path-aware (for example `std::primitive::i64`).
   - `@profiles` is typed/validated and currently drives parser-side rule/profile guards in generated parsers.
+  - `@comments` (`ENGINE-UNIVERSAL-SERVICES.161`) is the grammar-level list of the language's comments, `[ { open: "//" }, { open: "/*", close: "*/" } ]`:
+    without `close` a comment ends with its line. A parser skips the declared comments where it skips layout, and no others;
+    a grammar that declares none has none. A comment whose closing text never comes is refused.
+  - `@character_spellings` (`ENGINE-UNIVERSAL-SERVICES.161`) is the grammar-level table of the spellings that stand for one character
+    (`{ open, value }`, `{ open, base, lead, close, most, blanks }`, `{ open, first, last, upper, and, xor }`). `value_compare_codepoint`
+    reads it; without it a text of one character is compared, and no other.
   - `@whitespace_sensitive` (WS-DIRECTIVE.2) is the grammar-level LAYOUT-POLICY directive:
     - payload `true` | `false` | `{ terminals: <bool>, regex_tokens: <bool>, trailing: <bool> }` (absent field = `false`),
     - a `true` facet means the generated parser must NOT auto-skip layout at that point (`terminals` → `match_string` leading skip, `regex_tokens` → `match_regex` leading skip, `trailing` → `parse_full` trailing consumption),
@@ -325,6 +350,17 @@ Normative runtime leverage behavior for semantic annotations:
     - compile-time only: it never enters the per-rule runtime directive lists, so declaring it is emit-neutral for the serialized runtime-annotations blob and for the rule it mechanically binds to,
     - declared today by `grammars/systemverilog.ebnf` (the `2017`/`ieee1800-2017`/`ieee_1800_2017` → `sv_2017`, `2023`-group → `sv_2023`, and `1364-2005`-group → `verilog_2005` spellings) — this directive replaced the retired engine-side alias tables (the parser registry's `"systemverilog"` match arm and the global `main.rs` spelling table; the embedding API's typed `GrammarProfile::FromStr` spellings remain as typed-contract convenience, drift-gated against the generated constant),
     - lint surface: `W_SEM_INVALID_PROFILE_ALIAS_PAYLOAD` (validator warning through the SAME payload parser codegen uses).
+  - `@tree_measure` (ENGINE-UNIVERSAL-SERVICES.154) is the grammar-level TREE-MEASURE directive:
+    - payload = one object: `name`, `at` (the field of the returned root whose value, an alternation, is measured; the root itself where it has no such field), `otherwise` (the length of a node no row fits), `longest`, `longest_if_varies`, `alternatives_read`, optional `numbered_by` and `unnumbered_by` (fact kinds), `rows` (a list; the FIRST row that fits a node counts),
+    - a row = `when` (an object of field path → text or list of texts; `a.b` is the field `b` of the field `a`) + EXACTLY ONE of `length`, `count`, `items`, `alternatives`, `branches`, `repeat` (with `least` and `most`), `refers_to_number` (optional `sign`, `one_target`), `refers_to_name` (optional `one_target`), `ends` + optional `apart`, `bounded`, `target` (with optional `named`), `renumbers`, `within`,
+    - a word the payload reader takes for a truth value or null (`no`, `on`, `none`, …) is refused where a text is expected and has to be quoted,
+    - the question `tree_measure_holds(NAME)` is allowed at `phase: final` alone; it has no answer while the parse runs and none in a `@predicate_def`,
+    - meaning: the least and the greatest length of a node are added up from the left; a `bounded` node fails where a sum passes `longest`, where nothing limits it, where one of its alternatives varies and the greatest length passes `longest_if_varies`, or where more than `alternatives_read` alternatives were read for the whole tree; a reference to no target, to a target it stands in, or back into itself has no limit; a node of an `ends` row ends the sequence it stands in, and one with a repetition ends nothing outside that repetition,
+    - the n-th node a `target` row fits, in the order of the text, belongs to the n-th fact of the two numbering kinds,
+    - well-formedness (hard compile errors): a malformed table, a name declared twice, a measure no rule asks about, a question about an undeclared measure or at another phase, a numbering kind no `@emit_fact` emits,
+    - compiled by `semantic_runtime::compile_tree_measures`; carried by the generated parser as one `install_tree_measures` call that the generator emits ONLY for a declaring grammar (emit-neutral for every other),
+    - lint surface: `W_SEM_INVALID_TREE_MEASURE_PAYLOAD` (validator warning through the SAME payload parser codegen uses),
+    - declared today by `grammars/regex.ebnf` (`lookbehind_length`).
   - `@profile_includes` (ENGINE-UNIVERSAL-SERVICES.149) is the grammar-level PROFILE-INCLUSION directive:
     - payload = an object of `including-profile → included-profile` pairs (both identifier-shaped canonical names; an alias is not accepted),
     - meaning: the including profile accepts every text the included profile accepts. A host reads a text under the requested profile (after alias and default resolution); when that reading REFUSES and the profile includes another, the host reads the WHOLE text ONCE MORE under the included profile with a NEW parser; an accepting second reading is the answer, with its tree; when both refuse, the FIRST refusal is the answer,
@@ -507,7 +543,7 @@ Normative runtime leverage behavior for semantic annotations:
   - `@token_class/@charset/@pattern` token steering baseline:
     - directives are typed/validated by the annotation validator,
     - payload forms:
-      - `@token_class`: known class family label (for example `identifier`, `int`, `float`, `bool`, `word`, `alnum`, `lower`, `upper`, `whitespace`, `hex`, `binary`, `printable`),
+      - `@token_class`: known class of the ASCII character table (`digit`, `xdigit`, `word`, `alnum`, `lower`, `upper`, `printable`); since `ENGINE-UNIVERSAL-SERVICES.161` (2026-12-16) a name, a number or a truth value is no class, because how a language writes one is the language's to say,
       - `@charset`: character-class payload (for example `A-Za-z_` or `[0-9A-F]`),
       - `@pattern`: non-empty valid regex payload.
     - deterministic precedence:

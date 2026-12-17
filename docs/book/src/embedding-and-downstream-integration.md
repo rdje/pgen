@@ -284,11 +284,11 @@ admitted when this was written needed ≈8 MB / ≈70 MB, more than the 8 MB def
 > reached at `budget ÷ bytes_per_frame` frames and crossing costs Θ(depth²)
 > (`ENGINE-UNIVERSAL-SERVICES.68`), while a release cell needs 8–10× that depth — one such run cost
 > 1.17 GB of peak RSS on an 8 KB input (`ENGINE-UNIVERSAL-SERVICES.84`). `regex` is bounded by its
-> own nesting pre-check: since `ENGINE-UNIVERSAL-SERVICES.112` slice 3 every family parses through
+> own nesting limit: since `ENGINE-UNIVERSAL-SERVICES.112` slice 3 every family parses through
 > the engine's dedicated-stack join, which carries the refusal reading back to the caller
 > (`ENGINE-UNIVERSAL-SERVICES.82`, closed on that measurement 2026-09-29 — the family's own worker
-> that stranded the reading is gone), but the regex family refuses more than 250 nested groups
-> before any parser runs and 250 levels cannot contact a 64 MiB stack, so the census has no
+> that stranded the reading is gone), but the regex grammar refuses more than 250 nested groups
+> and 250 levels cannot contact a 64 MiB stack, so the census has no
 > crossing to measure there.
 > ⭐ Note the direction: the margin is `budget ÷ (4 096 × bytes_per_frame)`, so **cheap frames mean
 > wide margins**, while the census's cost is quadratic in `budget ÷ bytes_per_frame`, so **cheap
@@ -362,7 +362,8 @@ cost more than the parse. So it asks the system how much stack the calling threa
 need = min(64 MiB, base + openings x step)        release: base 64 KiB, step 16 KiB      debug: base 256 KiB, step 128 KiB
 ```
 
-where `openings` is the number of `(` in the pattern (and of `[`, when it holds an extended class `(?[…])`). Example, release
+where `openings` is the number of `(` in the pattern, 251 at most: the grammar refuses the 251st open group. In a pattern that holds an
+extended class `(?[…])` the `[` count too, and there is no such limit. Example, release
 build: `\d+-(\w+)` has one opening and needs 80 KiB, so it runs on your thread even where that thread has 512 KiB in all.
 A pattern that needs more than is left takes a thread of its own, 64 MiB, for that call.
 
@@ -446,9 +447,8 @@ host-independent accept set you pin `PGEN_PARSE_STACK_BYTES` to one value across
 CI. ⚠️ Scale context: no file in the 16 336-file tracked corpus approaches the boundary (p99.9
 bracket nesting is 8), so this bites machine-emitted or adversarial input rather than ordinary RTL.
 
-⚠️ **And the two costs that move with the reservation, neither of them a surprise.** Parse cost is
-quadratic in depth, so a bigger host spends proportionally LONGER before refusing an over-deep input
-— it has further to go before contacting the ceiling. The safety margin moves the other way and in
+⚠️ **And the two costs that move with the reservation, neither of them a surprise.** A bigger host
+reaches its ceiling later, so refusing an over-deep input takes proportionally longer there. The safety margin moves the other way and in
 your favour: above the 256 MiB reference the guard's first stack sample stays pinned at 4 096 frames
 while the budget keeps growing, so the margin on the worst measured cell goes **2.12× → 3.17×** at
 384 MiB. Below the reference the margin is invariant instead — that is `.79`'s guarantee and it is
@@ -462,7 +462,7 @@ unchanged.
    with an unmeasured term is not a bound, so no bound is claimed.
 2. ✅ **Both halves of "the limit is the host's RAM" have now landed** (`.87`(d)). `.69`(a) shipped
    only the downward half, because raising the reservation moves the depth at which the ceiling
-   ladder crosses and crossing cost is quadratic in depth — the *test suite's* runtime would have
+   ladder crosses and crossing cost was then quadratic in depth — the *test suite's* runtime would have
    become a function of the CI host's RAM, and one existing lock would have skipped its whole body
    above ≈341 MiB while staying green. `.87`(b)+(c) fixed that by giving those tests a reservation
    they NAME instead of one they read, which cost nothing and in fact made the suite 3.6× faster;
@@ -474,8 +474,7 @@ unchanged.
 
 ⚠️ **The derivation is per-parse.** The embedding API spawns one dedicated thread per call, so `N`
 concurrent maximally-deep parses can commit up to `N/64` of host memory. An embedder running high
-parse concurrency should name a smaller `PGEN_PARSE_STACK_BYTES` rather than rely on the default. The regex family keeps its own earlier defense
-(the RGX-0085 dedicated worker plus a PCRE2-parity nesting pre-check), unchanged. The same
+parse concurrency should name a smaller `PGEN_PARSE_STACK_BYTES` rather than rely on the default. The regex grammar has a limit of its own, PCRE2's 250 open groups. The same
 256 MiB guarantee wraps the `parseability_probe` and `ast_pipeline` instrument drivers, so a
 pathologically deep input is a reproducible clean rejection everywhere rather than a crash.
 
@@ -872,24 +871,43 @@ third of the shipped default* — so it is a floor on what you get, not a best c
 | VHDL `((( … )))` | 681 | **no cliff below 16 384**, the harness's own cap |
 
 ⚠️ That table is a subset, and the shapes left out are the ones that would have looked BEST: the
-bisection is itself quadratic in depth, so the cheapest-per-level shapes (`begin`/`end` nesting,
+bisection was itself quadratic in depth, so the cheapest-per-level shapes (`begin`/`end` nesting,
 nested `if`, the bracket-free ternary chain that already reached 2 041) were dropped for cost. They
 spend the fewest frames per source level and therefore gain the most, so the numbers above are a
 floor rather than a flattering selection.
 
-⚠️ **What it costs, and this is not a footnote.** Parse cost is **quadratic in depth**. Measured on
-the shipped release probe, the nested-cast accept path: 250 levels → **0.13 s**, 500 → 0.40 s,
-1 000 → 1.43 s, 2 000 → 5.63 s, 4 000 → **22.24 s** — each doubling costing 3.1×, 3.6×, 3.9×, 3.95×,
-converging on 4×. The refusal side moves with it: rejecting input one level past the boundary cost
-**0.19 s** before this change and costs **37.7 s** now, still bounded and still ceiling-labelled.
-⇒ **the stack is no longer the first thing a deep parse runs out of — time is.** If you feed this
-parser thousands of nesting levels, plan for seconds, not milliseconds. The quadratic term is a
-whole-stack scan on every rule entry and is tracked as `ENGINE-UNIVERSAL-SERVICES.68`.
+**What depth costs.** The time of a SystemVerilog parse grows in proportion to the nesting depth, and so does its memory (3 200 nested casts: 341 MB). Measured on one host on the release probes of both releases, nested casts
+`int'(int'(…))`:
 
-⚠️ **One literal remains, named rather than left to be discovered.** The ceiling is derived from the
-reservation; the reservation's *default* is still a compiled-in 256 MiB
-(`ENGINE-UNIVERSAL-SERVICES.69`). It is host-settable today — `PGEN_PARSE_STACK_BYTES`, in bytes,
-floored at 96 MiB — which is what made the proportionality table above possible at all.
+| Levels | SystemVerilog `1.0.254` | SystemVerilog `1.0.255` |
+|---:|---:|---:|
+| 250 | 46 ms | 19 ms |
+| 500 | 141 ms | 27 ms |
+| 1 000 | 488 ms | 49 ms |
+| 2 000 | 1.84 s | 92 ms |
+| 4 000 | 7.12 s | 180 ms |
+| 7 200 | 27.9 s | 349 ms |
+| 7 218 | not read | 345 ms, refused |
+| 7 500 | 203 s | 987 ms, refused |
+
+`1.0.255` accepts 7 200 of these levels on that host and refuses 7 218 with its diagnostic. `1.0.254` still accepted 7 500, after more
+than three minutes. Far past the boundary a refusal is slower again: 8 000 levels 2.5 s, 10 000 levels 19.9 s
+(`ENGINE-UNIVERSAL-SERVICES.164` repairs it).
+
+The time used to grow with the square of the depth, and past 7 200 levels much faster. At every rule the parser asks whether the same rule is already open at the
+same place, which would be a cycle, and it read the whole stack of open rules to answer. An open rule that began earlier in the
+text cannot be such a cycle, and neither can any rule below it, so the check now stops there. It holds for every parser PGEN
+emits (`ENGINE-UNIVERSAL-SERVICES.68`).
+
+⚠️ **In the other families the memory still grows with the square of the depth.** The parser keeps, for each rule that has matched, a copy of what the
+rule wrote, and a rule that contains itself copies everything below it again at each level. VHDL takes 238 MB for 800 nested parentheses and
+884 MB for 1 600, the SystemVerilog preprocessor 308 MB and 1 134 MB for as many nested `` `ifdef ``; 40 000 of them, a VHDL text of 80 kB, passed 300 GB and were stopped. `rtl_const_expr` and `rtl_frontend` take 200 MB for 400. `regex`
+refuses more than 250 groups under its default profile, as PCRE2 does, so it stays under 50 MB there. The repair is the engine's next change
+(`ENGINE-UNIVERSAL-SERVICES.163`). Until then, put a memory limit on a process that parses untrusted text with these parsers.
+
+**Where the reservation comes from.** The ceiling is derived from the reservation, and the reservation's default from the host:
+`max(96 MiB, physical memory / 64)` (`ENGINE-UNIVERSAL-SERVICES.69` and `.87`), so 384 MiB on a host of 24 GiB.
+`parseability_probe --stack-reservation` prints it. `PGEN_PARSE_STACK_BYTES`, in bytes and at least 96 MiB, sets another.
 
 ⚠️ **Scope.** The derived bound applies to threads PGEN creates for parsing, which is every
 embedding-API entry and every CLI instrument. A parse driven on some other thread keeps a HARD
@@ -949,7 +967,7 @@ it does not yet make one *ingestible*. Parse memory measures **2 500×–8 000×
 scales linearly — a 523 KB netlist peaks at ≈4.0 GB, a 1.1 MB one at ≈8.1 GB. So the limit is now
 your host's RAM rather than a constant in our source, which is the intended shape, but it arrives
 sooner than it should. That footprint is tracked as `ENGINE-UNIVERSAL-SERVICES.67`. With the frame
-ceiling now removed (`.65`, above) it is — together with the quadratic depth cost (`.68`) — what
+ceiling removed (`.65`, above) and the cycle check no longer reading the whole stack (`.68`), it is what
 actually bounds ingestion today.
 
 ## Driving A Generated Parser Rule By Rule

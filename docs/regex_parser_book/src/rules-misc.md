@@ -109,10 +109,10 @@ below; the one-look summary lives in [Group Family](rules-groups.md#conditional)
 ### `condition`
 
 ```ebnf
-condition = version_condition | condition_callout_assertion | condition_assertion | existing_group_name_ref | recursion_condition | existing_group_name | group_ref
+condition = version_condition | condition_callout_assertion | condition_assertion | condition_behind_comment | existing_group_name_ref | recursion_condition | existing_group_name | group_ref
 ```
 
-7-way Or covering the PCRE2 condition forms. Since release `1.1.117` `define_condition` is read by `conditional`'s own first
+8-way Or covering the PCRE2 condition forms. Since release `1.1.117` `define_condition` is read by `conditional`'s own first
 alternative, which tells a `DEFINE` group from every other conditional: inside the length of a lookbehind PCRE2
 skips such a group whole and does not judge a lookbehind written in it (ledger `REGEX-0154`; `(?<=(?(DEFINE)(?<=a*))b)c`
 is accepted, as releases up to `1.1.115` accepted it and `1.1.116` did not). The emitted condition, `{"kind":"define"}`,
@@ -126,8 +126,8 @@ names, and so is `R` with six or more significant digits, which is no group numb
 since release `1.1.115`). A number follows the syntax of a group number
 ([`backreference`](rules-atom.md#backreference)): `(?(0)a)` and `(?(-0)a)` are refused. Since release
 `1.1.118` a NUMBERED group must exist too, `(?(1)a)` being refused where the pattern has no group, and since
-`1.1.119` `(?(+1)a)` where no group follows; the recursion test `(?(R1)a)` is not asked yet. `relaxed` reads all of
-it as before.
+`1.1.119` `(?(+1)a)` where no group follows, and since `1.1.121` the recursion test `(?(R1)a)` of a group that does
+not exist. `relaxed` reads all of it as before.
 **After `R&` every name is a name (release `1.1.115`, ledger `REGEX-0131` and `REGEX-0132`).** Releases `1.1.111` to
 `1.1.114` read the name after `R&` with the rule for a bare name, whose lookaheads keep the condition's own words
 out, and so refused `(?<R>b)(?(R&R)a)`, `(?<R1>b)(?(R&R1)a)` and `(?<DEFINE>b)(?(R&DEFINE)a)` under the default
@@ -135,16 +135,20 @@ profile, which PCRE2 compiles. `recursion_condition` now reads that name with tw
 profile (`recursion_group_name_checked`, `recursion_group_name_unchecked`), and no lookahead. The same release narrowed the lookahead on `R` to what the recursion alternative
 reads, so a group named `R` with six or more significant digits is tested by its bare name:
 `(?<R100000>b)(?(R100000)a)` is accepted and its condition is the string `"R100000"`.
-**A known wrong tree, open since 2026-12-02 (ledger `REGEX-0133`).** The sentence above calls `R` and `R` with
-a group number the condition's own words. For PCRE2 they are so only when no group of the pattern has that name: "if
-there is a capture group with a matching name, the condition tests for its being set … instead of testing for
-recursion" (`pcre2pattern`, *Checking for pattern recursion*). This parser returns the recursion value of the
-table below whatever the groups are named, under both profiles and in every release: `(?<R>b)(?(R)a)` carries
-`{"kind":"recursion","group":[]}` where PCRE2 tests that group 1 is set, and the group may stand after the
-condition. The pattern is accepted either way. Until the fix a consumer can tell the case by its own table of
-names: a `recursion` value written `R` or `R` with digits, in a pattern that has a group of that very name, is
-PCRE2's test of that group. The fix needs the engine to choose a node by a fact written later in the text
-(`ENGINE-UNIVERSAL-SERVICES.139`).
+**`R` and `R` with a number are the condition's own words only where no group has that name.** "If there is a
+capture group with a matching name, the condition tests for its being set … instead of testing for recursion"
+(`pcre2pattern`, *Checking for pattern recursion*). The group may stand after the condition:
+
+| Pattern | `condition` | PCRE2 tests |
+|---|---|---|
+| `(a)(?(R)b)` | `{"kind":"recursion","group":[]}` | any recursion |
+| `(?<R>a)(?(R)b)`, `(?(R)b)(?<R>a)` | `"R"` | whether the group `R` is set |
+| `(a)(?(R1)b)` | `{"kind":"recursion","group":1}` | a recursion into group 1 |
+| `(?<R1>a)(?(R1)b)` | `"R1"` | whether the group `R1` is set |
+
+Since release `1.1.121` under both profiles (ledger `REGEX-0133`). The releases before it returned the recursion
+value in every row; there a consumer tells the case by its own table of names. The grammar writes both readings and
+the engine chooses one when the whole text is read (`phase: choose` in the platform book).
 Every branch folds to a typed value in
 the parent's `condition` field — consumers dispatch on the value's SHAPE: a
 signed-number object, a plain name string, or an object with its own `kind`. The
@@ -161,6 +165,7 @@ complete live-verified table:
 | `(?(VERSION>=10.4)…)` | `{"kind":"version","operator":">=","number":{"major":10,"minor":4}}` |
 | `(?(?=x)…)` etc. | the assertion's own typed lookaround object (`{"kind":"lookahead","positive":true,"body":<pattern>}`, …) |
 | `(?(?C1)(?=x)…)` | `{"kind":"callout_assertion","callout":{"kind":"callout","arg":1},"assertion":<lookaround object>}` |
+| `(?(?#c)(?=x)…)` | the value without the comment, here the lookahead object (since release `1.1.121`) |
 
 The sub-rules behind those branches (grammar reference):
 
@@ -177,16 +182,19 @@ Emits `{"kind": "define"}`.
 ```ebnf
 version_condition = "VERSION" version_operator version_number
 version_operator  = ">=" | "="
-version_number    = digits ("." digits)?
+version_number    = version_part ("." version_part)?      # each part is at most 1000, zeros in front aside
 ```
 
 Emits `{"kind": "version", "operator": <op>, "number": {"major": <int>, "minor": <int>}}`
-(a version without a `.minor` part carries only the parsed components the source had).
+(a version without a `.minor` part has `"minor": null`).
+
+Since release `1.1.121` a part above 1000 is refused under both profiles, as PCRE2 refuses it (error 179, ledger `REGEX-0172`):
+`(?(VERSION>=1000)a)` and `(?(VERSION=0010)a)` are accepted, `(?(VERSION>=1001)a)` and `(?(VERSION>=10.1001)a)` are not.
 
 ### `condition_callout_assertion`
 
 ```ebnf
-condition_callout_assertion = condition_callout "(" condition_assertion
+condition_callout_assertion = condition_callout transparent* "(" condition_assertion
 condition_callout           = "?C" callout_arg? ")"
 ```
 
@@ -194,15 +202,33 @@ Emits `{"kind": "callout_assertion", "callout": {"kind":"callout","arg":<arg>},
 "assertion": <lookaround object>}` — the callout's `arg` uses the same typed forms as
 the standalone [`callout`](#callout) (the value bound to [0, 255] applies here too).
 
+### `condition_behind_comment` (release `1.1.121`, ledger `REGEX-0187`)
+
+```ebnf
+condition_behind_comment = "?#" comment_text ")" transparent* "(" condition_asserted   -> $6
+condition_asserted       = condition_callout_assertion | condition_assertion
+```
+
+PCRE2 skips a comment in front of the assertion that is the test, and between a callout and its assertion. Behind the first comment it
+skips what it ignores everywhere (`transparent`): another comment, a stray `\E`, an empty quote, and under the option `x` white space and
+`#` comments. None of it leaves a node.
+
+| Pattern | Verdict | Why |
+|---|---|---|
+| `(?(?#c)(?<=a)b)`, `(?(?C1)(?#c)(?=a)b)`, `(?x)(?(?#c) (?=a)b)` | ACCEPT (refused through `1.1.120`) | the condition is the assertion |
+| `(?(?#c) (?=a)b)` without `x` | REJECT | 128: a space is no assertion |
+| `(?(?#c)1)`, `(?(?#c)(?i)a)` | REJECT | 128: behind a comment the test has to be an assertion |
+
 ### `condition_assertion`
 
 ```ebnf
-condition_assertion = "?=" pattern
-                    | "?!" pattern
-                    | "?<=" pattern
-                    | "?<!" pattern
+condition_assertion = "?=" cond_la_open keep_out_barred? pattern cond_assert_close -> {kind: "lookahead", positive: true, body: $4}
+                    | "?!" cond_la_open keep_out_barred? pattern cond_assert_close -> {kind: "lookahead", positive: false, body: $4}
+                    | "?<=" cond_lb_open keep_out_barred? pattern cond_assert_close -> {kind: "lookbehind", positive: true, body: $4}
+                    | "?<!" cond_lb_open keep_out_barred? pattern cond_assert_close -> {kind: "lookbehind", positive: false, body: $4}
                     | alpha_condition_assertion
-alpha_condition_assertion = "*" atomic_alpha_lookaround_name ":" pattern?
+alpha_condition_assertion = "*" atomic_alpha_lookahead_name ":" cond_la_open keep_out_barred? pattern? cond_assert_close -> {kind: "alpha_lookaround", name: $2, body: $6}
+                          | "*" atomic_alpha_lookbehind_name cond_alpha_lb_body -> {kind: "alpha_lookaround", name: $2, body: $3}
 ```
 
 Emits the same typed lookaround objects as atom-position lookarounds
@@ -212,19 +238,23 @@ with `name`) — one shape family for both positions.
 ### `recursion_condition`
 
 ```ebnf
-recursion_condition = "R"                                                     -> {kind: "recursion", group: []}
-                    | "R" group_number_or_whole                               -> {kind: "recursion", group: $2.value}
+recursion_condition = recursion_test_whole                 # R
+                    | recursion_test_numbered              # R and a group number
+                    | recursion_test_numbered_any          # the same under relaxed
                     | "R&" recursion_group_name_checked                       -> {kind: "recursion_named", name: $2}
                     | "R&" recursion_group_name_unchecked                     -> {kind: "recursion_named", name: $2}
 ```
 
-Four branches since release `1.1.115` (three in `1.1.111` to `1.1.114`): a bare `R`, `R` with a group number
+Five branches since release `1.1.121`: a bare `R`, and `R` with a group number in one alternative per profile
 (`(?(R0)` is the whole pattern), and `R&` with a group's name, in one alternative per profile: the name must exist
 under the default profile, and `relaxed` reads any name. After `R&` every name is a name, `R`, `R1` and `DEFINE`
 too; the guards of a bare name do not stand there.
 
 Emits `{"kind": "recursion", "group": <int or []>}` or
-`{"kind": "recursion_named", "name": <string>}`.
+`{"kind": "recursion_named", "name": <string>}`. Since release `1.1.121` the first two return the plain string `"R"` or `"R1"`,
+the value of a name, where a group of the pattern has that name ([above](#conditional)). The group may stand after the
+condition, so the rule returns both readings and the engine keeps one when the whole pattern is read
+(`phase: choose`, in the main book's page on predicates); the tree never holds both.
 
 ## `directive_verb`
 
@@ -292,6 +322,21 @@ against `pcre2test` 10.47:
 | `directive_limit_named` | `LIMIT_HEAP LIMIT_MATCH LIMIT_DEPTH LIMIT_RECURSION` | `=digits` **required**, value **≤ 4294967289** | `(*LIMIT_HEAP=500)` / `(*LIMIT_HEAP=4294967289)` ACCEPT; bare `(*LIMIT_HEAP)`, `(*LIMIT_HEAP=)`, `(*LIMIT_HEAP=abc)`, `(*LIMIT_HEAP:5)`, **`(*LIMIT_HEAP=4294967290)`** REJECT (err 160) |
 | `directive_option_named` | the other 21 start options (`UTF UTF8 UTF16 UTF32 UCP NOTEMPTY NOTEMPTY_ATSTART NO_AUTO_POSSESS NO_DOTSTAR_ANCHOR NO_JIT NO_START_OPT CASELESS_RESTRICT TURKISH_CASING CR LF CRLF ANY NUL ANYCRLF BSR_ANYCRLF BSR_UNICODE`) | **bare only** | `(*UTF)` ACCEPT; `(*UTF:x)` / `(*UTF=5)` / `(*CR=5)` / `(*TURKISH_CASING=5)` REJECT (err 160) |
 | `directive_relaxed_named` (`@profiles: ["relaxed"]`) | any **unrecognized** `[A-Za-z][A-Za-z0-9_-]*` name | any suffix (`:`/`=`/bare) | relaxed-profile catch-all; see below |
+
+**What a start option excludes (default profile, release `1.1.121`, ledgers `REGEX-0181` and `REGEX-0182`).** Each of these options is
+read alone, and the tree is the one above. What no PCRE2 library compiles beside it is refused:
+
+| Pattern | default (`pcre2`) | Why |
+|---|---|---|
+| `(*UTF8)(*UTF16)a`, and any other two of `UTF8`, `UTF16`, `UTF32` | REJECT | each name is known to one library, the one of that width (error 160 in the others) |
+| `(*UTF)(*UTF8)a`, `(*UTF8)(*UTF8)a` | ACCEPT | `UTF` is known to every library; one width said twice is one width |
+| `(*TURKISH_CASING)(*CASELESS_RESTRICT)a`, in either order | REJECT | error 206 |
+| `(*TURKISH_CASING)\x{110000}` | REJECT | without `(*UCP)` the option asks for UTF mode (error 204), where that value is an error (134) |
+| `(*TURKISH_CASING)(*UCP)\x{110000}` | ACCEPT | with `(*UCP)` the 32-bit library needs no UTF mode |
+| `(*UTF8)(?<=a\C)b`, `(*UTF16)(?<=(?1))(\C)` | REJECT | error 136: in UTF-8 and UTF-16 `\C` has no length in characters, and a lookbehind needs one |
+| `(*UTF32)(?<=a\C)b`, `(?<=a\C)b`, `(*UTF8)(?<=(?=\C)b)a` | ACCEPT | in UTF-32 `\C` is one character; a lookahead has no length |
+
+`relaxed` accepts all seven rows.
 
 Name matching is **case-sensitive** (PCRE2 rejects `(*accept)`/`(*Skip)`); the name lists stay
 ordered longest-first for prefix overlaps (`FAIL`>`F`, `UTF32/16/8`>`UTF`, …). This release fixed
@@ -445,6 +490,7 @@ A nested class is an ordinary class with PCRE2's blank skipping:
 | `(?[ []] ])`, `(?[ [^]a] ])` | ACCEPT (refused through `1.1.108`) | a `]` right after the opening, or after `^`, is a member |
 | `(?[ [a[] ])` | ACCEPT (refused through `1.1.108`) | a `[` inside a nested class is a literal |
 | `(?[ [\Qa\E] ])` | ACCEPT (refused through `1.1.108`) | a quoted run holds members |
+| `(?[ [a` U+0001 `] ])`, a raw control character | ACCEPT (refused through `1.1.120`, ledger `REGEX-0178`) | a member like any other |
 | `(?[ [^ ] ] ])` | ACCEPT (refused through `1.1.108`) | the blank is skipped, so the `]` after it is the first member |
 | `(?[ [] ])`, `(?[ [ ] ])` | REJECT (error 122) | the class is `[] ]` or `[ ] ]`, a class of `]`; the `)` that follows matches nothing |
 | `(?[ [z - a] ])` | REJECT (error 108) | the blanks are skipped: a descending range |
@@ -655,6 +701,7 @@ no per-char walking.)
 | `octal_digit` | `/([0-7])/` | `Terminal(<char>)` |
 | `whitespace` | `/([ \t\n\r\f\v])/` | `Terminal(<char>)` |
 | `unicode_char` | `/([^\x00-\x7F])/` | `Terminal(<char>)` |
+| `name` | at most 128 characters: a letter or `_`, then letters, decimal digits and `_`, each by its Unicode category (`\p{L}`, `\p{Nd}`) since release `1.1.121`, ledger `REGEX-0152`. `(?<né>a)` and `(?<x٣>a)` are read, `(?<a×>x)` and `(?<x²>a)` are not. `relaxed`: any character above U+007F, as before | `Terminal(<name>)` |
 | `any_char` | `/(...big char-class.../` | `Terminal(<char>)` |
 | `special_char` | `/(...subset of any_char...)/` | `Terminal(<char>)` |
 | `digits` | `/([0-9]+)/` with `@transform: str::parse::<usize>` | typed integer |

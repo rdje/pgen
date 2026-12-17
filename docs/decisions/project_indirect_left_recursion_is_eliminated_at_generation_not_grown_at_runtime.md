@@ -92,7 +92,8 @@ runtime protocol on that set is a tax on the hot path, not on a corner.
 blow-up is a property of eliminating an *arbitrary* grammar. `ENGINE-UNIVERSAL-SERVICES.13` slice 1
 measured PGEN's actual surface: SystemVerilog's 30 reported rule rows are **7 distinct cycles**,
 `ebnf`'s 5 are **3**, and those 10 collapse to **3 knots** — `casting_type → constant_primary`,
-`property_expr implies property_expr`, and `return_expression`. The blow-up must be priced against
+`property_expr implies property_expr`, and `return_expression` (gone since 2026-12-16: `ebnf.ebnf` reads a return template as
+text). The blow-up must be priced against
 **3 rules**, and if a future grammar presents a knot where it genuinely explodes, the honest answer
 is ANTLR4's — refuse it with a named diagnostic — not to buy a runtime protocol for every grammar
 that does not need one.

@@ -454,6 +454,15 @@ impl AstBasedGenerator {
                                 "builtin_ascii_char" => Ok(quote! {
                                     let _ = parser.parse_builtin_ascii_char()?;
                                 }),
+                                other
+                                    if crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(other)
+                                        .is_some() =>
+                                {
+                                    let native = format_ident!("parse_{}", other);
+                                    Ok(quote! {
+                                        let _ = parser.#native()?;
+                                    })
+                                }
                                 other => anyhow::bail!(
                                     "scan emission reached unresolved reference '{other}' in rule '{rule_name}' — the shared census gate must have excluded it"
                                 ),

@@ -652,7 +652,7 @@ code. Twice in one leaf: a number written from intent, not from the instrument's
 and the commit that carries this sentence was made in the same shell command as the bank run, conditional on the bank
 printing `NON-UTF8-GRAMMAR: 7/7 as declared` and exiting 0. Rule recorded in MEMORY.md and as a knowledge card.
 
-### ⛔ `.7` — **a `/* */` comment, or stray text, after a return template silently turns the template into a scalar** (`todo`, opened 2026-11-19 by `REPO-HYGIENE.3`'s slice (a), `PGEN-REPO-HYGIENE-0010`; scheduled after `REPO-HYGIENE.3`'s reader repairs, before the next svpp release)
+### ✅ `.7` — **a `/* */` comment, or stray text, after a return template silently turns the template into a scalar** (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`; opened 2026-11-19 by `REPO-HYGIENE.3`'s slice (a), `PGEN-REPO-HYGIENE-0010`; scheduled after `REPO-HYGIENE.3`'s reader repairs, before the next svpp release)
 
 - **Found** while repairing the baseline-identity probe: its arm 16 appended `(* a comment the frontend strips *)` to the
   SystemVerilog grammar and expected the frontend's `raw_ast` to stay byte-identical. `(* … *)` is not a comment in this
@@ -680,6 +680,31 @@ printing `NON-UTF8-GRAMMAR: 7/7 as declared` and exiting 0. Rule recorded in MEM
   text after a template that is neither a comment nor a rule boundary is REFUSED, naming the rule and the line, as `.4`
   refuses an inline `->` inside a group. Verified by the table above turning to: identical, identical, identical,
   refused; and no generated parser moving (the scan above says none can).
+
+- ✅ **Done 2026-12-17**, stricter than decided above. A block comment that starts in the first column ends the rule above it and is skipped: rows 2, 3 and 4 of the table read identical. `stray words here` between two rules is refused
+  with its line. A block comment inside a template or a rule body is refused as well: the notation's own grammar never allowed one there, and no tracked grammar writes one. Line comments inside a template are taken out of its text,
+  by the one function that both readers use (`read_return_template`).
+
+### ✅ `.8` — text that is no element of the notation was skipped in silence, anywhere in a grammar file (`done` 2026-12-17, `PGEN-REGEX-PCRE2-0103`; found 2026-12-16 while `ebnf.ebnf` was brought up to date)
+
+- **Measured 2026-12-16** with the generator of that evening, exit code 0 and no message in each case:
+
+  | written | read as |
+  | --- | --- |
+  | `a := b % c` | `a := b c` |
+  | `a := [a-z]` | the optional sequence of two rules, `a` and `z` |
+  | `a := b c := "d"` on one line | one rule; the second was lost |
+  | `a := b{x}` | `a := b x` |
+  | a line of words between two rules | nothing |
+  | an `@name` line without a payload, or an annotation with no rule below it | nothing |
+
+- **Why it matters.** One wrong character took a part of a rule away, and the parser that came out looked finished. The file is the one definition of the parser, so a reader may not pass over any of it.
+- **Repair.** `rust/src/ebnf_frontend.rs` refuses each of them and names the rule, the place and the text. The parser of `grammars/ebnf.ebnf` refuses the same texts; two tests hold both readers to 34 refused texts and 16 accepted ones, each construct of
+  the notation among them.
+- **What it met in the repository.** The 15 grammars under `grammars/` that are in this notation read as before: all parsers were written before and after this change, and no `*_parser.rs` moves by a byte. Of the 129 other tracked `.ebnf` files both readers read 126, to the same tokens, and refuse three: `rust/test_data/ebnf_frontend/encoding_corrupt_bom.ebnf`,
+  which is made to be refused, and two that nothing reads, left over from the Perl frontend: `test_includes/main.ebnf` (an include that resolves to no file) and `tests/grammars/debug_ultimate_return_annotation.ebnf` (a rule that begins with `|`). A fourth,
+  `docs/tasks/artifacts/lang_capability_audit/possessive_quantifier/quant_backtrack.ebnf`, began with a `(* … *)` line, which is no comment here; it is a `#` comment now. What to do with the Perl-era files is `REPO-HYGIENE.3`'s.
+  Census for "nothing reads": `git grep -n 'test_includes/main' -- rust scripts stimuli tests test | wc -l` → 0, and the same for `debug_ultimate_return_annotation` → 0.
 
 ## Acceptance Criteria (tree)
 

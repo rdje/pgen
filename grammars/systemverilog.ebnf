@@ -192,6 +192,11 @@
 # tab, a line feed and a carriage return for every grammar, so a form feed between two tokens was refused under every
 # profile. No vertical tab: 5.3 does not name it, and it stays refused.
 @whitespace_characters: ["space", "horizontal_tab", "line_feed", "carriage_return", "form_feed"]
+# ENGINE-UNIVERSAL-SERVICES.161: the comments between tokens are DECLARED here, as the standard lists them. IEEE 1800-2017 5.4
+# (1800-2023 5.4; 1364-2005 3.3 in the same words): "SystemVerilog has two forms to introduce comments. A one-line comment shall
+# start with the two characters // and end with a newline character. A block comment shall start with /* and end with */." Through 1.0.254 the engine
+# skipped both in every grammar; what this parser accepts is unchanged.
+@comments: [ { open: "//" }, { open: "/*", close: "*/" } ]
 # PROFILE-ALIAS.2: the request-spelling alias map for this grammar's three
 # canonical dialect profiles (sv_2017 / sv_2023 / verilog_2005). These are the
 # spellings a caller may pass as the requested profile (CLI --profile /

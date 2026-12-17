@@ -19,14 +19,19 @@
     "return_annotation": "meta",
     "builtin_semantic_annotation": "meta",
     "builtin_return_annotation": "meta",
-    "regex": "meta",
-    "json": "meta"
+    "regex": "language",
+    "json": "language"
   },
-  "_grammar_classes_note": "language = a parser PGEN builds for users (its name, @profiles, kw_* tokens and multi-word rule names are forbidden in the engine); meta = the engine's own languages (the EBNF meta-grammar, the two annotation languages, the example grammars regex and json whose words — `regex`, `number`, `quoted_string` — are engine vocabulary by construction).",
+  "_grammar_classes_note": "language = a parser PGEN builds for users (its name, @profiles, kw_* tokens, multi-word rule names and the names its directives give to facts are forbidden in the engine); meta = the engine's own languages (the EBNF meta-grammar and the two annotation languages), whose rule names may stand only where that grammar's tree is read (`meta_tree_readers`). `regex` and `json` were classed `meta` until 2026-12-16 as \"example grammars\": they are languages like any other, and regex-specific facts stood in the engine under that class (ENGINE-UNIVERSAL-SERVICES.161).",
   "grammar_families": {
     "systemverilog_preprocessor": "systemverilog"
   },
   "_grammar_families_note": "a language grammar a FAMILY OWNS beside its own: that family's components may name the owned grammar (its name, its @profiles, its rules) as they name their own — the owned grammar is a fact of the same language, not of another. SVPP-EXPANSION.9.3(a), 2026-10-21: the SystemVerilog preprocessor grammar (IEEE 1800-2017 / 1800-2023 §22, a clause of the SystemVerilog LRM) is the SystemVerilog family's own — its expander under rust/src/families/systemverilog/expander/ reads that grammar's tree in front of the family's macro engine, and the doctrine refused the first commit that named the grammar from the component (5 breaches, `PGEN-SVPP-EXPANSION-0055`). Ownership is declared HERE, derived by the gate on every run, and proven by two self-test arms; it is not an allow-list row.",
+  "engine_words": {
+    "regex": "the notation's word for a pattern terminal, and the Rust crate that matches one",
+    "json": "the format of the trees and reports PGEN writes, and the Rust crate that writes it"
+  },
+  "_engine_words_note": "the bare word alone is free; the grammar's profiles, rules and fact names stay forbidden.",
   "meta_token_types": [
     "quoted_string",
     "number",
@@ -35,8 +40,22 @@
     "include_file",
     "probability",
     "string_literal",
-    "identifier"
+    "identifier",
+    "rule_reference",
+    "spread_element",
+    "spread_base"
   ],
+  "_meta_token_types_note": "the node kinds and terminal kinds every grammar's tree is made of; closed, and the only names of the meta grammars that the engine may use outside `meta_tree_readers`.",
+  "meta_tree_readers": {
+    "rust/src/ast_pipeline/unified_return_ast.rs": "reads the tree of return_annotation.ebnf",
+    "rust/src/ast_pipeline/return_annotation_handler.rs": "reads the tree of return_annotation.ebnf",
+    "rust/src/ast_pipeline/unified_semantic_ast.rs": "reads the tree of semantic_annotation.ebnf",
+    "rust/src/ebnf_frontend.rs": "reads the tree of ebnf.ebnf",
+    "rust/src/ebnf_envelope_differential.rs": "compares two readings of ebnf.ebnf",
+    "rust/src/test_runner/normalization.rs": "names the two annotation languages whose test data it reads",
+    "rust/src/test_runner/round_trip_tests.rs": "names the two annotation languages whose test data it reads",
+    "rust/src/ast_shape_contract.rs": "holds the shape of the annotation trees"
+  },
   "file_classes": {
     "per-family": [
       {
@@ -69,7 +88,6 @@
       "rust/src/bin/regex_corpus_probe.rs",
       "rust/src/bin/regex_perf_probe.rs",
       "rust/src/bin/regex_perf_probe_embedding_api.rs",
-      "rust/src/bin/regex_validation_microbench.rs",
       "rust/src/bin/return_annotation_generated_audit.rs",
       "rust/src/bin/test_runner.rs"
     ],
@@ -80,7 +98,6 @@
       "rust/src/parse_harness_interpreter.rs",
       "rust/src/parse_harness_semantic_suite.rs",
       "rust/src/ast_shape_contract.rs",
-      "rust/src/ast_pipeline/fusibility_census.rs",
       "rust/src/test_runner/round_trip_tests.rs"
     ]
   },
@@ -147,11 +164,6 @@
       "why_non_zero": ""
     },
     "rust/src/ast_shape_contract.rs": {
-      "ceiling": 0,
-      "owner_leaf": "",
-      "why_non_zero": ""
-    },
-    "rust/src/ast_pipeline/fusibility_census.rs": {
       "ceiling": 0,
       "owner_leaf": "",
       "why_non_zero": ""
@@ -231,11 +243,6 @@
       "owner_leaf": "",
       "why_non_zero": ""
     },
-    "rust/src/bin/regex_validation_microbench.rs": {
-      "ceiling": 0,
-      "owner_leaf": "",
-      "why_non_zero": ""
-    },
     "rust/src/bin/return_annotation_generated_audit.rs": {
       "ceiling": 0,
       "owner_leaf": "",
@@ -249,5 +256,506 @@
   },
   "_ceilings_note": "production-code language tokens per classed file, measured 2026-09-28 on 7ac640e94 by `--census`; a rise FAILS, a fall is promoted with `--rebaseline`; every non-zero ceiling names the leaf that owes its zero — the doctrine's end state is every ceiling at 0. ENGINE-UNIVERSAL-SERVICES.112 (2026-09-29) took the api / registry rows to 0 and .113 (2026-09-29) the bin / harness rows; a row at 0 names no owner.",
   "engine_allow": [],
-  "_engine_allow_note": "EMPTY by design. A row here is a language token the ENGINE is temporarily allowed to carry; it needs `file`, `token`, `reason` and `owner_leaf`, and the gate refuses a row without them. Nothing is allowed today: the three strings measured on 7ac640e94 (annotation_validator.rs:852, grammar_wellformedness.rs:338, semantic_runtime.rs:716) were made neutral in this doctrine's own commit."
+  "_engine_allow_note": "EMPTY by design. A row here is a language token the ENGINE is temporarily allowed to carry; it needs `file`, `token`, `reason` and `owner_leaf`, and the gate refuses a row without them. Nothing is allowed today: the three strings measured on 7ac640e94 (annotation_validator.rs:852, grammar_wellformedness.rs:338, semantic_runtime.rs:716) were made neutral in this doctrine's own commit.",
+  "parser_side": {
+    "_note": "ENGINE-UNIVERSAL-SERVICES.161 (director, 2026-12-16: \"absolutely nothing specific to parsers shall be in PGEN core engine, nothing!\"). Every character literal and every short literal of punctuation in the production code of the files that write a parser, run in one or stand in for one, by function, with the class that says why the engine may know it. A language's syntax has no class here: its grammar declares it. The gate derives the live set and fails on a literal without a row and on a row without its literal.",
+    "classes": {
+      "notation": "the syntax of PGEN's own EBNF and annotation payloads: references ($1, $name.field, [0]), quotes, parentheses and the comparison and logic signs of an expression",
+      "quantifier": "the quantifiers of PGEN's EBNF",
+      "white-space": "the white space a parser skips between two tokens unless its grammar says otherwise (@whitespace_characters, @whitespace_sensitive, @glued), and the named characters of those directives; documented in the EBNF parser book",
+      "line-end": "where a declared comment without a closing text ends",
+      "path": "what a file name may not hold",
+      "message": "the text of a log, a report, an error, a generated name or an internal key: it decides nothing about an input"
+    },
+    "population": "rust/src/ast_pipeline/**/*.rs",
+    "other_files": {
+      "rust/src/ast_pipeline/stimuli_generator.rs": "owed: the sample generator. Its names are held by rule 2; its 60 literals and the habits behind them are ENGINE-UNIVERSAL-SERVICES.162",
+      "rust/src/ast_pipeline/unified_return_ast.rs": "reads PGEN's return annotations",
+      "rust/src/ast_pipeline/return_annotation_handler.rs": "reads PGEN's return annotations",
+      "rust/src/ast_pipeline/unified_semantic_ast.rs": "reads PGEN's semantic annotations",
+      "rust/src/ast_pipeline/semantic_directive_registry.rs": "reads PGEN's semantic annotations: the payload of each directive",
+      "rust/src/ast_pipeline/predicate_expr.rs": "reads PGEN's predicate expressions",
+      "rust/src/ast_pipeline/annotation_validator.rs": "reads PGEN's semantic annotations and reports on them",
+      "rust/src/ast_pipeline/mod.rs": "reads the tree of the EBNF a user writes",
+      "rust/src/ast_pipeline/grouped_quantifier_parser.rs": "reads the quantifiers of the EBNF a user writes",
+      "rust/src/ast_pipeline/unicode_category.rs": "Unicode's own names and tables of the general categories, for the directive that names one"
+    },
+    "files": {
+      "rust/src/ast_pipeline/arena_chunk_model.rs": {},
+      "rust/src/ast_pipeline/ast_based_generator.rs": {
+        "generate_parser": {
+          "message": [
+            "\"\\n{}\"",
+            "\"=\""
+          ]
+        },
+        "generate_parser_impl": {
+          "message": [
+            "\"\\n{}\"",
+            "\"-\""
+          ]
+        },
+        "generate_rule_method_with_recursion": {
+          "message": [
+            "\"{:?}\""
+          ]
+        },
+        "generate_lookahead_logic": {
+          "message": [
+            "\"👀\"",
+            "\"🚫\""
+          ]
+        },
+        "generate_sequence_element": {
+          "quantifier": [
+            "\"?\""
+          ]
+        },
+        "byte_is_ws": {
+          "white-space": [
+            "' '",
+            "'\\t'",
+            "'\\n'",
+            "'\\r'"
+          ]
+        },
+        "inlined_frame_call": {
+          "message": [
+            "\"{:?}\""
+          ]
+        },
+        "consume_optional_whitespace": {
+          "white-space": [
+            "' '",
+            "'\\t'",
+            "'\\n'",
+            "'\\r'"
+          ]
+        },
+        "evaluate_relational_expression_inner": {
+          "notation": [
+            "\"||\"",
+            "\"&&\"",
+            "'!'",
+            "\"==\"",
+            "\"!=\"",
+            "\">=\"",
+            "\"<=\"",
+            "\">\"",
+            "\"<\""
+          ]
+        },
+        "evaluate_relational_comparison": {
+          "notation": [
+            "\"==\"",
+            "\"!=\"",
+            "\">\"",
+            "\">=\"",
+            "\"<\"",
+            "\"<=\""
+          ]
+        },
+        "resolve_semantic_reference": {
+          "notation": [
+            "'$'"
+          ]
+        },
+        "semantic_reference_is_named": {
+          "notation": [
+            "'$'"
+          ]
+        },
+        "parse_semantic_reference_segments": {
+          "notation": [
+            "'$'"
+          ]
+        },
+        "semantic_reference_syntax": {
+          "notation": [
+            "'$'",
+            "'.'"
+          ]
+        },
+        "semantic_identifier": {
+          "notation": [
+            "'_'"
+          ]
+        },
+        "lex_semantic_reference_segments_suffix": {
+          "notation": [
+            "'.'",
+            "'_'",
+            "'['",
+            "']'"
+          ]
+        },
+        "lex_semantic_reference_segments_named": {
+          "notation": [
+            "'_'"
+          ]
+        },
+        "parse_bracketed_index": {
+          "notation": [
+            "'['",
+            "']'"
+          ]
+        },
+        "split_semantic_top_level": {
+          "notation": [
+            "'\\\\'",
+            "'\"'",
+            "'\\''",
+            "'('",
+            "')'"
+          ]
+        },
+        "semantic_encloses_full_parens": {
+          "notation": [
+            "'('",
+            "')'",
+            "'\\\\'",
+            "'\"'",
+            "'\\''"
+          ]
+        },
+        "semantic_unquote": {
+          "notation": [
+            "'\"'",
+            "'\\''"
+          ]
+        },
+        "consume_horizontal_whitespace": {
+          "white-space": [
+            "' '",
+            "'\\t'"
+          ]
+        },
+        "report_memo_stats": {
+          "quantifier": [
+            "\"?\""
+          ]
+        },
+        "split_top_level_chunks": {
+          "message": [
+            "'#'",
+            "'!'",
+            "';'"
+          ]
+        },
+        "chunk_label": {
+          "message": [
+            "'{'",
+            "'('"
+          ]
+        },
+        "render_token_context": {
+          "message": [
+            "'\\n'",
+            "' '"
+          ]
+        },
+        "relational_constraint_is_provably_truthy": {
+          "notation": [
+            "'|'",
+            "'&'",
+            "'!'",
+            "'<'",
+            "'>'",
+            "'='",
+            "'$'",
+            "'\"'",
+            "'\\''",
+            "'('",
+            "')'",
+            "'.'",
+            "'_'"
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/ast_based_generator/cascade.rs": {
+        "mtb_match_sequence_element": {
+          "quantifier": [
+            "\"?\""
+          ]
+        },
+        "mtb_build_sequence_element": {
+          "quantifier": [
+            "\"?\""
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/ast_based_generator/cascade/value.rs": {
+        "dv_element_value_expr": {
+          "quantifier": [
+            "\"?\""
+          ]
+        },
+        "dv_element_discard_stmts": {
+          "quantifier": [
+            "\"?\""
+          ]
+        },
+        "dv_element_content_binding": {
+          "quantifier": [
+            "\"?\""
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/ast_based_generator/scan.rs": {},
+      "rust/src/ast_pipeline/ast_code_generator.rs": {
+        "generate_return_value_extraction": {
+          "message": [
+            "\"{:?}\""
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/ast_generator_direct.rs": {
+        "generate_parser_ast_based": {
+          "message": [
+            "\"-\""
+          ]
+        },
+        "strict_semantic_warning_codes": {
+          "message": [
+            "','"
+          ],
+          "quantifier": [
+            "\"*\""
+          ]
+        },
+        "snake_to_pascal": {
+          "message": [
+            "'_'"
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/ast_return_transform.rs": {},
+      "rust/src/ast_pipeline/call_count_dashboard.rs": {
+        "format_thousands": {
+          "message": [
+            "','"
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/character_spellings.rs": {
+        "read": {
+          "white-space": [
+            "' '",
+            "'\\t'"
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/first_set.rs": {
+        "atom_first_set": {
+          "message": [
+            "\"'{}'\""
+          ]
+        },
+        "terminal_first_byte": {
+          "notation": [
+            "'\\''"
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/fusibility_census.rs": {
+        "spread_base_static_variant": {
+          "quantifier": [
+            "\"?\""
+          ]
+        },
+        "flatten_splice_base_auditable": {
+          "quantifier": [
+            "\"?\""
+          ]
+        },
+        "print_fusibility_census": {
+          "message": [
+            "\"{}({})\"",
+            "':'",
+            "\"/\"",
+            "\":-\""
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/grammar_wellformedness.rs": {
+        "message": {
+          "message": [
+            "\"'{}'\""
+          ]
+        },
+        "first_line": {
+          "message": [
+            "'^'"
+          ]
+        },
+        "navigate_node_path": {
+          "message": [
+            "'/'"
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/indirect_lr_elimination.rs": {
+        "plan_elimination": {
+          "message": [
+            "\"-\""
+          ]
+        },
+        "plan_guard_chains": {
+          "message": [
+            "\">\""
+          ]
+        },
+        "route_profile_gate": {
+          "message": [
+            "\"[{}]\""
+          ]
+        },
+        "apply_plan": {
+          "quantifier": [
+            "\"*\""
+          ],
+          "message": [
+            "\"[{}]\""
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/indirect_lr_plan.rs": {
+        "render": {
+          "message": [
+            "\"~\""
+          ]
+        },
+        "render_node_with": {
+          "message": [
+            "\"&\"",
+            "\"!\"",
+            "\"\\\"{}\\\"\""
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/late_choice.rs": {},
+      "rust/src/ast_pipeline/layout_comments.rs": {
+        "length_at": {
+          "line-end": [
+            "'\\n'",
+            "'\\r'"
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/library.rs": {},
+      "rust/src/ast_pipeline/lr_chain_fold.rs": {},
+      "rust/src/ast_pipeline/mutual_recursion_handler.rs": {},
+      "rust/src/ast_pipeline/pgen_value.rs": {},
+      "rust/src/ast_pipeline/semantic_runtime.rs": {
+        "matches": {
+          "white-space": [
+            "' '",
+            "'\\t'",
+            "'\\n'",
+            "'\\r'",
+            "'\\u{000B}'",
+            "'\\u{000C}'",
+            "'\\u{00A0}'"
+          ]
+        },
+        "leading_length": {
+          "white-space": [
+            "' '",
+            "'\\t'",
+            "'\\n'",
+            "'\\r'"
+          ]
+        },
+        "late_choice_key": {
+          "message": [
+            "\"{}{:?}\""
+          ]
+        },
+        "parse_refusal_payload": {
+          "notation": [
+            "'_'"
+          ]
+        },
+        "is_identifier_shaped_profile_name": {
+          "notation": [
+            "'_'",
+            "'-'"
+          ]
+        },
+        "validate_path_component": {
+          "path": [
+            "'/'",
+            "'\\\\'",
+            "'.'",
+            "'\\0'"
+          ]
+        },
+        "predicate_arg_is_positional_reference": {
+          "notation": [
+            "'$'"
+          ]
+        }
+      },
+      "rust/src/ast_pipeline/semantic_transform.rs": {},
+      "rust/src/ast_pipeline/tree_measure.rs": {
+        "split": {
+          "notation": [
+            "'.'"
+          ]
+        }
+      },
+      "rust/src/parse_harness_interpreter.rs": {
+        "resolve_semantic_reference": {
+          "notation": [
+            "'$'"
+          ]
+        },
+        "semantic_reference_is_named": {
+          "notation": [
+            "'$'"
+          ]
+        },
+        "parse_semantic_reference_segments": {
+          "notation": [
+            "'$'"
+          ]
+        },
+        "semantic_identifier": {
+          "notation": [
+            "'_'"
+          ]
+        },
+        "lex_semantic_reference_segments_suffix": {
+          "notation": [
+            "'.'",
+            "'_'",
+            "'['",
+            "']'"
+          ]
+        },
+        "lex_semantic_reference_segments_named": {
+          "notation": [
+            "'_'"
+          ]
+        },
+        "parse_bracketed_index": {
+          "notation": [
+            "'['",
+            "']'"
+          ]
+        },
+        "parse_sequence": {
+          "quantifier": [
+            "\"?\""
+          ]
+        },
+        "consume_horizontal_whitespace": {
+          "white-space": [
+            "' '",
+            "'\\t'"
+          ]
+        }
+      }
+    }
+  }
 }

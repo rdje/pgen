@@ -23,18 +23,19 @@ use super::super::preprocessor::{
     PreprocessorEventKind, PreprocessorState, RefusalKind, eval_symbol_condition,
     evaluate_elsif_expression, expand_directive_argument, is_compiler_directive_name,
     is_conditional_symbol_as_written, reads_1800_2023, split_conditional_argument,
-    split_conditional_expression, WhiteSpace,
+    split_conditional_expression, WhiteSpace, after_inline_trivia, comment_before_a_directive,
 };
 use super::super::standard_citations::Rule;
 use super::fragments::{as_str, field, render_value};
 use super::refusal;
-use super::tree::{Item, ParseFailure, Walk, after_inline_trivia, shaped_of, walk_items};
+use super::tree::{Item, ParseFailure, Walk, leading_comment, named_refusal, shaped_of, svpp_profile, walk_items};
 #[cfg(test)]
 use crate::ast_pipeline::ParseError;
 use crate::ast_pipeline::{NodeArena, ParseContent, ParseNode, ParseResult, PgenValue, runtime_logger_box};
 use crate::generated_parsers::systemverilog_preprocessor::SystemverilogPreprocessorParser;
 use anyhow::Result;
 use std::ops::Range;
+use std::path::Path;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Keyword {
@@ -544,6 +545,12 @@ pub(super) fn read_items_once<'input>(
     Some(items)
 }
 
+/// Where a condition stands: the file that its messages name, and where an expansion in it says it is.
+struct Place<'a> {
+    file_path: &'a Path,
+    expansion: (&'a Path, usize),
+}
+
 /// IEEE 1800-2023 §22.6's `ifdef_macro_expression`, over the shaped tree the grammar built:
 /// an identifier is *defined?* (the stage's own symbol test, with its policy), `!` negates,
 /// `&&` / `||` / `->` / `<->` combine (both sides evaluated, so the policy's warnings fire for
@@ -551,7 +558,7 @@ pub(super) fn read_items_once<'input>(
 fn eval_expression(
     value: &PgenValue<'_>,
     state: &mut PreprocessorState,
-    walk: &Walk<'_, '_>,
+    place: &Place<'_>,
     line_no: usize,
 ) -> Result<bool> {
     let kind = field(value, "kind").and_then(as_str).unwrap_or("");
@@ -559,18 +566,18 @@ fn eval_expression(
         field(value, key).ok_or_else(|| {
             refusal(
                 RefusalKind::Other,
-                Some(walk.file_path),
+                Some(place.file_path),
                 Some(line_no),
                 format!("expander=tree: an ifdef expression node of kind '{}' carries no `{}`", kind, key),
             )
         })
     };
     match kind {
-        "expression" | "group" => eval_expression(inner("expression")?, state, walk, line_no),
-        "not" => Ok(!eval_expression(inner("operand")?, state, walk, line_no)?),
+        "expression" | "group" => eval_expression(inner("expression")?, state, place, line_no),
+        "not" => Ok(!eval_expression(inner("operand")?, state, place, line_no)?),
         "binary" => {
-            let left = eval_expression(inner("left")?, state, walk, line_no)?;
-            let right = eval_expression(inner("right")?, state, walk, line_no)?;
+            let left = eval_expression(inner("left")?, state, place, line_no)?;
+            let right = eval_expression(inner("right")?, state, place, line_no)?;
             match field(value, "operator").and_then(as_str).unwrap_or("") {
                 "&&" => Ok(left && right),
                 "||" => Ok(left || right),
@@ -578,7 +585,7 @@ fn eval_expression(
                 "<->" => Ok(left == right),
                 other => Err(refusal(
                     RefusalKind::Other,
-                    Some(walk.file_path),
+                    Some(place.file_path),
                     Some(line_no),
                     format!("expander=tree: an ifdef expression operator '{}' this reader does not know", other),
                 )),
@@ -595,7 +602,7 @@ fn eval_expression(
             }
             .unwrap_or("");
             let (symbol, _) = split_conditional_argument(token);
-            eval_symbol_condition(symbol, state, walk.file_path, line_no, "ifdef")
+            eval_symbol_condition(symbol, state, place.file_path, line_no, "ifdef")
         }
         "macro_usage" => {
             let mut text = String::new();
@@ -603,14 +610,13 @@ fn eval_expression(
             if let Some(arguments) = field(value, "arguments").and_then(as_str) {
                 text.push_str(arguments);
             }
-            let (exp_file, exp_line) = walk.expansion_site(line_no);
-            let expanded = expand_directive_argument(text.trim_white_space_start(), state, exp_file.as_path(), exp_line)?;
+            let expanded = expand_directive_argument(text.trim_white_space_start(), state, place.expansion.0, place.expansion.1)?;
             let (name, _) = split_conditional_argument(&expanded);
-            eval_symbol_condition(name, state, walk.file_path, line_no, "ifdef")
+            eval_symbol_condition(name, state, place.file_path, line_no, "ifdef")
         }
         other => Err(refusal(
             RefusalKind::Other,
-            Some(walk.file_path),
+            Some(place.file_path),
             Some(line_no),
             format!("expander=tree: an ifdef expression node of kind '{}' this reader does not know", other),
         )),
@@ -627,6 +633,15 @@ fn is_expression(condition: &Option<(Range<usize>, Option<PgenValue<'_>>)>) -> b
 
 fn expression_of<'a, 'input>(condition: &'a Option<(Range<usize>, Option<PgenValue<'input>>)>) -> &'a PgenValue<'input> {
     condition.as_ref().and_then(|(_, value)| value.as_ref()).expect("an expression condition carries its shaped value")
+}
+
+/// The comment before a conditional directive's keyword, passed on as text; where the directive begins.
+fn comment_before(state: &mut PreprocessorState, walk: &Walk<'_, '_>, line: Range<usize>, active: bool) -> Result<usize> {
+    let start = line.start + comment_before_a_directive(&walk.content[line.clone()]);
+    if start > line.start {
+        leading_comment(state, walk, line.start..start, active)?;
+    }
+    Ok(start)
 }
 
 /// The stage's conditional arms over the conditional's branches — the ones the item loop read
@@ -667,7 +682,10 @@ pub(super) fn conditional_item(
     let mut branch_taken = false;
     let mut current_active = false;
     for branch in &conditional.branches {
-        let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(branch.head.start));
+        // `SV-CORPUS-GRAD.13c.2v.73`: a comment before the keyword is text of what stands before the directive
+        let opens = matches!(branch.keyword, Keyword::Ifdef | Keyword::Ifndef);
+        let start = comment_before(state, walk, branch.head.clone(), if opens { parent_active } else { current_active })?;
+        let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(start));
         // the stage's `rest`: everything after the keyword, leading white space trimmed
         let rest: &str = walk.content[branch.kw_end..branch.head.end].trim_white_space_start();
         match branch.keyword {
@@ -675,7 +693,11 @@ pub(super) fn conditional_item(
                 let is_ifdef = branch.keyword == Keyword::Ifdef;
                 let (cond, name) = if is_expression(&branch.condition) {
                     let (name, _) = split_conditional_argument(rest);
-                    let value = eval_expression(expression_of(&branch.condition), state, walk, line_no)?;
+                    let value = {
+                        let (exp_file, exp_line) = walk.expansion_site(line_no);
+                        let place = Place { file_path: walk.file_path, expansion: (exp_file.as_path(), exp_line) };
+                        eval_expression(expression_of(&branch.condition), state, &place, line_no)?
+                    };
                     (if is_ifdef { value } else { !value }, name.to_string())
                 } else {
                     // `SVPP-EXPANSION.5`(p)(iii): the 1800-2023 macro-usage argument, expanded when live
@@ -718,7 +740,11 @@ pub(super) fn conditional_item(
                 let evaluated = parent_active && !branch_taken;
                 let (cond, expr) = if is_expression(&branch.condition) {
                     let (expr, _) = split_conditional_expression(rest);
-                    let value = eval_expression(expression_of(&branch.condition), state, walk, line_no)?;
+                    let value = {
+                        let (exp_file, exp_line) = walk.expansion_site(line_no);
+                        let place = Place { file_path: walk.file_path, expansion: (exp_file.as_path(), exp_line) };
+                        eval_expression(expression_of(&branch.condition), state, &place, line_no)?
+                    };
                     (value, expr.to_string())
                 } else {
                     let argument = if lrm_2023 && evaluated && rest.trim_white_space_start().starts_with('`') {
@@ -754,9 +780,42 @@ pub(super) fn conditional_item(
         }
         walk_items(state, walk, &branch.items, current_active)?;
     }
-    let endif_line = walk.line_base.unwrap_or_else(|| walk.lines.line_of(conditional.endif.start));
+    let start = comment_before(state, walk, conditional.endif.clone(), current_active)?;
+    let endif_line = walk.line_base.unwrap_or_else(|| walk.lines.line_of(start));
     state.push_event(PreprocessorEventKind::Endif, walk.file_path, endif_line, current_active, String::new());
     Ok(())
+}
+
+/// [`super::condition_on_a_line`], where the preprocessor's parser is compiled in.
+pub(super) fn condition_on_a_line<'a>(
+    directive: &str,
+    rest: &'a str,
+    state: &mut PreprocessorState,
+    file_path: &Path,
+    line_no: usize,
+    site: (&Path, usize),
+) -> Result<Option<super::ConditionRead<'a>>> {
+    // the older reader reads a profile that the grammar does not have as IEEE 1800-2017
+    let profile = svpp_profile(state.config.parse_profile.as_deref()).unwrap_or("sv_2017");
+    let arena = NodeArena::new();
+    let Some((end, node)) = try_rule(rest, &arena, 0, rest.len(), profile, |p| p.parse_if_condition()) else {
+        // the grammar names the clause for the line as it would stand in a file
+        let opening = if directive == "elsif" { "`ifdef X\n" } else { "" };
+        let text = format!("{opening}`{directive} {}\n`endif\n", rest.trim_end_matches(['\r', '\n']));
+        named_refusal(state, &text, profile, file_path, line_no)?;
+        return Err(refusal(
+            RefusalKind::Other,
+            Some(file_path),
+            Some(line_no),
+            format!("invalid `{directive} directive at {}:{line_no}: its condition does not derive; got '{}'", file_path.display(), rest.trim_white_space()),
+        ));
+    };
+    let Some(value) = shaped_of(&node.content).filter(|value| field(value, "kind").and_then(as_str) == Some("expression")) else {
+        return Ok(None);
+    };
+    let place = Place { file_path, expansion: site };
+    let value = eval_expression(&value, state, &place, line_no)?;
+    Ok(Some(super::ConditionRead { value, written: rest[..end].trim_white_space(), remainder: &rest[end..] }))
 }
 
 /// The clause a directive's line is held to when the grammar records it as malformed inside a

@@ -54,7 +54,10 @@ The directives the AST pipeline interprets, grouped by what they do:
 | Profiles | `@default_profile` | grammar-level default dialect profile: what an *unspecified* requested profile resolves to |
 | Profiles | `@profile_alias` | grammar-level request-spelling map: which requested spellings resolve to which canonical profile names |
 | Profiles | `@profile_includes` | grammar-level inclusion map: which profile's reading a text gets once more when the requested profile refuses it |
-| Pragmas | `@stop_at_rule_boundary` | bound how far a sequence consumes |
+| Layout | `@whitespace_characters` | grammar-level set of the characters that separate tokens |
+| Layout | `@comments` | grammar-level list of the language's comments; without it the parser skips none |
+| Layout | `@glued` | rule-level: no layout in front of this rule's regex terminals |
+| Characters | `@character_spellings` | grammar-level table of the spellings that stand for one character (`\n`, `\x41`), read by `value_compare_codepoint` |
 
 The store-backed gating directives are the heart of context-aware parsing — for example, "only treat this
 bare identifier as a type name if a `typedef` already emitted a `type_name` fact for it". A grammar rule
@@ -103,8 +106,8 @@ program := statement+       # ← this rule is the entry
 
 ## Layout policy — `@whitespace_sensitive`
 
-By default a generated parser is **whitespace-INSENSITIVE**: it silently skips layout (whitespace and
-unclaimed comment introducers) before every string terminal and regex token, and consumes trailing
+By default a generated parser is **whitespace-INSENSITIVE**: it silently skips layout (white space, and the
+comments that the grammar declares) before every string terminal and regex token, and consumes trailing
 layout after the entry rule. `start := "a" "b"` therefore accepts `ab`, `a b`, ` ab`, and `ab `.
 
 A whitespace-SENSITIVE language opts out with this **grammar-level** directive (declare it once,
@@ -147,6 +150,32 @@ Rules of the road:
   (including a scratch/probe grammar) can be whitespace-sensitive. The isolating proof cases live in
   the structural combinator suite (`layout_insensitive_default`, `layout_ws_sensitive_full`,
   `layout_ws_sensitive_regex_tokens`).
+
+## Comments — `@comments`
+
+A parser skips the comments that its grammar declares, and no others. This **grammar-level** directive lists them (declare it once,
+directly above a rule — conventionally the entry rule):
+
+```ebnf
+# a comment runs from // to the end of its line, or from /* to */
+@comments: [ { open: "//" }, { open: "/*", close: "*/" } ]
+@entry: true
+source_text := item+
+```
+
+| Key | Meaning |
+| --- | --- |
+| `open` | the text that opens the comment; required |
+| `close` | the text that closes it; without it the comment ends with its line |
+
+With that declaration `start := "a" "b"` accepts `a /* x */ b`. Without it the same text is refused: there is no built-in comment
+mark. A comment whose closing text never comes is refused too, and where two openings begin alike the longer one is read.
+Comments stand wherever layout is skipped, so `@whitespace_sensitive` and `@glued` switch them off together with the white space.
+
+> The comments of a **grammar file** are another matter: a `.ebnf` file writes them with `#` or `//`, and `grammars/ebnf.ebnf`
+> declares exactly that for itself.
+
+The full reference, with the rules for a wrong payload, is in the platform book, *The annotation system*.
 
 ## Default profile — `@default_profile`
 
@@ -282,7 +311,8 @@ pp_item := pp_define | pp_undef | pp_include | ...
 
 The shorthand `@quantified_separator: "<sep>"` means "satisfied only by itself". In the object
 form, `satisfied_by` lists every junction spelling that already counts as separated — it must
-contain `insert`. String payloads support the standard escapes (`\n`, `\r`, `\t`).
+contain `insert`. String payloads support the escapes of a quoted
+literal ([Terminals](terminals.md)): `\n`, `\r`, `\t`, `\f`, `\v`, `\u{h…}`, a quote, a backslash. Until 2026-12-17 `\f` and `\v` were read as the letters.
 
 "Already separated" means: the output so far **ends with** — or the incoming rendering **starts
 with** — any `satisfied_by` spelling. Alternate spellings are *grammar knowledge*: svpp declares

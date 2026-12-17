@@ -21,19 +21,6 @@ use crate::ast_pipeline::{
 /// incompatibly; readers must check this before deserialising.
 pub const ARTIFACT_FORMAT_VERSION: u32 = 1;
 
-/// Transitional default set of exportable fact kinds.
-///
-/// `SV-EXH-PROOF.3.3.4.b.5.3`: export eligibility is now schema-driven — a
-/// grammar declares which fact kinds are exportable via the `exportable: true`
-/// field on its `@fact_kind:` declarations, and
-/// `CompiledSemanticRuntimeAnnotations::exportable_fact_kinds` derives the set
-/// from that registry. This constant is consulted ONLY as the fallback for a
-/// grammar that has declared no `@fact_kind:` schema at all, so pre-schema
-/// grammars keep their `.3.3.4.a` MVP-0 behaviour until they migrate (the SV
-/// producer pass `.b.6.1` adds explicit declarations). Removed once every
-/// grammar has adopted explicit `@fact_kind:` declarations.
-pub const MVP0_EXPORTABLE_FACT_KINDS: &[&str] = &["type_name"];
-
 /// Error type for library I/O.  All variants carry a human-readable message
 /// for clean propagation through the existing `ParseError::ContextualError`
 /// channel.

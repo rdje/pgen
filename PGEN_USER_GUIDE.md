@@ -1208,7 +1208,7 @@ make -C rust annotation_contract_gate
   - steering applies to regex atoms in a rule,
   - steering is inactive for rules with no regex atom (validator emits `W_SEM_TOKEN_STEERING_WITHOUT_REGEX_ATOM`).
 - Payload forms:
-  - `@token_class`: known class label (for example `identifier`, `int`, `float`, `bool`, `word`, `alnum`, `lower`, `upper`, `whitespace`, `hex`, `binary`, `printable`).
+  - `@token_class`: a class of the character table: `digit`, `xdigit`, `word`, `alnum`, `lower`, `upper`, `printable`. How a language writes a name, a number or a truth value is the grammar's to say, with `@pattern`.
   - `@charset`: character-class payload (for example `A-Za-z_` or `[0-9A-F]`).
   - `@pattern`: full regex payload.
 - Deterministic precedence (when multiple are present):
@@ -2067,9 +2067,9 @@ This section explains the exact purpose of the three SC-04 directives and when t
 #### 8.17.1 Why three directives exist
 
 - `@token_class`:
-  - high-level intent-based steering.
-  - use when you want a standard lexical family and do not care about exact regex text.
-  - examples: identifier, integer, float, boolean.
+  - one class of the ASCII character table, by name.
+  - use when one of the seven classes is what you want and its exact regex text does not matter.
+  - examples: digit, word, upper.
 - `@charset`:
   - medium-level steering for allowed character families.
   - use when you want a constrained class without writing a full regex.
@@ -2079,7 +2079,7 @@ This section explains the exact purpose of the three SC-04 directives and when t
   - use when you need exact lexical acceptance behavior.
 
 In short:
-1. `@token_class` is semantic intent.
+1. `@token_class` names a class of characters.
 2. `@charset` is character-domain intent.
 3. `@pattern` is exact matcher intent.
 
@@ -2114,9 +2114,9 @@ This is intentional so authors can detect directives that are syntactically vali
 
 Pattern A: coarse lexical class
 ```ebnf
-ident = regex("[0-9]+") @token_class: identifier ;
+code = regex("[0-9]+") @token_class: upper ;
 ```
-- Effective behavior uses identifier family matching/generation.
+- Effective behavior uses `[A-Z]+` for matching and generation.
 
 Pattern B: constrained alphabet
 ```ebnf
@@ -2127,7 +2127,7 @@ hex_chunk = regex("[a-z]+") @charset: [A-F0-9] ;
 Pattern C: exact override
 ```ebnf
 flag = regex("[a-z]+")
-  @token_class: identifier
+  @token_class: upper
   @charset: [A-F0-9]
   @pattern: ^Q{2}$ ;
 ```
@@ -2360,19 +2360,18 @@ Tracked baselines:
 - `ebnf_frontend_gate` (local strict target)
   - same checks, but fails on any grammar-flow failure
 - `ebnf_frontend_dual_run_diff` (local report target)
-  - executes the two-arm EBNF differential report for `ebnf/json/regex`:
+  - executes the two-arm EBNF differential report for every grammar file of the repository (the three `*_lrm_extracted` files are in the
+    notation of the IEEE standards and are left out):
     - arm 1 — the hand-written Rust frontend (`ast_pipeline --emit-raw-ast-json`)
-    - arm 2 — the parser GENERATED from `grammars/ebnf.ebnf` (`ebnf_dual_run_diff`), whose
-      verdict IS the self-hosting measurement
+    - arm 2 — the parser GENERATED from `grammars/ebnf.ebnf` (`ebnf_dual_run_diff`), whose tree is brought into arm 1's token list and
+      compared with it token by token
   - ⚠️ the former Perl arm and its `raw_ast_status=parity|perl_under_reports|…` telemetry are
     GONE (`LANG-CAPABILITY-AUDIT.10.6`): measured, that arm was blind to 25 of `regex.ebnf`'s
     276 rules and the gate passed it as `perl_under_reports`, and it compared rule-name SETS
-    only. Honest bound, stated rather than implied: removing it left this gate with no
-    OUTPUT-level comparison — building the raw-AST differential is `.10.6` part 2.
+    only.
 - `ebnf_frontend_dual_run_gate` (local strict target)
-  - same dual-run differential checks, but fails on unexpected mismatches/failures
-  - the `perl_under_reports` informational-telemetry escape hatch this line used to describe
-    is gone with the Perl arm; the gate now asserts arm 2's self-hosting verdict outright
+  - the same comparison; one differing token, or one construct that the comparison cannot map, fails it. The allowances per grammar that it
+    held until 2026-12-16 are gone
 - `performance-gate`
   - throughput/latency/failure thresholds
 - `differential-regression-gate`
@@ -2500,7 +2499,7 @@ make -C rust SHELL=/bin/bash ebnf_frontend_dual_run_gate
 ```
 
 - dual-run report semantics:
-  - parser/full-parse parity remains required for all tracked grammars,
+  - parser/full-parse parity and equal tokens are required for every tracked grammar,
   - the arms are the Rust frontend and the generated meta-parser; the Perl `raw_ast` rule-name
     comparison (and its `perl_under_reports` classification) was retired with the Perl arm.
 
@@ -3572,7 +3571,7 @@ make -C rust SHELL=/bin/bash sv_stimuli_quality_gate
   - initial annotation-driven SV stimuli steering is now embedded directly in `grammars/systemverilog.ebnf`:
     - top-level/statement branch steering via `@branch_policy: priority_first` + `@priority: [...]`,
     - top-level coverage hints via `@coverage_target` + `@critical_path`,
-    - token-family steering via `@token_class` on `simple_identifier`/`integral_number`.
+    - token-family steering via `@token_class` on `simple_identifier`/`integral_number` (history: no tracked grammar uses the directive today).
     This is an initial baseline; broader rule-level semantic steering rollout remains in progress.
   - rule-level expansion now also covers additional high-fanout rules:
     - item/declaration flow: `module_item`, `non_port_module_item`, `program_item`, `non_port_program_item`, `module_or_generate_item`, `interface_or_generate_item`, `package_or_generate_item_declaration`, `generate_item`, `block_item_declaration`, `statement_or_null`,
@@ -3854,9 +3853,9 @@ Public contract identity:
 - stable profile:
   - `regex_default`
 - parser release version:
-  - `1.1.120`
+  - `1.1.121`
 - integration contract version:
-  - `1.1.123`
+  - `1.1.124`
 - embedding API baseline:
   - `1.2.0`
 - AST-dump schema version:
@@ -3869,6 +3868,8 @@ releases stale with no gate reading it (`DONE-BAR.5a`, 2026-07-29). Per-release 
 the regex parser mdBook changelog index.
 
 Current measured operational baseline:
+- proof state of release `1.1.121`:
+  - committed on 2026-12-17 (`PGEN-REGEX-PCRE2-0103`), built, verified and counted on the whole crate. A parse costs more: +28.1 % instructions on the oracle's patterns without a backslash and +19.1 % on those with one, against `1.1.120` (+62.3 % and +61.1 % against `1.1.116`). The bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`): functionality comes first, speed is a later step. Not pushed yet: the published release is `1.1.117`
 - proof state of release `1.1.120`:
   - committed on 2026-12-16 (`PGEN-REGEX-PCRE2-0100`), built, verified and counted on the whole crate. Its speed is that of `1.1.119`: +0.00 % instructions per parse on the oracle's patterns without a backslash and +0.04 % on those with one (+26.7 % and +35.4 % against `1.1.116`), so the bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`; functionality comes first, speed is a later step). Not pushed yet: the published release is `1.1.117`
 - proof state of release `1.1.119`:
@@ -3879,7 +3880,7 @@ Current measured operational baseline:
   - committed on 2026-12-14; first built in a cut-down build of the crate (the regex parser without the five other family parsers); the same day its functionality was proven on the whole crate, on the build of a maintenance update that keeps its language and its trees (`PGEN-REGEX-PCRE2-0084`); its speed, measured for the first time, was refused: about twice the instructions per parse of `1.1.116`; pushed on 2026-12-15 as commit `5b86e2934`, after the full CI mirror passed (run 18: 13 jobs, the exit gate end to end), with its speed gate still refused after the second maintenance update (ledger `REGEX-0160`; speed is a later step, functionality comes first: the regex parser book's changelog)
 - family status:
   - `In Progress`
-  - since 2026-11-30 (`PGEN-REGEX-PCRE2-0061`) the released-parser bug ledger holds open entries of the family. After release `1.1.120` (`PGEN-REGEX-PCRE2-0100`, 2026-12-16) eleven are open: `REGEX-0133` and `REGEX-0136`, each a wrong tree on a pattern both accept (next sentences); `REGEX-0151` (any name is accepted in `\p{…}`, where PCRE2 refuses a property it does not know) and `REGEX-0152` (a group name may hold any character above U+007F, where PCRE2 allows letters and decimal digits); `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong); `REGEX-0161` (a back reference inside a lookbehind is accepted where PCRE2 refuses it, three cases); `REGEX-0163` for one form (the recursion test of a group that does not exist, `(?(R1)…)`); `REGEX-0166` (two groups named `true`, or two named `false`, are accepted, and the case of these two names is not seen); `REGEX-0168` (the documents named fields that embedding API `2.0.0` had moved: corrected, published with the next push); `REGEX-0170` (the limit of 250 open groups miscounts where a `)` stands in a quote or a comment); and `REGEX-0171` (under `relaxed`, the time to refuse some nested patterns doubles with each level). That release released `REGEX-0125`, `REGEX-0153`, `REGEX-0164` and `REGEX-0165`; release `1.1.118` released `REGEX-0129`, `REGEX-0143`, `REGEX-0157`, `REGEX-0158` and `REGEX-0162`. `REGEX-0133` (`PGEN-REGEX-PCRE2-0068`, 2026-12-02): `(?(R)…)` and `(?(R1)…)` return a recursion node where a group of the pattern has that name and PCRE2 tests that group instead, a wrong tree in every release on a pattern both accept. `REGEX-0136` (`PGEN-REGEX-PCRE2-0069`, the same day): a class-range endpoint written as a letter escape carries the bare letter, so `[\t-z]` returns the tree of `[t-z]`, a wrong tree on a pattern both accept; its fix is a tree change in a regex release of its own. Release `1.1.117` (`PGEN-REGEX-PCRE2-0083`, 2026-12-14) released thirteen entries, `REGEX-0137`, `REGEX-0140`, `REGEX-0141`, `REGEX-0142`, `REGEX-0144`, `REGEX-0145`, `REGEX-0147` to `REGEX-0150` and `REGEX-0154` to `REGEX-0156`, and the first part of `REGEX-0153`: the options `x` and `xx` are applied, text that PCRE2 ignores is no node, a quote and a class range are read as PCRE2 reads them, and the class check and the lookbehind check are rules of the grammar. The family-status gate reads `Mostly Done` and above only with no open entry, so it computes `In Progress` until every one of them is released (`ENGINE-UNIVERSAL-SERVICES.139` builds what `REGEX-0133` and the last form of `REGEX-0163` need; `REGEX-0136` is a regex release of its own). Release `1.1.115` (`PGEN-REGEX-PCRE2-0070`) closed four refusals of valid patterns found on 2026-12-02: `REGEX-0131` and `REGEX-0132` (a condition on a group named `R`, `R` with digits or `DEFINE`), `REGEX-0134` (a backslash before an underscore) and `REGEX-0135` (a class range with a backslash before a whitespace character at one end). Release `1.1.116` (`PGEN-REGEX-PCRE2-0072`) closed `REGEX-0138`, `REGEX-0139` and two of the three parts of `REGEX-0142`: the compile-contract validator reads a pattern's items with one reader, as the grammar of the parse's profile read it (a blank in a class nested in an extended class; a bracket in a comment, a verb's name or a callout's string; a possessive mark or a nested lookahead in a lookbehind), and it closed the two places where `1.1.115` accepted a range out of order to an escaped space. Before that entry the status was `Provisional (corpus pending)`, raised from `In Progress` on 2026-09-30 (`DONE-BAR.5e` tier move, `PGEN-DONE-BAR-0027`): the formal exhaustive closure surface is green and the other closure criteria hold now that the silent-success sentinel gate is calibrated and green (`DONE-BAR.5c` correction, `ENGINE-UNIVERSAL-SERVICES.118`); unmet beside the open entry is leg 3, external-corpus conformance (`leg3_surface` is null — the vendored PCRE2 oracle corpus, 2,309 cells, is not yet wired into an invoked conformance lane, the SystemVerilog precedent being `DONE-BAR.3b`). The published status line above is held equal to the live tracker row by the same doctrine check.
+  - since 2026-11-30 (`PGEN-REGEX-PCRE2-0061`) the released-parser bug ledger holds open entries of the family. After release `1.1.121` (`PGEN-REGEX-PCRE2-0103`, 2026-12-17) two are open: `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong); and `REGEX-0168` (the documents of the embedding API named fields that its version `2.0.0` had moved; corrected on 2026-12-16). The regex parser book's changelog has what each release closed. Before that entry the status was `Provisional (corpus pending)`, raised from `In Progress` on 2026-09-30 (`DONE-BAR.5e` tier move, `PGEN-DONE-BAR-0027`): the formal exhaustive closure surface is green and the other closure criteria hold now that the silent-success sentinel gate is calibrated and green (`DONE-BAR.5c` correction, `ENGINE-UNIVERSAL-SERVICES.118`); unmet beside the open entry is leg 3, external-corpus conformance (`leg3_surface` is null — the vendored PCRE2 oracle corpus, 2,309 cells, is not yet wired into an invoked conformance lane, the SystemVerilog precedent being `DONE-BAR.3b`). The published status line above is held equal to the live tracker row by the same doctrine check.
   - history: demoted off `Done` on 2026-07-29 (`DONE-BAR.2b`) when the stimuli surface recorded
     `final_targets=31` against the grown 276-production grammar; that closure has since been
     re-earned (the closure gate reads its surface green).

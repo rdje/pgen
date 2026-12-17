@@ -1363,22 +1363,15 @@ const WHITE_SPACE_PLACES: [(&str, &str); 22] = [
 
 /// Where the two readers part on a character that is no white space, by place, with why and who owns it. Found by
 /// [`a_form_feed_reads_as_a_space_and_the_readers_agree_on_every_other_character`] on its first run; in each the character
-/// is ordinary text, and the parting is the readers' on that text. The last entry parts on a vertical tab alone.
-const WHITE_SPACE_PARTINGS: [(&str, &str); 10] = [
-    // the default reader refuses with the parser; the older reader warns and reads the argument as an undefined name
-    ("after `ifdef", "SVPP-0073: the older reader takes a condition that is no name as an undefined name"),
-    ("after `ifndef", "SVPP-0073"),
-    ("after `elsif", "SVPP-0073"),
-    // the default reader reads the define; the older reader reads a directive only at the start of its line
-    ("before a directive", "SVPP-0075: the older reader reads no `define that follows other text on its line"),
+/// is ordinary text, and the parting is the readers' on that text. Five of the ten first pinned closed with service 1.1.13
+/// (`SV-CORPUS-GRAD.13c.2v.72` and `.73`, ledger `SVPP-0073` to `SVPP-0075`).
+const WHITE_SPACE_PARTINGS: [(&str, &str); 5] = [
     // the default reader refuses with the parser; the older reader hands the line to the parser after it, unread
     ("inside `timescale", "the older reader hands the directive's line to the SystemVerilog parser, which refuses it"),
     ("after `line", "as `timescale"),
     ("inside `line", "as `timescale"),
     ("after `default_nettype", "as `timescale"),
     ("after `pragma", "as `timescale"),
-    // the parser and the default reader take a control character into an escaped name; the older reader refuses
-    ("after `\\ in an ignored block", "SVPP-0074: a control character is no character of an escaped name (5.6.1), a vertical tab alone here"),
 ];
 
 /// `SV-CORPUS-GRAD.13c.2v.71` (release 1.0.28 with service 1.1.12, ledger `SVPP-0072`) — white space is what the standard
@@ -1435,8 +1428,7 @@ fn a_form_feed_reads_as_a_space_and_the_readers_agree_on_every_other_character()
                 let text = template.replace("{}", character);
                 let (tree, stage) = (service_reading(&text, Engine::Tree, profile), service_reading(&text, Engine::Stage, profile));
                 let panicked = matches!(tree, Reading::Panicked(_)) || matches!(stage, Reading::Panicked(_));
-                let known = WHITE_SPACE_PARTINGS.iter().any(|(known_place, _)| *known_place == place)
-                    && (place != "after `\\ in an ignored block" || name == "a vertical tab");
+                let known = WHITE_SPACE_PARTINGS.iter().any(|(known_place, _)| *known_place == place);
                 if panicked {
                     failures.push(format!("{profile}: {place}: a reader panics on {name}: tree {tree:?} / stage {stage:?}"));
                 } else if (accepted(&tree) == accepted(&stage)) == known {
@@ -1468,6 +1460,76 @@ fn a_form_feed_reads_as_a_space_and_the_readers_agree_on_every_other_character()
         println!("   {failure}");
     }
     assert!(failures.is_empty(), "{} reading(s) apart, listed above", failures.len());
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.72` and `.73` (service 1.1.13; ledger `SVPP-0073` to `SVPP-0075`, `SVPP-0077`, `SVPP-0078`): a directive is read wherever the
+/// standard lets it stand, by both readers alike. Each row: the text, the editions, and the expansion (`Ok`) or the refusal's
+/// code (`Err`). On service 1.1.12 the default reader fails the rows marked `D`, the older reader those marked `O`.
+#[test]
+fn a_directive_is_read_wherever_it_stands_and_undefineall_undefines() {
+    const ALL: &[&str] = &["verilog_2005", "sv_2017", "sv_2023"];
+    const SV: &[&str] = &["sv_2017", "sv_2023"];
+    const V23: &[&str] = &["sv_2023"];
+    const OLD: &[&str] = &["verilog_2005", "sv_2017"];
+    type Row = (&'static str, &'static [&'static str], Result<&'static str, &'static str>);
+    let rows: &[Row] = &[
+        // a comment before a directive is layout (D O)
+        ("/* x */ `define W 7\nw = `W;\n", ALL, Ok("/* x */w = 7;\n")),
+        ("/* x */`define W 7\nw = `W;\n", ALL, Ok("/* x */w = 7;\n")),
+        ("/* a\n b */ `define W 7\nw = `W;\n", ALL, Ok("/* a\n b */w = 7;\n")),
+        ("/* a */ /* b */ `define W 7\nw = `W;\n", ALL, Ok("/* a */ /* b */w = 7;\n")),
+        ("`define W 7\n/* x */ `undef W\n`ifndef W\nw;\n`endif\n", ALL, Ok("/* x */w;\n")),
+        ("/* x */ `pragma protect begin_protected\nabc\n/* y */ `pragma protect end_protected\nw;\n", ALL, Ok("/* x */w;\n")),
+        ("/* x */ `timescale 1ns/1ps\nw;\n", ALL, Ok("/* x */ `timescale 1ns/1ps\nw;\n")),
+        // … of a conditional too, each branch's comment with what stands before it (O: both branches passed)
+        ("/* a */ `ifdef Q\nq;\n/* b */ `else\nw;\n/* c */ `endif\nv;\n", ALL, Ok("/* a */w;\n/* c */v;\n")),
+        ("`define Q\n/* a */ `ifdef Q\nq;\n/* b */ `else\nw;\n/* c */ `endif\nv;\n", ALL, Ok("/* a */q;\n/* b */v;\n")),
+        // 22.12: no comment on the line of `line; 22.4: only a comment before `include (O)
+        ("/* x */ `line 3 \"f.v\" 0\nw;\n", ALL, Err("E_SVPP_REFUSED")),
+        ("w; `line 3 \"f.v\" 0\nw;\n", ALL, Err("E_SVPP_REFUSED")),
+        ("w; `include \"f.vh\"\nw;\n", ALL, Err("E_SVPP_INCLUDE_MALFORMED")),
+        ("`ifdef Q\n/* c */ `line 3\nw; `include \"none.vh\"\n`endif\nv;\n", ALL, Ok("v;\n")),
+        // a directive after other text, or after another directive, on its line (O)
+        ("w; `define W 7\nw = `W;\n", ALL, Ok("w; w = 7;\n")),
+        ("w; /* x */ `define W 7\nw = `W;\n", ALL, Ok("w; /* x */ w = 7;\n")),
+        ("`define W 1\nw; `undef W\n`ifdef W\nq;\n`endif\nv;\n", ALL, Ok("w; v;\n")),
+        ("`define A 1\n`undef A `ifdef A\nq;\n`endif\nv;\n", ALL, Ok("v;\n")),
+        ("`celldefine `define W 7\nw = `W;\n", ALL, Ok("`celldefine w = 7;\n")),
+        // a define that is the rest of a line goes on over its continuations (O)
+        ("`ifdef Q\n`endif `define W 7 \\\n - 1\nw = `W;\n", ALL, Ok("w = 7 \n - 1;\n")),
+        // 22.5.3 (D O); 1364-2005 has no such directive
+        ("`define W 7\n`undefineall\n`ifndef W\nw;\n`endif\n", SV, Ok("`undefineall\nw;\n")),
+        ("`define W 7\nw; `undefineall\nw = `W;\n", SV, Err("E_SVPP_UNDEFINED_MACRO")),
+        ("`define W 7\n`undefineall `define W 8\nw = `W;\n", SV, Ok("`undefineall w = 8;\n")),
+        ("`define W 7\n`ifdef Q\n`undefineall\n`endif\nw = `W;\n", SV, Ok("w = 7;\n")),
+        ("`undefineall\nw = `SV_COV_OK;\n", SV, Ok("`undefineall\nw = 1;\n")),
+        // a condition is a name, and under 1800-2023 an expression (O)
+        ("`ifdef +Q\nq;\n`endif\n", ALL, Err("E_SVPP_REFUSED")),
+        ("`define Z\n`ifdef ( Z )\nw;\n`endif\n", OLD, Err("E_SVPP_REFUSED")),
+        ("`define Z\n`ifdef ( Z )\nw;\n`endif\n", V23, Ok("w;\n")),
+        ("`define Z\n`ifndef (Z && Y)\nw;\n`endif\n", V23, Ok("w;\n")),
+        ("`define Z\n`ifdef Q\nq;\n`elsif (Z || Y)\nw;\n`endif\n", V23, Ok("w;\n")),
+        // 5.6.1: an escaped name is printable ASCII (D)
+        ("`ifdef Q\n`\\\u{000B}x\n`endif\n", ALL, Err("E_SVPP_UNRESOLVED_BACKTICK")),
+        ("`ifdef Q\n`\\\u{0001}x\n`endif\n", ALL, Err("E_SVPP_UNRESOLVED_BACKTICK")),
+    ];
+    let mut failures: Vec<String> = Vec::new();
+    for (text, profiles, wanted) in rows {
+        for profile in *profiles {
+            for engine in [Engine::Stage, Engine::Tree] {
+                let reading = service_reading(text, engine, profile);
+                let held = match (&reading, wanted) {
+                    (Reading::Accepted(a), Ok(b)) => a == b,
+                    (Reading::Refused(a), Err(b)) => a == b,
+                    _ => false,
+                };
+                if !held {
+                    failures.push(format!("{profile} {engine:?} {text:?}: wanted {wanted:?}, got {reading:?}"));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} readings:\n{}", failures.len(), failures.join("\n"));
 }
 
 /// One reader's answer to a text: the text it expands to, the code of its refusal, or a panic's message.
@@ -1613,7 +1675,7 @@ fn reference_macro_tokens(body: &str, marks: Option<&[u8]>, triple: bool, formal
         // the name ends at white space and at a backtick that begins a token; any other backtick is its character
         let token_backtick =
             bytes[i] == b'`' && matches!(bytes.get(i + 1), Some(b'`' | b'"' | b'\\' | b'_' | b'a'..=b'z' | b'A'..=b'Z'));
-        if name && (matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') || token_backtick) {
+        if name && (!bytes[i].is_ascii_graphic() || token_backtick) {
             name = false;
         }
         if name && bytes[i] == b'`' {
@@ -1688,8 +1750,8 @@ fn reference_macro_tokens(body: &str, marks: Option<&[u8]>, triple: bool, formal
             tokens.push("token_paste".to_string());
             i += 2;
         } else if rest.starts_with("`\\") {
-            // a macro whose name is an escaped identifier (§22.5.1 with §5.6.1): to white space
-            let mut end = (i + 2..bytes.len()).find(|&k| matches!(bytes[k], b' ' | b'\t' | b'\n' | b'\r')).unwrap_or(bytes.len());
+            // a macro whose name is an escaped identifier (§22.5.1 with §5.6.1): its printable characters
+            let mut end = (i + 2..bytes.len()).find(|&k| !bytes[k].is_ascii_graphic()).unwrap_or(bytes.len());
             // "the newline character shall be immediately preceded by a backslash": that backslash continues the line
             // and is no character of the name (the text as written still holds it; the kept text does not)
             if marks.is_none() && end > i + 2 && bytes[end - 1] == b'\\' && matches!(bytes.get(end), Some(b'\n' | b'\r')) {
@@ -2293,15 +2355,20 @@ fn the_two_readers_and_the_tree_read_every_short_text_alike() {
     // continuation (186 texts under 1800-2017, 528 under 1800-2023); and under 1800-2023 a define whose block comment
     // reaches the end of the text is refused (ledger `SVPP-0071`), which the older reader accepted (4,110 tokens, 2,150
     // lines). The class counts move by the test's own counting of those texts.
+    // Service 1.1.13 (`.13c.2v.73`, ledger `SVPP-0074`) moved four of these, 354 to 382 and 452 to 484 in both editions: an
+    // escaped name holds printable ASCII alone, so a backslash before `é` is a lone backslash and what follows the `é` (a
+    // quotation mark with no pair, a comment opener) is read. 64 texts moved per edition, 62 in and two out; each reads as
+    // the same text with a space after the backslash reads, in both readers and both editions, so none is a difference
+    // of a new kind.
     const OPEN: [(&str, &str, bool, &str, usize); 20] = [
         ("bytes", "sv_2017", false, "the_readers_refuse_with_two_codes", 1586),
         ("bytes", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 2030),
-        ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 354),
-        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 452),
+        ("bytes", "sv_2017", true, "the_readers_refuse_with_two_codes", 382),
+        ("bytes", "sv_2017", true, "the_stage_accepts_and_the_tree_refuses", 484),
         ("bytes", "sv_2023", false, "the_readers_refuse_with_two_codes", 1588),
         ("bytes", "sv_2023", false, "the_stage_accepts_and_the_tree_refuses", 2031),
-        ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 354),
-        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 452),
+        ("bytes", "sv_2023", true, "the_readers_refuse_with_two_codes", 382),
+        ("bytes", "sv_2023", true, "the_stage_accepts_and_the_tree_refuses", 484),
         ("tokens", "sv_2017", false, "the_readers_refuse_with_two_codes", 2904),
         ("tokens", "sv_2017", false, "the_stage_accepts_and_the_tree_refuses", 3271),
         ("tokens", "sv_2023", false, "the_readers_refuse_with_two_codes", 2850),

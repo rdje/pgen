@@ -91,6 +91,8 @@ return_annotation    pre_outside=1   post_outside=2    lr_residue=1   source_orp
 semantic_annotation  pre_outside=27  post_outside=31   lr_residue=4   source_orphans=27
 ```
 
+(Measured before 2026-12-16. `ebnf.ebnf` reads a return template as text since then and has no left recursion left.)
+
 Nine of the sixty-four are **PGEN's own residue**, not grammar debt — the lint names each base rule
 on its `left_recursion_eliminated` info line (`ebnf` `return_expression` indirect,
 `return_annotation` `accessor_base`, `semantic_annotation` `type_reference`). The same class had

@@ -81,7 +81,7 @@ index_tuple     := "(" simple_identifier ( "," simple_identifier )* ","? ")"
 | `required` | no | `[]` | subset of `attributes`; emit-time validation |
 | `indexes` | no | `[(scope, kind, name)]` | each tuple is a composite key; engine maintains one index per tuple |
 | `scope_kind` | no | `current` | which scope kind facts of this kind live in by default |
-| `exportable` | no | `false` | eligibility for library export |
+| `exportable` | no | `false` | eligibility for library export. Nothing is exportable by its name: until `ENGINE-UNIVERSAL-SERVICES.161` (2026-12-16) a kind called `type_name` was, in a grammar that declared no `exportable` kind |
 | `artefact_kind` | no | same as `name` | directory name under `<lib-dir>/<scope_kind>/` for exports |
 | `description` | no | `""` | for documentation / `--explain` |
 | `visibility` | no | `store` | which facts of this kind an existence query sees — `store`: every fact ever emitted, open or closed scope; `lexical`: only facts whose scope is still on the active chain (the root always is). Honoured by `has_fact`, `lacks_fact`, `has_fact_attribute`, `fact_attribute_equals`, `lacks_fact_attribute_equals`, `latest_fact_attribute_equals`, `fact_count_at_least`, and by `has_fact_in_current_scope` (innermost OPEN scope by identity for a lexical kind). `ENGINE-UNIVERSAL-SERVICES.89`, 2026-09-29 |
@@ -93,7 +93,7 @@ V-DECL-2 — `attributes` is non-empty.
 V-DECL-3 — every name in `required` appears in `attributes`.
 V-DECL-4 — every name in every `index_tuple` appears in `attributes` ∪ `{scope, kind}` (the implicit attributes "scope" and "kind" are always indexable).
 V-DECL-5 — `index_tuple` is non-empty and contains no duplicate attribute names.
-V-DECL-6 — `scope_kind` (if specified) matches one of the labels used in this grammar's `@open_scope` directives, or one of the engine reserved labels (`global`, `current`, `enclosing_block`, `enclosing_function`, `enclosing_class`, `enclosing_package`, `enclosing_file`).
+V-DECL-6 — `scope_kind` (if specified) is `global`, `current`, one of the labels used in this grammar's `@open_scope` directives, or `enclosing_` and such a label. The engine has no label of its own beside the first two (`ENGINE-UNIVERSAL-SERVICES.161`, 2026-12-16; before it, `enclosing_class` and four others were accepted in every grammar, and a misspelled scope of a grammar without classes went unseen).
 V-DECL-7 — `name` and `artefact_kind` (if specified) are valid path components (no `/`, no `..`, no leading dot).
 V-DECL-8 — `visibility` (if specified) is `store` or `lexical` (case-insensitive); any other spelling is a hard error, never a silent fall-back to the default.
 
@@ -273,7 +273,7 @@ V-QDEF-5 — `predicate_path_access` is only applied to primitives that return a
 @predicate_def: {
   name: receiver_is_array,
   args: [receiver_path],
-  body: resolve_path($receiver_path).attribute("type_kind") in ["array", "queue", "dynamic_array", "assoc_array"]
+  body: resolve_path($receiver_path, ".", "type_ref").attribute("type_kind") in ["array", "queue", "dynamic_array", "assoc_array"]
 }
 ```
 
@@ -384,7 +384,7 @@ Tiny SV grammar fragment exercising every stage:
 @predicate_def: {
   name: receiver_is_array,
   args: [receiver_path],
-  body: resolve_path($receiver_path).attribute("type_kind") in ["array", "queue", "dynamic_array", "assoc_array"]
+  body: resolve_path($receiver_path, ".", "type_ref").attribute("type_kind") in ["array", "queue", "dynamic_array", "assoc_array"]
 }
 
 # Stage 4 — open a package scope.

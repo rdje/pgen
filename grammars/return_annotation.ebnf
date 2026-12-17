@@ -6,6 +6,9 @@
 
 # Entry point - return annotation with optional arrow
 # `->` with no payload is treated as passthrough (equivalent to $1)
+# The comments that may stand between two tokens, declared (ENGINE-UNIVERSAL-SERVICES.161): an annotation stands in a
+# grammar file, and these are the comments of one.
+@comments: [ { open: "#" }, { open: "//" }, { open: "/*", close: "*/" } ]
 @entry: true
 return_annotation := arrow expression
                  | arrow
@@ -137,7 +140,10 @@ string_literal := ('"' string_content_double '"'
                  | "'" string_content_single "'")
 -> {type: "string", value: $2}
 
+# `@glued`: the text begins right behind its quote, so a blank there belongs to it (`' abc'`).
+@glued: true
 string_content_double := /[^"]*/
+@glued: true
 string_content_single := /[^']*/
 
 # Number literals

@@ -1,6 +1,7 @@
 # Simplified JSON Grammar using regex syntax
 # Covers basic JSON structure with realistic string and number patterns
 
+# No `@comments:` here: RFC 8259 has white space between tokens (section 2) and no comment, so `{} // x` is no JSON text.
 @entry: true
 json := value
 -> {type: "json", value: $1}

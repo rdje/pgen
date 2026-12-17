@@ -1751,7 +1751,7 @@ quantified-verb class was **closed** by `REGEX-PCRE2-FIDELITY.3.20` (release `1.
 ledger `REGEX-0096`; grammar-encoded — non-ACCEPT directives are a non-quantifiable
 `piece` branch, so the generator no longer emits a quantified verb), leaving the
 start-option-position class as the sole remaining plain-config duality class
-(validator-owned until the capstone `.4` finds a grammar shape). The counted-quantifier
+(a rule of the grammar since, like every regex verdict). The counted-quantifier
 latent class (`a{5,2}`) did not surface even at this budget. Honest bound: the gate sees only
 generator-emitted-but-parser-**rejected** samples — accepts-invalid divergences where
 generator and parser agree (the oracle-differential classes) are invisible to it by

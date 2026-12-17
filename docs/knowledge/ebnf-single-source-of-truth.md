@@ -8,13 +8,14 @@ answers:
   - "what makes generation and parsing inconsistent in PGEN"
   - "what is an out-of-band acceptance validator and why is it a defect"
   - "why do regex \\u{...} and (*verb) generate but fail to re-parse"
-  - "where does regex_compile_validation.rs fit and why is it invisible to the generator"
+  - "where did regex_compile_validation.rs go"
+  - "may a family refuse a text after the parse in Rust"
   - "how do I debug what the stimuli generator is deriving"
 tags: [ebnf, generator, parser, duality, certifying-linter, regex, validation, source-of-truth, defect-class]
-date: 2026-06-07
+date: 2026-12-16
 status: current
-evidence: "tool-backed 2026-06-07 (PGEN-EBNF-SOT-0001). parseability_probe: `\\u{b7a2}` -> 'unsupported regex escape \\u'; `(*xjDD)` -> 'unrecognized PCRE2 verb or start option'; `\\x{b7a2}` / `(?|a)` / `(?P>n)` / `(?(1)a)` PARSE. EBNF structurally accepts the failing forms: grammars/regex.ebnf `unicode_escape = \"u{\" hex_digits \"}\"`, `directive_verb = \"(*\" directive_body \")\"`. Rejection source: rust/src/regex_compile_validation.rs (validate_regex_compile_contract). grep: stimuli_generator.rs references it 0x; regex.ebnf encodes it as @predicate/@generate 0x."
-reverify: "`./rust/target/debug/parseability_probe --parse regex <(printf '\\\\u{b7a2}')`; `grep -n 'unsupported regex escape' rust/src/regex_compile_validation.rs`; `grep -c 'regex_compile_validation' rust/src/ast_pipeline/stimuli_generator.rs` (expect 0); `grep -nE 'unicode_escape|directive_verb' grammars/regex.ebnf`"
+evidence: "scripts/check_ebnf_source_of_truth.sh (nine self-test arms on every call, then the tree). Founding case 2026-06-07 (PGEN-EBNF-SOT-0001): rust/src/regex_compile_validation.rs refused patterns that grammars/regex.ebnf accepts; deleted 2026-12-16 (PGEN-REGEX-PCRE2-0103). Compared on 7,626 distinct texts (the 1,938 patterns of the PCRE2 oracle among them): default profile, no verdict and no tree differs; relaxed accepts 31 more."
+reverify: "bash scripts/check_ebnf_source_of_truth.sh | tail -3; ls rust/src/*validation*.rs (expect none)"
 ---
 
 ## THE RULE (binding)
@@ -37,33 +38,28 @@ If the parser ALSO runs a separate validator the EBNF doesn't encode, then
 generated-but-rejected set. It is **not** the generator violating the grammar — it is the grammar not
 being the whole spec.
 
-## The canonical instance (regex, 2026-06-07) — and a correction on the METRIC
+## The one instance, and its end
 
-The real EBNF-SOT defect (CONSUMER parse path): the EBNF structurally accepts
-`\u{…}` (`unicode_escape = "u{" hex_digits "}"`) and `(*<any-name>)`
-(`directive_verb = "(*" directive_body ")"`), but `rust/src/regex_compile_validation.rs`
-(`validate_regex_compile_contract`, referenced by neither the generator nor the EBNF) rejects `\u`
-("unsupported regex escape") and unrecognized `(*verb)` names. So `parse_with_regex_detail` (the path
-consumers use) rejects generator-valid `\u{…}` / `(*xjDD)`. (`\x{b7a2}` / `(?|a)` / `(?P>n)` / `(?(1)a)`
-parse — only `\u` and unrecognized verbs fail.) This is a genuine duality break and is owned by
-`EBNF-SOURCE-OF-TRUTH.3`.
+`rust/src/regex_compile_validation.rs` judged every regex pattern after the parse. The grammar accepted `\u{…}` and any
+`(*name)`, so the generator wrote them, and the checker refused them. Between June and December 2026 its rules moved into
+`grammars/regex.ebnf` one by one; on 2026-12-16 the module was deleted, and with it the hook that let a family refuse a text
+in Rust. In the `relaxed` profile it had still refused 31 of 7,626 stored texts, 30 with a group reference by number in
+`(*scs:…)` and one with a character above `U+FFFFFFFF` in a class; `relaxed` accepts them now, as it accepts a wrong number in every other
+reference.
 
-**⚠️ Metric correction (`PGEN-EBNF-SOT-0003`, EBNF-SOURCE-OF-TRUTH.2.1):** the `.1` claim that regex
-cert-coverage `sample_parse_failures` (the `GRAMMAR-WELLFORMED.H.1` "6") was caused by this validator was
-**wrong**. cert-coverage's witness path `parse_and_cover_regex` (`parser_registry.rs:327`) **deliberately
-omits the validator** (comment `:324`), so `\u`/`(*verb)` PARSE there and are scored as witnesses, never
-failures. The cert-coverage `sample_parse_failures` are STRUCTURAL — caused by the generator's
-`apply_word_boundary_spacing` over-inserting a trailing `" "` before a closing `)` (LEXICAL), not the
-validator. See `cert-coverage-measures-structural-not-validator`. Lesson: a "semantic message via
-`parseability_probe`" only proves the CONSUMER path runs a validator — it does NOT prove the cert-coverage
-metric (a different, validator-free path) is caused by it. Always check WHICH parse path the metric uses.
+`scripts/check_ebnf_source_of_truth.sh` (doctrine `EBNF-SOURCE-OF-TRUTH`) refuses its return: a module named `…_validation`, a
+family hook that takes the text and can answer no, a hook of an unknown name.
+
+⚠️ A refusal is not proof of such a checker. Certificate coverage and the consumer path used to run different code, and a
+reader once blamed the checker for samples that the generator had spaced wrongly
+([[cert-coverage-measures-structural-not-validator]]). Find out which path a number was computed on before you explain it.
 
 ## How to act on a generated sample that fails to re-parse
 
 1. Do NOT classify-and-route it as "structural, follow-up". Root-cause the **mechanism**.
 2. Get the exact error: `parseability_probe --parse <grammar> <file>`. "did not consume input" ⇒
-   structural / PEG-ordering (e.g. SV `use_clause`, fixed by reordering, G.4.8). A semantic message
-   ("unsupported …", "unrecognized …") ⇒ an out-of-band validator — this defect class.
+   structural / PEG-ordering (e.g. SV `use_clause`, fixed by reordering, G.4.8). Any other message names a
+   directive of the grammar (`@predicate`, `@tree_measure`, …), which the generator can read too.
 3. See what the **generator** derived: run the generator with `--trace high` (or `--trace debug`).
 4. Resolve: encode the constraint as an EBNF semantic annotation (so generation honors it), OR
    relax/remove the validator.

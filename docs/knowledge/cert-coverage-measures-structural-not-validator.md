@@ -17,6 +17,10 @@ evidence: "tool-backed 2026-06-07 (PGEN-EBNF-SOT-0003). Source: parser_registry.
 reverify: "grep -n 'intentionally NOT applied' rust/src/parser_registry.rs; ./rust/target/debug/ast_pipeline grammars/regex.ebnf --report-certificate-coverage --entry-rule regex --count 200 --seed 0 | grep CERTIFICATE-COVERAGE (expect sample_parse_failures=39); regenerate with --no-word-boundary-spacing and re-bucket (structural collapses to ~2)"
 ---
 
+> **Since 2026-12-16 both paths accept the same**: the regex compile validator, the only one there was, is deleted
+> (`PGEN-REGEX-PCRE2-0103`, [[ebnf-single-source-of-truth]]). What follows is the state it explains; the last section is the
+> part that still applies.
+
 ## The distinction (two parse paths, two acceptance sets)
 
 PGEN has two parse paths with DIFFERENT acceptance, and they measure different things:

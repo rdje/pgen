@@ -53,9 +53,11 @@ SV_ROWS = [
 ]
 
 # (cycle id, probe path, expected arm-1 rc, expected arm-2 rc, note)
+# Both arms read all three since 2026-12-17: `ebnf.ebnf` keeps a template as text, so none of these cycles is in it any more, and
+# `return_annotation.ebnf` refuses the first two when a parser is generated (LANG-CAPABILITY-AUDIT.10.21, .10.22).
 EBNF_ROWS = [
-    ("EBNF-1", PROBES / "ebnf_arithmetic_return.ebnf", 0, 1, "-> $1 + $2"),
-    ("EBNF-2", PROBES / "ebnf_conditional_return.ebnf", 0, 1, "-> $1 ? $2 : $3"),
+    ("EBNF-1", PROBES / "ebnf_arithmetic_return.ebnf", 0, 0, "-> $1 + $2"),
+    ("EBNF-2", PROBES / "ebnf_conditional_return.ebnf", 0, 0, "-> $1 ? $2 : $3"),
     ("EBNF-3", PROBES / "ebnf_member_access_return.ebnf", 0, 0, "-> $1.name — DEAD-BUT-COVERED"),
 ]
 

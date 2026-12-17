@@ -147,8 +147,8 @@ Root-level parser-family handoff docs (`PGEN_*_PARSER_INTEGRATION_CONTRACT.md`) 
 
     ⚠️ **Only the DOWNWARD half of the capability mandate has landed.** A host LARGER than 16 GiB
     is capped at the reference rather than accepting deeper input, because raising the reservation
-    moves the depth at which the recursion ceiling is crossed and crossing cost is quadratic in
-    depth (`ENGINE-UNIVERSAL-SERVICES.68`); `ENGINE-UNIVERSAL-SERVICES.87` owns lifting the cap.
+    moves the depth at which the recursion ceiling is crossed and crossing cost was then quadratic in
+    depth (`ENGINE-UNIVERSAL-SERVICES.68`, lifted in December 2026); `ENGINE-UNIVERSAL-SERVICES.87` owns lifting the cap.
     ⚠️ **And the `1/64` share is a POLICY, not a proof** — deriving it needs the total process
     footprint at full stack spend, which `ENGINE-UNIVERSAL-SERVICES.84` records as not yet
     attributed. A bound with an unmeasured term is not a bound, so none is claimed.
@@ -413,8 +413,9 @@ Grammar parser API:
   need = min(64 MiB, base + openings x step)        release: base 64 KiB, step 16 KiB      debug: base 256 KiB, step 128 KiB
   ```
 
-  left, and on a new thread of 64 MiB otherwise. `openings` counts every `(` of the pattern, wherever it stands, and every `[`
-  too when the pattern holds `(?[`; it is never below the real nesting. The limit of 64 MiB is the thread that the
+  left, and on a new thread of 64 MiB otherwise. `openings` counts every `(` of the pattern, wherever it stands, and at most 251:
+  the grammar refuses the 251st open group (since regex release `1.1.121`). When the pattern holds `(?[`, every `[` counts too and
+  there is no such limit. The number is never below the real nesting. The limit of 64 MiB is the thread that the
   parse would get instead, so many groups side by side do not name more than that. What is left is the system's own answer (macOS and
   Linux); elsewhere the parse takes its own thread. `need` is the most that is ever used on the calling thread, and a thread
   with less loses nothing but the time of starting one.

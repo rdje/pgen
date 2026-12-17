@@ -2,6 +2,10 @@ use super::{
     Annotations, ParseContent, SemanticAnnotation, UnifiedSemanticAST, UnifiedSemanticProperty,
     UnifiedSemanticValue,
 };
+use super::pgen_value::PgenValue;
+use super::late_choice::{CHOICE_FIELDS, LateAnswers};
+use super::character_spellings::{self, CharacterSpelling, SharedCharacterSpellings};
+use super::tree_measure::{self, TreeMeasure, TreeMeasureVerdict};
 use super::predicate_expr::{
     PredicateDef, PredicateExpr, PredicateValue, PrimitiveCall, parse_predicate_expression,
 };
@@ -10,56 +14,40 @@ use smallvec::{smallvec, SmallVec};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+/// What kind of region a scope is: a name the GRAMMAR gives it (`@open_scope: { kind: … }`), matched in lower case. The
+/// engine opens one scope of its own, the one of the whole text, and calls it `global`; no other name means anything to
+/// it (`ENGINE-UNIVERSAL-SERVICES.161`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SemanticScopeKind {
     Global,
-    File,
-    Package,
-    Class,
-    Interface,
-    Type,
-    Function,
-    Task,
-    Block,
     Custom(String),
 }
 
 impl SemanticScopeKind {
-    fn parse(value: &UnifiedSemanticValue) -> Option<Self> {
-        let normalized = scalar_text(value)?.to_ascii_lowercase();
-        match normalized.as_str() {
-            "global" => Some(Self::Global),
-            "file" => Some(Self::File),
-            "package" => Some(Self::Package),
-            "class" => Some(Self::Class),
-            "interface" => Some(Self::Interface),
-            "type" => Some(Self::Type),
-            "function" => Some(Self::Function),
-            "task" => Some(Self::Task),
-            "block" => Some(Self::Block),
-            other if !other.is_empty() => Some(Self::Custom(other.to_string())),
-            _ => None,
+    /// The kind a grammar calls `name`.
+    pub fn named(name: &str) -> Self {
+        match name.trim().to_ascii_lowercase() {
+            name if name == GLOBAL_SCOPE_KIND => Self::Global,
+            name => Self::Custom(name),
         }
     }
 
-    /// `SV-EXH-PROOF.3.3.4.b.5.1.2`: canonical lowercase label for this scope
-    /// kind. Used by `@fact_kind`'s V-DECL-6 check (does this kind's
-    /// `scope_kind` field reference a known scope label?).
+    fn parse(value: &UnifiedSemanticValue) -> Option<Self> {
+        scalar_text(value).filter(|name| !name.is_empty()).map(Self::named)
+    }
+
+    /// `SV-EXH-PROOF.3.3.4.b.5.1.2`: the name of the kind, in lower case. Used by `@fact_kind`'s V-DECL-6 check (does
+    /// this kind's `scope_kind` field reference a known scope label?).
     pub fn label(&self) -> &str {
         match self {
-            Self::Global => "global",
-            Self::File => "file",
-            Self::Package => "package",
-            Self::Class => "class",
-            Self::Interface => "interface",
-            Self::Type => "type",
-            Self::Function => "function",
-            Self::Task => "task",
-            Self::Block => "block",
-            Self::Custom(s) => s.as_str(),
+            Self::Global => GLOBAL_SCOPE_KIND,
+            Self::Custom(name) => name.as_str(),
         }
     }
 }
+
+/// The name of the scope the engine opens itself, around the whole text.
+const GLOBAL_SCOPE_KIND: &str = "global";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SemanticRuntimeValue {
@@ -588,7 +576,7 @@ pub fn compile_default_profile(annotations: &Annotations) -> Result<Option<Strin
 /// payload through the SAME parser that codegen compiles it with (no second
 /// dialect).
 pub(crate) fn parse_default_profile_payload(ast: &UnifiedSemanticAST) -> Result<String, String> {
-    const USAGE: &str = "Directive '@default_profile' expects ONE non-empty profile name (an identifier-shaped scalar such as `pcre2`).";
+    const USAGE: &str = "Directive '@default_profile' expects ONE non-empty profile name (an identifier-shaped scalar).";
     let payload = ast
         .structured_value()
         .ok_or_else(|| format!("{USAGE} (payload is not a structured value)"))?;
@@ -1075,6 +1063,141 @@ pub(crate) fn parse_profile_includes_payload(
     Ok(pairs)
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.154`: the normalized name of the directive [`compile_tree_measures`] reads.
+pub const TREE_MEASURE_DIRECTIVE_NAME: &str = "tree_measure";
+
+/// `ENGINE-UNIVERSAL-SERVICES.154`: `@predicate: { name: tree_measure_holds, args: [NAME], phase: final }`: is every
+/// node that the named measure bounds within its bounds. Answered at the end of the parse, over the finished tree.
+pub(crate) const TREE_MEASURE_HOLDS: &str = "tree_measure_holds";
+
+/// `ENGINE-UNIVERSAL-SERVICES.139`: a rule with a `phase: choose` question asks one, on the rule itself, and each of its
+/// alternatives returns an object with the two fields `if_so` and `if_not` and no other.
+fn check_late_choices(
+    annotations: &Annotations,
+    directives_by_rule: &FxHashMap<String, Vec<SemanticRuntimeDirective>>,
+    branch_directives_by_rule: &FxHashMap<String, Vec<Vec<SemanticRuntimeDirective>>>,
+) -> Result<(), String> {
+    let asks = |list: &[SemanticRuntimeDirective]| list.iter().filter(|directive| directive.late_choice().is_some()).count();
+    let mut on_a_branch: Vec<_> =
+        branch_directives_by_rule.iter().filter(|(_, branches)| branches.iter().any(|list| asks(list) > 0)).collect();
+    on_a_branch.sort_by_key(|(rule_name, _)| *rule_name);
+    if let Some((rule_name, _)) = on_a_branch.first() {
+        return Err(format!(
+            "Rule '{rule_name}': a '@predicate' of `phase: choose` stands on a rule, not on one of its alternatives; give the alternative a rule of its own"
+        ));
+    }
+    let mut asking: Vec<_> = directives_by_rule.iter().filter(|(_, list)| asks(list) > 0).collect();
+    asking.sort_by_key(|(rule_name, _)| *rule_name);
+    for (rule_name, list) in asking {
+        if asks(list) > 1 {
+            return Err(format!("Rule '{rule_name}': one '@predicate' of `phase: choose` chooses its node, and it has {}", asks(list)));
+        }
+        // The rule returns an object, so a captured position is out of reach: it would resolve to nothing, and the rule
+        // would refuse every text.
+        if list.iter().filter_map(|directive| directive.late_choice()).any(|spec| spec.args.iter().any(predicate_arg_is_positional_reference)) {
+            return Err(format!(
+                "Rule '{rule_name}': a '@predicate' of `phase: choose` names a field of what the rule returns, as `$if_so.name`, and no position"
+            ));
+        }
+        let returns_both = |branch: &Option<super::BranchAnnotation>| {
+            matches!(
+                branch.as_ref().and_then(|branch| branch.parsed_ast.as_ref()),
+                Some(super::UnifiedReturnAST::Object { properties })
+                    if properties.len() == CHOICE_FIELDS.len() && CHOICE_FIELDS.iter().all(|field| properties.contains_key(*field))
+            )
+        };
+        if !annotations
+            .branch_return_annotations
+            .get(rule_name)
+            .is_some_and(|branches| !branches.is_empty() && branches.iter().all(returns_both))
+        {
+            return Err(format!(
+                "Rule '{rule_name}': a '@predicate' of `phase: choose` chooses between two nodes, so each alternative returns `{{if_so: …, if_not: …}}`"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Parses one `@tree_measure:` payload. `pub(crate)` so the annotation validator lints the payload with the parser
+/// codegen compiles it with.
+pub(crate) fn parse_tree_measure_payload(ast: &UnifiedSemanticAST) -> Result<TreeMeasure, String> {
+    ast.structured_value()
+        .ok_or_else(|| "the payload is not a structured value".to_string())
+        .and_then(tree_measure::Payload::read)
+        .map_err(|err| format!("@{TREE_MEASURE_DIRECTIVE_NAME}: {err}"))
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.154`: the measures a grammar declares (see [`crate::ast_pipeline::tree_measure`]).
+///
+/// Hard compile errors: a malformed table, a name declared twice, a measure no rule asks about, a question about a
+/// measure nobody declares or at another phase than `final`, and a numbering fact kind that no rule emits.
+fn compile_tree_measures<'a>(
+    annotations: &Annotations,
+    directives: impl Iterator<Item = (&'a str, &'a SemanticRuntimeDirective)>,
+) -> Result<Vec<TreeMeasure>, String> {
+    let mut measures: Vec<TreeMeasure> = Vec::new();
+    let rule_level = annotations.semantic_annotations.values().flat_map(|list| list.iter());
+    let branch_level =
+        annotations.branch_semantic_annotations.values().flat_map(|branches| branches.iter().flat_map(|list| list.iter()));
+    for annotation in rule_level.chain(branch_level) {
+        if annotation.name().is_some_and(|name| name.trim().eq_ignore_ascii_case(TREE_MEASURE_DIRECTIVE_NAME)) {
+            let measure = parse_tree_measure_payload(annotation.ast())?;
+            if measures.iter().any(|other| other.name == measure.name) {
+                return Err(format!("@{TREE_MEASURE_DIRECTIVE_NAME}: `{}` is declared twice", measure.name));
+            }
+            measures.push(measure);
+        }
+    }
+    measures.sort_by(|a, b| a.name.cmp(&b.name));
+    let mut asked = std::collections::BTreeSet::new();
+    let mut emitted = std::collections::BTreeSet::new();
+    for (rule_name, directive) in directives {
+        match directive {
+            SemanticRuntimeDirective::EmitFact(spec) => {
+                emitted.insert(spec.kind.to_ascii_lowercase());
+            }
+            SemanticRuntimeDirective::Predicate(spec) if spec.name.trim().eq_ignore_ascii_case(TREE_MEASURE_HOLDS) => {
+                let name = spec.args.first().and_then(scalar_text).unwrap_or_default();
+                if !measures.iter().any(|measure| measure.name == name) {
+                    return Err(format!(
+                        "Rule '{rule_name}': '{TREE_MEASURE_HOLDS}' asks about '{name}', and no @{TREE_MEASURE_DIRECTIVE_NAME} declares it"
+                    ));
+                }
+                if spec.phase != SemanticPredicatePhase::Final {
+                    return Err(format!(
+                        "Rule '{rule_name}': '{TREE_MEASURE_HOLDS}' is asked over the finished tree and needs `phase: final`"
+                    ));
+                }
+                asked.insert(name.to_string());
+            }
+            _ => {}
+        }
+    }
+    for measure in &measures {
+        if !asked.contains(&measure.name) {
+            return Err(format!(
+                "@{TREE_MEASURE_DIRECTIVE_NAME}: no rule asks about `{}` with '{TREE_MEASURE_HOLDS}'",
+                measure.name
+            ));
+        }
+        for kind in measure.number_kind.iter().chain(&measure.unnumbered_kind) {
+            if !emitted.contains(&kind.to_ascii_lowercase()) {
+                return Err(format!(
+                    "@{TREE_MEASURE_DIRECTIVE_NAME}: `{}` reads the facts of the kind '{kind}', and no @emit_fact emits one",
+                    measure.name
+                ));
+            }
+        }
+    }
+    Ok(measures)
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.139`: the key of an undecided node, which is its question.
+fn late_choice_key(question: &SemanticPredicateSpec) -> String {
+    format!("{}{:?}", question.name.trim(), question.args)
+}
+
 /// The normalized directive name recognized by [`compile_quantified_separators`].
 pub const QUANTIFIED_SEPARATOR_DIRECTIVE_NAME: &str = "quantified_separator";
 
@@ -1451,7 +1574,7 @@ fn scalar_bool(value: &UnifiedSemanticValue) -> Option<bool> {
 ///   attributes:     [name, type_kind, type_ref, declared_in],
 ///   required:       [name, type_kind],
 ///   indexes:        [(scope, name), (scope, type_kind), (name)],
-///   scope_kind:     enclosing_block,
+///   scope_kind:     block,
 ///   exportable:     true,
 ///   artefact_kind:  bindings,
 ///   description:    "A bound identifier with its declared type."
@@ -1474,9 +1597,8 @@ fn scalar_bool(value: &UnifiedSemanticValue) -> Option<bool> {
 ///    `{"scope", "kind"}` (the implicit attributes).
 /// 5. Each index tuple is non-empty and contains no duplicate attribute names.
 /// 6. `scope_kind` (if specified) matches a label used in some `@open_scope`
-///    directive **or** an engine-reserved label (`global` / `current` /
-///    `enclosing_block` / `enclosing_function` / `enclosing_class` /
-///    `enclosing_package` / `enclosing_file`). Cross-declaration check; warn-only
+///    directive **or** one of the engine's two own labels, `global` and
+///    `current`. Cross-declaration check; warn-only
 ///    at compile time (lenient — grammars in motion may add `@open_scope`
 ///    rules incrementally).
 /// 7. `name` and `artefact_kind` (if specified) are valid path components:
@@ -1663,17 +1785,14 @@ fn validate_path_component(value: &str, field_name: &str, kind_name: &str) -> Re
     Ok(())
 }
 
-/// V-DECL-6: scope_kind labels reserved by the engine. Grammar-level `@open_scope`
-/// declarations may add their own labels; the union is checked at compile time.
-const ENGINE_RESERVED_SCOPE_KINDS: &[&str] = &[
-    "global",
-    "current",
-    "enclosing_block",
-    "enclosing_function",
-    "enclosing_class",
-    "enclosing_package",
-    "enclosing_file",
-];
+/// V-DECL-6: does the `scope_kind` of a `@fact_kind` name a scope that can be open? `global` and `current` always can;
+/// any other is a kind that an `@open_scope` of the grammar opens, or `enclosing_` before one.
+fn scope_kind_can_be_open(label: &str, opened: &std::collections::HashSet<String>) -> bool {
+    label == GLOBAL_SCOPE_KIND
+        || label == "current"
+        || opened.contains(label)
+        || label.strip_prefix("enclosing_").is_some_and(|kind| opened.contains(kind))
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SemanticPredicateSpec {
@@ -1681,6 +1800,14 @@ pub struct SemanticPredicateSpec {
     pub args: Vec<UnifiedSemanticValue>,
     pub phase: SemanticPredicatePhase,
     pub view: SemanticPredicateContentView,
+}
+
+impl SemanticPredicateSpec {
+    /// Can the answer refuse the rule that asks? `ENGINE-UNIVERSAL-SERVICES.139`: a `choose` question is asked by a rule
+    /// that stands whatever the answer is.
+    pub fn is_gate(&self) -> bool {
+        self.phase != SemanticPredicatePhase::Choose
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -1704,6 +1831,10 @@ pub enum SemanticPredicatePhase {
     /// [`SemanticRuntimeState::discharge_deferred_obligations`]; see the
     /// decision record `project_final_phase_deferred_predicate_primitive`.
     Final,
+    /// `ENGINE-UNIVERSAL-SERVICES.139`: asked where and when a `final` question is, and its answer refuses nothing: it
+    /// chooses the node of the rule that asks. The rule returns `{if_so: …, if_not: …}` (see
+    /// [`crate::ast_pipeline::late_choice`]).
+    Choose,
 }
 
 impl SemanticPredicatePhase {
@@ -1715,6 +1846,7 @@ impl SemanticPredicatePhase {
             "post" | "rule_exit" | "rule-exit" => Some(Self::Post),
             // FINAL-PHASE-PREDICATE.2: aliases for the whole-input phase.
             "final" | "parse_complete" | "whole_input" => Some(Self::Final),
+            "choose" => Some(Self::Choose),
             _ => None,
         }
     }
@@ -1827,6 +1959,14 @@ impl SemanticRuntimeDirective {
     /// [`SemanticRuntimeState::discharge_deferred_obligations`].
     pub fn is_final_predicate(&self) -> bool {
         self.predicate_phase() == Some(SemanticPredicatePhase::Final)
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.139`: the question of a `phase: choose` predicate.
+    pub fn late_choice(&self) -> Option<&SemanticPredicateSpec> {
+        match self {
+            Self::Predicate(spec) if spec.phase == SemanticPredicatePhase::Choose => Some(spec),
+            _ => None,
+        }
     }
 
     pub fn is_effect(&self) -> bool {
@@ -2063,6 +2203,9 @@ pub struct CompiledSemanticRuntimeAnnotations {
     /// `ENGINE-UNIVERSAL-SERVICES.129`: the grammar-level `@whitespace_characters:` declaration, compiled by
     /// [`compile_layout_whitespace`]. `None` = absent (the engine's four). Compile-time only, as the field above.
     layout_whitespace: Option<LayoutWhitespace>,
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: the grammar-level `@comments:` declaration (empty: the language has none).
+    /// Compile-time only, as the fields above.
+    comment_forms: Vec<super::layout_comments::CommentForm<String>>,
     /// `DEFAULT-PROFILE.2`: the grammar-level `@default_profile:` directive,
     /// compiled by [`compile_default_profile`]. `None` = the directive is
     /// absent (an unspecified requested profile stays unset — the permissive
@@ -2087,6 +2230,12 @@ pub struct CompiledSemanticRuntimeAnnotations {
     /// a grammar that declares the directive and nothing for one that does not, so
     /// `from_rule_directives` / `from_parts` seed `None`.
     profile_includes: Option<BTreeMap<String, String>>,
+    /// `ENGINE-UNIVERSAL-SERVICES.154`: the grammar's `@tree_measure:` tables, in the order of their names. Carried by a
+    /// generated parser whose grammar declares one, through [`Self::install_tree_measures`].
+    tree_measures: Vec<TreeMeasure>,
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: the grammar's `@character_spellings:` table, empty when it declares none.
+    /// Carried by a generated parser whose grammar declares one, through [`Self::install_character_spellings`].
+    character_spellings: SharedCharacterSpellings,
     /// `RGX-0078.5.j.4` (K3c): dense per-rule-id MIRROR of the two String-keyed
     /// per-rule maps, installed once by [`Self::install_rule_id_index`] from the
     /// generated parser's `RULE_NAMES` table (rule id = table index — the C1
@@ -2124,9 +2273,12 @@ impl CompiledSemanticRuntimeAnnotations {
             shared_lexical_fact_kinds: DerivedOnce::default(),
             layout_sensitivity: None,
             layout_whitespace: None,
+            comment_forms: Vec::new(),
             default_profile: None,
             profile_aliases: None,
             profile_includes: None,
+            tree_measures: Vec::new(),
+            character_spellings: SharedCharacterSpellings::default(),
             rule_id_has: Vec::new(),
             rule_id_directives: Vec::new(),
             rule_id_branch_directives: Vec::new(),
@@ -2148,9 +2300,12 @@ impl CompiledSemanticRuntimeAnnotations {
             shared_lexical_fact_kinds: DerivedOnce::default(),
             layout_sensitivity: None,
             layout_whitespace: None,
+            comment_forms: Vec::new(),
             default_profile: None,
             profile_aliases: None,
             profile_includes: None,
+            tree_measures: Vec::new(),
+            character_spellings: SharedCharacterSpellings::default(),
             rule_id_has: Vec::new(),
             rule_id_directives: Vec::new(),
             rule_id_branch_directives: Vec::new(),
@@ -2168,6 +2323,12 @@ impl CompiledSemanticRuntimeAnnotations {
     /// declares none. See [`LayoutWhitespace`].
     pub fn layout_whitespace(&self) -> LayoutWhitespace {
         self.layout_whitespace.unwrap_or_default()
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: the comments the grammar declares with `@comments:`; none when it declares
+    /// none. See [`super::layout_comments`].
+    pub fn comment_forms(&self) -> &[super::layout_comments::CommentForm<String>] {
+        &self.comment_forms
     }
 
     /// `DEFAULT-PROFILE.2`: the grammar's declared `@default_profile:` — the
@@ -2216,6 +2377,42 @@ impl CompiledSemanticRuntimeAnnotations {
     /// `@profile_includes` (the map was validated when the grammar was compiled).
     pub fn set_profile_includes(&mut self, includes: BTreeMap<String, String>) {
         self.profile_includes = (!includes.is_empty()).then_some(includes);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.154`: the declared measures, for the generator.
+    pub fn tree_measures(&self) -> &[TreeMeasure] {
+        &self.tree_measures
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.154`: installed by a generated parser whose grammar declares `@tree_measure`: each
+    /// table as the generator wrote it down.
+    ///
+    /// # Panics
+    ///
+    /// On a table that no generator of this release wrote: a parser generated by another release of the engine.
+    pub fn install_tree_measures(&mut self, tables: &[&str]) {
+        self.tree_measures = tables
+            .iter()
+            .map(|table| serde_json::from_str(table).expect("a @tree_measure table written by this release's generator"))
+            .collect();
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: how the grammar says its language spells a character: the one table every state
+    /// of the grammar holds.
+    pub fn character_spellings(&self) -> SharedCharacterSpellings {
+        self.character_spellings.clone()
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: installed by a generated parser whose grammar declares `@character_spellings`:
+    /// the table as the generator wrote it down.
+    ///
+    /// # Panics
+    ///
+    /// On a table that no generator of this release wrote: a parser generated by another release of the engine.
+    pub fn install_character_spellings(&mut self, table: &str) {
+        let spellings: Vec<CharacterSpelling> =
+            serde_json::from_str(table).expect("a @character_spellings table written by this release's generator");
+        self.character_spellings = spellings.into();
     }
 
     /// `SV-EXH-PROOF.3.3.4.b.5.1.5`: accessor for the predicate-def registry.
@@ -2279,29 +2476,10 @@ impl CompiledSemanticRuntimeAnnotations {
         self.fact_kinds.len()
     }
 
-    /// `SV-EXH-PROOF.3.3.4.b.5.3`: the set of fact-kind names eligible for
-    /// library export, derived from the `@fact_kind:` registry.
-    ///
-    /// - A grammar that has adopted the `@fact_kind:` schema language governs
-    ///   export per-kind via the declaration's `exportable` flag — any kind
-    ///   declared `exportable: true` is returned. A grammar that declares
-    ///   fact kinds but marks them all `exportable: false` returns an empty
-    ///   set (export nothing) — it is NOT silently widened back to the
-    ///   transitional default.
-    /// - A grammar that has declared NO `@fact_kind:` schema at all falls back
-    ///   to `library::MVP0_EXPORTABLE_FACT_KINDS`, so pre-schema grammars keep
-    ///   their `.3.3.4.a` MVP-0 export behaviour until they migrate (the SV
-    ///   producer pass `.b.6.1` adds explicit declarations).
-    ///
-    /// `apply_semantic_runtime_library_export_directive` (generated) passes the
-    /// result to `library::write_artifact`.
+    /// `SV-EXH-PROOF.3.3.4.b.5.3`: the fact kinds whose facts a library export may write: the ones the grammar declares
+    /// with `@fact_kind: { …, exportable: true }`, and no other. A grammar that declares none exports nothing.
+    /// `apply_semantic_runtime_library_export_directive` (generated) passes the result to `library::write_artifact`.
     pub fn exportable_fact_kinds(&self) -> std::collections::HashSet<String> {
-        if self.fact_kinds.is_empty() {
-            return crate::ast_pipeline::library::MVP0_EXPORTABLE_FACT_KINDS
-                .iter()
-                .map(|k| k.to_string())
-                .collect();
-        }
         self.fact_kinds
             .values()
             .filter(|decl| decl.exportable)
@@ -2439,6 +2617,11 @@ impl CompiledSemanticRuntimeAnnotations {
         self.directives_for_rule(rule_name)
             .iter()
             .filter(|directive| directive.is_final_predicate())
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.139`: the question that chooses the node of this rule, if one does.
+    pub fn late_choice_for_rule(&self, rule_name: &str) -> Option<&SemanticPredicateSpec> {
+        self.directives_for_rule(rule_name).iter().find_map(SemanticRuntimeDirective::late_choice)
     }
 
     /// `SV-EXH-PROOF.3.3.4.a` MVP-0: library imports for the rule (fired at
@@ -2595,6 +2778,11 @@ impl CompiledSemanticRuntimeAnnotations {
         self.directives_for_rule_id(rule_id)
             .iter()
             .filter(|directive| directive.is_final_predicate())
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.139`: id twin of [`Self::late_choice_for_rule`].
+    pub fn late_choice_for_rule_id(&self, rule_id: crate::ast_pipeline::RuleId) -> Option<&SemanticPredicateSpec> {
+        self.directives_for_rule_id(rule_id).iter().find_map(SemanticRuntimeDirective::late_choice)
     }
 
     /// `RGX-0078.5.j.4` (K3c): id twin of [`Self::library_imports_for_rule`].
@@ -2979,6 +3167,13 @@ pub struct SemanticRuntimeDelta {
     /// losing-but-successful branch's `final` obligation never survives to
     /// discharge (the C3-B discipline extended to obligations).
     new_obligations: Vec<DeferredObligation>,
+    /// `MEMO-STORE-SOUNDNESS.5`: the write epoch, the number of open scopes and the
+    /// length of the scope arena where the transaction began. The fields above hold
+    /// absolute scope ids and depths, right only for that state; a memo hit can ask
+    /// for them under another one (see `apply_delta`).
+    base_epoch: u64,
+    base_scope_len: u32,
+    base_arena_len: u32,
 }
 
 impl SemanticRuntimeDelta {
@@ -2995,6 +3190,13 @@ impl SemanticRuntimeDelta {
             && self.closed_scope_ids.is_empty()
             && self.new_obligations.is_empty()
     }
+
+    /// `MEMO-STORE-SOUNDNESS.5`: the transaction closed a scope that was open before it
+    /// began. What it did then depends on the scopes it found, so the memo stamps such a
+    /// reading as it stamps one that evaluated a predicate.
+    pub fn closes_an_outer_scope(&self) -> bool {
+        !self.closed_scope_ids.is_empty()
+    }
 }
 
 impl SemanticRuntimeCheckpoint {
@@ -3004,6 +3206,13 @@ impl SemanticRuntimeCheckpoint {
     /// `&state.facts()[checkpoint.fact_len()..]`.
     pub fn fact_len(&self) -> usize {
         self.fact_len
+    }
+
+    /// `MEMO-STORE-SOUNDNESS.6`: the write epoch at the checkpoint, the name of the store a
+    /// reading that begins here is read under.
+    #[inline]
+    pub fn write_epoch(&self) -> u64 {
+        self.write_epoch
     }
 
     /// `SV-EXH-PROOF.3.3.4.a` MVP-0 companion accessor for scope depth at
@@ -3141,11 +3350,11 @@ impl<'a> FactNameRef<'a> {
 }
 
 /// `ENGINE-UNIVERSAL-SERVICES.136`: the value a question compares an attribute with: an argument of the grammar's
-/// `@predicate`, or the text a composed predicate bound, which is an identifier.
+/// `@predicate`, or what a composed predicate bound: a text, which is an identifier, a truth value or no value.
 #[derive(Clone, Copy)]
 enum AskedValue<'a> {
     Value(&'a UnifiedSemanticValue),
-    Identifier(&'a str),
+    Bound(FactNameRef<'a>),
 }
 
 impl AskedValue<'_> {
@@ -3153,8 +3362,9 @@ impl AskedValue<'_> {
     fn matches(self, actual: &UnifiedSemanticValue) -> bool {
         match self {
             Self::Value(asked) => semantic_values_match(actual, asked),
-            // An identifier bears text: it matches a text-bearing value of the same text and no other value.
-            Self::Identifier(asked) => scalar_text(actual).is_some_and(|text| text == asked),
+            // A text matches a text-bearing value of the same text and no other value; a truth value and no value match
+            // themselves alone.
+            Self::Bound(asked) => FactNameRef::from_semantic_value(actual) == Some(asked),
         }
     }
 }
@@ -3165,7 +3375,9 @@ impl std::fmt::Debug for AskedValue<'_> {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Value(value) => std::fmt::Debug::fmt(value, formatter),
-            Self::Identifier(text) => formatter.debug_tuple("Identifier").field(text).finish(),
+            Self::Bound(FactNameRef::Text(text)) => formatter.debug_tuple("Identifier").field(text).finish(),
+            Self::Bound(FactNameRef::Boolean(value)) => formatter.debug_tuple("Boolean").field(value).finish(),
+            Self::Bound(FactNameRef::Null) => formatter.write_str("Null"),
         }
     }
 }
@@ -3176,13 +3388,47 @@ impl std::fmt::Debug for AskedValue<'_> {
 #[derive(Clone, Copy)]
 struct PredicateBindings<'a> {
     names: &'a [String],
-    values: &'a [&'a str],
+    values: &'a [FactNameRef<'a>],
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.150`: a value inside a composed question: a text, borrowed wherever it already exists, or
+/// what a truth word or a word of no value stands for.
+enum ComposedValue<'a> {
+    Text(Cow<'a, str>),
+    Boolean(bool),
+    Null,
+}
+
+impl<'a> ComposedValue<'a> {
+    fn bound(value: FactNameRef<'a>) -> Self {
+        match value {
+            FactNameRef::Text(text) => Self::Text(Cow::Borrowed(text)),
+            FactNameRef::Boolean(value) => Self::Boolean(value),
+            FactNameRef::Null => Self::Null,
+        }
+    }
+
+    fn as_ref(&self) -> FactNameRef<'_> {
+        match self {
+            Self::Text(text) => FactNameRef::Text(text),
+            Self::Boolean(value) => FactNameRef::Boolean(*value),
+            Self::Null => FactNameRef::Null,
+        }
+    }
+
+    /// `None` for a truth value and for no value, which have no order and name nothing.
+    fn into_text(self) -> Option<Cow<'a, str>> {
+        match self {
+            Self::Text(text) => Some(text),
+            Self::Boolean(_) | Self::Null => None,
+        }
+    }
 }
 
 impl<'a> PredicateBindings<'a> {
     /// The value bound to `name`. Were a definition to repeat a parameter name, the LAST one answers, as it did
     /// when the bindings were collected into a map.
-    fn get(&self, name: &str) -> Option<&'a str> {
+    fn get(&self, name: &str) -> Option<FactNameRef<'a>> {
         self.names
             .iter()
             .rposition(|parameter| parameter == name)
@@ -3447,6 +3693,15 @@ pub struct QueryExplain {
     pub candidate_count: usize,
 }
 
+/// A nesting limit that refused a rule: a `@predicate: { name: scope_kind_depth_below, args: [kind, bound] }` that
+/// answered no, and where the rule would have begun.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NestingLimitMet {
+    pub position: usize,
+    pub scope_kind: String,
+    pub bound: String,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SemanticRuntimeState {
     scopes: Vec<SemanticScopeFrame>,
@@ -3472,6 +3727,9 @@ pub struct SemanticRuntimeState {
     /// `reset_for_new_parse`. Empty ⇒ every existence query is store-wide,
     /// the pre-`.89` behaviour, at the cost of one `is_empty` per query.
     lexical_fact_kinds: SharedLexicalFactKinds,
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: how the language spells a character, for `value_compare_codepoint`.
+    /// Grammar-constant, as the field above.
+    character_spellings: SharedCharacterSpellings,
     /// `RGX-0078.5.j.4` (K4a): the chain UNDO TRAIL — one entry per
     /// `active_chain` mutation (see [`ChainTrailOp`]). Checkpoints record its
     /// length instead of cloning chain content; rollbacks unwind the entries
@@ -3522,6 +3780,14 @@ pub struct SemanticRuntimeState {
     /// restores an older `write_epoch` and leaves this alone, so no two
     /// distinct store contents ever share an epoch value.
     next_epoch: u64,
+    /// `MEMO-STORE-SOUNDNESS.4`: how often a dependence on the store was found without a
+    /// predicate (see [`Self::store_dependence`]). Monotone: a rollback does not touch it.
+    other_store_dependence: std::cell::Cell<u64>,
+    /// Set when `scope_kind_depth_below` answers no; taken by [`Self::note_refused_pre_predicate`].
+    depth_limit_answered_no: std::cell::Cell<bool>,
+    /// The furthest place where a nesting limit refused a rule ([`Self::nesting_limit_met`]). A diagnostic: a rollback
+    /// does not touch it and nothing in a parse reads it.
+    nesting_limit_met: Option<NestingLimitMet>,
     /// `SV-EXH-PROOF.3.3.4.b.6.2.36.2` — the rule whose IIFE / transaction
     /// currently owns the state. Set by `with_rule_context` (called by the
     /// generated `with_semantic_runtime_rule_transaction` wrapper); cleared
@@ -3648,11 +3914,15 @@ impl Default for SemanticRuntimeState {
             scope_arena: Vec::new(),
             active_chain: SmallVec::new(),
             lexical_fact_kinds: SharedLexicalFactKinds::default(),
+            character_spellings: SharedCharacterSpellings::default(),
             chain_trail: Vec::new(),
             predicate_defs: SharedPredicateDefs::default(),
             counters: SemanticStoreCounters::default(),
             write_epoch: 0,
             next_epoch: 0,
+            other_store_dependence: std::cell::Cell::new(0),
+            depth_limit_answered_no: std::cell::Cell::new(false),
+            nesting_limit_met: None,
             current_rule_context_stack: Vec::new(),
             deferred_obligations: Vec::new(),
             memo_hit_counts: Vec::new(),
@@ -3683,11 +3953,15 @@ impl SemanticRuntimeState {
             scope_arena: vec![root_node],
             active_chain: smallvec![ScopeId::ROOT],
             lexical_fact_kinds: SharedLexicalFactKinds::default(),
+            character_spellings: SharedCharacterSpellings::default(),
             chain_trail: Vec::new(),
             predicate_defs: SharedPredicateDefs::default(),
             counters: SemanticStoreCounters::default(),
             write_epoch: 0,
             next_epoch: 0,
+            other_store_dependence: std::cell::Cell::new(0),
+            depth_limit_answered_no: std::cell::Cell::new(false),
+            nesting_limit_met: None,
             // SV-EXH-PROOF.3.3.4.b.6.2.36.2 — initialised empty; the
             // generated parser's per-rule IIFE pushes/pops via
             // `push_rule_context` / `pop_rule_context`.
@@ -3808,6 +4082,26 @@ impl SemanticRuntimeState {
         self.counters.predicate_evaluations.get()
     }
 
+    /// `MEMO-STORE-SOUNDNESS.4`: a number that moves whenever what is being read is found to
+    /// depend on the store: a predicate was evaluated, the memo answered with a reading that had
+    /// evaluated one, or a `@close_scope` found no scope of its kind. `memoized_call` compares
+    /// it before and after a rule's body. `predicate_evaluations` keeps its own meaning for the
+    /// statistics.
+    #[inline]
+    pub fn store_dependence(&self) -> u64 {
+        self.counters
+            .predicate_evaluations
+            .get()
+            .wrapping_add(self.other_store_dependence.get())
+    }
+
+    /// `MEMO-STORE-SOUNDNESS.4`: record a dependence on the store that evaluates no predicate.
+    #[inline]
+    pub fn note_store_dependence(&self) {
+        self.other_store_dependence
+            .set(self.other_store_dependence.get().wrapping_add(1));
+    }
+
     /// MEMO-STORE-SOUNDNESS.2 — the current store write epoch (see the field
     /// doc). `memoized_call` stamps tainted memo entries with this and
     /// re-validates on every hit.
@@ -3890,6 +4184,13 @@ impl SemanticRuntimeState {
     /// `ENGINE-UNIVERSAL-SERVICES.134`: the compiled annotations' shared set is kept as the pointer it is.
     pub fn set_lexical_fact_kinds<S: LexicalFactKindsSource>(&mut self, kinds: S) {
         self.lexical_fact_kinds = kinds.into_shared();
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: install the grammar's `@character_spellings`
+    /// (`CompiledSemanticRuntimeAnnotations::character_spellings`), once, at construction. A state without it reads a
+    /// single character and nothing else.
+    pub fn set_character_spellings(&mut self, spellings: SharedCharacterSpellings) {
+        self.character_spellings = spellings;
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.89`: the kinds installed by
@@ -4090,96 +4391,58 @@ impl SemanticRuntimeState {
     // the scope tree.
     // -------------------------------------------------------------------------
 
-    /// `SV-EXH-PROOF.3.3.4.b.5.1.4`: resolve a dotted path like
-    /// `seed_map.seed_table.exists` through the scope tree.
+    /// `SV-EXH-PROOF.3.3.4.b.5.1.4`: resolve a path of names through the scope tree. How the language writes a path is
+    /// the caller's to say, and so is the attribute by which a fact leads to a scope: `separator` stands between two
+    /// names, and `leads_to` names the attribute whose value is the name of the scope the next name is sought in
+    /// (`ENGINE-UNIVERSAL-SERVICES.161`: both were built in, as `.` and `type_ref`).
     ///
-    /// **Algorithm (segment-by-segment walk):**
+    /// **Algorithm (one name at a time):**
     ///
-    /// - Split `path` on `.`. Empty path or any empty segment → `Unresolved`.
-    /// - **Segment 0:** walk the active chain innermost → outermost. For
-    ///   each active scope, scan its emitted facts. The first fact whose
-    ///   name matches `segments[0]` wins. If no scope contains a match,
-    ///   the path is `Unresolved` with empty prefix.
-    /// - **Segment N+1:** the previous fact must carry a `type_ref`
-    ///   attribute naming a scope. Find any scope whose name matches that
-    ///   value (the convention: `type_ref` names a class / module /
-    ///   interface / package). Look up `segments[N+1]` in that scope's
-    ///   emitted facts. First match wins; absence is `Unresolved` with the
-    ///   prefix walked so far.
-    /// - When all segments resolve, return `Resolved` with the deepest
-    ///   fact's kind / name / scope_id / attributes.
+    /// - An empty path, an empty name in it or an empty separator → `Unresolved`.
+    /// - **The first name:** walk the active chain innermost → outermost. For each active scope, scan its emitted
+    ///   facts. The first fact of that name wins. If no scope contains one, the path is `Unresolved` with an empty
+    ///   prefix.
+    /// - **Each further name:** the fact before it carries the attribute `leads_to`. Find any scope of the name that
+    ///   value gives, and look the next name up in that scope's facts. The first match wins; absence is `Unresolved`
+    ///   with the prefix walked so far.
+    /// - When all names resolve, return `Resolved` with the deepest fact's kind / name / scope_id / attributes.
     ///
-    /// **Convention:** the `type_ref` attribute names a scope by name (e.g.,
-    /// the class name for an instance variable). Grammar authors emit
-    /// `@emit_fact { kind: variable_binding, name: $x, type_kind: class, type_ref: <class-name> }`
-    /// to wire this up. Variants on the convention (e.g., `class_ref`
-    /// or `package_ref`) can layer atop this primitive in future leaves.
-    ///
-    /// **Complexity:** O(active_chain_depth × facts_per_scope) for segment
-    /// 0; O(arena_size) for finding each subsequent scope by name +
-    /// O(facts_in_target_scope) per inner lookup. The future optimisation
-    /// (a `(name)`-keyed index across scopes) is tracked under
-    /// `feedback_universal_semantic_store`; for now linear scans are
-    /// adequate at uvm-scale fact populations (sub-microsecond walks
-    /// per the perf contract §3.3 budget for `resolve_path` ≤ 1 µs at
+    /// **Complexity:** O(active_chain_depth × facts_per_scope) for the first name; O(arena_size) for finding each
+    /// subsequent scope by name + O(facts_in_target_scope) per inner lookup. The future optimisation (a `(name)`-keyed
+    /// index across scopes) is tracked under `feedback_universal_semantic_store`; for now linear scans are adequate at
+    /// uvm-scale fact populations (sub-microsecond walks per the perf contract §3.3 budget for `resolve_path` ≤ 1 µs at
     /// depth 5).
-    pub fn resolve_path(&self, path: &str) -> ResolveResult {
-        let segments: Vec<&str> = path.split('.').collect();
-        if segments.is_empty() || segments.iter().any(|s| s.is_empty()) {
-            return ResolveResult::Unresolved {
-                resolved_prefix: Vec::new(),
-                last_kind: None,
-            };
+    pub fn resolve_path(&self, path: &str, separator: &str, leads_to: &str) -> ResolveResult {
+        let mut resolved_prefix: Vec<String> = Vec::new();
+        let mut found: Option<&SemanticFactRecord> = None;
+        if separator.is_empty() || path.split(separator).any(str::is_empty) {
+            return ResolveResult::Unresolved { resolved_prefix, last_kind: None };
         }
-        // Segment 0: walk active chain innermost-first looking for a fact
-        // with name == segments[0] in any active scope.
-        let mut current_fact_idx: Option<usize> = None;
-        for &scope_id in self.active_chain.iter().rev() {
-            if let Some(idx) = self.find_fact_position_by_name_in_scope(scope_id, segments[0]) {
-                current_fact_idx = Some(idx);
-                break;
-            }
+        for name in path.split(separator) {
+            let position = match found {
+                None => self
+                    .active_chain
+                    .iter()
+                    .rev()
+                    .find_map(|&scope_id| self.find_fact_position_by_name_in_scope(scope_id, name)),
+                Some(fact) => attribute_text(fact, leads_to)
+                    .and_then(|scope_name| self.find_scope_by_name(&scope_name))
+                    .and_then(|scope_id| self.find_fact_position_by_name_in_scope(scope_id, name)),
+            };
+            let Some(position) = position else {
+                return ResolveResult::Unresolved { resolved_prefix, last_kind: found.map(|fact| fact.kind.clone()) };
+            };
+            found = Some(&self.facts[position]);
+            resolved_prefix.push(name.to_string());
         }
-        let Some(mut fact_idx) = current_fact_idx else {
-            return ResolveResult::Unresolved {
-                resolved_prefix: Vec::new(),
-                last_kind: None,
-            };
-        };
-        let mut resolved_prefix = vec![segments[0].to_string()];
-        // Each subsequent segment: follow type_ref to a scope, look up
-        // the segment in that scope.
-        for segment in &segments[1..] {
-            let current_fact = &self.facts[fact_idx];
-            let Some(type_ref) = attribute_text(current_fact, "type_ref") else {
-                return ResolveResult::Unresolved {
-                    resolved_prefix,
-                    last_kind: Some(current_fact.kind.clone()),
-                };
-            };
-            let Some(target_scope_id) = self.find_scope_by_name(&type_ref) else {
-                return ResolveResult::Unresolved {
-                    resolved_prefix,
-                    last_kind: Some(current_fact.kind.clone()),
-                };
-            };
-            let Some(next_idx) =
-                self.find_fact_position_by_name_in_scope(target_scope_id, segment)
-            else {
-                return ResolveResult::Unresolved {
-                    resolved_prefix,
-                    last_kind: Some(current_fact.kind.clone()),
-                };
-            };
-            fact_idx = next_idx;
-            resolved_prefix.push((*segment).to_string());
-        }
-        let final_fact = &self.facts[fact_idx];
-        ResolveResult::Resolved {
-            kind: final_fact.kind.clone(),
-            name: final_fact.name.clone(),
-            scope_id: final_fact.scope_id,
-            attributes: final_fact.attributes.clone(),
+        match found {
+            Some(fact) => ResolveResult::Resolved {
+                kind: fact.kind.clone(),
+                name: fact.name.clone(),
+                scope_id: fact.scope_id,
+                attributes: fact.attributes.clone(),
+            },
+            None => ResolveResult::Unresolved { resolved_prefix, last_kind: None },
         }
     }
 
@@ -4368,6 +4631,9 @@ impl SemanticRuntimeState {
                 final_active_chain: SmallVec::new(),
                 final_scopes: Vec::new(),
                 new_obligations: Vec::new(),
+                base_epoch: checkpoint.write_epoch,
+                base_scope_len: 0,
+                base_arena_len: 0,
             };
         }
         self.extract_delta_since_slow(checkpoint)
@@ -4417,14 +4683,25 @@ impl SemanticRuntimeState {
             final_active_chain: self.active_chain.clone(),
             final_scopes: self.scopes.clone(),
             new_obligations,
+            base_epoch: checkpoint.write_epoch,
+            base_scope_len: checkpoint_chain.len() as u32,
+            base_arena_len: checkpoint.scope_arena_len as u32,
         }
     }
 
-    /// Replay a delta onto the current state. Must be called when the
-    /// state is at the checkpoint that was passed to `extract_delta_since`.
-    /// On success the state is fast-forwarded to whatever the source-
-    /// transaction's end state was.
+    /// Replay a delta onto the current state. Where the state is at the
+    /// checkpoint that was passed to `extract_delta_since`, it is
+    /// fast-forwarded to whatever the source transaction's end state was.
+    ///
+    /// `MEMO-STORE-SOUNDNESS.5`: a choice between alternatives always calls this at
+    /// that checkpoint. A memo hit may not: its key is the rule and the position, and the
+    /// same rule can be read at one position with other scopes open. The delta is then
+    /// applied relative to the scopes open now. One comparison tells the two apart,
+    /// because a write epoch names a store content.
     pub fn apply_delta(&mut self, delta: SemanticRuntimeDelta) {
+        if self.write_epoch != delta.base_epoch {
+            return self.apply_delta_elsewhere(delta);
+        }
         // MEMO-STORE-SOUNDNESS.2 — a delta taints the memo only when it mutates
         // STORE state a predicate can read (facts appended / scopes opened /
         // scopes closed). FINAL-PHASE-PREDICATE.2: deferred obligations are
@@ -4485,6 +4762,58 @@ impl SemanticRuntimeState {
             self.active_chain.len(),
             self.rule_context_path_shown(),
         );
+    }
+
+    /// `MEMO-STORE-SOUNDNESS.5`: the part of [`Self::apply_delta`] for a state that is not the
+    /// one the delta began with. The memo gives only deltas that add: a reading that closed an
+    /// outer scope is stamped and never comes here. So every scope id below the delta's own
+    /// arena entries stands for the scope that was innermost when it began, and here that is
+    /// the scope innermost now; the delta's own scopes get the next numbers of this arena.
+    #[cold]
+    #[inline(never)]
+    fn apply_delta_elsewhere(&mut self, delta: SemanticRuntimeDelta) {
+        debug_assert!(
+            delta.closed_scope_ids.is_empty(),
+            "a reading that closed an outer scope is replayed only in the state it was read in"
+        );
+        if !delta.new_facts.is_empty() || !delta.new_scope_nodes.is_empty() {
+            self.fresh_write_epoch();
+        }
+        let base_arena_len = delta.base_arena_len;
+        let arena_len = self.scope_arena.len() as u32;
+        let innermost = self.current_scope_id();
+        let here = |id: ScopeId| {
+            if id.0 >= base_arena_len {
+                ScopeId(id.0 - base_arena_len + arena_len)
+            } else {
+                innermost
+            }
+        };
+        let base_depth = (delta.base_scope_len as usize).saturating_sub(1);
+        let depth_now = self.scopes.len() - 1;
+        for mut node in delta.new_scope_nodes {
+            node.id = here(node.id);
+            node.parent = node.parent.map(here);
+            node.depth_when_opened = node.depth_when_opened - base_depth + depth_now;
+            self.scope_arena.push(node);
+        }
+        for mut fact in delta.new_facts {
+            fact.scope_id = here(fact.scope_id);
+            fact.scope_depth = fact.scope_depth - base_depth + depth_now;
+            let position = self.facts.len();
+            self.fact_index.insert(&fact.kind, fact.scope_depth, &fact.name, position);
+            self.facts.push(fact);
+            self.counters.facts_emitted += 1;
+        }
+        self.deferred_obligations.extend(delta.new_obligations);
+        let base_scope_len = delta.base_scope_len as usize;
+        for id in delta.final_active_chain.iter().skip(base_scope_len) {
+            self.active_chain.push(here(*id));
+            self.chain_trail.push(ChainTrailOp::Pushed);
+        }
+        self.scopes
+            .extend(delta.final_scopes.into_iter().skip(base_scope_len));
+        debug_assert_eq!(self.scopes.len(), self.active_chain.len());
     }
 
     pub fn rollback_to(&mut self, checkpoint: SemanticRuntimeCheckpoint) {
@@ -4839,6 +5168,29 @@ impl SemanticRuntimeState {
             .push(DeferredObligation { spec, source_position });
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.139`: keeps a `phase: choose` question beside the `final` ones, and returns the key
+    /// that its undecided node carries: the question as it was resolved, so that two nodes with one key have one answer.
+    pub fn enqueue_late_choice(&mut self, spec: SemanticPredicateSpec, source_position: usize) -> String {
+        let spec = self.question_from_here_as_absolute(&spec).unwrap_or(spec);
+        let key = late_choice_key(&spec);
+        self.deferred_obligations.push(DeferredObligation { spec, source_position });
+        key
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.139`: the answer to every `phase: choose` question the parse has left. A question that
+    /// cannot be answered does not hold.
+    pub fn late_answers(&self) -> LateAnswers {
+        self.deferred_obligations
+            .iter()
+            .filter(|obligation| obligation.spec.phase == SemanticPredicatePhase::Choose)
+            .map(|obligation| {
+                let holds = self.evaluate_predicate(&obligation.spec) == Some(true);
+                crate::pgen_trace_high!("🔀 phase:choose at {} — {:?} → {holds}", obligation.source_position, obligation.spec.args);
+                (late_choice_key(&obligation.spec), holds)
+            })
+            .collect()
+    }
+
     /// FINAL-PHASE-PREDICATE.2: number of `phase: final` obligations currently
     /// enqueued. Exposed for the parse-harness gates + isolation proofs.
     pub fn deferred_obligation_count(&self) -> usize {
@@ -4859,6 +5211,17 @@ impl SemanticRuntimeState {
     /// frozen design (a `final` predicate is an ASSERTION, not a filter — an
     /// unevaluable assertion is not a violation).
     pub fn discharge_deferred_obligations(&self) -> Result<(), (usize, String)> {
+        self.discharge_deferred_obligations_on(&[], || PgenValue::Null)
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.154`: [`Self::discharge_deferred_obligations`] for a grammar that declares tree
+    /// measures. `tree_measure_holds` is asked of the finished tree, which `tree` gives; it is called for a text that
+    /// left such a question and for no other.
+    pub fn discharge_deferred_obligations_on<'t>(
+        &self,
+        measures: &[TreeMeasure],
+        tree: impl FnOnce() -> PgenValue<'t>,
+    ) -> Result<(), (usize, String)> {
         if self.deferred_obligations.is_empty() {
             return Ok(());
         }
@@ -4866,9 +5229,18 @@ impl SemanticRuntimeState {
         // sort is negligible; sorting by position (not enqueue order) gives the
         // grammar author a first-error-by-position report regardless of the
         // order the parse happened to enqueue them.
-        let mut ordered: Vec<&DeferredObligation> = self.deferred_obligations.iter().collect();
+        // `ENGINE-UNIVERSAL-SERVICES.139`: a `choose` question has chosen a node already, and refuses nothing.
+        let mut ordered: Vec<&DeferredObligation> = self
+            .deferred_obligations
+            .iter()
+            .filter(|obligation| obligation.spec.phase != SemanticPredicatePhase::Choose)
+            .collect();
         ordered.sort_by_key(|obligation| obligation.source_position);
-        for obligation in ordered {
+        let broken = self.broken_tree_measure(&ordered, measures, tree);
+        for (index, obligation) in ordered.into_iter().enumerate() {
+            if let Some((_, message)) = broken.as_ref().filter(|(place, _)| *place == index) {
+                return Err((obligation.source_position, message.clone()));
+            }
             if self.evaluate_predicate(&obligation.spec) == Some(false) {
                 let message = format!(
                     "whole-input predicate '{}' not satisfied at parse completion \
@@ -4886,6 +5258,59 @@ impl SemanticRuntimeState {
         Ok(())
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.154`: the first question about a tree measure that the tree answers with no: its place
+    /// among the obligations, and what to say. The n-th node that the measure bounds is the one that the n-th question
+    /// about it was asked for; where the two numbers differ, the first question speaks for all.
+    fn broken_tree_measure<'t>(
+        &self,
+        ordered: &[&DeferredObligation],
+        measures: &[TreeMeasure],
+        tree: impl FnOnce() -> PgenValue<'t>,
+    ) -> Option<(usize, String)> {
+        let asks_about = |obligation: &DeferredObligation, name: Option<&str>| {
+            obligation.spec.name.trim().eq_ignore_ascii_case(TREE_MEASURE_HOLDS)
+                && name.is_none_or(|name| obligation.spec.args.first().and_then(scalar_text) == Some(name))
+        };
+        if !ordered.iter().any(|obligation| asks_about(obligation, None)) {
+            return None;
+        }
+        let root = tree();
+        measures
+            .iter()
+            .filter_map(|measure| {
+                let places: Vec<usize> =
+                    (0..ordered.len()).filter(|&place| asks_about(ordered[place], Some(&measure.name))).collect();
+                let first = *places.first()?;
+                let is = |fact: &SemanticFactRecord, kind: &Option<String>| {
+                    kind.as_ref().is_some_and(|kind| fact.kind.eq_ignore_ascii_case(kind))
+                };
+                let numbered: Vec<bool> = self
+                    .facts
+                    .iter()
+                    .filter_map(|fact| {
+                        let has_a_number = is(fact, &measure.number_kind);
+                        (has_a_number || is(fact, &measure.unnumbered_kind)).then_some(has_a_number)
+                    })
+                    .collect();
+                let verdict = measure.read(&root, &numbered);
+                crate::pgen_trace_high!("📏 tree measure '{}' → {:?}", measure.name, verdict);
+                match verdict {
+                    TreeMeasureVerdict::Holds => None,
+                    TreeMeasureVerdict::Broken { bounded, finding } => Some((
+                        places.get(bounded).copied().unwrap_or(first),
+                        format!("the measure '{}' does not hold here: {}", measure.name, finding.text()),
+                    )),
+                    // The table and the rules of the grammar disagree. The text is not at fault, so it is not refused;
+                    // a debug build, which every suite of the grammar runs, stops on it.
+                    TreeMeasureVerdict::DoesNotFit(misfit) => {
+                        debug_assert!(false, "@{TREE_MEASURE_DIRECTIVE_NAME} '{}' does not fit the tree: {misfit}", measure.name);
+                        None
+                    }
+                }
+            })
+            .min_by_key(|(place, _)| *place)
+    }
+
     /// `SV-EXH-PROOF.3.3.4.b.6.2.34` (Architecture B — REVERTED, no-op stub).
     /// Slice-68 attempted "rule-commit fact promotion": on successful rule
     /// completion, promote every fact emitted in the rule body to a
@@ -4901,6 +5326,31 @@ impl SemanticRuntimeState {
     /// See [[feedback_predicate_parse_order_sota]].
     pub fn promote_facts_since(&mut self, _entry_fact_len: usize) {
         // intentional no-op
+    }
+
+    /// A rule that a `phase: pre` predicate refused at `position`. Only a nesting limit is kept, the one furthest into the
+    /// text, so that a refused parse can name it: the reading goes back to the outermost group, and the error it leaves
+    /// says no more than that the text was not read whole.
+    #[inline]
+    pub fn note_refused_pre_predicate(&mut self, directive: &SemanticRuntimeDirective, position: usize) {
+        if self.depth_limit_answered_no.replace(false) {
+            self.note_nesting_limit(directive, position);
+        }
+    }
+
+    #[cold]
+    fn note_nesting_limit(&mut self, directive: &SemanticRuntimeDirective, position: usize) {
+        let SemanticRuntimeDirective::Predicate(spec) = directive else { return };
+        if spec.name != "scope_kind_depth_below" || self.nesting_limit_met.as_ref().is_some_and(|met| met.position >= position) {
+            return;
+        }
+        let text = |at: usize| spec.args.get(at).and_then(scalar_text).unwrap_or_default().trim().to_string();
+        self.nesting_limit_met = Some(NestingLimitMet { position, scope_kind: text(0), bound: text(1) });
+    }
+
+    /// The nesting limit that refused a rule furthest into the text, if one did.
+    pub fn nesting_limit_met(&self) -> Option<&NestingLimitMet> {
+        self.nesting_limit_met.as_ref()
     }
 
     pub fn open_scope(&mut self, spec: SemanticScopeSpec) {
@@ -4945,6 +5395,7 @@ impl SemanticRuntimeState {
             crate::pgen_trace_high!(
                 "🔒 @close_scope REJECTED — would underflow root scope (current depth=0)"
             );
+            self.note_store_dependence();
             return false;
         }
         if spec.matches(
@@ -4985,6 +5436,7 @@ impl SemanticRuntimeState {
                 spec,
                 self.scopes.last().map(|f| (&f.kind, &f.name)),
             );
+            self.note_store_dependence();
             false
         }
     }
@@ -5119,6 +5571,8 @@ impl SemanticRuntimeState {
         // `ENGINE-UNIVERSAL-SERVICES.136`: a name written lower-case, as a grammar writes one, is matched as it is.
         let normalized_name = ascii_lowercase_cow(predicate.name.trim());
         match &*normalized_name {
+            // `ENGINE-UNIVERSAL-SERVICES.154`: answered by `discharge_deferred_obligations`, which has the tree.
+            TREE_MEASURE_HOLDS => None,
             "current_scope_is" => {
                 let expected_kind = predicate.args.first().and_then(SemanticScopeKind::parse)?;
                 let current_scope = self.current_scope();
@@ -5224,6 +5678,9 @@ impl SemanticRuntimeState {
                     open,
                     self.rule_context_path_shown(),
                 );
+                if !result {
+                    self.depth_limit_answered_no.set(true);
+                }
                 Some(result)
             }
             // `.3.3.4.b.5.1.1`: index-backed O(1)-avg existence check.
@@ -5379,6 +5836,21 @@ impl SemanticRuntimeState {
             // REGION kind whose facts restart the numbering: `open`, `next` at each further alternative, `close`
             // (see `fact_number`). The question is "is the number in force here at least N?". With no region kind,
             // or with a text that holds no region, it is `fact_count_at_least` at that question's price.
+            NAME_STANDS_AT_ANOTHER_NUMBER | NEXT_NUMBER_BEARS_ANOTHER_NAME => {
+                let kind = scalar_text(predicate.args.first()?)?;
+                let name = FactNameRef::from_semantic_value(predicate.args.get(1)?)?;
+                let number_kind = scalar_text(predicate.args.get(2)?)?;
+                let region_kind = match predicate.args.get(3) {
+                    Some(argument) => Some(scalar_text(argument)?),
+                    None => None,
+                };
+                let asked = if normalized_name == NAME_STANDS_AT_ANOTHER_NUMBER {
+                    NumberedNameClash::NameAtAnotherNumber
+                } else {
+                    NumberedNameClash::NumberUnderAnotherName
+                };
+                Some(self.numbered_name_clash(kind, name, number_kind, region_kind) == Some(asked))
+            }
             "fact_number_at_least" => {
                 let expected_kind = scalar_text(predicate.args.first()?)?;
                 let minimum = scalar_text(predicate.args.get(1)?)?.trim().parse::<usize>().ok()?;
@@ -5399,16 +5871,15 @@ impl SemanticRuntimeState {
                 );
                 Some(result)
             }
-            // `SV-EXH-PROOF.3.3.4.b.5.1.4`: built-in `resolve_path` predicate.
-            // Walks the supplied dotted path through the scope tree (per the
-            // algorithm documented on `resolve_path`). Returns true iff
-            // every segment resolves; false otherwise. Composed predicates
-            // (`.b.5.1.5` onwards) can call `resolve_path` and drill into
-            // the resulting fact via `.attribute("key")` — that surface is
-            // exposed via the `ResolveResult` enum on `resolve_path`.
+            // `SV-EXH-PROOF.3.3.4.b.5.1.4`: built-in `resolve_path(path, separator, attribute)` predicate. True iff
+            // every name of the path resolves. Composed predicates (`.b.5.1.5` onwards) can call it and read the fact
+            // it finds via `.attribute("key")`.
             "resolve_path" => {
-                let path = scalar_text(predicate.args.first()?)?;
-                Some(self.resolve_path(path).is_resolved())
+                let [path, separator, leads_to] = predicate.args.as_slice() else {
+                    return None;
+                };
+                let found = self.resolve_path(scalar_text(path)?, scalar_text(separator)?, scalar_text(leads_to)?);
+                Some(found.is_resolved())
             }
             // RULE-SPAN-VALUE-CONSTRAINT.2: the general value-comparison builtin.
             // Compares two of a rule's RESOLVED captures as VALUES (`compare_values`:
@@ -5474,7 +5945,7 @@ impl SemanticRuntimeState {
                     predicate.args.get(1)?,
                 )?)?;
                 let rhs = scalar_text(predicate.args.get(2)?)?;
-                let result = compare_codepoints(lhs, op, rhs);
+                let result = compare_codepoints(&self.character_spellings, lhs, op, rhs);
                 crate::pgen_trace_high!(
                     "⚖️ value_compare_codepoint({:?} {} {:?}) → {:?} caller={}",
                     lhs,
@@ -5495,9 +5966,10 @@ impl SemanticRuntimeState {
             // point; extract their text and bind positionally.
             _ => {
                 let def = self.predicate_defs.get(predicate.name.trim())?;
-                // `ENGINE-UNIVERSAL-SERVICES.136`: the arguments are bound as they stand in the question.
-                let call_args: SmallVec<[&str; 4]> =
-                    predicate.args.iter().filter_map(scalar_text).collect();
+                // `ENGINE-UNIVERSAL-SERVICES.136`: the arguments are bound as they stand in the question, a truth value
+                // too (`.150`). An array or an object binds to nothing; the grammar's compilation refuses it.
+                let call_args: SmallVec<[FactNameRef<'_>; 4]> =
+                    predicate.args.iter().map(FactNameRef::from_semantic_value).collect::<Option<_>>()?;
                 self.evaluate_composed_predicate_bound(def, &call_args)
             }
         }
@@ -5521,7 +5993,8 @@ impl SemanticRuntimeState {
         def: &PredicateDef,
         call_args: &[String],
     ) -> Option<bool> {
-        let call_args: SmallVec<[&str; 4]> = call_args.iter().map(String::as_str).collect();
+        let call_args: SmallVec<[FactNameRef<'_>; 4]> =
+            call_args.iter().map(|text| FactNameRef::Text(text)).collect();
         self.evaluate_composed_predicate_bound(def, &call_args)
     }
 
@@ -5529,7 +6002,7 @@ impl SemanticRuntimeState {
     /// copy each argument, build a hash map of the bindings, then, for each primitive call of its body, a
     /// predicate spec with its own name and argument strings: about a dozen allocations for one `has_fact`.
     /// The arguments are bound by position here and the body's primitives are answered on the borrowed text.
-    fn evaluate_composed_predicate_bound(&self, def: &PredicateDef, call_args: &[&str]) -> Option<bool> {
+    fn evaluate_composed_predicate_bound(&self, def: &PredicateDef, call_args: &[FactNameRef<'_>]) -> Option<bool> {
         if call_args.len() != def.args.len() {
             // Arity mismatch between the call site and the definition.
             return None;
@@ -5568,42 +6041,86 @@ impl SemanticRuntimeState {
                 self.eval_predicate_expr(b, bindings)
             }
             PredicateExpr::Compare { lhs, op, rhs } => {
-                let lhs_text = self.eval_predicate_value(lhs, bindings)?;
-                let rhs_text = self.eval_predicate_value(rhs, bindings)?;
-                Some(compare_predicate_values(&lhs_text, *op, &rhs_text))
+                use super::predicate_expr::CompareOp;
+                let left = self.eval_predicate_value(lhs, bindings)?;
+                let right = self.eval_predicate_value(rhs, bindings)?;
+                match op {
+                    CompareOp::Eq => Some(left.as_ref() == right.as_ref()),
+                    CompareOp::Ne => Some(left.as_ref() != right.as_ref()),
+                    _ => Some(compare_predicate_values(&left.into_text()?, *op, &right.into_text()?)),
+                }
             }
             PredicateExpr::In { lhs, set } => {
-                let lhs_text = self.eval_predicate_value(lhs, bindings)?;
+                let left = self.eval_predicate_value(lhs, bindings)?;
                 for member in set {
-                    let member_text = self.eval_predicate_value(member, bindings)?;
-                    if lhs_text == member_text {
+                    let member = self.eval_predicate_value(member, bindings)?;
+                    if left.as_ref() == member.as_ref() {
                         return Some(true);
                     }
                 }
                 Some(false)
             }
+            // a truth value and no value are no word
+            PredicateExpr::InWords { lhs, words } => Some(
+                self.eval_predicate_value(lhs, bindings)?
+                    .into_text()
+                    .is_some_and(|text| words.binary_search_by(|word| word.as_str().cmp(&text)).is_ok()),
+            ),
         }
     }
 
-    /// Evaluate a value-bearing sub-expression to its textual content: borrowed from the binding or from the
-    /// definition wherever the text already exists.
-    fn eval_predicate_value<'v>(
+    /// Evaluate a sub-expression that NAMES something, a fact kind, an attribute or a path: its text. A bare truth word is
+    /// its spelling here, since a name is asked (`ENGINE-UNIVERSAL-SERVICES.150`).
+    fn eval_predicate_text<'v>(
         &self,
         value: &'v PredicateValue,
         bindings: PredicateBindings<'v>,
     ) -> Option<Cow<'v, str>> {
         match value {
-            PredicateValue::ArgRef(name) => bindings.get(name).map(Cow::Borrowed),
-            PredicateValue::StringLit(s) => Some(Cow::Borrowed(s.as_str())),
-            PredicateValue::IntLit(n) => Some(Cow::Owned(n.to_string())),
-            PredicateValue::IdentLit(s) => Some(Cow::Borrowed(s.as_str())),
+            PredicateValue::TruthLit { word, .. } => Some(Cow::Borrowed(word.as_str())),
+            other => self.eval_predicate_value(other, bindings)?.into_text(),
+        }
+    }
+
+    /// `resolve_path(path, separator, attribute)` inside a composed predicate.
+    fn eval_resolve_path(&self, args: &[PredicateValue], bindings: PredicateBindings<'_>) -> Option<ResolveResult> {
+        let [path, separator, leads_to] = args else {
+            return None;
+        };
+        Some(self.resolve_path(
+            &self.eval_predicate_text(path, bindings)?,
+            &self.eval_predicate_text(separator, bindings)?,
+            &self.eval_predicate_text(leads_to, bindings)?,
+        ))
+    }
+
+    /// Evaluate a value-bearing sub-expression: a text borrowed from the binding or from the definition wherever it
+    /// already exists, or what a bare truth word stands for.
+    fn eval_predicate_value<'v>(
+        &self,
+        value: &'v PredicateValue,
+        bindings: PredicateBindings<'v>,
+    ) -> Option<ComposedValue<'v>> {
+        match value {
+            PredicateValue::ArgRef(name) => bindings.get(name).map(ComposedValue::bound),
+            PredicateValue::StringLit(text) | PredicateValue::IdentLit(text) => {
+                Some(ComposedValue::Text(Cow::Borrowed(text.as_str())))
+            }
+            PredicateValue::IntLit(number) => Some(ComposedValue::Text(Cow::Owned(number.to_string()))),
+            PredicateValue::Loosely { value, ignored } => {
+                let text = self.eval_predicate_text(value, bindings)?;
+                Some(ComposedValue::Text(Cow::Owned(super::predicate_expr::loose_text(&text, ignored))))
+            }
+            PredicateValue::TruthLit { value: Some(truth), .. } => Some(ComposedValue::Boolean(*truth)),
+            PredicateValue::TruthLit { value: None, .. } => Some(ComposedValue::Null),
             PredicateValue::AttributeOf { call, key } => {
                 // Per V-QDEF-5 the call is always `resolve_path`.
-                let path = self
-                    .eval_predicate_value(call.args.first()?, bindings)?;
-                self.resolve_path(&path)
-                    .attribute(key)
-                    .and_then(|v| scalar_text(v).map(|text| Cow::Owned(text.to_string())))
+                let resolved = self.eval_resolve_path(&call.args, bindings)?;
+                Some(match FactNameRef::from_semantic_value(resolved.attribute(key)?)? {
+                    FactNameRef::Text(text) => ComposedValue::Text(Cow::Owned(text.to_string())),
+                    FactNameRef::Boolean(value) => ComposedValue::Boolean(value),
+                    FactNameRef::Null => ComposedValue::Null,
+                })
             }
         }
     }
@@ -5621,47 +6138,63 @@ impl SemanticRuntimeState {
     ) -> Option<bool> {
         match (call.name.as_str(), call.args.as_slice()) {
             ("has_fact", [kind, name]) => {
-                let kind = self.eval_predicate_value(kind, bindings)?;
+                let kind = self.eval_predicate_text(kind, bindings)?;
                 let name = self.eval_predicate_value(name, bindings)?;
                 self.note_predicate_evaluation();
-                Some(self.question_has_fact(&kind, FactNameRef::Text(&name), &AskedValue::Identifier(&name)))
+                Some(self.question_has_fact(&kind, name.as_ref(), &AskedValue::Bound(name.as_ref())))
             }
             ("fact_attribute_equals", [kind, name, key, value]) => {
-                let kind = self.eval_predicate_value(kind, bindings)?;
+                let kind = self.eval_predicate_text(kind, bindings)?;
                 let name = self.eval_predicate_value(name, bindings)?;
-                let key = self.eval_predicate_value(key, bindings)?;
+                let key = self.eval_predicate_text(key, bindings)?;
                 let value = self.eval_predicate_value(value, bindings)?;
                 self.note_predicate_evaluation();
                 Some(self.question_fact_attribute_equals(
                     &kind,
-                    FactNameRef::Text(&name),
+                    name.as_ref(),
                     &key,
-                    AskedValue::Identifier(&value),
+                    AskedValue::Bound(value.as_ref()),
                 ))
             }
             ("latest_fact_attribute_equals", [kind, key, value]) => {
-                let kind = self.eval_predicate_value(kind, bindings)?;
-                let key = self.eval_predicate_value(key, bindings)?;
+                let kind = self.eval_predicate_text(kind, bindings)?;
+                let key = self.eval_predicate_text(key, bindings)?;
                 let value = self.eval_predicate_value(value, bindings)?;
                 self.note_predicate_evaluation();
-                Some(self.question_latest_fact_attribute_equals(&kind, &key, AskedValue::Identifier(&value)))
+                Some(self.question_latest_fact_attribute_equals(&kind, &key, AskedValue::Bound(value.as_ref())))
             }
             ("fact_count_at_least", [kind, minimum]) => {
-                let kind = self.eval_predicate_value(kind, bindings)?;
-                let minimum = self.eval_predicate_value(minimum, bindings)?;
+                let kind = self.eval_predicate_text(kind, bindings)?;
+                let minimum = self.eval_predicate_text(minimum, bindings)?;
                 self.note_predicate_evaluation();
                 self.question_fact_count_at_least(&kind, &minimum)
             }
-            ("resolve_path", [path]) => {
-                let path = self.eval_predicate_value(path, bindings)?;
+            (NAME_STANDS_AT_ANOTHER_NUMBER | NEXT_NUMBER_BEARS_ANOTHER_NAME, [kind, name, number_kind, region_kind]) => {
+                let kind = self.eval_predicate_text(kind, bindings)?;
+                let name = self.eval_predicate_value(name, bindings)?;
+                let number_kind = self.eval_predicate_text(number_kind, bindings)?;
+                let region_kind = self.eval_predicate_text(region_kind, bindings)?;
                 self.note_predicate_evaluation();
-                Some(self.resolve_path(&path).is_resolved())
+                let asked = if call.name == NAME_STANDS_AT_ANOTHER_NUMBER {
+                    NumberedNameClash::NameAtAnotherNumber
+                } else {
+                    NumberedNameClash::NumberUnderAnotherName
+                };
+                Some(self.numbered_name_clash(&kind, name.as_ref(), &number_kind, Some(&region_kind)) == Some(asked))
+            }
+            ("resolve_path", args) => {
+                let resolved = self.eval_resolve_path(args, bindings)?;
+                self.note_predicate_evaluation();
+                Some(resolved.is_resolved())
             }
             _ => {
                 let mut spec_args = Vec::with_capacity(call.args.len());
                 for arg in &call.args {
-                    let text = self.eval_predicate_value(arg, bindings)?;
-                    spec_args.push(UnifiedSemanticValue::Identifier(text.into_owned()));
+                    spec_args.push(match self.eval_predicate_value(arg, bindings)? {
+                        ComposedValue::Text(text) => UnifiedSemanticValue::Identifier(text.into_owned()),
+                        ComposedValue::Boolean(value) => UnifiedSemanticValue::Boolean(value),
+                        ComposedValue::Null => UnifiedSemanticValue::Null,
+                    });
                 }
                 let spec = SemanticPredicateSpec {
                     name: call.name.clone(),
@@ -5818,6 +6351,22 @@ impl SemanticRuntimeState {
         let Some(region_kind) = region_kind.filter(|region| self.fact_index.count_for_kind(region) > 0) else {
             return self.visible_fact_count(kind);
         };
+        let mut in_force = 0usize;
+        self.walk_numbers(kind, region_kind, |_, _, number| {
+            in_force = number;
+            true
+        });
+        in_force
+    }
+
+    /// The facts in the order they were emitted, each with the number of `kind` in force just after it (see
+    /// [`Self::fact_number`], whose one definition this is). The walk ends when `visit` answers `false`.
+    fn walk_numbers(
+        &self,
+        kind: &str,
+        region_kind: &str,
+        mut visit: impl FnMut(usize, &SemanticFactRecord, usize) -> bool,
+    ) {
         let kind_is_lexical = self.kind_is_lexical(kind);
         let region_is_lexical = self.kind_is_lexical(region_kind);
         let mut number = 0usize;
@@ -5847,8 +6396,46 @@ impl SemanticRuntimeState {
                     _ => {}
                 }
             }
+            if !visit(position, fact, number) {
+                return;
+            }
         }
-        number
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`, part 5: how a name that is about to be given to the NEXT fact of `number_kind`
+    /// clashes with the facts of `kind` already there, each of which stands at the number in force where it was emitted.
+    /// The FIRST of them that shares the name or the number decides, as a list of declarations is read in order: one
+    /// that shares both is no clash, one that shares the name alone stands at another number, one that shares the number
+    /// alone bears another name. Outside a numbering region a number is never used twice, so the index by name answers.
+    fn numbered_name_clash(
+        &self,
+        kind: &str,
+        name: FactNameRef<'_>,
+        number_kind: &str,
+        region_kind: Option<&str>,
+    ) -> Option<NumberedNameClash> {
+        let Some(region_kind) = region_kind.filter(|region| self.fact_index.count_for_kind(region) > 0) else {
+            return self
+                .any_fact_visible_with_name(kind, name)
+                .then_some(NumberedNameClash::NameAtAnotherNumber);
+        };
+        let next = self.fact_number(number_kind, Some(region_kind)) + 1;
+        let mut clash = None;
+        self.walk_numbers(number_kind, region_kind, |position, fact, number| {
+            if !fact.kind.eq_ignore_ascii_case(kind)
+                || (self.kind_is_lexical(kind) && !self.fact_is_lexically_visible(position))
+            {
+                return true;
+            }
+            clash = match (FactNameRef::from_runtime_value(&fact.name) == name, number == next) {
+                (true, false) => Some(NumberedNameClash::NameAtAnotherNumber),
+                (false, true) => Some(NumberedNameClash::NumberUnderAnotherName),
+                (true, true) => None,
+                (false, false) => return true,
+            };
+            false
+        });
+        clash
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.135`: `fact_number_from_here_at_least(kind, N, region_kind)`, the Nth fact of a kind
@@ -6467,6 +7054,46 @@ fn check_numbering_region_markers<'a>(
     Ok(())
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.150`: a question that a `@predicate_def` defines is asked with as many arguments as the
+/// definition has parameters, each a scalar. Any other call is undetermined on every text, and an undetermined question
+/// refuses nothing, so the grammar is refused instead, at compile time.
+fn check_composed_question_arguments<'a>(
+    directives: impl Iterator<Item = (&'a str, &'a SemanticRuntimeDirective)>,
+    predicate_defs: &HashMap<String, PredicateDef>,
+) -> Result<(), String> {
+    for (rule_name, directive) in directives {
+        let SemanticRuntimeDirective::Predicate(spec) = directive else {
+            continue;
+        };
+        let Some(def) = predicate_defs.get(spec.name.trim()) else {
+            continue;
+        };
+        if spec.args.len() != def.args.len() {
+            return Err(format!(
+                "Rule '{}': the question '{}' takes {} argument(s) {:?} by its @predicate_def, got {}.",
+                rule_name,
+                def.name,
+                def.args.len(),
+                def.args,
+                spec.args.len()
+            ));
+        }
+        if let Some(position) = spec
+            .args
+            .iter()
+            .position(|arg| matches!(arg, UnifiedSemanticValue::Array(_) | UnifiedSemanticValue::Object(_)))
+        {
+            return Err(format!(
+                "Rule '{}': argument {} of the question '{}' is a list or an object; a @predicate_def binds a scalar.",
+                rule_name,
+                position + 1,
+                def.name
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn compile_rule_semantic_runtime_directives<'a, I>(
     rule_name: &str,
     annotations: I,
@@ -6558,35 +7185,43 @@ pub fn compile_semantic_runtime_annotations(
         }
     }
 
-    check_numbering_region_markers(
-        directives_by_rule
-            .iter()
-            .flat_map(|(rule, directives)| directives.iter().map(move |directive| (rule.as_str(), directive)))
-            .chain(branch_directives_by_rule.iter().flat_map(|(rule, branches)| {
-                branches.iter().flatten().map(move |directive| (rule.as_str(), directive))
-            })),
-    )?;
+    let every_directive = directives_by_rule
+        .iter()
+        .flat_map(|(rule, directives)| directives.iter().map(move |directive| (rule.as_str(), directive)))
+        .chain(branch_directives_by_rule.iter().flat_map(|(rule, branches)| {
+            branches.iter().flatten().map(move |directive| (rule.as_str(), directive))
+        }));
+    check_numbering_region_markers(every_directive.clone())?;
+    check_composed_question_arguments(every_directive, &predicate_defs)?;
 
     // V-DECL-6: warn (do not error) if any `@fact_kind` references a
-    // `scope_kind` label not found in `@open_scope` directives and not in
-    // the engine-reserved set. We don't have an output stream here — emit
+    // `scope_kind` label that no `@open_scope` directive opens. We don't have an output stream here — emit
     // via eprintln! at compile time. Test suites assert via the (private)
     // helper `validate_scope_kind_label_for_test`; grammar authors will see
     // the warning during codegen.
     for decl in fact_kinds.values() {
         if let Some(scope_kind) = &decl.scope_kind {
-            if !ENGINE_RESERVED_SCOPE_KINDS.contains(&scope_kind.as_str())
-                && !declared_scope_kinds.contains(scope_kind)
-            {
+            if !scope_kind_can_be_open(scope_kind, &declared_scope_kinds) {
                 eprintln!(
-                    "warning: @fact_kind '{}': V-DECL-6 — scope_kind '{}' is not in the engine-reserved set ({:?}) and not declared by any @open_scope directive in this grammar. This will silently match no scope at runtime.",
-                    decl.name, scope_kind, ENGINE_RESERVED_SCOPE_KINDS
+                    "warning: @fact_kind '{}': V-DECL-6 — no @open_scope directive of this grammar opens a scope of the kind '{}' ('global' and 'current' always stand, and 'enclosing_' may precede a kind). This will silently match no scope at runtime.",
+                    decl.name, scope_kind
                 );
             }
         }
     }
 
+    check_late_choices(annotations, &directives_by_rule, &branch_directives_by_rule)?;
+    let tree_measures = compile_tree_measures(
+        annotations,
+        directives_by_rule
+            .iter()
+            .flat_map(|(rule, list)| list.iter().map(move |directive| (rule.as_str(), directive)))
+            .chain(branch_directives_by_rule.iter().flat_map(|(rule, branches)| {
+                branches.iter().flatten().map(move |directive| (rule.as_str(), directive))
+            })),
+    )?;
     Ok(CompiledSemanticRuntimeAnnotations {
+        tree_measures,
         directives_by_rule,
         branch_directives_by_rule,
         fact_kinds,
@@ -6598,6 +7233,10 @@ pub fn compile_semantic_runtime_annotations(
         layout_sensitivity: compile_layout_sensitivity(annotations)?,
         // `ENGINE-UNIVERSAL-SERVICES.129`: the grammar-level white-space set (the same grammar-wide scan).
         layout_whitespace: compile_layout_whitespace(annotations)?,
+        // `ENGINE-UNIVERSAL-SERVICES.161`: the language's comments (the same grammar-wide scan).
+        comment_forms: super::layout_comments::compile_comment_forms(annotations)?.unwrap_or_default(),
+        // `ENGINE-UNIVERSAL-SERVICES.161`: how the language spells a character (the same grammar-wide scan).
+        character_spellings: character_spellings::compile_character_spellings(annotations)?.into(),
         // `DEFAULT-PROFILE.2`: the grammar-level default dialect profile
         // (same grammar-wide-scan pattern; never enters the per-rule lists).
         default_profile: compile_default_profile(annotations)?,
@@ -6656,6 +7295,11 @@ const ENGINE_BUILTIN_PREDICATE_NAMES: &[&str] = &[
     // alike; asked of the number in force, and, for a reference ahead, of N more than the number where it stands.
     FACT_NUMBER_AT_LEAST,
     FACT_NUMBER_FROM_HERE_AT_LEAST,
+    // ENGINE-UNIVERSAL-SERVICES.135, part 5: a name and the number it stands at, asked before the named thing is numbered.
+    NAME_STANDS_AT_ANOTHER_NUMBER,
+    NEXT_NUMBER_BEARS_ANOTHER_NAME,
+    // ENGINE-UNIVERSAL-SERVICES.154: asked over the finished tree.
+    TREE_MEASURE_HOLDS,
 ];
 
 /// `ENGINE-UNIVERSAL-SERVICES.135`: the region kind a number question names, its third argument.
@@ -6665,6 +7309,19 @@ pub(crate) fn numbering_region_kind(spec: &SemanticPredicateSpec) -> Option<Stri
 
 /// `ENGINE-UNIVERSAL-SERVICES.135`: is the number in force of a kind at least N?
 pub(crate) const FACT_NUMBER_AT_LEAST: &str = "fact_number_at_least";
+/// `ENGINE-UNIVERSAL-SERVICES.135`: `(kind, name, number_kind[, region_kind])`: does the name already stand at a number
+/// other than the one the next fact of `number_kind` takes?
+pub(crate) const NAME_STANDS_AT_ANOTHER_NUMBER: &str = "name_stands_at_another_number";
+/// `ENGINE-UNIVERSAL-SERVICES.135`: `(kind, name, number_kind[, region_kind])`: does the number the next fact of
+/// `number_kind` takes already bear another name?
+pub(crate) const NEXT_NUMBER_BEARS_ANOTHER_NAME: &str = "next_number_bears_another_name";
+
+/// How a name and a number clash (see [`SemanticRuntimeState::numbered_name_clash`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NumberedNameClash {
+    NameAtAnotherNumber,
+    NumberUnderAnotherName,
+}
 /// `ENGINE-UNIVERSAL-SERVICES.135`: will the kind reach N more than its number here by the end of the parse?
 pub(crate) const FACT_NUMBER_FROM_HERE_AT_LEAST: &str = "fact_number_from_here_at_least";
 /// The name of a fact that opens a numbering region (see [`SemanticRuntimeState::fact_number`]).
@@ -6866,7 +7523,7 @@ fn parse_predicate(ast: &UnifiedSemanticAST) -> Result<SemanticRuntimeDirective,
                 };
                 let phase = match property(properties, "phase") {
                     Some(value) => SemanticPredicatePhase::parse(value).ok_or_else(|| {
-                        "Directive '@predicate.phase' must be one of 'pre', 'branch', 'post', or 'final'."
+                        "Directive '@predicate.phase' must be one of 'pre', 'branch', 'post', 'final', or 'choose'."
                             .to_string()
                     })?,
                     None => SemanticPredicatePhase::Pre,
@@ -6880,10 +7537,10 @@ fn parse_predicate(ast: &UnifiedSemanticAST) -> Result<SemanticRuntimeDirective,
                 // `ENGINE-UNIVERSAL-SERVICES.135`: "N more from here" is known only when the parse ends. At another
                 // phase it could only be answered "not yet", so the grammar is refused rather than read that way.
                 if name.trim().eq_ignore_ascii_case(FACT_NUMBER_FROM_HERE_AT_LEAST)
-                    && phase != SemanticPredicatePhase::Final
+                    && !matches!(phase, SemanticPredicatePhase::Final | SemanticPredicatePhase::Choose)
                 {
                     return Err(format!(
-                        "Directive '@predicate': '{FACT_NUMBER_FROM_HERE_AT_LEAST}' asks about facts that come after the rule; its phase must be 'final'."
+                        "Directive '@predicate': '{FACT_NUMBER_FROM_HERE_AT_LEAST}' asks about facts that come after the rule; its phase must be 'final' or 'choose'."
                     ));
                 }
                 return Ok(SemanticRuntimeDirective::Predicate(SemanticPredicateSpec {
@@ -6900,7 +7557,7 @@ fn parse_predicate(ast: &UnifiedSemanticAST) -> Result<SemanticRuntimeDirective,
     Err("Directive '@predicate' expects a predicate name or structured object payload.".to_string())
 }
 
-fn object_properties(value: &UnifiedSemanticValue) -> Option<&[UnifiedSemanticProperty]> {
+pub(super) fn object_properties(value: &UnifiedSemanticValue) -> Option<&[UnifiedSemanticProperty]> {
     match value {
         UnifiedSemanticValue::Object(properties) => Some(properties.as_slice()),
         _ => None,
@@ -6947,7 +7604,7 @@ impl std::fmt::Display for RuleContextPath<'_> {
     }
 }
 
-fn scalar_text(value: &UnifiedSemanticValue) -> Option<&str> {
+pub(super) fn scalar_text(value: &UnifiedSemanticValue) -> Option<&str> {
     match value {
         UnifiedSemanticValue::String(text)
         | UnifiedSemanticValue::Identifier(text)
@@ -7090,17 +7747,19 @@ fn compare_values(lhs: &str, op: super::predicate_expr::CompareOp, rhs: &str) ->
     }
 }
 
-/// `RULE-SPAN-VALUE-CONSTRAINT.3`: compare two operands by their decoded Unicode
-/// CODE POINT. Each operand is decoded as a single character literal (see
-/// [`decode_char_literal_to_codepoint`]); the comparison then holds iff
-/// `decode(lhs) <op> decode(rhs)` numerically. Returns `None` when either
-/// operand is not a single decodable character literal — the caller treats that
-/// as INAPPLICABLE (non-blocking), the same convention `value_compare` follows
-/// on a malformed shape.
-fn compare_codepoints(lhs: &str, op: super::predicate_expr::CompareOp, rhs: &str) -> Option<bool> {
+/// `RULE-SPAN-VALUE-CONSTRAINT.3`: compare two operands by Unicode CODE POINT. Each names one character: itself, or a
+/// spelling that the grammar's `@character_spellings` table reads ([`character_spellings::code_point`]). `None` when one
+/// of them names no character: the caller treats that as INAPPLICABLE (non-blocking), the convention `value_compare`
+/// follows on a malformed shape.
+fn compare_codepoints(
+    spellings: &[CharacterSpelling],
+    lhs: &str,
+    op: super::predicate_expr::CompareOp,
+    rhs: &str,
+) -> Option<bool> {
     use super::predicate_expr::CompareOp;
-    let left = decode_char_literal_to_codepoint(lhs)?;
-    let right = decode_char_literal_to_codepoint(rhs)?;
+    let left = character_spellings::code_point(spellings, lhs)?;
+    let right = character_spellings::code_point(spellings, rhs)?;
     Some(match op {
         CompareOp::Eq => left == right,
         CompareOp::Ne => left != right,
@@ -7109,137 +7768,6 @@ fn compare_codepoints(lhs: &str, op: super::predicate_expr::CompareOp, rhs: &str
         CompareOp::Gt => left > right,
         CompareOp::Ge => left >= right,
     })
-}
-
-/// `ENGINE-UNIVERSAL-SERVICES.147`: the character a control escape `\cX` names. Perl's rule, in the words of PCRE2
-/// 10.47's `pcre2pattern`: "if x is a lower case letter, it is converted to upper case. Then bit 6 of the character
-/// (hex 40) is inverted. Thus \cA to \cZ become hex 01 to hex 1A (A is 41, Z is 5A), but \c{ becomes hex 3B ({ is
-/// 7B), and \c; becomes hex 7B (; is 3B)." It holds for the 95 printable ASCII characters, the ones Perl and PCRE2
-/// accept after `\c`. Until this leaf the value was `X & 0x1f` for every character, which is the same value for
-/// `@`, a letter in either case and the five characters from `[` to `_`, and another for the 37 other printable
-/// characters. Before a character that neither tool accepts there (a control character, or one outside ASCII) the
-/// value stays `X & 0x1f`: no tool defines one, and a grammar that reads such an escape keeps the order it had.
-fn control_escape_value(following: char) -> u32 {
-    match following {
-        ' '..='~' => u32::from(following.to_ascii_uppercase()) ^ 0x40,
-        other => (other as u32) & 0x1f,
-    }
-}
-
-/// Decode a single CHARACTER-LITERAL spelling to its Unicode code point.
-///
-/// Recognizes a bare single Unicode scalar and the standard C/Perl
-/// character-escape vocabulary shared across languages:
-/// - `\x{H..}` braced hex, `\xH` / `\xHH` (1–2) hex;
-/// - `\o{O..}` braced octal, `\NNN` (1–3 octal digits);
-/// - `\cX` control: Perl's rule, which PCRE2 keeps (see [`control_escape_value`]);
-/// - `\N{U+H..}` Perl's code point notation (blanks allowed after `{` and before `}`, as PCRE2 reads it);
-/// - the named escapes `\a`(0x07) `\b`(0x08) `\e`(0x1b) `\f`(0x0c) `\n`(0x0a)
-///   `\r`(0x0d) `\t`(0x09);
-/// - a backslash-escaped literal `\X` → `X`'s code point.
-///
-/// Returns `None` for anything that is not exactly one WELL-FORMED character
-/// literal (e.g. a multi-character non-escape token, a malformed escape, or an
-/// empty string), so a caller treats an undecodable operand as INAPPLICABLE.
-///
-/// This is a GENERAL, parser-agnostic primitive: it decodes character literals,
-/// not grammar constructs. Its numeric results match the regex compile
-/// contract's `class_escape_literal_codepoint` on well-formed inputs, so a regex
-/// grammar can own its class-range code-point ordering declaratively (the first
-/// consumer, `REGEX-PCRE2-FIDELITY.4.5.c`), but nothing here is regex-specific.
-/// It is intentionally strict where that validator has fallthrough quirks (e.g.
-/// `\18` → `None` here): a consumer grammar tokenizes such input as separate
-/// atoms, so a malformed multi-token spelling never reaches this predicate.
-fn decode_char_literal_to_codepoint(spelling: &str) -> Option<u32> {
-    // A bare single Unicode scalar (not a backslash escape) is its code point;
-    // anything longer than one scalar is not a single character literal.
-    if !spelling.starts_with('\\') {
-        let mut chars = spelling.chars();
-        let only = chars.next()?;
-        return chars.next().is_none().then_some(only as u32);
-    }
-    // Backslash escape: `payload` is everything after the leading '\'.
-    let payload = &spelling['\\'.len_utf8()..];
-    let lead = payload.as_bytes().first().copied()?;
-    match lead {
-        b'x' => {
-            let rest = &payload[1..];
-            if let Some(inner) = rest.strip_prefix('{').and_then(|s| s.strip_suffix('}')) {
-                return decode_char_literal_digits(inner.trim(), 16);
-            }
-            // `\xH` / `\xHH`: 1–2 hex digits, nothing more.
-            if rest.len() > 2 {
-                return None;
-            }
-            decode_char_literal_digits(rest, 16)
-        }
-        b'o' => {
-            // `\o{O..}` braced octal only (bare `\o` is not a code point).
-            let inner = payload[1..]
-                .strip_prefix('{')
-                .and_then(|s| s.strip_suffix('}'))?;
-            decode_char_literal_digits(inner.trim(), 8)
-        }
-        b'N' if payload.as_bytes().get(1) == Some(&b'{') => {
-            // `\N{U+H..}`: the character with that code point. Blanks may stand after `{` and before `}`,
-            // never between `U+` and the digits (PCRE2 10.47: `\N{ U+41 }` compiles, `\N{U+ 41}` does not).
-            // `\N{name}` and `\N{3}` are no character literal (`None`, as before this arm); a bare `\N` is not
-            // read here and stays what the last arm makes of it.
-            let inner = payload[1..]
-                .strip_prefix('{')
-                .and_then(|s| s.strip_suffix('}'))?;
-            let digits = inner
-                .trim_matches(|c| c == ' ' || c == '\t')
-                .strip_prefix("U+")?;
-            decode_char_literal_digits(digits, 16)
-        }
-        b'c' => {
-            // `\cX` control: exactly one following scalar.
-            let rest = &payload[1..];
-            let mut chars = rest.chars();
-            let control = chars.next()?;
-            chars
-                .next()
-                .is_none()
-                .then(|| control_escape_value(control))
-        }
-        b'0'..=b'7' => {
-            // `\NNN`: 1–3 octal digits, nothing more.
-            if payload.len() > 3 {
-                return None;
-            }
-            decode_char_literal_digits(payload, 8)
-        }
-        _ => {
-            // A named C-string escape or a backslash-escaped literal `\X` — each
-            // is exactly one following scalar.
-            let mut chars = payload.chars();
-            let escaped = chars.next()?;
-            if chars.next().is_some() {
-                return None;
-            }
-            Some(match escaped {
-                'a' => 0x07,
-                'b' => 0x08,
-                'e' => 0x1b,
-                'f' => 0x0c,
-                'n' => 0x0a,
-                'r' => 0x0d,
-                't' => 0x09,
-                other => other as u32,
-            })
-        }
-    }
-}
-
-/// Parse `digits` in `radix` (8 or 16) to a `u32`, rejecting an empty string, a
-/// sign, or any non-radix digit (`u32::from_str_radix` alone would accept a
-/// leading `+`/`-`). A value wider than `u32` (overflow) yields `None`.
-fn decode_char_literal_digits(digits: &str, radix: u32) -> Option<u32> {
-    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
-        return None;
-    }
-    u32::from_str_radix(digits, radix).ok()
 }
 
 /// ENGINE-UNIVERSAL-SERVICES.109: shared with the stimuli generator's name-gate planner, so the
@@ -7277,7 +7805,7 @@ mod tests {
         LayoutWhitespace,
         compile_quantified_separators, compile_rule_semantic_runtime_directives,
         compile_semantic_runtime_annotations, compare_codepoints,
-        decode_char_literal_to_codepoint, parse_semantic_runtime_directive,
+        parse_semantic_runtime_directive,
         parse_semantic_runtime_directives,
     };
     use crate::ast_pipeline::predicate_expr::CompareOp;
@@ -7287,132 +7815,26 @@ mod tests {
         UnifiedSemanticValue,
     };
 
+    /// `RULE-SPAN-VALUE-CONSTRAINT.3`, `ENGINE-UNIVERSAL-SERVICES.161`: the order is the code points', and which text
+    /// names which character is the table's to say.
     #[test]
-    fn a_control_escape_has_the_value_perl_and_pcre2_give_it() {
-        // `ENGINE-UNIVERSAL-SERVICES.147`: each of the 95 printable ASCII characters, against the rule as PCRE2's
-        // document states it, and the document's own examples.
-        for code in 0x20u32..=0x7e {
-            let following = char::from_u32(code).unwrap();
-            let upper = if following.is_ascii_lowercase() {
-                code - 0x20
-            } else {
-                code
-            };
-            let wanted = upper ^ 0x40;
-            assert_eq!(
-                decode_char_literal_to_codepoint(&format!("\\c{following}")),
-                Some(wanted),
-                "\\c{following}"
-            );
-            // The value this leaf replaced agrees on 58 characters and differs on 37.
-            let before = code & 0x1f;
-            let same = matches!(following, '@' | 'A'..='Z' | 'a'..='z' | '['..='_');
-            assert_eq!(
-                before == wanted,
-                same,
-                "\\c{following}: {before:#x} against {wanted:#x}"
-            );
-        }
-        for (spelling, wanted) in [
-            ("\\cA", 0x01),
-            ("\\cZ", 0x1a),
-            ("\\ca", 0x01),
-            ("\\cz", 0x1a),
-            ("\\c{", 0x3b),
-            ("\\c;", 0x7b),
-            ("\\c?", 0x7f),
-            ("\\c@", 0x00),
-            ("\\c_", 0x1f),
-            ("\\c ", 0x60),
-            ("\\c`", 0x20),
-            ("\\c~", 0x3e),
+    fn compare_codepoints_orders_by_the_character_that_a_text_names() {
+        let table = crate::ast_pipeline::character_spellings::tests::table(
+            r#"[{ open: "%(", close: ")", base: 16 }, { open: "%bel", value: 7 }]"#,
+        )
+        .expect("a table");
+        for (lhs, op, rhs, wanted) in [
+            ("z", CompareOp::Le, "a", Some(false)),
+            ("a", CompareOp::Le, "z", Some(true)),
+            ("%(100)", CompareOp::Gt, "%(FF)", Some(true)), // `1` sorts before `F`, 256 after 255
+            ("%(41)", CompareOp::Eq, "A", Some(true)),
+            ("%bel", CompareOp::Ne, "%(07)", Some(false)),
+            ("%()", CompareOp::Lt, "z", None),
+            ("\\a", CompareOp::Eq, "a", None),
         ] {
-            assert_eq!(
-                decode_char_literal_to_codepoint(spelling),
-                Some(wanted),
-                "{spelling}"
-            );
+            assert_eq!(compare_codepoints(&table, lhs, op, rhs), wanted, "{lhs} {op} {rhs}");
         }
-        // Outside the printable ASCII characters no tool defines a value; the engine's stays what it was.
-        assert_eq!(decode_char_literal_to_codepoint("\\c\u{e9}"), Some(0x09));
-        assert_eq!(decode_char_literal_to_codepoint("\\c\t"), Some(0x09));
-        assert_eq!(decode_char_literal_to_codepoint("\\c\u{7f}"), Some(0x1f));
-        // More than one character after `\c` is no character literal.
-        assert_eq!(decode_char_literal_to_codepoint("\\cAB"), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\c"), None);
-    }
-
-    // RULE-SPAN-VALUE-CONSTRAINT.3: direct coverage of the code-point decoder /
-    // comparison behind the `value_compare_codepoint` builtin (the differential
-    // suite proves it codegen⟷interpreter byte-identical; this pins the decode
-    // table itself, incl. the PCRE2-faithful numeric results).
-    #[test]
-    fn decode_char_literal_to_codepoint_covers_the_char_escape_vocabulary() {
-        // Bare single Unicode scalar → its code point.
-        assert_eq!(decode_char_literal_to_codepoint("a"), Some(97));
-        assert_eq!(decode_char_literal_to_codepoint("z"), Some(122));
-        assert_eq!(decode_char_literal_to_codepoint("0"), Some(48));
-        assert_eq!(decode_char_literal_to_codepoint("é"), Some(0xE9));
-        // Hex: `\xH` / `\xHH` / `\x{H..}`.
-        assert_eq!(decode_char_literal_to_codepoint("\\x30"), Some(0x30));
-        assert_eq!(decode_char_literal_to_codepoint("\\x9"), Some(0x9));
-        assert_eq!(decode_char_literal_to_codepoint("\\x{100}"), Some(0x100));
-        assert_eq!(decode_char_literal_to_codepoint("\\x{FF}"), Some(0xFF));
-        // Octal: `\NNN` (1–3) and `\o{O..}`.
-        assert_eq!(decode_char_literal_to_codepoint("\\101"), Some(65)); // 'A'
-        assert_eq!(decode_char_literal_to_codepoint("\\7"), Some(7));
-        assert_eq!(decode_char_literal_to_codepoint("\\o{132}"), Some(90)); // 'Z'
-        // Perl's code point notation (ledger REGEX-0128): blanks inside the braces' edges only.
-        assert_eq!(decode_char_literal_to_codepoint("\\N{U+41}"), Some(0x41));
-        assert_eq!(decode_char_literal_to_codepoint("\\N{ U+0041\t}"), Some(0x41));
-        assert_eq!(decode_char_literal_to_codepoint("\\N{U+10FFFF}"), Some(0x10FFFF));
-        assert_eq!(decode_char_literal_to_codepoint("\\N{U+ 41}"), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\N{U+}"), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\N{u+41}"), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\N{name}"), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\N{3}"), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\N"), Some(78)); // as before the arm: an escaped letter
-        // Control: `\cX` → X & 0x1f.
-        assert_eq!(decode_char_literal_to_codepoint("\\cA"), Some(1));
-        assert_eq!(decode_char_literal_to_codepoint("\\cZ"), Some(26));
-        // Named C-string escapes.
-        assert_eq!(decode_char_literal_to_codepoint("\\a"), Some(0x07));
-        assert_eq!(decode_char_literal_to_codepoint("\\b"), Some(0x08));
-        assert_eq!(decode_char_literal_to_codepoint("\\e"), Some(0x1b));
-        assert_eq!(decode_char_literal_to_codepoint("\\f"), Some(0x0c));
-        assert_eq!(decode_char_literal_to_codepoint("\\n"), Some(0x0a));
-        assert_eq!(decode_char_literal_to_codepoint("\\r"), Some(0x0d));
-        assert_eq!(decode_char_literal_to_codepoint("\\t"), Some(0x09));
-        // Backslash-escaped literal `\X` → X's code point.
-        assert_eq!(decode_char_literal_to_codepoint("\\-"), Some(45));
-        assert_eq!(decode_char_literal_to_codepoint("\\\\"), Some(92));
-        // Undecodable → None (INAPPLICABLE): multi-char non-escape, malformed
-        // escape, empty, non-radix digits, out-of-range.
-        assert_eq!(decode_char_literal_to_codepoint("ab"), None);
-        assert_eq!(decode_char_literal_to_codepoint(""), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\x{}"), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\x{1G}"), None);
-        assert_eq!(decode_char_literal_to_codepoint("\\18"), None); // '8' not octal
-        assert_eq!(decode_char_literal_to_codepoint("\\xGG"), None);
-    }
-
-    #[test]
-    fn compare_codepoints_orders_by_decoded_scalar_not_text() {
-        // Descending literal: 'z'(122) > 'a'(97).
-        assert_eq!(compare_codepoints("z", CompareOp::Le, "a"), Some(false));
-        assert_eq!(compare_codepoints("a", CompareOp::Le, "z"), Some(true));
-        // Code-point-vs-textual discriminator: "\x{100}" sorts textually BEFORE
-        // "\x{FF}" ('1'<'F'), but the code points are 256 > 255.
-        assert_eq!(
-            compare_codepoints("\\x{100}", CompareOp::Gt, "\\x{FF}"),
-            Some(true)
-        );
-        // Cross-form equality: octal \101 == bare 'A' (both 65).
-        assert_eq!(compare_codepoints("\\101", CompareOp::Eq, "A"), Some(true));
-        // \a and \x07 are the same code point (7).
-        assert_eq!(compare_codepoints("\\a", CompareOp::Ne, "\\x07"), Some(false));
-        // An undecodable operand makes the whole comparison INAPPLICABLE (None).
-        assert_eq!(compare_codepoints("\\x{}", CompareOp::Lt, "z"), None);
+        assert_eq!(compare_codepoints(&[], "%bel", CompareOp::Eq, "%bel"), None, "no table, no spelling");
     }
 
     fn structured_named(
@@ -7695,7 +8117,7 @@ mod tests {
         assert!(matches!(
             parsed_scope,
             Some(SemanticRuntimeDirective::OpenScope(ref spec))
-                if spec.kind == SemanticScopeKind::Package
+                if spec.kind == SemanticScopeKind::named("package")
                     && spec.name == Some(SemanticRuntimeValue::RuleReference("$1".to_string()))
         ));
 
@@ -8176,7 +8598,7 @@ mod tests {
         // Two groups open, with a scope of another kind between them: it does not count.
         state.open_scope(group());
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Block,
+            kind: SemanticScopeKind::named("block"),
             name: None,
         });
         state.open_scope(group());
@@ -8197,11 +8619,34 @@ mod tests {
         // Everything closed: back to none.
         assert!(state.close_scope(&close_group));
         assert!(state.close_scope(&SemanticCloseScopeSpec {
-            kind: Some(SemanticScopeKind::Block),
+            kind: Some(SemanticScopeKind::named("block")),
             name: None,
         }));
         assert!(state.close_scope(&close_group));
         assert_eq!(probe(&state, "scope_kind_depth_below", "group", "1"), Some(true));
+
+        // A limit that refuses a rule is kept with its place, the furthest one; any other refused predicate is not.
+        let below = |kind: &str, bound: &str| {
+            SemanticRuntimeDirective::Predicate(SemanticPredicateSpec {
+                name: "scope_kind_depth_below".to_string(),
+                args: vec![UnifiedSemanticValue::Identifier(kind.to_string()), UnifiedSemanticValue::Identifier(bound.to_string())],
+                phase: SemanticPredicatePhase::Pre,
+                view: SemanticPredicateContentView::Raw,
+            })
+        };
+        let mut fresh = SemanticRuntimeState::new();
+        fresh.open_scope(group());
+        fresh.note_refused_pre_predicate(&below("group", "1"), 9);
+        assert_eq!(fresh.nesting_limit_met(), None, "nothing was asked");
+        for (position, kept) in [(4, 4), (7, 7), (5, 7)] {
+            assert_eq!(fresh.evaluate_directive_predicate(&below("group", "1")), Some(false));
+            fresh.note_refused_pre_predicate(&below("group", "1"), position);
+            let met = fresh.nesting_limit_met().expect("a limit refused");
+            assert_eq!((met.position, met.scope_kind.as_str(), met.bound.as_str()), (kept, "group", "1"));
+        }
+        assert_eq!(fresh.evaluate_directive_predicate(&below("group", "2")), Some(true));
+        fresh.note_refused_pre_predicate(&below("group", "2"), 20);
+        assert_eq!(fresh.nesting_limit_met().map(|met| met.position), Some(7), "this one answered yes");
 
         // Malformed: no bound, or a bound that is no number.
         for name in ["scope_kind_depth_at_least", "scope_kind_depth_below"] {
@@ -8322,6 +8767,67 @@ mod tests {
         assert_eq!(replayed.fact_number("thing", Some("numbering")), 4);
     }
 
+    /// `MEMO-STORE-SOUNDNESS.5`: a delta taken with no scope open and replayed inside one takes its place there. Its
+    /// fact belongs to the scope innermost now and ends with it; a scope it left open stands above the open ones; a
+    /// scope it opened and closed stays closed and has the innermost scope as its parent.
+    #[test]
+    fn a_delta_replayed_under_other_scopes_is_relative_to_them() {
+        let scope = |kind: &str| SemanticScopeSpec { kind: SemanticScopeKind::Custom(kind.to_string()), name: None };
+        let close = |kind: &str| SemanticCloseScopeSpec { kind: Some(SemanticScopeKind::Custom(kind.to_string())), name: None };
+        let fact = |name: &str| SemanticFactSpec {
+            kind: "opt".to_string(),
+            name: SemanticRuntimeValue::Identifier(name.to_string()),
+            attributes: Vec::new(),
+        };
+        let mut state = SemanticRuntimeState::new();
+        let checkpoint = state.checkpoint();
+        state.emit_fact(fact("plain"));
+        state.open_scope(scope("brief"));
+        state.emit_fact(fact("inner"));
+        assert!(state.close_scope(&close("brief")));
+        state.open_scope(scope("left_open"));
+        state.emit_fact(fact("last"));
+        let delta = state.extract_delta_since(&checkpoint);
+        assert!(!delta.closes_an_outer_scope());
+        state.rollback_to(checkpoint);
+
+        state.open_scope(scope("first"));
+        state.open_scope(scope("group"));
+        let group = state.current_scope_id();
+        state.apply_delta(delta);
+        assert_eq!(state.scopes.len(), 4, "the global scope, first, group and left_open");
+        let ids: Vec<usize> = state.scope_arena.iter().map(|node| node.id.index()).collect();
+        assert_eq!(ids, (0..ids.len()).collect::<Vec<_>>(), "a scope's number is its place in the arena");
+        let of = |name: &str| {
+            state.facts().iter().find(|f| f.name == SemanticRuntimeValue::Identifier(name.to_string())).map(|f| (f.scope_id, f.scope_depth)).unwrap()
+        };
+        assert_eq!(of("plain"), (group, 2));
+        let brief = state.scope_arena.iter().find(|n| n.kind == SemanticScopeKind::Custom("brief".into())).unwrap();
+        assert_eq!((brief.parent, brief.closed, brief.depth_when_opened), (Some(group), true, 3));
+        assert_eq!(of("inner"), (brief.id, 3));
+        assert_eq!(of("last"), (state.current_scope_id(), 3));
+        assert!(state.close_scope(&close("left_open")));
+        assert_eq!(state.current_scope_id(), group);
+        assert!(state.close_scope(&close("group")));
+    }
+
+    /// `MEMO-STORE-SOUNDNESS.4` and `.5`: closing a scope that was open before is a dependence on the store, and so is
+    /// a close that finds no scope of its kind.
+    #[test]
+    fn a_close_that_depends_on_the_open_scopes_is_reported() {
+        let scope = SemanticScopeSpec { kind: SemanticScopeKind::Custom("group".to_string()), name: None };
+        let close = SemanticCloseScopeSpec { kind: Some(SemanticScopeKind::Custom("group".to_string())), name: None };
+        let mut state = SemanticRuntimeState::new();
+        let before = state.store_dependence();
+        assert!(!state.close_scope(&close), "the global scope is not closed");
+        assert_eq!(state.store_dependence(), before + 1);
+        state.open_scope(scope);
+        let checkpoint = state.checkpoint();
+        assert!(state.close_scope(&close));
+        assert_eq!(state.store_dependence(), before + 1);
+        assert!(state.extract_delta_since(&checkpoint).closes_an_outer_scope());
+    }
+
     /// `ENGINE-UNIVERSAL-SERVICES.135`: "N more from here" is fixed when the obligation is registered and judged at the
     /// end; registering it counts as reading the store, so a memo entry that holds it is stamped.
     #[test]
@@ -8408,7 +8914,7 @@ mod tests {
         // enclosing lookaround at depth, but innermost-only `current_scope_is`
         // does NOT. This is exactly the `(?=a(b\Kc))` oracle-REJECT case.
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Block,
+            kind: SemanticScopeKind::named("block"),
             name: None,
         });
         assert_eq!(probe(&state, "in_scope_kind", "lookaround"), Some(true));
@@ -8417,7 +8923,7 @@ mod tests {
 
         // Leave the nested block; still inside the lookaround.
         assert!(state.close_scope(&SemanticCloseScopeSpec {
-            kind: Some(SemanticScopeKind::Block),
+            kind: Some(SemanticScopeKind::named("block")),
             name: None,
         }));
         assert_eq!(probe(&state, "in_scope_kind", "lookaround"), Some(true));
@@ -9557,7 +10063,7 @@ mod tests {
         let applied = compiled.apply_to_rule(&mut state, "package_declaration");
 
         assert_eq!(applied, 2);
-        assert_eq!(state.current_scope().kind, SemanticScopeKind::Package);
+        assert_eq!(state.current_scope().kind, SemanticScopeKind::named("package"));
         assert_eq!(state.facts().len(), 1);
         assert_eq!(state.facts()[0].kind, "typedef");
         assert_eq!(
@@ -9718,7 +10224,7 @@ mod tests {
             assert!(transaction.commit());
         }
 
-        assert_eq!(state.current_scope().kind, SemanticScopeKind::Package);
+        assert_eq!(state.current_scope().kind, SemanticScopeKind::named("package"));
         assert_eq!(state.facts().len(), 1);
         assert_eq!(
             state.facts()[0].name,
@@ -10451,7 +10957,7 @@ mod tests {
         // Open a class scope; arena grows; new node parent = root; active chain extends.
         let mut state = SemanticRuntimeState::new();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("Foo")),
         });
         assert_eq!(state.scope_arena().len(), 2);
@@ -10459,7 +10965,7 @@ mod tests {
         assert_eq!(class_id, super::ScopeId(1));
         let class_node = state.scope_node(class_id).expect("class node");
         assert_eq!(class_node.parent, Some(super::ScopeId::ROOT));
-        assert_eq!(class_node.kind, SemanticScopeKind::Class);
+        assert_eq!(class_node.kind, SemanticScopeKind::named("class"));
         assert_eq!(class_node.name, Some(ident("Foo")));
         assert_eq!(class_node.depth_when_opened, 1);
         assert!(!class_node.closed);
@@ -10475,7 +10981,7 @@ mod tests {
         // archived lookups) but marked closed = true; active_chain pops it.
         let mut state = SemanticRuntimeState::new();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("Foo")),
         });
         let class_id = state.current_scope_id();
@@ -10498,15 +11004,15 @@ mod tests {
         // by then) survives in the arena.
         let mut state = SemanticRuntimeState::new();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("Foo")),
         });
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Function,
+            kind: SemanticScopeKind::named("function"),
             name: Some(ident("bar")),
         });
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Block,
+            kind: SemanticScopeKind::named("block"),
             name: None,
         });
         let block_id = state.current_scope_id();
@@ -10532,18 +11038,18 @@ mod tests {
         // re-opens any scope that was speculatively closed inside the tx.
         let mut state = SemanticRuntimeState::new();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("Foo")),
         });
         let pre_tx_class_id = state.current_scope_id();
         let checkpoint = state.checkpoint();
         // Speculate: open and close several nested scopes.
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Function,
+            kind: SemanticScopeKind::named("function"),
             name: Some(ident("bar")),
         });
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Block,
+            kind: SemanticScopeKind::named("block"),
             name: None,
         });
         // Close the inner two.
@@ -10576,7 +11082,7 @@ mod tests {
         // Inner tournament branch: opens a scope and leaves it open.
         let inner_cp = state.checkpoint();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("W")),
         });
         let winner_scope = state.current_scope_id();
@@ -10603,7 +11109,7 @@ mod tests {
         // scope_id on the fact record.
         let mut state = SemanticRuntimeState::new();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("Foo")),
         });
         let class_id = state.current_scope_id();
@@ -10668,7 +11174,7 @@ mod tests {
             "x",
             vec![type_kind_attr("int")],
         );
-        let result = state.resolve_path("x");
+        let result = state.resolve_path("x", ".", "type_ref");
         match result {
             ResolveResult::Resolved { kind, name, scope_id, attributes } => {
                 assert_eq!(kind, "variable_binding");
@@ -10688,17 +11194,17 @@ mod tests {
         let mut state = SemanticRuntimeState::new();
         emit_with_attrs(&mut state, "variable_binding", "x", vec![]);
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("Foo")),
         });
-        let result = state.resolve_path("x");
+        let result = state.resolve_path("x", ".", "type_ref");
         assert!(result.is_resolved(), "outer scope's x should be visible inside class");
     }
 
     #[test]
     fn resolve_path_missing_segment_returns_unresolved() {
         let state = SemanticRuntimeState::new();
-        let result = state.resolve_path("ghost");
+        let result = state.resolve_path("ghost", ".", "type_ref");
         match result {
             ResolveResult::Unresolved { resolved_prefix, last_kind } => {
                 assert!(resolved_prefix.is_empty());
@@ -10718,7 +11224,7 @@ mod tests {
         let mut state = SemanticRuntimeState::new();
         // Container is a class scope with a single member "field_x".
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("Container")),
         });
         emit_with_attrs(
@@ -10737,7 +11243,7 @@ mod tests {
             vec![type_kind_attr("class"), type_ref_attr("Container")],
         );
         // Resolve seed_map.field_x.
-        let result = state.resolve_path("seed_map.field_x");
+        let result = state.resolve_path("seed_map.field_x", ".", "type_ref");
         match result {
             ResolveResult::Resolved { kind, name, .. } => {
                 assert_eq!(kind, "class_member");
@@ -10753,7 +11259,7 @@ mod tests {
         // type_ref points to a scope that doesn't contain "nonexistent".
         let mut state = SemanticRuntimeState::new();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("Container")),
         });
         let close_spec = super::SemanticCloseScopeSpec { kind: None, name: None };
@@ -10764,7 +11270,7 @@ mod tests {
             "seed_map",
             vec![type_ref_attr("Container")],
         );
-        let result = state.resolve_path("seed_map.nonexistent");
+        let result = state.resolve_path("seed_map.nonexistent", ".", "type_ref");
         match result {
             ResolveResult::Unresolved { resolved_prefix, last_kind } => {
                 assert_eq!(resolved_prefix, vec!["seed_map".to_string()]);
@@ -10780,7 +11286,7 @@ mod tests {
         // segment can't be walked.
         let mut state = SemanticRuntimeState::new();
         emit_with_attrs(&mut state, "variable_binding", "seed_map", vec![]);
-        let result = state.resolve_path("seed_map.anything");
+        let result = state.resolve_path("seed_map.anything", ".", "type_ref");
         match result {
             ResolveResult::Unresolved { resolved_prefix, last_kind } => {
                 assert_eq!(resolved_prefix, vec!["seed_map".to_string()]);
@@ -10793,10 +11299,10 @@ mod tests {
     #[test]
     fn resolve_path_empty_path_and_empty_segments_rejected() {
         let state = SemanticRuntimeState::new();
-        assert!(!state.resolve_path("").is_resolved());
-        assert!(!state.resolve_path(".x").is_resolved());
-        assert!(!state.resolve_path("x.").is_resolved());
-        assert!(!state.resolve_path("x..y").is_resolved());
+        assert!(!state.resolve_path("", ".", "type_ref").is_resolved());
+        assert!(!state.resolve_path(".x", ".", "type_ref").is_resolved());
+        assert!(!state.resolve_path("x.", ".", "type_ref").is_resolved());
+        assert!(!state.resolve_path("x..y", ".", "type_ref").is_resolved());
     }
 
     #[test]
@@ -10809,7 +11315,7 @@ mod tests {
             "x",
             vec![type_kind_attr("array")],
         );
-        let result = state.resolve_path("x");
+        let result = state.resolve_path("x", ".", "type_ref");
         let type_kind = result.attribute("type_kind");
         assert!(type_kind.is_some());
         match type_kind.unwrap() {
@@ -10826,16 +11332,23 @@ mod tests {
         // Some(false) on Unresolved.
         let mut state = SemanticRuntimeState::new();
         emit_with_attrs(&mut state, "variable_binding", "x", vec![]);
+        let path_args = |path: &str| {
+            vec![
+                UnifiedSemanticValue::Identifier(path.to_string()),
+                UnifiedSemanticValue::String(".".to_string()),
+                UnifiedSemanticValue::Identifier("type_ref".to_string()),
+            ]
+        };
 
         let pred_resolved = SemanticPredicateSpec {
             name: "resolve_path".to_string(),
-            args: vec![UnifiedSemanticValue::Identifier("x".to_string())],
+            args: path_args("x"),
             phase: SemanticPredicatePhase::Pre,
             view: SemanticPredicateContentView::Raw,
         };
         let pred_unresolved = SemanticPredicateSpec {
             name: "resolve_path".to_string(),
-            args: vec![UnifiedSemanticValue::Identifier("ghost".to_string())],
+            args: path_args("ghost"),
             phase: SemanticPredicatePhase::Pre,
             view: SemanticPredicateContentView::Raw,
         };
@@ -10867,7 +11380,7 @@ mod tests {
         // the artefact.
         let mut state = SemanticRuntimeState::new();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Package,
+            kind: SemanticScopeKind::named("package"),
             name: Some(ident("p")),
         });
         let pkg_id = state.current_scope_id();
@@ -10924,7 +11437,7 @@ mod tests {
             (
                 "body",
                 string_val(
-                    "resolve_path($receiver_path).attribute('type_kind') in ['array','queue']",
+                    "resolve_path($receiver_path, '.', type_ref).attribute('type_kind') in ['array','queue']",
                 ),
             ),
         ]))
@@ -11032,7 +11545,7 @@ mod tests {
             vec![predicate_def_annotation(object(vec![
                 ("name", ident_val("has_fact")), // shadows a built-in
                 ("args", ident_list(&["p"])),
-                ("body", string_val("resolve_path($p)")),
+                ("body", string_val("resolve_path($p, '.', type_ref)")),
             ]))],
         );
         let err = compile_semantic_runtime_annotations(&annotations)
@@ -11074,7 +11587,7 @@ mod tests {
                 ("args", ident_list(&["p"])),
                 (
                     "body",
-                    string_val("resolve_path($p).attribute('type_kind') in ['array']"),
+                    string_val("resolve_path($p, '.', type_ref).attribute('type_kind') in ['array']"),
                 ),
             ])
         };
@@ -11101,7 +11614,7 @@ mod tests {
             (
                 "body",
                 string_val(
-                    "resolve_path($path).attribute('type_kind') in ['array','queue','dynamic_array']",
+                    "resolve_path($path, '.', type_ref).attribute('type_kind') in ['array','queue','dynamic_array']",
                 ),
             ),
         ]))
@@ -11143,6 +11656,176 @@ mod tests {
         );
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.150`: a bare word means the same in a directive's value, in the body of a composed
+    /// question and in an argument of one. The fifteen words of the value reader, and a name beside them.
+    #[test]
+    fn a_bare_word_reads_alike_in_a_directive_and_in_a_composed_question() {
+        use crate::ast_pipeline::unified_semantic_ast::bare_word_value;
+        const WORDS: [&str; 16] = [
+            "true", "false", "yes", "no", "on", "off", "enabled", "disabled", "active", "inactive", "null", "nil", "none",
+            "undefined", "void", "shared",
+        ];
+        let written = |word: &str| match bare_word_value(word) {
+            Some(Some(truth)) => UnifiedSemanticValue::Boolean(truth),
+            Some(None) => UnifiedSemanticValue::Null,
+            None => UnifiedSemanticValue::Identifier(word.to_string()),
+        };
+        let define = |name: &str, args: &[&str], body: &str| PredicateDef {
+            name: name.to_string(),
+            args: args.iter().map(|arg| (*arg).to_string()).collect(),
+            body: crate::ast_pipeline::parse_predicate_expression(body).expect("parse body"),
+        };
+        for stated in WORDS {
+            for asked in WORDS {
+                let mut state = SemanticRuntimeState::new();
+                state.emit_fact(SemanticFactSpec {
+                    kind: "mode".to_string(),
+                    name: ident("m"),
+                    attributes: vec![UnifiedSemanticProperty { key: "state".to_string(), value: written(stated) }],
+                });
+                state.set_predicate_defs(HashMap::from([
+                    (
+                        "in_body".to_string(),
+                        define("in_body", &["k"], &format!("latest_fact_attribute_equals($k, state, {asked})")),
+                    ),
+                    (
+                        "by_argument".to_string(),
+                        define("by_argument", &["k", "w"], "latest_fact_attribute_equals($k, state, $w)"),
+                    ),
+                ]));
+                let ask = |name: &str, args: Vec<UnifiedSemanticValue>| {
+                    state.evaluate_predicate(&SemanticPredicateSpec {
+                        name: name.to_string(),
+                        args,
+                        phase: SemanticPredicatePhase::Pre,
+                        view: SemanticPredicateContentView::Raw,
+                    })
+                };
+                let kind = UnifiedSemanticValue::Identifier("mode".to_string());
+                let key = UnifiedSemanticValue::Identifier("state".to_string());
+                let direct = ask("latest_fact_attribute_equals", vec![kind.clone(), key, written(asked)]);
+                assert_eq!(direct, Some(written(stated) == written(asked)), "state: {stated}, asked: {asked}");
+                assert_eq!(ask("in_body", vec![kind.clone()]), direct, "in the body: {stated}, {asked}");
+                assert_eq!(ask("by_argument", vec![kind, written(asked)]), direct, "by argument: {stated}, {asked}");
+            }
+        }
+        // A word that NAMES a kind or an attribute is its spelling; a quoted word is a text.
+        let mut state = SemanticRuntimeState::new();
+        state.emit_fact(SemanticFactSpec {
+            kind: "active".to_string(),
+            name: ident("m"),
+            attributes: vec![UnifiedSemanticProperty {
+                key: "on".to_string(),
+                value: UnifiedSemanticValue::String("yes".to_string()),
+            }],
+        });
+        for (body, answer) in [
+            ("has_fact(active, m)", Some(true)),
+            ("fact_count_at_least(active, 1)", Some(true)),
+            ("latest_fact_attribute_equals(active, on, 'yes')", Some(true)),
+            ("latest_fact_attribute_equals(active, on, yes)", Some(false)),
+            ("$x == yes", Some(false)),
+            ("$x in ['yes', none]", Some(true)),
+            ("yes < no", None),
+        ] {
+            let def = define("q", &["x"], body);
+            assert_eq!(state.evaluate_composed_predicate(&def, &["yes".to_string()]), answer, "{body}");
+        }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.135`, part 5. Each text is a run of steps: a letter declares a thing of that name, `(`,
+    /// `|` and `)` open a region, begin its next alternative and close it. The last letter is asked before it is declared.
+    #[test]
+    fn a_name_and_the_number_it_stands_at() {
+        let step = |state: &mut SemanticRuntimeState, letter: char| {
+            let mut emit = |kind: &str, name: &str| {
+                state.emit_fact(SemanticFactSpec { kind: kind.to_string(), name: ident(name), attributes: vec![] });
+            };
+            match letter {
+                '(' => emit("numbering", "open"),
+                '|' => emit("numbering", "next"),
+                ')' => emit("numbering", "close"),
+                '.' => emit("thing", "thing"),
+                _ => {
+                    emit("thing", "thing");
+                    emit("thing_name", &letter.to_string());
+                }
+            }
+        };
+        for (text, asked, elsewhere, otherwise) in [
+            ("", 'a', false, false),
+            ("a", 'b', false, false),
+            ("a", 'a', true, false),
+            ("(a|", 'a', false, false),
+            ("(a|", 'b', false, true),
+            ("(ab|", 'a', false, false),
+            ("(ab|a", 'a', true, false),
+            ("(...a|", 'a', true, false),
+            ("(a|.", 'a', true, false),
+            ("(ab|a", 'b', false, false),
+            ("(a|b)", 'a', true, false),
+            ("(a|a)", 'b', false, false),
+            ("((a|a)b|.", 'b', false, false),
+            // The first declaration that shares the name or the number decides: `b` stands at 1, so the `a` that shares
+            // the number 2 is never reached; where the order is the other way round the number decides.
+            ("b(a|", 'b', true, false),
+            ("(ab|.", 'a', true, false),
+            ("(.b|b", 'b', false, false),
+            ("(.cb|.", 'b', false, true),
+            ("(ba|.", 'b', true, false),
+            ("(a|.b)(", 'a', true, false),
+        ] {
+            let mut state = SemanticRuntimeState::new();
+            text.chars().for_each(|letter| step(&mut state, letter));
+            let name = asked.to_string();
+            for (question, answer) in [
+                ("name_stands_at_another_number", elsewhere),
+                ("next_number_bears_another_name", otherwise),
+            ] {
+                let args = ["thing_name", name.as_str(), "thing", "numbering"];
+                let spec = number_question(question, &args, SemanticPredicatePhase::Post);
+                assert_eq!(state.evaluate_predicate(&spec), Some(answer), "{question} of {asked} after {text:?}");
+                let def = PredicateDef {
+                    name: "q".to_string(),
+                    args: vec!["n".to_string()],
+                    body: crate::ast_pipeline::parse_predicate_expression(&format!(
+                        "{question}(thing_name, $n, thing, numbering)"
+                    ))
+                    .expect("parse body"),
+                };
+                assert_eq!(state.evaluate_composed_predicate(&def, &[name.clone()]), Some(answer), "{question}, composed");
+            }
+        }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.150`: a call that no text could ever answer is refused when the grammar compiles.
+    #[test]
+    fn a_composed_question_with_the_wrong_arguments_is_refused_at_compile_time() {
+        let defs = HashMap::from([(
+            "says".to_string(),
+            PredicateDef {
+                name: "says".to_string(),
+                args: vec!["k".to_string(), "w".to_string()],
+                body: crate::ast_pipeline::parse_predicate_expression("has_fact($k, $w)").expect("parse body"),
+            },
+        )]);
+        let check = |args: Vec<UnifiedSemanticValue>| {
+            let question = SemanticRuntimeDirective::Predicate(SemanticPredicateSpec {
+                name: "says".to_string(),
+                args,
+                phase: SemanticPredicatePhase::Pre,
+                view: SemanticPredicateContentView::Raw,
+            });
+            super::check_composed_question_arguments([("r", &question)].into_iter(), &defs)
+        };
+        let word = |text: &str| UnifiedSemanticValue::Identifier(text.to_string());
+        assert_eq!(check(vec![word("k"), UnifiedSemanticValue::Boolean(true)]), Ok(()));
+        let short = check(vec![word("k")]).expect_err("one argument of two");
+        assert!(short.contains("takes 2 argument(s)") && short.contains("got 1"), "{short}");
+        let list = check(vec![word("k"), UnifiedSemanticValue::Array(vec![])]).expect_err("a list binds to nothing");
+        assert!(list.contains("argument 2"), "{list}");
+    }
+
     #[test]
     fn evaluate_composed_predicate_arity_mismatch_returns_none() {
         let def = PredicateDef {
@@ -11170,7 +11853,7 @@ mod tests {
             ("args", ident_list(&["path"])),
             (
                 "body",
-                string_val("resolve_path($path).attribute('type_kind') in ['array']"),
+                string_val("resolve_path($path, '.', type_ref).attribute('type_kind') in ['array']"),
             ),
         ]))
         .expect("parse");
@@ -11238,7 +11921,7 @@ mod tests {
             ("args", ident_list(&["path"])),
             (
                 "body",
-                string_val("resolve_path($path).attribute('type_kind') in ['array']"),
+                string_val("resolve_path($path, '.', type_ref).attribute('type_kind') in ['array']"),
             ),
         ]))
         .expect("parse");
@@ -11317,31 +12000,21 @@ mod tests {
 
     // -------------------------------------------------------------------------
     // `.3.3.4.b.5.3` exportable-fact-kind derivation — schema-driven library
-    // export eligibility (replaces the MVP-0 hard-coded `["type_name"]`).
+    // export eligibility.
     // -------------------------------------------------------------------------
 
     #[test]
-    fn exportable_fact_kinds_falls_back_to_mvp0_when_no_schema_declared() {
-        // A grammar that declares no `@fact_kind:` schema keeps MVP-0 export
-        // behaviour — the SV grammar is in this state until producer pass
-        // `.b.6.1` adds explicit declarations, so veer cross-file export must
-        // not regress.
+    fn a_grammar_that_declares_no_fact_kind_exports_nothing() {
         let compiled = CompiledSemanticRuntimeAnnotations::default();
         assert_eq!(compiled.fact_kinds_len(), 0);
-        let exportable = compiled.exportable_fact_kinds();
-        let expected: std::collections::HashSet<String> =
-            crate::ast_pipeline::library::MVP0_EXPORTABLE_FACT_KINDS
-                .iter()
-                .map(|k| k.to_string())
-                .collect();
-        assert_eq!(exportable, expected);
+        assert!(compiled.exportable_fact_kinds().is_empty());
     }
 
     #[test]
     fn exportable_fact_kinds_honours_declared_exportable_flag() {
         // Once a grammar declares its schema, the per-kind `exportable` flag
         // is authoritative — declared-exportable kinds are returned, others
-        // are not, and the MVP-0 default is no longer consulted.
+        // are not.
         let mut compiled = CompiledSemanticRuntimeAnnotations::default();
         compiled.fact_kinds.insert(
             "class_decl".to_string(),
@@ -11363,16 +12036,12 @@ mod tests {
         assert_eq!(exportable.len(), 1);
         assert!(exportable.contains("class_decl"));
         assert!(!exportable.contains("variable_binding"));
-        // `type_name` (the MVP-0 default) is NOT silently included once a
-        // schema is declared.
-        assert!(!exportable.contains("type_name"));
     }
 
     #[test]
     fn exportable_fact_kinds_empty_when_schema_declared_but_none_exportable() {
         // A grammar that declares fact kinds but marks them all
-        // `exportable: false` exports nothing — it is NOT widened back to the
-        // MVP-0 transitional default.
+        // `exportable: false` exports nothing.
         let mut compiled = CompiledSemanticRuntimeAnnotations::default();
         compiled.fact_kinds.insert(
             "internal_marker".to_string(),
@@ -11410,7 +12079,7 @@ mod tests {
 
         // Open + close a scope.
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("C")),
         });
         assert_eq!(state.counters().scopes_opened, 1);
@@ -11643,7 +12312,7 @@ mod tests {
         let chain_before = state.active_chain.clone();
         let cp = state.checkpoint();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("C")),
         });
         let delta = state.extract_delta_since(&cp);
@@ -11687,7 +12356,7 @@ mod tests {
         emit_with_attrs(&mut state, "type_binding", "T1", vec![]);
         emit_with_attrs(&mut state, "type_binding", "T2", vec![]);
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(ident("C")),
         });
         let class_id = state.current_scope_id();
@@ -12455,6 +13124,149 @@ mod tests {
         assert!(err.contains("An alias is not accepted here"), "{err}");
     }
 
+    // ── ENGINE-UNIVERSAL-SERVICES.139: `phase: choose` ──
+
+    #[test]
+    fn a_late_choice_is_refused_where_the_rule_does_not_return_both_nodes() {
+        const ASKED: &str = "{ name: has_fact, args: [def, $if_so], phase: choose }";
+        let returns = |fields: &[&str]| {
+            let literal = || Box::new(crate::ast_pipeline::UnifiedReturnAST::StringLiteral { value: "x".to_string() });
+            Some(crate::ast_pipeline::BranchAnnotation {
+                annotation_type: "return_object".to_string(),
+                annotation_content: String::new(),
+                parsed_ast: Some(crate::ast_pipeline::UnifiedReturnAST::Object {
+                    properties: fields.iter().map(|field| (field.to_string(), literal())).collect(),
+                }),
+            })
+        };
+        let named = |payload: &str| SemanticAnnotation::Named {
+            name: "predicate".to_string(),
+            ast: UnifiedSemanticAST::from_named_payload("predicate", payload),
+        };
+        let compile_one = |asked: &str, questions: usize, on_a_branch: bool, branches: Vec<Option<crate::ast_pipeline::BranchAnnotation>>| {
+            let mut annotations = Annotations::default();
+            annotations.branch_return_annotations.insert("rule".to_string(), branches);
+            let list: Vec<_> = (0..questions).map(|_| named(asked)).collect();
+            if on_a_branch {
+                annotations.branch_semantic_annotations.insert("rule".to_string(), vec![list]);
+            } else {
+                annotations.semantic_annotations.insert("rule".to_string(), list);
+            }
+            compile_semantic_runtime_annotations(&annotations)
+        };
+        let compile = |questions, on_a_branch, branches| compile_one(ASKED, questions, on_a_branch, branches);
+        let both = || returns(&["if_so", "if_not"]);
+        let positional = compile_one("{ name: has_fact, args: [def, $1], phase: choose }", 1, false, vec![both()]);
+        assert!(positional.expect_err("a position cannot be read").contains("and no position"));
+        let compiled = compile(1, false, vec![both(), both()]).expect("the rule returns both nodes");
+        assert_eq!(compiled.late_choice_for_rule("rule").map(|spec| spec.name.as_str()), Some("has_fact"));
+        assert_eq!(compiled.final_predicates_for_rule("rule").count(), 0, "it refuses nothing");
+        for (questions, on_a_branch, branches, said) in [
+            (1, false, vec![], "each alternative returns"),
+            (1, false, vec![None], "each alternative returns"),
+            (1, false, vec![both(), returns(&["if_so"])], "each alternative returns"),
+            (1, false, vec![returns(&["if_so", "if_not", "kind"])], "each alternative returns"),
+            (2, false, vec![both()], "and it has 2"),
+            (1, true, vec![both()], "a rule of its own"),
+        ] {
+            let err = compile(questions, on_a_branch, branches).expect_err(said);
+            assert!(err.contains(said), "{err}");
+        }
+    }
+
+    #[test]
+    fn a_late_choice_is_answered_by_the_finished_store_and_refuses_nothing() {
+        let question = |name: &str| SemanticPredicateSpec {
+            name: "has_fact".to_string(),
+            args: vec![UnifiedSemanticValue::Identifier("def".to_string()), UnifiedSemanticValue::String(name.to_string())],
+            phase: SemanticPredicatePhase::Choose,
+            view: SemanticPredicateContentView::default(),
+        };
+        let mut state = SemanticRuntimeState::new();
+        let before = state.checkpoint();
+        let (early, never) = (state.enqueue_late_choice(question("a"), 0), state.enqueue_late_choice(question("b"), 1));
+        assert_ne!(early, never);
+        state.apply_directive(&SemanticRuntimeDirective::EmitFact(SemanticFactSpec {
+            kind: "def".to_string(),
+            name: SemanticRuntimeValue::String("a".to_string()),
+            attributes: Vec::new(),
+        }));
+        assert_eq!(state.late_answers(), crate::ast_pipeline::late_choice::LateAnswers::from([(early, true), (never, false)]));
+        assert!(state.discharge_deferred_obligations().is_ok(), "the answer no refuses nothing");
+        state.rollback_to(before);
+        assert!(state.late_answers().is_empty(), "a reading that is given up takes its question with it");
+    }
+
+    // ── ENGINE-UNIVERSAL-SERVICES.154: the grammar-level `@tree_measure:` directive ──
+
+    #[test]
+    fn a_tree_measure_is_refused_where_the_grammar_around_it_does_not_fit() {
+        const TABLE: &str = "{ name: w, at: body, otherwise: 1, longest: 9, longest_if_varies: 4, alternatives_read: 9, \
+             numbered_by: grp, rows: [{ when: { kind: b }, alternatives: body, bounded: true, target: true }] }";
+        const ASKED: &str = "{ name: tree_measure_holds, args: [w], phase: final }";
+        const FACT: (&str, &str) = ("emit_fact", "{ kind: grp, name: g }");
+        let compile = |list: &[(&str, &str)]| {
+            let mut annotations = Annotations::default();
+            let list = list.iter().map(|(name, payload)| SemanticAnnotation::Named {
+                name: name.to_string(),
+                ast: UnifiedSemanticAST::from_named_payload(name, payload),
+            });
+            annotations.semantic_annotations.insert("rule".to_string(), list.collect());
+            compile_semantic_runtime_annotations(&annotations)
+        };
+        let compiled = compile(&[("tree_measure", TABLE), ("predicate", ASKED), FACT]).expect("the grammar is well formed");
+        assert_eq!(compiled.tree_measures().len(), 1);
+        for (list, said) in [
+            (vec![("tree_measure", TABLE), FACT], "no rule asks about `w`"),
+            (vec![("predicate", ASKED), FACT], "no @tree_measure declares it"),
+            (vec![("tree_measure", TABLE), ("predicate", ASKED)], "no @emit_fact emits one"),
+            (vec![("tree_measure", TABLE), ("tree_measure", TABLE), ("predicate", ASKED), FACT], "declared twice"),
+            (
+                vec![("tree_measure", TABLE), ("predicate", "{ name: tree_measure_holds, args: [w], phase: post }"), FACT],
+                "needs `phase: final`",
+            ),
+            (vec![("tree_measure", "{ name: w }"), ("predicate", ASKED), FACT], "@tree_measure: "),
+        ] {
+            let err = compile(&list).expect_err(said);
+            assert!(err.contains(said), "{err}");
+        }
+    }
+
+    /// The question that speaks is the one asked for the node that breaks the measure, and it speaks in the order of
+    /// the text among the other questions of the final phase.
+    #[test]
+    fn a_broken_tree_measure_is_reported_where_its_question_was_asked() {
+        let table = crate::ast_pipeline::tree_measure::Payload::read(
+            UnifiedSemanticAST::from_named_payload(
+                "tree_measure",
+                "{ name: w, at: body, otherwise: 1, longest: 1, longest_if_varies: 1, alternatives_read: 9, \
+                   rows: [{ when: { kind: b }, alternatives: body, bounded: true }] }",
+            )
+            .structured_value()
+            .expect("structured"),
+        )
+        .expect("the table is well formed");
+        let question = |name: &str, argument: &str| SemanticPredicateSpec {
+            name: name.to_string(),
+            args: vec![UnifiedSemanticValue::Identifier(argument.to_string())],
+            phase: SemanticPredicatePhase::Final,
+            view: SemanticPredicateContentView::default(),
+        };
+        let arena = crate::ast_pipeline::NodeArena::new();
+        let node = |length: usize| serde_json::json!({ "kind": "b", "body": [vec![serde_json::json!({}); length], []] });
+        let tree = serde_json::json!({ "body": [[node(1), node(2)], []] });
+        let tree = crate::ast_pipeline::PgenValue::from_serde(&tree, &arena);
+        let mut state = SemanticRuntimeState::new();
+        state.enqueue_deferred_obligation(question("tree_measure_holds", "w"), 7);
+        state.enqueue_deferred_obligation(question("tree_measure_holds", "w"), 3);
+        let discharge = |state: &SemanticRuntimeState| state.discharge_deferred_obligations_on(std::slice::from_ref(&table), || tree);
+        let (position, message) = discharge(&state).expect_err("the second node is too long");
+        assert_eq!((position, message.as_str()), (7, "the measure 'w' does not hold here: it is too long"));
+        state.enqueue_deferred_obligation(question("has_fact", "never"), 5);
+        assert_eq!(discharge(&state).expect_err("an earlier question fails").0, 7, "has_fact without a name has no answer");
+        assert!(state.discharge_deferred_obligations().is_ok(), "without the tree the question has no answer");
+    }
+
     #[test]
     fn a_text_gets_at_most_two_readings_and_the_first_refusal_is_the_answer() {
         // (first reading, included profile, second reading) -> (answer, profiles asked)
@@ -12802,12 +13614,15 @@ mod tests {
 
         // An asked value compares, and is printed by a trace line, as the argument it stands for.
         let open = UnifiedSemanticValue::String("open".to_string());
-        assert!(AskedValue::Identifier("open").matches(&open) && AskedValue::Value(&open).matches(&open));
-        assert!(!AskedValue::Identifier("shut").matches(&open));
-        assert!(!AskedValue::Identifier("true").matches(&UnifiedSemanticValue::Boolean(true)));
+        assert!(AskedValue::Bound(FactNameRef::Text("open")).matches(&open) && AskedValue::Value(&open).matches(&open));
+        assert!(!AskedValue::Bound(FactNameRef::Text("shut")).matches(&open));
+        assert!(!AskedValue::Bound(FactNameRef::Text("true")).matches(&UnifiedSemanticValue::Boolean(true)));
+        assert!(AskedValue::Bound(FactNameRef::Boolean(true)).matches(&UnifiedSemanticValue::Boolean(true)));
+        assert!(!AskedValue::Bound(FactNameRef::Boolean(true)).matches(&UnifiedSemanticValue::Boolean(false)));
+        assert!(AskedValue::Bound(FactNameRef::Null).matches(&UnifiedSemanticValue::Null));
         let shown = UnifiedSemanticValue::Identifier("x".to_string());
         assert_eq!(
-            format!("{:?} {:?}", AskedValue::Identifier("x"), AskedValue::Value(&shown)),
+            format!("{:?} {:?}", AskedValue::Bound(FactNameRef::Text("x")), AskedValue::Value(&shown)),
             "Identifier(\"x\") Identifier(\"x\")"
         );
 
@@ -12815,11 +13630,11 @@ mod tests {
         let names = ["a".to_string(), "b".to_string(), "a".to_string()];
         let bindings = PredicateBindings {
             names: &names,
-            values: &["first", "second", "third"],
+            values: &[FactNameRef::Text("first"), FactNameRef::Text("second"), FactNameRef::Text("third")],
         };
         assert_eq!(
             (bindings.get("a"), bindings.get("b"), bindings.get("c")),
-            (Some("third"), Some("second"), None)
+            (Some(FactNameRef::Text("third")), Some(FactNameRef::Text("second")), None)
         );
 
         // The store answers a kind and a builtin name whatever their case, as it did.
@@ -13031,7 +13846,7 @@ mod tests {
         // history), then an open+emit left ACTIVE across the reset boundary.
         let checkpoint = state.checkpoint();
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Package,
+            kind: SemanticScopeKind::named("package"),
             name: Some(SemanticRuntimeValue::Identifier("top_pkg".to_string())),
         });
         state.emit_fact(SemanticFactSpec {
@@ -13041,7 +13856,7 @@ mod tests {
         });
         state.rollback_to(checkpoint);
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(SemanticRuntimeValue::Identifier("left_open".to_string())),
         });
         state.emit_fact(SemanticFactSpec {
@@ -13174,7 +13989,7 @@ mod tests {
         // nested: a checkpoint inside a mutated branch restores to ITS epoch, not the outer one
         let inner = st.checkpoint();
         st.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(SemanticRuntimeValue::Identifier("m".to_string())),
         });
         assert_ne!(st.write_epoch(), e_after);
@@ -13235,11 +14050,11 @@ mod tests {
         assert_eq!(root.scope_len(), state.scopes().len());
 
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Package,
+            kind: SemanticScopeKind::named("package"),
             name: Some(SemanticRuntimeValue::Identifier("pkg".to_string())),
         });
         state.open_scope(SemanticScopeSpec {
-            kind: SemanticScopeKind::Class,
+            kind: SemanticScopeKind::named("class"),
             name: Some(SemanticRuntimeValue::Identifier("cls".to_string())),
         });
         let two_deep = state.checkpoint();
@@ -13250,7 +14065,7 @@ mod tests {
         // A close inside a speculation moves the live depth but not the
         // checkpoint's answer; the rollback restores the agreement.
         assert!(state.close_scope(&SemanticCloseScopeSpec {
-            kind: Some(SemanticScopeKind::Class),
+            kind: Some(SemanticScopeKind::named("class")),
             name: None,
         }));
         assert_eq!(state.scopes().len(), 2);

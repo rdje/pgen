@@ -1570,6 +1570,86 @@ struct ReachPrelude {
     sub_hops: Vec<(String, String)>,
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.161`: which characters go on a word of a language, so that two words side by side would
+/// be read as one. A to Z, a to z, 0 to 9 and `_` are (the `\w` of the notation's own patterns, in ASCII); what the
+/// language adds, the grammar says where it spells a name: a pattern with a class that holds every letter and no digit,
+/// and behind it a class that holds every letter and every digit, any number of times. `[a-z_A-Z][a-z_A-Z0-9$]*` adds
+/// `$`. A class written as what may NOT stand in it, or that holds white space, is no name.
+#[derive(Debug, Default)]
+struct WordCharacters {
+    added: Vec<(char, char)>,
+}
+
+impl WordCharacters {
+    fn of_grammar(grammar_tree: &HashMap<String, ASTNode>) -> Self {
+        let mut patterns = Vec::new();
+        for node in grammar_tree.values() {
+            StimuliGenerator::collect_regex_patterns(node, &mut patterns);
+        }
+        let mut words = Self::default();
+        for pattern in &patterns {
+            if let Ok(hir) = regex_syntax::parse(pattern.trim()) {
+                words.read(&hir);
+            }
+        }
+        words.added.sort_unstable();
+        words.added.dedup();
+        words
+    }
+
+    fn ranges(hir: &Hir) -> Vec<(char, char)> {
+        match hir.kind() {
+            HirKind::Class(Class::Unicode(class)) => class.iter().map(|range| (range.start(), range.end())).collect(),
+            HirKind::Class(Class::Bytes(class)) => {
+                class.iter().map(|range| (char::from(range.start()), char::from(range.end()))).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn read(&mut self, hir: &Hir) {
+        match hir.kind() {
+            HirKind::Concat(parts) => {
+                for pair in parts.windows(2) {
+                    if let HirKind::Repetition(Repetition { max: None, sub, .. }) = pair[1].kind() {
+                        self.read_name(&Self::ranges(&pair[0]), &Self::ranges(sub));
+                    }
+                }
+                parts.iter().for_each(|part| self.read(part));
+            }
+            HirKind::Alternation(parts) => parts.iter().for_each(|part| self.read(part)),
+            HirKind::Capture(capture) => self.read(&capture.sub),
+            HirKind::Repetition(repetition) => self.read(&repetition.sub),
+            _ => {}
+        }
+    }
+
+    fn read_name(&mut self, first: &[(char, char)], rest: &[(char, char)]) {
+        let holds = |class: &[(char, char)], ch: char| class.iter().any(|(from, to)| (*from..=*to).contains(&ch));
+        let letters = |class: &[(char, char)]| ('a'..='z').chain('A'..='Z').all(|ch| holds(class, ch));
+        if letters(first)
+            && !('0'..='9').any(|ch| holds(first, ch))
+            && letters(rest)
+            && ('0'..='9').all(|ch| holds(rest, ch))
+            && ![' ', '\t', '\n', '\r', char::MAX].iter().any(|ch| holds(rest, *ch))
+        {
+            self.added.extend_from_slice(rest);
+        }
+    }
+
+    fn holds(&self, ch: char) -> bool {
+        StimuliGenerator::is_word_char(ch) || self.added.iter().any(|(from, to)| (*from..=*to).contains(&ch))
+    }
+
+    fn start(&self, text: &str) -> bool {
+        text.chars().next().is_some_and(|ch| self.holds(ch))
+    }
+
+    fn end(&self, text: &str) -> bool {
+        text.chars().next_back().is_some_and(|ch| self.holds(ch))
+    }
+}
+
 /// STORE-AWARE-GEN.4b.2: the positive name-matching store gate a CONSUMER rule carries —
 /// `has_fact(K, $ref)` (`family = None`) or `fact_attribute_equals(K, $ref, declaration_family, V)`
 /// (`family = Some(V)`) — plus any families a co-located `lacks_fact_attribute_equals(K, $ref,
@@ -1595,10 +1675,9 @@ struct NameGate {
     /// such a fact serves, a constant-named branch-start `@emit_fact` included, and the consumer
     /// renders normally: the prelude only ORDERS the producer immediately before it.
     binds_name: bool,
-    /// `declaration_family` values a co-located `lacks_fact_attribute_equals` forbids — the
-    /// chosen producer must NOT emit one of these (e.g. `known_unscoped_block_class_type`
-    /// requires a NON-`typedef` class).
-    excluded_families: Vec<String>,
+    /// The `(key, value)` attributes a co-located `lacks_fact_attribute_equals` forbids: the chosen producer must NOT
+    /// emit one of these (a consumer that takes any declared name but an alias).
+    excluded_attributes: Vec<(String, UnifiedSemanticValue)>,
 }
 
 /// STORE-AWARE-GEN.4b.2: the armed name-coordination carried on a `ReachPrelude` — the `(kind,
@@ -1970,14 +2049,6 @@ pub struct DirectedDualityOutcome {
     pub learned_groups: usize,
 }
 
-/// `ENGINE-UNIVERSAL-SERVICES.98` (B) — which comment introducers a `/`-boundary must never be
-/// allowed to spell for this grammar (see `StimuliGenerator::comment_introducer_guard`).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct CommentIntroducerGuard {
-    line_comment: bool,
-    block_comment: bool,
-}
-
 pub struct StimuliGenerator<'a> {
     grammar_name: String,
     grammar_tree: &'a HashMap<String, ASTNode>,
@@ -2118,9 +2189,9 @@ pub struct StimuliGenerator<'a> {
     // boundaries ONLY when the left tail terminal is itself fusable — a structural literal whose tail
     // happens to be a letter (e.g. `(?C`, `(?(R`) is NOT fusable and must stay adjacent to its arg.
     last_terminal_word_shaped: bool,
-    // `ENGINE-UNIVERSAL-SERVICES.98` (B): the comment-introducer fusion guard, derived once on demand
-    // from codegen's own comment-arm predicate (see `comment_introducer_guard`).
-    comment_introducer_guard: std::sync::OnceLock<CommentIntroducerGuard>,
+    // `ENGINE-UNIVERSAL-SERVICES.98` (B), `.161`: the comments the parser skips between tokens, the grammar's
+    // `@comments:` declaration, read once on demand (see `skipped_comment_forms`).
+    skipped_comment_forms: std::sync::OnceLock<Vec<super::layout_comments::CommentForm<String>>>,
     // `ENGINE-UNIVERSAL-SERVICES.119`: whether the grammar declares `@whitespace_sensitive` (any
     // facet), derived once on demand (see `grammar_declares_layout_sensitivity`).
     layout_sensitive: std::sync::OnceLock<bool>,
@@ -2128,6 +2199,8 @@ pub struct StimuliGenerator<'a> {
     // (`@whitespace_sensitive` with both the `terminals` and the `regex_tokens` facet), derived once
     // on demand (see `no_terminal_skips_leading_layout`).
     no_terminal_skips_layout: std::sync::OnceLock<bool>,
+    // `ENGINE-UNIVERSAL-SERVICES.161`: the characters of a word of this language (see `word_characters`).
+    word_characters: std::sync::OnceLock<WordCharacters>,
     // LEXICAL-ANNOTATIONS.6: >0 while generating the body of an ATOMIC lexical-token rule (return is
     // `$text`/`$0` = `MatchedText`, or the rule carries a `@transform` directive). Such a rule is ONE
     // flat token by construction, so every internal word-boundary join is suppressed while it is on the
@@ -2471,9 +2544,10 @@ impl<'a> StimuliGenerator<'a> {
             witness_certificates: Vec::new(),
             regex_content_forbidden: HashSet::new(),
             last_terminal_word_shaped: false,
-            comment_introducer_guard: std::sync::OnceLock::new(),
+            skipped_comment_forms: std::sync::OnceLock::new(),
             layout_sensitive: std::sync::OnceLock::new(),
             no_terminal_skips_layout: std::sync::OnceLock::new(),
+            word_characters: std::sync::OnceLock::new(),
             atomic_token_depth: 0,
             last_terminal_from_atomic_rule: false,
             gen_semantic_state,
@@ -4424,7 +4498,7 @@ impl<'a> StimuliGenerator<'a> {
             .filter(|(rule, specs)| {
                 specs.iter().any(|spec| {
                     spec.kind == kind
-                        && Self::producer_family_satisfies_gate(spec, gate)
+                        && Self::producer_satisfies_gate(spec, gate)
                         // ENGINE-UNIVERSAL-SERVICES.109: a gate that binds no name needs no
                         // whole-render producer name — the fact only has to EXIST with the
                         // attribute, so a constant-named emit (`name: "header"`) is admissible.
@@ -4800,12 +4874,6 @@ impl<'a> StimuliGenerator<'a> {
         }
     }
 
-    /// STORE-AWARE-GEN.4b.2: the `declaration_family` attribute value a producer `@emit_fact` carries
-    /// (literal `Identifier`/`String`), if any.
-    fn producer_declaration_family(spec: &SemanticFactSpec) -> Option<&str> {
-        Self::producer_attribute(spec, "declaration_family").and_then(semantic_scalar_text)
-    }
-
     /// ENGINE-UNIVERSAL-SERVICES.109: the value a producer's `@emit_fact` carries under `key`
     /// (case-insensitive), `None` when absent.
     fn producer_attribute<'s>(
@@ -4818,11 +4886,9 @@ impl<'a> StimuliGenerator<'a> {
             .map(|property| &property.value)
     }
 
-    /// STORE-AWARE-GEN.4b.2: may this producer satisfy the consumer's name gate? Its
-    /// `declaration_family` must equal the gate's required family (when `fact_attribute_equals`) and
-    /// must not be one the gate's `lacks_fact_attribute_equals` forbids.
-    fn producer_family_satisfies_gate(spec: &SemanticFactSpec, gate: &NameGate) -> bool {
-        let family = Self::producer_declaration_family(spec);
+    /// STORE-AWARE-GEN.4b.2: may this producer satisfy the consumer's name gate? It must carry the attribute the gate
+    /// requires (when `fact_attribute_equals`) and none that the gate's `lacks_fact_attribute_equals` forbids.
+    fn producer_satisfies_gate(spec: &SemanticFactSpec, gate: &NameGate) -> bool {
         // ENGINE-UNIVERSAL-SERVICES.109: the gate's attribute requirement is read under ITS key.
         if let Some((key, required)) = gate.attribute_ref() {
             if !Self::producer_attribute(spec, key)
@@ -4831,12 +4897,9 @@ impl<'a> StimuliGenerator<'a> {
                 return false;
             }
         }
-        if let Some(family) = family {
-            if gate.excluded_families.iter().any(|excluded| excluded == family) {
-                return false;
-            }
-        }
-        true
+        !gate.excluded_attributes.iter().any(|(key, excluded)| {
+            Self::producer_attribute(spec, key).is_some_and(|actual| semantic_values_equal(actual, excluded))
+        })
     }
 
     /// STORE-AWARE-GEN.4b.6: when the declare-then-use prelude forces the reach path `hops` (from the
@@ -10426,7 +10489,9 @@ impl<'a> StimuliGenerator<'a> {
                 continue;
             };
             for directive in directives {
-                if let SemanticRuntimeDirective::Predicate(spec) = directive {
+                if let SemanticRuntimeDirective::Predicate(spec) = directive
+                    && spec.is_gate()
+                {
                     if REACH_FACT_QUERY_PRIMITIVES.contains(&spec.name.trim()) {
                         if let Some(
                             UnifiedSemanticValue::Identifier(kind)
@@ -10456,7 +10521,7 @@ impl<'a> StimuliGenerator<'a> {
         let Some(annotations) = annotations else {
             return gates;
         };
-        // The arg string of a `declaration_family` key/value (an `Identifier`/`String` scalar).
+        // The text of a kind or an attribute key (an `Identifier`/`String` scalar).
         let scalar = |value: &UnifiedSemanticValue| -> Option<String> {
             match value {
                 UnifiedSemanticValue::Identifier(text) | UnifiedSemanticValue::String(text) => {
@@ -10470,10 +10535,10 @@ impl<'a> StimuliGenerator<'a> {
         // `None` when the group does not parse (the rule is then left out of the cohort, as before).
         // ENGINE-UNIVERSAL-SERVICES.109: a positive gate is `(kind, Option<(key, value)>, binds_name)`;
         // the value stays a runtime value (`yes` parses as `Boolean(true)`).
-        let read_group = |anns: &[SemanticAnnotation]| -> Option<(Option<(String, Option<(String, UnifiedSemanticValue)>, bool)>, Vec<String>, Vec<String>)> {
+        let read_group = |anns: &[SemanticAnnotation]| -> Option<(Option<(String, Option<(String, UnifiedSemanticValue)>, bool)>, Vec<(String, UnifiedSemanticValue)>, Vec<String>)> {
             let directives = parse_semantic_runtime_directives(anns.iter()).ok()?;
             let mut positive: Option<(String, Option<(String, UnifiedSemanticValue)>, bool)> = None;
-            let mut excluded_families: Vec<String> = Vec::new();
+            let mut excluded_attributes: Vec<(String, UnifiedSemanticValue)> = Vec::new();
             let mut emitted_kinds: Vec<String> = Vec::new();
             for directive in &directives {
                 if let SemanticRuntimeDirective::EmitFact(spec) = directive {
@@ -10484,6 +10549,9 @@ impl<'a> StimuliGenerator<'a> {
                 let SemanticRuntimeDirective::Predicate(spec) = directive else {
                     continue;
                 };
+                if !spec.is_gate() {
+                    continue;
+                }
                 let Some(kind) = spec.args.first().and_then(&scalar) else {
                     continue;
                 };
@@ -10518,18 +10586,14 @@ impl<'a> StimuliGenerator<'a> {
                         }
                     }
                     "lacks_fact_attribute_equals" => {
-                        if let (Some(key), Some(value)) =
-                            (spec.args.get(2).and_then(&scalar), spec.args.get(3).and_then(&scalar))
-                        {
-                            if key.eq_ignore_ascii_case("declaration_family") {
-                                excluded_families.push(value);
-                            }
+                        if let (Some(key), Some(value)) = (spec.args.get(2).and_then(&scalar), spec.args.get(3)) {
+                            excluded_attributes.push((key, value.clone()));
                         }
                     }
                     _ => {}
                 }
             }
-            Some((positive, excluded_families, emitted_kinds))
+            Some((positive, excluded_attributes, emitted_kinds))
         };
         let mut rules: Vec<&String> = annotations
             .semantic_annotations
@@ -10540,7 +10604,7 @@ impl<'a> StimuliGenerator<'a> {
         rules.dedup();
         for rule in rules {
             let empty: Vec<SemanticAnnotation> = Vec::new();
-            let Some((rule_positive, mut excluded_families, mut emitted_kinds)) =
+            let Some((rule_positive, mut excluded_attributes, mut emitted_kinds)) =
                 read_group(annotations.semantic_annotations.get(rule).unwrap_or(&empty))
             else {
                 continue;
@@ -10566,7 +10630,7 @@ impl<'a> StimuliGenerator<'a> {
                     match read_group(branch) {
                         Some((branch_positive, branch_excluded, branch_emitted)) => {
                             branch_positives.push(branch_positive);
-                            excluded_families.extend(branch_excluded);
+                            excluded_attributes.extend(branch_excluded);
                             emitted_kinds.extend(branch_emitted);
                         }
                         None => {
@@ -10595,7 +10659,7 @@ impl<'a> StimuliGenerator<'a> {
                         kind,
                         attribute,
                         binds_name,
-                        excluded_families,
+                        excluded_attributes,
                     },
                 );
             }
@@ -12012,6 +12076,14 @@ impl<'a> StimuliGenerator<'a> {
             ));
         }
 
+        // ENGINE-UNIVERSAL-SERVICES.144: no rule defines a native category; the sample is one of its characters.
+        if !self.grammar_tree.contains_key(rule_name)
+            && let Some(category) = crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(rule_name)
+        {
+            let index = self.rng.gen_range(0..category.len());
+            return Ok(category.nth(index).expect("the index is below the number of members").to_string());
+        }
+
         let rule_node = self.grammar_tree.get(rule_name).with_context(|| {
             format!(
                 "Missing rule '{}' in grammar '{}'",
@@ -12042,7 +12114,7 @@ impl<'a> StimuliGenerator<'a> {
             self.coverage.record_rule_success(rule_name);
             self.last_terminal_from_atomic_rule = is_atomic;
             let rendered = self.apply_lexical_follow_restriction(rule_name, pinned_name);
-            self.last_terminal_word_shaped = Self::tail_word_shaped(&rendered);
+            self.last_terminal_word_shaped = self.tail_word_shaped(&rendered);
             return Ok(rendered);
         }
 
@@ -12095,7 +12167,7 @@ impl<'a> StimuliGenerator<'a> {
                 // paths that maintain `last_terminal_word_shaped`; record the rendered hint's tail
                 // shape so the caller's join rule can separate a fusable tail keyword from a
                 // following word char instead of consulting stale state.
-                self.last_terminal_word_shaped = Self::tail_word_shaped(&rendered);
+                self.last_terminal_word_shaped = self.tail_word_shaped(&rendered);
                 return Ok(rendered);
             }
         }
@@ -12117,7 +12189,7 @@ impl<'a> StimuliGenerator<'a> {
             self.coverage.record_rule_success(rule_name);
             self.last_terminal_from_atomic_rule = is_atomic;
             let rendered = self.apply_lexical_follow_restriction(rule_name, captured_text);
-            self.last_terminal_word_shaped = Self::tail_word_shaped(&rendered);
+            self.last_terminal_word_shaped = self.tail_word_shaped(&rendered);
             return Ok(rendered);
         }
 
@@ -12253,7 +12325,7 @@ impl<'a> StimuliGenerator<'a> {
                 self.coverage.record_rule_success(rule_name);
                 self.last_terminal_from_atomic_rule = is_atomic;
                 let rendered = self.apply_lexical_follow_restriction(rule_name, drawn);
-                self.last_terminal_word_shaped = Self::tail_word_shaped(&rendered);
+                self.last_terminal_word_shaped = self.tail_word_shaped(&rendered);
                 return Ok(rendered);
             }
         }
@@ -12942,7 +13014,7 @@ impl<'a> StimuliGenerator<'a> {
                 // GRAMMAR-WELLFORMED.H.8 (Defect A): same tail-state update as the rule-level hint
                 // override — without it the join rule consults stale state after the hint render
                 // and fuses the hint's tail keyword with the next item (`endprogram`+`module`).
-                self.last_terminal_word_shaped = Self::tail_word_shaped(&sample_hint);
+                self.last_terminal_word_shaped = self.tail_word_shaped(&sample_hint);
                 return Ok(sample_hint);
             }
             let alt_path = format!("{}/o{}", node_path, selected_global);
@@ -13257,7 +13329,7 @@ impl<'a> StimuliGenerator<'a> {
             // — record its tail like the literal-hint route does (H.8 idiom) instead of leaving
             // the last failed attempt's stale flags.
             self.last_terminal_from_atomic_rule = false;
-            self.last_terminal_word_shaped = Self::tail_word_shaped(&recovery_sample);
+            self.last_terminal_word_shaped = self.tail_word_shaped(&recovery_sample);
             return Ok(recovery_sample);
         }
 
@@ -13986,8 +14058,8 @@ impl<'a> StimuliGenerator<'a> {
 
     /// SV-KEYWORD-PRIMARY-FIDELITY.3.2: extract the whole-word spellings of a
     /// pure identifier-word alternation regex `(?:w1|w2|…)\b` (the reserved-list
-    /// shape). Returns `None` unless EVERY branch is a fixed literal shaped like a
-    /// `simple_identifier` (`[A-Za-z_][A-Za-z0-9_$]*`), so a single-literal keyword
+    /// shape). Returns `None` unless EVERY branch is a fixed literal of word
+    /// characters (`\w`, what `\b` ends a word by), so a single-literal keyword
     /// regex (`/if\b/` — handled by `regex_fixed_literal`) or any non-word regex
     /// (whitespace, comments) is never misread as a word list. `\b`/anchors are
     /// empty-matching look-arounds and are transparent to the extraction.
@@ -14006,7 +14078,7 @@ impl<'a> StimuliGenerator<'a> {
                 let mut words = Vec::with_capacity(parts.len());
                 for part in parts {
                     let literal = Self::hir_fixed_literal(part)?;
-                    if !Self::is_identifier_word(&literal) {
+                    if literal.is_empty() || !literal.chars().all(Self::is_word_char) {
                         return None;
                     }
                     words.push(literal);
@@ -14036,26 +14108,15 @@ impl<'a> StimuliGenerator<'a> {
         }
     }
 
-    /// A `simple_identifier`-shaped whole word: `[A-Za-z_][A-Za-z0-9_$]*`.
-    fn is_identifier_word(word: &str) -> bool {
-        let mut chars = word.chars();
-        match chars.next() {
-            Some(c) if c.is_ascii_alphabetic() || c == '_' => {}
-            _ => return false,
-        }
-        chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
-    }
-
     /// RTL-FE-CLOSURE.6: does the generated identifier `sample` collide with
     /// any excluded keyword on the active scope stack? Mirrors the parser's
-    /// `!kw_X /WORD\b/` guard precisely: the guard rejects an identifier iff
-    /// it starts with WORD and the char immediately after WORD is a `\b`
-    /// boundary. In `simple_identifier`'s id-continue alphabet `[A-Za-z0-9_$]`
-    /// the only char that is NOT a `\w` char (and so forms a boundary right
-    /// after a word char) is `$`; otherwise the boundary is the token end. So
-    /// a collision is: token == WORD, OR token starts with WORD immediately
-    /// followed by `$`. (`input_data` / `iffy` do NOT collide — exactly the
-    /// `.10` parser fix, mirrored on the generation side.) `sample` is trimmed
+    /// `!kw_X identifier` guard, whose `kw_X := /WORD\b/` refuses a text that
+    /// starts with WORD where WORD ends at a word boundary. What a boundary is
+    /// the regex notation of the guard says: the next character is no word
+    /// character (`\w`), or there is none. So `input_data` / `iffy` do NOT
+    /// collide (exactly the `.10` parser fix, mirrored on the generation side),
+    /// and in a language whose identifiers hold a character that is no word
+    /// character, WORD with that character behind it does. `sample` is trimmed
     /// first because `apply_word_boundary_spacing` may prepend layout, which
     /// the parser consumes via `trivia` before testing the identifier token.
     fn sample_collides_excluded_keyword(&self, sample: &str) -> bool {
@@ -14066,13 +14127,11 @@ impl<'a> StimuliGenerator<'a> {
         if token.is_empty() {
             return false;
         }
-        let token_bytes = token.as_bytes();
         self.keyword_identifier_exclusions.iter().any(|keywords| {
             keywords.iter().any(|kw| {
-                let kw_bytes = kw.as_bytes();
-                token_bytes.starts_with(kw_bytes)
-                    && (token_bytes.len() == kw_bytes.len()
-                        || token_bytes.get(kw_bytes.len()) == Some(&b'$'))
+                token
+                    .strip_prefix(kw.as_str())
+                    .is_some_and(|rest| !rest.chars().next().is_some_and(regex_syntax::is_word_character))
             })
         })
     }
@@ -14113,7 +14172,7 @@ impl<'a> StimuliGenerator<'a> {
                         // `apply_word_boundary_spacing`, so record their tail word-shape here. A
                         // structural literal like `(?C` / `(?(R` is NOT word-shaped → the join rule
                         // keeps it adjacent to its word-char argument.
-                        self.last_terminal_word_shaped = Self::is_word_shaped_literal(token_value);
+                        self.last_terminal_word_shaped = self.is_word_shaped_literal(token_value);
                         Ok(token_value.to_string())
                     }
                     "rule_reference" => self.generate_rule(token_value, depth + 1, call_stack),
@@ -15387,7 +15446,10 @@ impl<'a> StimuliGenerator<'a> {
         self.collect_rule_references(node, &mut names);
         let mut missing: Vec<String> = names
             .into_iter()
-            .filter(|rule_name| !self.grammar_tree.contains_key(rule_name))
+            .filter(|rule_name| {
+                !self.grammar_tree.contains_key(rule_name)
+                    && crate::ast_pipeline::unicode_category::UnicodeCategory::of_reference(rule_name).is_none()
+            })
             .collect();
         missing.sort();
         missing
@@ -15689,14 +15751,14 @@ impl<'a> StimuliGenerator<'a> {
             // flag must not go stale for the concat tracker). H.11.1: TAIL-aware — a regex
             // terminal can render multi-token text (vhdl `physical_literal` → `8 min`), where the
             // whole-string check mis-reads a fusable word tail as non-fusable.
-            self.last_terminal_word_shaped = Self::tail_word_shaped(&candidate);
+            self.last_terminal_word_shaped = self.tail_word_shaped(&candidate);
             return candidate;
         }
         // LEXICAL-ANNOTATIONS.6: inside an atomic-token rule's body the whole rule is ONE lexical
         // token, so a terminal must NOT bake an internal separator either (mirrors the join
         // suppression in `append_generated_segment`); still record the tail word-shape.
         if self.atomic_token_depth > 0 {
-            self.last_terminal_word_shaped = Self::tail_word_shaped(&candidate);
+            self.last_terminal_word_shaped = self.tail_word_shaped(&candidate);
             return candidate;
         }
         // LEXICAL-ANNOTATIONS.3 — Obligation B (intra-terminal trailing guard, regex-derived).
@@ -15733,7 +15795,7 @@ impl<'a> StimuliGenerator<'a> {
             // `(?P>NAME )` / `(?(COND ))`) and at end-of-sample. The `"\n"` guard (non-word open
             // classes like `[^\n]*` comments — which the join rule's word-char test cannot catch)
             // and candidates ending in a non-word char keep the eager guard.
-            Some(" ") if Self::ends_with_lexical_word_char(&candidate) => {
+            Some(" ") if self.word_characters().end(&candidate) => {
                 deferred_open_tail = true;
                 candidate
             }
@@ -15760,7 +15822,7 @@ impl<'a> StimuliGenerator<'a> {
         // open class) is the regex asserting that a word char may NOT follow, which is exactly
         // the fact the join rule needs; the literal protection is untouched because a fixed
         // literal never reaches the deferral arm.
-        self.last_terminal_word_shaped = deferred_open_tail || Self::tail_word_shaped(&result);
+        self.last_terminal_word_shaped = deferred_open_tail || self.tail_word_shaped(&result);
         result
     }
 
@@ -16009,32 +16071,18 @@ impl<'a> StimuliGenerator<'a> {
         ch.is_ascii_alphanumeric() || ch == '_'
     }
 
-    fn is_lexical_word_char(ch: char) -> bool {
-        ch.is_ascii_alphanumeric() || ch == '_' || ch == '$'
-    }
-
-    fn starts_with_lexical_word_char(value: &str) -> bool {
-        value
-            .chars()
-            .next()
-            .map(Self::is_lexical_word_char)
-            .unwrap_or(false)
-    }
-
-    fn ends_with_lexical_word_char(value: &str) -> bool {
-        value
-            .chars()
-            .next_back()
-            .map(Self::is_lexical_word_char)
-            .unwrap_or(false)
+    /// The characters that go on a word of this grammar's language, read once from its terminals
+    /// ([`WordCharacters::of_grammar`]).
+    fn word_characters(&self) -> &WordCharacters {
+        self.word_characters.get_or_init(|| WordCharacters::of_grammar(self.grammar_tree))
     }
 
     /// LEXICAL-ANNOTATIONS.5.2: a rendered terminal's text is "word-shaped" — a free word token a
     /// following word char could fuse onto — iff it is non-empty and entirely lexical-word-chars.
     /// A structural literal whose tail is a letter but which contains a non-word char (e.g. `(?C`,
     /// `(?(R`) is NOT word-shaped, so it must stay adjacent to a following word-char argument.
-    fn is_word_shaped_literal(text: &str) -> bool {
-        !text.is_empty() && text.chars().all(Self::is_lexical_word_char)
+    fn is_word_shaped_literal(&self, text: &str) -> bool {
+        !text.is_empty() && text.chars().all(|ch| self.word_characters().holds(ch))
     }
 
     /// GRAMMAR-WELLFORMED.H.8 (Defect A) + H.11.1: tail word-shape of a render whose text can
@@ -16048,11 +16096,11 @@ impl<'a> StimuliGenerator<'a> {
     /// word-char run: none → not fusable; the whole text → one free word token; preceded by
     /// whitespace → a free tail token; glued to a structural char (the `(?(R` convention above)
     /// → a fragment of a structural literal, NOT fusable.
-    fn tail_word_shaped(text: &str) -> bool {
+    fn tail_word_shaped(&self, text: &str) -> bool {
         let run_start = text
             .char_indices()
             .rev()
-            .take_while(|(_, ch)| Self::is_lexical_word_char(*ch))
+            .take_while(|(_, ch)| self.word_characters().holds(*ch))
             .map(|(idx, _)| idx)
             .last();
         match run_start {
@@ -16139,7 +16187,7 @@ impl<'a> StimuliGenerator<'a> {
             } else {
                 match parse_semantic_runtime_directives(std::iter::once(annotation)) {
                     Ok(directives) => directives.into_iter().find_map(|directive| match directive {
-                        SemanticRuntimeDirective::Predicate(spec) => Some(spec),
+                        SemanticRuntimeDirective::Predicate(spec) if spec.is_gate() => Some(spec),
                         _ => None,
                     }),
                     Err(_) => None,
@@ -16294,7 +16342,7 @@ impl<'a> StimuliGenerator<'a> {
                         emit_facts.entry(rule.clone()).or_default().push(spec);
                     }
                     SemanticRuntimeDirective::Predicate(spec)
-                        if matches!(spec.name.trim(), "fact_count_at_least" | FACT_NUMBER_AT_LEAST) =>
+                        if spec.is_gate() && matches!(spec.name.trim(), "fact_count_at_least" | FACT_NUMBER_AT_LEAST) =>
                     {
                         // arg[0] = the fact KIND; arg[1] = the threshold — EITHER a generated `$ref`
                         // (the regex `fact_count_at_least(regex_capture_group, $index)` shape, captured
@@ -16511,8 +16559,8 @@ impl<'a> StimuliGenerator<'a> {
             && prev_tail_word_shaped
             && !output.is_empty()
             && !segment.is_empty()
-            && Self::ends_with_lexical_word_char(output.as_str())
-            && Self::starts_with_lexical_word_char(segment)
+            && self.word_characters().end(output.as_str())
+            && self.word_characters().start(segment)
             // `ENGINE-UNIVERSAL-SERVICES.131`: the separator is input the PARSER must skip. Where no
             // terminal skips layout before it, nothing skips this blank: it is a character the
             // grammar did not derive (the regex family's `(?x a:)`, refused by its own parser and by
@@ -16524,30 +16572,14 @@ impl<'a> StimuliGenerator<'a> {
         } else if self.config.enforce_word_boundary_spacing
             && self.atomic_token_depth == 0
             && !segment_from_atomic_rule
-            && self.comment_introducer_would_fuse(output.as_str(), segment)
+            && super::layout_comments::joint_opens_a_comment(self.skipped_comment_forms(), output, segment)
         {
-            // `ENGINE-UNIVERSAL-SERVICES.98` (B): a `/` on the left and a `/` or `*` on the right
-            // re-lex as a comment introducer (`///x`, `a/*b`) in every grammar whose parser treats
-            // `//` / `/*` as layout — the SystemVerilog `timeunit_separator_slash` literal followed by
-            // the `line_comment` sample rendered `///x`, the grammar's own trivia swallowed it and the
-            // `/` was gone (`sv_cert_recognized_union_gate` seed 0 / 42). Gated by codegen's own
-            // comment-arm predicate, see `comment_introducer_guard`.
+            // `ENGINE-UNIVERSAL-SERVICES.98` (B): two tokens whose joint spells the opening of a comment the
+            // grammar declares (`///x`: a division sign in front of a `//` comment) would be read as that
+            // comment, and the left token would be gone: the parser skips a blank there as it skips the comment.
             output.push(' ');
         }
         output.push_str(segment);
-    }
-
-    /// `ENGINE-UNIVERSAL-SERVICES.98` (B) — would appending `segment` to `output` create a comment
-    /// introducer across the token boundary that this grammar's parser reads as LAYOUT?
-    fn comment_introducer_would_fuse(&self, output: &str, segment: &str) -> bool {
-        if !output.ends_with('/') {
-            return false;
-        }
-        let Some(first) = segment.chars().next() else {
-            return false;
-        };
-        let guard = self.comment_introducer_guard();
-        (first == '/' && guard.line_comment) || (first == '*' && guard.block_comment)
     }
 
     /// Does this grammar declare `@whitespace_sensitive` (any facet)? Then its parser does not
@@ -16591,27 +16623,15 @@ impl<'a> StimuliGenerator<'a> {
         })
     }
 
-    /// The two comment introducers whose fusion this grammar's parser would read as layout —
-    /// DERIVED from the same two facts codegen derives its layout-skipper arms from, so the
-    /// generator agrees with the parser it feeds by construction rather than by a second opinion:
-    /// (1) the grammar skips layout (no `@whitespace_sensitive` facet — a sensitive grammar emits no
-    /// skipper and `//` means whatever its rules say), and (2) the grammar does NOT claim the
-    /// introducer as a non-comment token (`comment_arm_suppression_for_grammar`, the predicate that
-    /// decides whether the skipper's `//` / `/*` arms are emitted at all). Computed once, on the
-    /// first `/`-adjacency the join rule sees (the predicate clones the annotations).
-    fn comment_introducer_guard(&self) -> CommentIntroducerGuard {
-        *self.comment_introducer_guard.get_or_init(|| {
+    /// The comments this grammar's parser skips between two tokens: what it declares with `@comments:`. None for a
+    /// grammar with a `@whitespace_sensitive` facet, whose parser does not skip layout at the declared points, so
+    /// its rules spell every byte. Read once, on the first joint that asks.
+    fn skipped_comment_forms(&self) -> &[super::layout_comments::CommentForm<String>] {
+        self.skipped_comment_forms.get_or_init(|| {
             if self.grammar_declares_layout_sensitivity() {
-                return CommentIntroducerGuard::default();
-            }
-            let suppression = super::ast_based_generator::comment_arm_suppression_for_grammar(
-                &self.grammar_name,
-                self.grammar_tree,
-                self.annotations,
-            );
-            CommentIntroducerGuard {
-                line_comment: !suppression.claims_line_comment,
-                block_comment: !suppression.claims_block_comment,
+                Vec::new()
+            } else {
+                super::layout_comments::comment_forms_of(self.annotations)
             }
         })
     }
@@ -18650,7 +18670,7 @@ impl<'a> StimuliGenerator<'a> {
         }
 
         if let Some(unquoted) = Self::semantic_unquote(normalized) {
-            return Ok(Self::semantic_truthy(unquoted));
+            return Ok(!unquoted.is_empty());
         }
 
         let lowered = normalized.to_ascii_lowercase();
@@ -18674,10 +18694,10 @@ impl<'a> StimuliGenerator<'a> {
                         normalized
                     )
                 })?;
-            return Ok(Self::semantic_truthy(&value));
+            return Ok(!value.is_empty());
         }
 
-        Ok(Self::semantic_truthy(normalized))
+        Ok(true)
     }
 
     fn evaluate_relational_comparison_for_sample(
@@ -19438,22 +19458,6 @@ impl<'a> StimuliGenerator<'a> {
         None
     }
 
-    fn semantic_truthy(value: &str) -> bool {
-        let normalized = value.trim();
-        if normalized.is_empty() {
-            return false;
-        }
-        let lowered = normalized
-            .trim_matches('"')
-            .trim_matches('\'')
-            .trim()
-            .to_ascii_lowercase();
-        !matches!(
-            lowered.as_str(),
-            "" | "false" | "0" | "no" | "off" | "none" | "null"
-        )
-    }
-
     fn rule_recovery_controls(&self, rule_name: &str) -> (bool, Vec<String>, Vec<String>) {
         let Some(annotations) = self.annotations else {
             return (false, Vec::new(), Vec::new());
@@ -20165,7 +20169,11 @@ mod tests {
         assert!(every.binds_name);
         let rule_level = gates.get("rule_level_gated").expect("a rule-level gate gates the rule");
         assert_eq!(rule_level.kind, "parameter_name");
-        assert_eq!(rule_level.excluded_families, vec!["typedef".to_string()], "exclusions merge from every alternative");
+        assert_eq!(
+            rule_level.excluded_attributes,
+            vec![("declaration_family".to_string(), UnifiedSemanticValue::Identifier("typedef".to_string()))],
+            "exclusions merge from every alternative"
+        );
     }
 
     /// GLUED-DIRECTIVE (`ENGINE-UNIVERSAL-SERVICES.103`): a reference to a `@glued: true` rule renders
@@ -22932,10 +22940,11 @@ mod tests {
     }
 
     #[test]
-    fn store_aware_gen_producer_family_satisfies_gate() {
+    fn store_aware_gen_producer_satisfies_gate() {
         // STORE-AWARE-GEN.4b.2: a producer may declare for a consumer's name gate only when its
-        // `declaration_family` equals the gate's REQUIRED family (when `fact_attribute_equals`) and is
-        // not one the gate's `lacks_fact_attribute_equals` EXCLUDES.
+        // attribute equals the one the gate REQUIRES (when `fact_attribute_equals`) and is not one the gate's
+        // `lacks_fact_attribute_equals` EXCLUDES.
+        let excluded = |key: &str, value: &str| (key.to_string(), UnifiedSemanticValue::Identifier(value.to_string()));
         let family_attr = |value: &str| crate::ast_pipeline::UnifiedSemanticProperty {
             key: "declaration_family".to_string(),
             value: UnifiedSemanticValue::Identifier(value.to_string()),
@@ -22946,25 +22955,41 @@ mod tests {
             attributes: vec![family_attr("class")],
         };
         // Required family matches.
-        assert!(StimuliGenerator::producer_family_satisfies_gate(
+        assert!(StimuliGenerator::producer_satisfies_gate(
             &class_producer,
-            &NameGate { kind: "type_name".to_string(), attribute: Some(("declaration_family".to_string(), UnifiedSemanticValue::Identifier("class".to_string()))), binds_name: true, excluded_families: vec![] },
+            &NameGate { kind: "type_name".to_string(), attribute: Some(("declaration_family".to_string(), UnifiedSemanticValue::Identifier("class".to_string()))), binds_name: true, excluded_attributes: vec![] },
         ));
         // Required family differs.
-        assert!(!StimuliGenerator::producer_family_satisfies_gate(
+        assert!(!StimuliGenerator::producer_satisfies_gate(
             &class_producer,
-            &NameGate { kind: "type_name".to_string(), attribute: Some(("declaration_family".to_string(), UnifiedSemanticValue::Identifier("covergroup".to_string()))), binds_name: true, excluded_families: vec![] },
+            &NameGate { kind: "type_name".to_string(), attribute: Some(("declaration_family".to_string(), UnifiedSemanticValue::Identifier("covergroup".to_string()))), binds_name: true, excluded_attributes: vec![] },
         ));
         // No required family but the producer's family is EXCLUDED (the lacks_fact case).
-        assert!(!StimuliGenerator::producer_family_satisfies_gate(
+        assert!(!StimuliGenerator::producer_satisfies_gate(
             &class_producer,
-            &NameGate { kind: "type_name".to_string(), attribute: None, binds_name: true, excluded_families: vec!["class".to_string()] },
+            &NameGate { kind: "type_name".to_string(), attribute: None, binds_name: true, excluded_attributes: vec![excluded("declaration_family", "class")] },
         ));
         // No required family, not excluded → ok.
-        assert!(StimuliGenerator::producer_family_satisfies_gate(
+        assert!(StimuliGenerator::producer_satisfies_gate(
             &class_producer,
-            &NameGate { kind: "type_name".to_string(), attribute: None, binds_name: true, excluded_families: vec!["typedef".to_string()] },
+            &NameGate { kind: "type_name".to_string(), attribute: None, binds_name: true, excluded_attributes: vec![excluded("declaration_family", "typedef")] },
         ));
+        // The exclusion is read under ITS key, whatever the grammar calls it.
+        let other_key = SemanticFactSpec {
+            attributes: vec![crate::ast_pipeline::UnifiedSemanticProperty {
+                key: "origin".to_string(),
+                value: UnifiedSemanticValue::Identifier("alias".to_string()),
+            }],
+            ..class_producer.clone()
+        };
+        let gate = |attribute| NameGate {
+            kind: "type_name".to_string(),
+            attribute: None,
+            binds_name: true,
+            excluded_attributes: vec![attribute],
+        };
+        assert!(!StimuliGenerator::producer_satisfies_gate(&other_key, &gate(excluded("origin", "alias"))));
+        assert!(StimuliGenerator::producer_satisfies_gate(&other_key, &gate(excluded("origin", "body"))));
     }
 
     #[test]
@@ -23082,7 +23107,7 @@ mod tests {
                 kind: "type_name".to_string(),
                 attribute: None,
                 binds_name: true,
-                excluded_families: vec![],
+                excluded_attributes: vec![],
             },
         );
         let via_carrier = generator
@@ -23178,7 +23203,7 @@ mod tests {
                 kind: "type_name".to_string(),
                 attribute: Some(("declaration_family".to_string(), UnifiedSemanticValue::Identifier("class".to_string()))),
                 binds_name: true,
-                excluded_families: vec![],
+                excluded_attributes: vec![],
             },
         );
         // Reachability store-gates (any of the 5 fact-query primitives): both `escape_alt` and `gated_alt`
@@ -23269,7 +23294,7 @@ mod tests {
                 kind: "type_name".to_string(),
                 attribute: Some(("declaration_family".to_string(), UnifiedSemanticValue::Identifier("class".to_string()))),
                 binds_name: true,
-                excluded_families: vec![],
+                excluded_attributes: vec![],
             },
         );
         generator
@@ -23327,7 +23352,7 @@ mod tests {
                 kind: "type_name".to_string(),
                 attribute: Some(("declaration_family".to_string(), UnifiedSemanticValue::Identifier("class".to_string()))),
                 binds_name: true,
-                excluded_families: vec![],
+                excluded_attributes: vec![],
             },
         );
         // Witness-pass scope: an armed (minimal) reach plan.
@@ -26939,48 +26964,64 @@ mod tests {
         assert_eq!(value[0], "abc def");
     }
 
-    /// `ENGINE-UNIVERSAL-SERVICES.98` (B) — a `/` literal followed by a token beginning with `/`
-    /// or `*` must be separated when this grammar's parser reads `//` / `/*` as layout (the
-    /// comment-defining `cmt` rule keeps codegen's comment arm), and must NOT be when the grammar
-    /// claims the introducer as a token of its own (a literal `"//x"`), where `///x` re-lexes as
-    /// `/` + `//x` exactly as rendered.
+    /// `ENGINE-UNIVERSAL-SERVICES.98` (B), `.161` — two tokens whose joint spells the opening of a comment are
+    /// separated where the grammar declares that comment, because its parser would skip it, and only there.
     #[test]
-    fn eus98_slash_is_separated_from_a_following_comment_introducer_only_where_it_is_layout() {
-        let build = |cmt: ASTNode| {
-            let mut grammar_tree = HashMap::new();
-            grammar_tree.insert(
+    fn eus98_a_joint_that_opens_a_declared_comment_is_separated_and_no_other() {
+        let text = |value: &str| UnifiedSemanticValue::String(value.to_string());
+        let property = |key: &str, value: &str| crate::ast_pipeline::UnifiedSemanticProperty {
+            key: key.to_string(),
+            value: text(value),
+        };
+        let mut declaring = Annotations::default();
+        declaring.semantic_annotations.insert(
+            "s".to_string(),
+            vec![SemanticAnnotation::Named {
+                name: "comments".to_string(),
+                ast: UnifiedSemanticAST::Structured {
+                    canonical: String::new(),
+                    value: UnifiedSemanticValue::Array(vec![
+                        UnifiedSemanticValue::Object(vec![property("open", "//")]),
+                        UnifiedSemanticValue::Object(vec![property("open", "/*"), property("close", "*/")]),
+                        UnifiedSemanticValue::Object(vec![property("open", "--")]),
+                    ]),
+                },
+            }],
+        );
+        let rule_order = vec!["s".to_string(), "left".to_string(), "right".to_string()];
+        let render = |left: &str, right: &str, annotations: Option<&Annotations>| {
+            let mut tree = HashMap::new();
+            tree.insert(
                 "s".to_string(),
                 ASTNode::Sequence {
-                    elements: vec![token("rule_reference", "slash"), token("rule_reference", "cmt")],
+                    elements: vec![token("rule_reference", "left"), token("rule_reference", "right")],
                 },
             );
-            grammar_tree.insert("slash".to_string(), token("quoted_string", "/"));
-            grammar_tree.insert("cmt".to_string(), cmt);
-            grammar_tree
+            tree.insert("left".to_string(), token("quoted_string", left));
+            tree.insert("right".to_string(), token("quoted_string", right));
+            StimuliGenerator::new(
+                "test".to_string(),
+                &tree,
+                &rule_order,
+                annotations,
+                StimuliConfig {
+                    seed: Some(11),
+                    max_depth: 8,
+                    enforce_word_boundary_spacing: true,
+                    ..StimuliConfig::default()
+                },
+            )
+            .generate_many(1, None)
+            .expect("generates")
+            .remove(0)
         };
-        let rule_order = vec!["s".to_string(), "slash".to_string(), "cmt".to_string()];
-
-        // Comment-defining `cmt` (an unbounded tail after `//`): the parser's `//` arm stays, so
-        // `///x` would be swallowed as a comment before the `/` the parser expects — separate.
-        let layout_tree = build(token("regex", "//x[^\\n]*"));
-        let mut generator = spacing_generator(&layout_tree, &rule_order, 11);
-        let value = generator.generate_many(1, None).expect("generates");
-        assert!(
-            value[0].starts_with("/ //x"),
-            "a comment-introducing `//` must not be spelled across the `/` boundary: {:?}",
-            value[0]
-        );
-        let block_tree = build(token("regex", "\\*[^\\n]*"));
-        let mut generator = spacing_generator(&block_tree, &rule_order, 11);
-        let value = generator.generate_many(1, None).expect("generates");
-        assert!(value[0].starts_with("/ *"), "`/*` across the boundary: {:?}", value[0]);
-
-        // A grammar that CLAIMS `//` as a token (a fixed literal): the arm is suppressed, `///x`
-        // re-lexes as `/` + `//x`, and the generator must leave it fused (the status quo).
-        let claiming_tree = build(token("quoted_string", "//x"));
-        let mut generator = spacing_generator(&claiming_tree, &rule_order, 11);
-        let value = generator.generate_many(1, None).expect("generates");
-        assert_eq!(value[0], "///x", "a claimed `//` token is not layout and must stay adjacent");
+        for (left, right) in [("/", "//x"), ("/", "*x"), ("-", "-x")] {
+            assert_eq!(render(left, right, Some(&declaring)), format!("{left} {right}"));
+            // No declaration, no comment: the parser reads the two tokens side by side.
+            assert_eq!(render(left, right, None), format!("{left}{right}"));
+        }
+        assert_eq!(render("/", "=x", Some(&declaring)), "/=x");
+        assert_eq!(render("#", "#x", Some(&declaring)), "##x", "a mark that this grammar does not declare");
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.98` (C) — a greedy repetition over an ALTERNATION is an open tail:
@@ -27225,23 +27266,45 @@ mod tests {
         );
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.161`: what a word is made of is the grammar's to say, where it spells a name.
+    #[test]
+    fn word_characters_are_the_ones_the_grammar_spells_a_name_with() {
+        let added = |pattern: &str| {
+            let words = WordCharacters::of_grammar(&HashMap::from([("name".to_string(), token("regex", pattern))]));
+            (' '..='~').filter(|ch| words.holds(*ch) && !StimuliGenerator::is_word_char(*ch)).collect::<String>()
+        };
+        assert_eq!(added("[A-Za-z_][A-Za-z0-9_]*"), "");
+        assert_eq!(added("[A-Za-z_][A-Za-z0-9_$]*"), "$");
+        assert_eq!(added("(?:%)?[A-Za-z][A-Za-z0-9-]+"), "-");
+        // A path, a text up to a delimiter and a token that does not open with a letter are no names.
+        for other in ["[A-Za-z0-9_./$]+", "[^0-9 ][^;]*", "[^0-9;]\\S*", "@[A-Za-z0-9_$]+", "[$][0-9]+", "ab$"] {
+            assert_eq!(added(other), "", "{other}");
+        }
+        let words = WordCharacters::of_grammar(&HashMap::from([("name".to_string(), token("regex", "[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9]*"))]));
+        assert!(words.holds('é') && !words.holds('$') && words.start("été") && words.end("bonté"));
+    }
+
     #[test]
     fn literal_hint_tail_word_shape_classification() {
+        let grammar_tree = HashMap::from([("start".to_string(), token("regex", "[A-Za-z_][A-Za-z0-9_]*"))]);
+        let rule_order = vec!["start".to_string()];
+        let annotations = Annotations::default();
+        let generator = annotated_generator(&grammar_tree, &rule_order, &annotations, 1);
         // Free tail tokens (fusable — a following word char needs a separator):
-        assert!(StimuliGenerator::tail_word_shaped("endprogram"));
-        assert!(StimuliGenerator::tail_word_shaped(
+        assert!(generator.tail_word_shaped("endprogram"));
+        assert!(generator.tail_word_shaped(
             "program p; endprogram"
         ));
-        assert!(StimuliGenerator::tail_word_shaped(
+        assert!(generator.tail_word_shaped(
             "output o, input i"
         ));
         // Non-word tails (nothing to fuse):
-        assert!(!StimuliGenerator::tail_word_shaped("wire a;"));
-        assert!(!StimuliGenerator::tail_word_shaped(" //"));
-        assert!(!StimuliGenerator::tail_word_shaped(""));
+        assert!(!generator.tail_word_shaped("wire a;"));
+        assert!(!generator.tail_word_shaped(" //"));
+        assert!(!generator.tail_word_shaped(""));
         // A word-run glued to a structural char is a literal fragment, not a free token
         // (the `(?(R` convention — it must stay adjacent to its argument):
-        assert!(!StimuliGenerator::tail_word_shaped("(?(R"));
+        assert!(!generator.tail_word_shaped("(?(R"));
     }
 
     #[test]
@@ -29061,7 +29124,7 @@ mod tests {
             vec![SemanticAnnotation::Named {
                 name: "token_class".to_string(),
                 ast: UnifiedSemanticAST::Raw {
-                    content: "identifier".to_string(),
+                    content: "word".to_string(),
                 },
             }],
         );
@@ -29070,10 +29133,11 @@ mod tests {
         let values = generator
             .generate_many(20, Some("start"))
             .expect("token_class steering generation should succeed");
-        let ident_re = Regex::new(r"^[A-Za-z_][A-Za-z0-9_]*$").expect("valid regex");
+        let word_re = Regex::new(r"^[A-Za-z0-9_]+$").expect("valid regex");
         assert!(
-            values.iter().all(|value| ident_re.is_match(value)),
-            "token_class steering should enforce identifier family samples, got {:?}",
+            values.iter().all(|value| word_re.is_match(value))
+                && !values.iter().all(|value| value.len() == 3 && value.bytes().all(|byte| byte.is_ascii_digit())),
+            "token_class steering should draw runs of word characters, got {:?}",
             values
         );
     }
@@ -29091,7 +29155,7 @@ mod tests {
                 SemanticAnnotation::Named {
                     name: "token_class".to_string(),
                     ast: UnifiedSemanticAST::Raw {
-                        content: "identifier".to_string(),
+                        content: "word".to_string(),
                     },
                 },
                 SemanticAnnotation::Named {
@@ -29128,7 +29192,7 @@ mod tests {
                 SemanticAnnotation::Named {
                     name: "token_class".to_string(),
                     ast: UnifiedSemanticAST::Raw {
-                        content: "identifier".to_string(),
+                        content: "word".to_string(),
                     },
                 },
                 SemanticAnnotation::Named {

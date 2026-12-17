@@ -1,7 +1,7 @@
 # Task Tree: EBNF-SOURCE-OF-TRUTH (the grammar is the single source of truth for the accepted language)
 
-> **Status:** `active` (2026-06-07). **Family / slice-id prefix:** `PGEN-EBNF-SOT-<NNNN>`.
-> **Frontier:** `.3` FIX regex (CONSUMER-path EBNF-SOT, re-scoped; released-regex-grammar lockstep). DONE: `.2` audit, `.2.1` root-cause correction (cert-coverage failures are LEXICAL, not validator), `.5` enforcement gate (`scripts/check_ebnf_source_of_truth.sh`, pre-commit + CI). The cert-coverage lever `LEXICAL-ANNOTATIONS.5` is DONE (39→9→3).
+> **Status:** `done` (2026-12-17; opened 2026-06-07). **Family / slice-id prefix:** `PGEN-EBNF-SOT-<NNNN>`.
+> **Frontier:** none. The regex compile checker is deleted (`PGEN-REGEX-PCRE2-0103`, `.3`), no other family had one (`.2`), and the gate refuses a new one in any form (`.5`). DONE earlier: `.2` audit, `.2.1` root-cause correction (cert-coverage failures are LEXICAL, not validator), `.5` enforcement gate (`scripts/check_ebnf_source_of_truth.sh`, pre-commit + CI). The cert-coverage lever `LEXICAL-ANNOTATIONS.5` is DONE (39→9→3).
 > **Decision record:** [`project_ebnf_is_single_source_of_truth`](../decisions/project_ebnf_is_single_source_of_truth.md).
 > **KM card:** [`docs/knowledge/ebnf-single-source-of-truth.md`](../knowledge/ebnf-single-source-of-truth.md).
 > **Book chapter:** [`docs/book/src/quality-and-closure-model.md`](../book/src/quality-and-closure-model.md) (the loud rule).
@@ -85,7 +85,14 @@ the general defect class this tree owns.
   INTO `regex.ebnf` as profile-gated semantic annotations — **default = strict PCRE2, `relaxed` = opt-out**
   — and the out-of-band validator is deleted. Tracked there (`PGEN-REGEX-PCRE2-*`); this leaf is closed as
   superseded. (The EBNF-SOT *principle* + `.5` enforcement gate remain this tree's contribution.)
-- `.4` — **GENERALIZE:** apply `.3`'s resolutions to the `.2` audit's other grammars.
+  - **DONE 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The module, its benchmark program and the family hook `consumer_gate` are
+    deleted. Evidence, old parser against new on 7,626 distinct texts (the oracle's 1,938, the 5,001 of the other tracked lists, 687 of
+    the lookbehind length lists): **default profile, no verdict and no tree differs**; `relaxed` accepts 31 more, 30 with a group
+    reference by number in `(*scs:…)` and one, `[\x{100000000}]`, with a character above `U+FFFFFFFF`. `relaxed` checked no group number in any other construct (`\g{5}`,
+    `(?5)`, `(?(5)a)`), so the 30 were the exception, not the rule.
+- `.4` — **GENERALIZE:** apply `.3`'s resolutions to the `.2` audit's other grammars. **DONE 2026-12-17: nothing to apply.** The
+  audit of `.2` found no second instance; the audit of 2026-12-16 (`ENGINE-UNIVERSAL-SERVICES.161`) read the engine itself for the
+  same class and repaired what it found there.
 - `.5` — **ENFORCE (DONE, `PGEN-EBNF-SOT-0004`):** `scripts/check_ebnf_source_of_truth.sh` flags any NEW
   out-of-band acceptance validator wired into the parser registry — a `crate::*_validation::` reference in
   `rust/src/parser_registry.rs` beyond the tracked allowlist (`regex_compile_validation`, pending `.3`).
@@ -94,6 +101,10 @@ the general defect class this tree owns.
   `crate::vhdl_compile_validation::…` reference FAILS it (negative test); restored clean. Book lockstep:
   `quality-and-closure-model.md` notes the gate. So the defect class cannot silently reappear while `.3`
   removes/relaxes the one existing instance.
+  - **Rewritten 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** It looked for one spelling, a reference to a `…_validation` module in the
+    registry, and its list named the regex checker as allowed. It now has no list and reads three things: a module of that
+    name anywhere, a family hook that takes the text and can answer no, a hook of an unknown name. Nine self-test arms run on
+    every call.
 
 ## `.2` Audit result (2026-06-07, `PGEN-EBNF-SOT-0002`) — tools-first
 

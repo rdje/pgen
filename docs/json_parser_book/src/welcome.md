@@ -17,13 +17,18 @@ is *not* a conforming RFC 8259 / ECMA-404 parser.** PGEN states this openly and 
   book's [Grammar Well-Formedness](../../book/src/grammar-wellformedness.md) chapter.
 - **Real-world conformance is characterized, not claimed.** Measured against the recognized
   [JSONTestSuite](https://github.com/nst/JSONTestSuite) corpus (vendored under `json_corpus_bundle/`), the
-  simplified grammar accepts **81/95** must-accept files and rejects **158/188** must-reject files, and
-  **3 deep-nesting files crash** the parser. The gaps (no number exponents, no string escapes, leading
-  zeros allowed, loose trailing/whitespace, no recursion guard) are documented honestly in
+  simplified grammar accepts **81/95** must-accept files and rejects **163/188** must-reject files, and
+  none of the 318 files crashes the parser. The gaps (no number exponents, no string escapes, leading
+  zeros allowed, a form feed taken for white space) are documented honestly in
   [External-Corpus Characterization](external-corpus-characterization.md).
 
 So: trust this parser for the **common JSON core** in examples and tooling; do **not** treat it as a
-standards-grade JSON reader until the planned `EXTERNAL-CORPUS.2a` upgrade toward RFC 8259 lands.
+standards-grade JSON reader yet.
+
+> **Coming next: the whole standard.** The work is ordered and starts after the release of 2026-12-17 (tree `JSON-RFC8259`).
+> The default profile `rfc_8259` will accept the texts of RFC 8259 and ECMA-404, 2nd edition, which are one syntax, and refuse
+> everything else. The profile `rfc_4627` will read the one earlier standard that differs: there a text is an object or an array,
+> so `42` alone is refused.
 
 ## What this book covers
 

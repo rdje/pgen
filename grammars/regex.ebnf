@@ -50,12 +50,113 @@
 # the mapping (`GRAMMAR_PROFILE_ALIASES`) and the API derives it instead of typing it — `regex` too, the family's own
 # name, which the API's 1.x `FromStr` also accepted. No verdict moves: both aliases resolve to the profile every parse
 # already ran under.
-# Release 1.1.117: an option setting at the pattern's own level opens a scope (see `xmode_tail`) that stays open
-# to the end of the parse. The release's first build closed it here (`xmode_pop?` after the alternation). That
-# asked the scope stack one more question in EVERY pattern, for a scope nothing reads once the entry rule has
-# ended: the engine holds no check that the scopes are balanced at the end of a parse. The speed repair took the
-# question out.
+# An option setting at the pattern's own level writes its fact into the scope of the whole parse, which no rule closes: it
+# governs to the end of the pattern.
 @profile_alias: { "regex_default": pcre2, "regex": pcre2 }
+# HOW PCRE2 SPELLS ONE CHARACTER (ENGINE-UNIVERSAL-SERVICES.161), for the rules that order the two ends of a class range
+# (`value_compare_codepoint`). Through release 1.1.120 the engine held this table, for every grammar; it is a fact about
+# PCRE2 and stands here. `pcre2pattern` 10.47: `\x{h..}` and `\o{o..}` hold digits between braces, with spaces and tabs
+# at their edges, and `\N{U+h..}` the same behind `U+`; `\xh` and `\xhh` hold one or two; a backslash and one to three
+# octal digits name a character; `\a \b \e \f \n \r \t` are 7, 8, 27, 12, 10, 13 and 9 in a class; a backslash before any
+# other character is that character. Of `\cX` it says: "if x is a lower case letter, it is converted to upper case. Then
+# bit 6 of the character (hex 40) is inverted", for a printable ASCII character. PCRE2 refuses any other there and
+# `relaxed` reads it: it keeps the value `relaxed` has always ordered it by, the low five bits.
+@character_spellings: [
+  { open: "\\x{", close: "}", base: 16, blanks: true },
+  { open: "\\o{", close: "}", base: 8, blanks: true },
+  { open: "\\N{", lead: "U+", close: "}", base: 16, blanks: true },
+  { open: "\\x", base: 16, most: 2 },
+  { open: "\\c", first: " ", last: "~", upper: true, xor: 64 },
+  { open: "\\c", and: 31 },
+  { open: "\\a", value: 7 },
+  { open: "\\b", value: 8 },
+  { open: "\\e", value: 27 },
+  { open: "\\f", value: 12 },
+  { open: "\\n", value: 10 },
+  { open: "\\r", value: 13 },
+  { open: "\\t", value: 9 },
+  { open: "\\", base: 8, most: 3 },
+  { open: "\\" }
+]
+@tree_measure: {
+  name: lookbehind_length, at: pattern, otherwise: 1,
+  longest: 65535, longest_if_varies: 255, alternatives_read: 2001,
+  numbered_by: regex_capture_group, unnumbered_by: regex_uncounted_group, signs: { back: "-", ahead: "+" },
+  rows: [
+    { when: { type: piece, "atom.kind": [lookahead, non_atomic_lookahead, scan_substring_group, posix_word_start] }, items: atom },
+    { when: { type: piece, "atom.kind": alpha_lookaround, "atom.name": [pla, positive_lookahead, nla, negative_lookahead, napla, non_atomic_positive_lookahead] }, items: atom },
+    { when: { type: piece }, repeat: atom, least: quantifier.min, most: quantifier.max },
+    { when: { kind: capturing_group }, alternatives: body, target: true },
+    { when: { kind: [named_group, python_named_group] }, alternatives: body, target: true, named: name },
+    { when: { kind: branch_reset_group }, alternatives: body, renumbers: true },
+    { when: { kind: [noncapturing_group, atomic_group, script_run_group, scoped_inline_modifiers] }, alternatives: body },
+    { when: { kind: [lookbehind, non_atomic_lookbehind] }, alternatives: body, bounded: true },
+    { when: { kind: alpha_lookaround, name: [plb, positive_lookbehind, nlb, negative_lookbehind, naplb, non_atomic_positive_lookbehind] }, alternatives: body, bounded: true },
+    { when: { kind: [lookahead, non_atomic_lookahead, alpha_lookaround, scan_substring_group] }, alternatives: body, apart: true },
+    { when: { kind: conditional, "condition.kind": define }, length: 0, within: yes_branch },
+    { when: { kind: conditional, "condition.kind": [lookahead, lookbehind, non_atomic_lookahead, non_atomic_lookbehind, alpha_lookaround] }, branches: [[condition, yes_branch], no_branch] },
+    { when: { kind: conditional, "condition.kind": callout_assertion }, branches: [["condition.assertion", yes_branch], no_branch] },
+    { when: { kind: conditional }, branches: [yes_branch, no_branch] },
+    { when: { type: backreference, kind: numeric }, refers_to_number: index, one_target: true },
+    { when: { type: backreference, kind: numeric_backreference }, refers_to_number: ref.value, sign: ref.sign, one_target: true },
+    { when: { type: backreference, kind: [named, named_braced, python_named] }, refers_to_name: ref, one_target: true },
+    { when: { type: backreference, kind: subroutine_numeric }, refers_to_number: ref.value, sign: ref.sign },
+    { when: { type: backreference, kind: subroutine_named }, refers_to_name: ref },
+    { when: { kind: subroutine_call, "target.kind": numeric }, refers_to_number: target.value, sign: target.sign },
+    { when: { kind: subroutine_call, "target.kind": [named, python_named] }, refers_to_name: target.name },
+    { when: { kind: subroutine_call }, length: unlimited },
+    { when: { kind: directive_verb, "body.name": [ACCEPT, FAIL, F] }, ends: true },
+    { when: { kind: directive_verb, "body.kind": [accept, fail] }, ends: true },
+    { when: { kind: [directive_verb, comment, callout, inline_modifiers, mark, code_block] }, length: 0 },
+    { when: { kind: quoted_literal }, count: body },
+    { when: { type: anchor }, length: 0 },
+    { when: { type: escape, kind: shorthand, char: X }, length: unlimited },
+    { when: { type: escape, kind: shorthand, char: R }, length: [1, 2] },
+    { when: { type: escape, kind: shorthand, char: [E, b, B, A, Z, z, G, K] }, length: 0 }
+  ]
+}
+# Release 1.1.121 (ledger REGEX-0182): THE SAME TABLE WITH ONE MORE ROW, its first. In UTF-8 and UTF-16 a `\C`, one code unit, has no
+# length in characters, and PCRE2 refuses it in a lookbehind (error 136). `directive_option_utf8` and `directive_option_utf16` ask this
+# table of the finished tree, so that a call is followed, `(*UTF8)(?<=(?1))(\C)`, and a lookahead or a text after `(*ACCEPT)` is not
+# counted, as PCRE2 does. A pattern with neither option asks nothing of it. A change of one table is a change of both.
+@tree_measure: {
+  name: lookbehind_length_in_utf, at: pattern, otherwise: 1,
+  longest: 65535, longest_if_varies: 255, alternatives_read: 2001,
+  numbered_by: regex_capture_group, unnumbered_by: regex_uncounted_group, signs: { back: "-", ahead: "+" },
+  rows: [
+    { when: { type: escape, kind: single_byte }, length: unlimited },
+    { when: { type: piece, "atom.kind": [lookahead, non_atomic_lookahead, scan_substring_group, posix_word_start] }, items: atom },
+    { when: { type: piece, "atom.kind": alpha_lookaround, "atom.name": [pla, positive_lookahead, nla, negative_lookahead, napla, non_atomic_positive_lookahead] }, items: atom },
+    { when: { type: piece }, repeat: atom, least: quantifier.min, most: quantifier.max },
+    { when: { kind: capturing_group }, alternatives: body, target: true },
+    { when: { kind: [named_group, python_named_group] }, alternatives: body, target: true, named: name },
+    { when: { kind: branch_reset_group }, alternatives: body, renumbers: true },
+    { when: { kind: [noncapturing_group, atomic_group, script_run_group, scoped_inline_modifiers] }, alternatives: body },
+    { when: { kind: [lookbehind, non_atomic_lookbehind] }, alternatives: body, bounded: true },
+    { when: { kind: alpha_lookaround, name: [plb, positive_lookbehind, nlb, negative_lookbehind, naplb, non_atomic_positive_lookbehind] }, alternatives: body, bounded: true },
+    { when: { kind: [lookahead, non_atomic_lookahead, alpha_lookaround, scan_substring_group] }, alternatives: body, apart: true },
+    { when: { kind: conditional, "condition.kind": define }, length: 0, within: yes_branch },
+    { when: { kind: conditional, "condition.kind": [lookahead, lookbehind, non_atomic_lookahead, non_atomic_lookbehind, alpha_lookaround] }, branches: [[condition, yes_branch], no_branch] },
+    { when: { kind: conditional, "condition.kind": callout_assertion }, branches: [["condition.assertion", yes_branch], no_branch] },
+    { when: { kind: conditional }, branches: [yes_branch, no_branch] },
+    { when: { type: backreference, kind: numeric }, refers_to_number: index, one_target: true },
+    { when: { type: backreference, kind: numeric_backreference }, refers_to_number: ref.value, sign: ref.sign, one_target: true },
+    { when: { type: backreference, kind: [named, named_braced, python_named] }, refers_to_name: ref, one_target: true },
+    { when: { type: backreference, kind: subroutine_numeric }, refers_to_number: ref.value, sign: ref.sign },
+    { when: { type: backreference, kind: subroutine_named }, refers_to_name: ref },
+    { when: { kind: subroutine_call, "target.kind": numeric }, refers_to_number: target.value, sign: target.sign },
+    { when: { kind: subroutine_call, "target.kind": [named, python_named] }, refers_to_name: target.name },
+    { when: { kind: subroutine_call }, length: unlimited },
+    { when: { kind: directive_verb, "body.name": [ACCEPT, FAIL, F] }, ends: true },
+    { when: { kind: directive_verb, "body.kind": [accept, fail] }, ends: true },
+    { when: { kind: [directive_verb, comment, callout, inline_modifiers, mark, code_block] }, length: 0 },
+    { when: { kind: quoted_literal }, count: body },
+    { when: { type: anchor }, length: 0 },
+    { when: { type: escape, kind: shorthand, char: X }, length: unlimited },
+    { when: { type: escape, kind: shorthand, char: R }, length: [1, 2] },
+    { when: { type: escape, kind: shorthand, char: [E, b, B, A, Z, z, G, K] }, length: 0 }
+  ]
+}
 # `relaxed` ACCEPTS EVERY TEXT THE DEFAULT PROFILE ACCEPTS (release 1.1.118, ledger REGEX-0157,
 # ENGINE-UNIVERSAL-SERVICES.149). The two profiles are two selections of rules; where the default profile was given
 # PCRE2's reading of an escape, `relaxed` kept the older reading of the same text and lost patterns the default profile
@@ -308,7 +409,7 @@ ignored_run    = ignored+
 ignored        = comment_group | xmode_blank | xmode_comment
 # DECLARED WITNESSES (release 1.1.117; `@witness`, ENGINE-UNIVERSAL-SERVICES.148). A line `@witness: "…"` above a rule
 # is a pattern whose parse commits that rule. The certificate reads each with this grammar's own parser, under the
-# profile it certifies, and reports the rules that have no other witness. Twenty-five stand in this file, on the rules
+# profile it certifies, and reports the rules that have no other witness. They stand on the rules
 # the sample generator does not reach: it writes nothing for a lookahead, so it sets the option `x` or a newline
 # convention in its own store without writing the letter or the name that sets it for the parser (`xmode_mark`,
 # `newline_option_mark`); it draws the end of a class range without its order; and, since the maintenance update of
@@ -355,23 +456,19 @@ xmode_comment_any = ( !newline_any builtin_any_char )* newline_any? -> $text
 xmode_comment_nul = ( !'\u{0}' builtin_any_char )* '\u{0}'? -> $text
 newline_any    = "\r\n" | "\n" | "\r" | "\v" | "\f" | '\u{85}' | '\u{2028}' | '\u{2029}'
 xmode_comment_lf = ( !"\n" builtin_any_char )* "\n"? -> $text
-# The scopes of the option. ONE kind, `regex_xmode_scope`:
-# - a setting opens one when none is on top (`xmode_tail`: `xmode_in_scope`, else `xmode_scope_open`) and emits its
-#   fact into it. `xmode_mark` chooses the fact by a lookahead over the option letters: an `x` after the `-` unsets,
-#   `xx`, `x`. A reset `(?^` unsets unless its letters set the option again (`xmode_reset_mark`).
-# - a group pushes one at its start when one is on top (`xmode_push`) and pops one at its end when one is on top
-#   (`xmode_pop`): a setting inside a group ends at the group's `)`, and the setting outside governs again.
+# The scopes of the option are the scopes of the groups. ONE kind, `regex_group` (release 1.1.121; through 1.1.120 the
+# options had a scope kind of their own, which a setting opened and a group pushed and popped):
+# - every group opens one at its start and closes it at its end (`group_enter`, `group_leave`, or the group's own opening
+#   and closing rule), so a setting inside a group ends at the group's `)`, and the setting outside governs again.
+# - a setting opens no scope: it writes its fact into the innermost one. `xmode_mark` chooses the fact by a lookahead over
+#   the option letters: an `x` after the `-` unsets, `xx`, `x`. A reset `(?^` unsets unless its letters set the option again
+#   (`xmode_reset_mark`).
 # - the branches of a conditional share one; its assertion has its own (`condition_assertion`).
-# A pattern that neither sets nor resets `x` opens no scope. Every choice between these empty rules is `ordered`:
-# they all match the empty text, and the grammar does not rely on the tournament's tie rule.
+# The same scopes count the open groups: each rule that opens one first asks that fewer than 250 are open
+# (`scope_kind_depth_below`), PCRE2's limit of nested parentheses (ledger REGEX-0170).
+# The three choices of `xmode_mark` are `ordered`: they all match the empty text, and the grammar does not rely on the
+# tournament's tie rule.
 @fact_kind: { name: regex_xmode, attributes: [outside, inclass], visibility: lexical, description: "The option x or xx in force at this point." }
-@predicate: { name: current_scope_is, args: [regex_xmode_scope], phase: pre }
-@witness: "(?x)(?x)a"
-xmode_in_scope = "" -> {type: "atom", kind: "mark"}
-@open_scope: { kind: regex_xmode_scope }
-xmode_scope_open = "" -> {type: "atom", kind: "mark"}
-@branch_policy: ordered
-xmode_tail     = xmode_in_scope | xmode_scope_open
 @emit_fact: { kind: regex_xmode, name: mode, outside: yes, inclass: no }
 xmode_x_emit   = "" -> {type: "atom", kind: "mark"}
 @emit_fact: { kind: regex_xmode, name: mode, outside: yes, inclass: yes }
@@ -379,24 +476,22 @@ xmode_xx_emit  = "" -> {type: "atom", kind: "mark"}
 @emit_fact: { kind: regex_xmode, name: mode, outside: no, inclass: no }
 xmode_off_emit = "" -> {type: "atom", kind: "mark"}
 @branch_policy: ordered
-xmode_mark     = &xmode_unset_ahead xmode_tail xmode_off_emit
-               | &xmode_xx_ahead xmode_tail xmode_xx_emit
-               | &xmode_x_ahead xmode_tail xmode_x_emit
+xmode_mark     = &xmode_unset_ahead xmode_off_emit
+               | &xmode_xx_ahead xmode_xx_emit
+               | &xmode_x_ahead xmode_x_emit
 @branch_policy: ordered
-xmode_reset_mark = xmode_mark | xmode_tail xmode_off_emit
+xmode_reset_mark = xmode_mark | xmode_off_emit
 xmode_other    = "a" ascii_restrict_modifier? | modifier_char
 xmode_unset_ahead = ( xmode_other | "x" )* "-" xmode_other* "x"
 xmode_xx_ahead = ( xmode_other | "x" !"x" )* "xx"
 xmode_x_ahead  = xmode_other* "x"
-@predicate: { name: current_scope_is, args: [regex_xmode_scope], phase: pre }
-@open_scope: { kind: regex_xmode_scope }
-@witness: "(?x)(a)"
-xmode_push     = "" -> {type: "atom", kind: "mark"}
-@predicate: { name: current_scope_is, args: [regex_xmode_scope], phase: pre }
-@close_scope: { kind: regex_xmode_scope }
-xmode_pop      = "" -> {type: "atom", kind: "mark"}
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+group_enter    = "" -> {type: "atom", kind: "mark"}
+@close_scope: { kind: regex_group }
+group_leave    = "" -> {type: "atom", kind: "mark"}
 # THE OPTION `n` (release 1.1.119, ledger REGEX-0163) lives as `x` does: the fact `regex_nmode` is written into the scope
-# that `x` opens, so it ends with the group it was set in, and the setting outside governs again. `nmode_on` matches
+# of the innermost group, so it ends with the group it was set in, and the setting outside governs again. `nmode_on` matches
 # where the latest visible fact says that a plain parenthesis captures nothing. An `n` after the `-` unsets, and a
 # reset `(?^` unsets unless its letters set the option again.
 @fact_kind: { name: regex_nmode, attributes: [plain], visibility: lexical, description: "Whether a plain parenthesis captures at this point: the option n says no." }
@@ -408,21 +503,18 @@ nmode_on_emit  = "" -> {type: "atom", kind: "mark"}
 @emit_fact: { kind: regex_nmode, name: mode, plain: yes }
 nmode_off_emit = "" -> {type: "atom", kind: "mark"}
 @branch_policy: ordered
-nmode_mark     = &nmode_unset_ahead xmode_tail nmode_off_emit
-               | &nmode_set_ahead xmode_tail nmode_on_emit
-nmode_reset_mark = &nmode_set_ahead xmode_tail nmode_on_emit | !nmode_set_ahead xmode_tail nmode_off_emit
+nmode_mark     = &nmode_unset_ahead nmode_off_emit
+               | &nmode_set_ahead nmode_on_emit
+nmode_reset_mark = &nmode_set_ahead nmode_on_emit | !nmode_set_ahead nmode_off_emit
 nmode_other    = "a" ascii_restrict_modifier? | "i" | "m" | "s" | "U" | "J" | "r" | "x"
 nmode_unset_ahead = ( nmode_other | "n" )* "-" nmode_other* "n"
 nmode_set_ahead = nmode_other* "n"
-# The body of a group is written out in the group's own rule: `xmode_push? pattern? xmode_pop?`, the option's scope
-# pushed before the body and popped after it. A group whose opening rule opens a scope of another kind (the
-# lookarounds) writes `pattern xmode_pop?`: no scope of the option is on top at its start, so nothing is pushed, and
-# one that a setting inside opened is popped.
-# The release's first build held three rules for these bodies (`group_body`, `group_body1`, `assert_body`). A rule
-# between a group and `pattern` made `pattern` an INNER rule of the engine's fused cycle, which gives it a memo row
-# that copies its part of the derivation at every completion. Called by the groups' own rules, which the fusion does
-# not hold (they open scopes and emit facts), `pattern` is an entry of the cycle, as in release 1.1.116, and has no
-# such row.
+# The body of a group is written out in the group's own rule: `group_enter pattern? group_leave`. A group whose opening
+# rule opens the scope itself (the lookarounds, a branch reset) writes `pattern` alone.
+# Release 1.1.117's first build held a rule of its own for these bodies. A rule between a group and `pattern` made `pattern`
+# an INNER rule of the engine's fused cycle, which gives it a memo row that copies its part of the derivation at every
+# completion. Called by the groups' own rules, which the fusion does not hold (they open scopes and emit facts), `pattern` is
+# an entry of the cycle and has no such row.
 
 # REGEX-PCRE2-FIDELITY.4.8: the start-option piece. A PCRE2 start option
 # (`(*UTF)`, `(*LIMIT_HEAP=5)`, `(*CRLF)`, …) is peeled OUT of the shared
@@ -453,7 +545,9 @@ start_option_body  = directive_limit_named | directive_option_named
 # and `\Qab\E(?#c)+` are `ab+`, as PCRE2 compiles them. (Ledger REGEX-0155, part four) the character that takes the
 # quantifier is ONE character (`quoted_single_char`), never a backslash with the character after it: `\Qa\b\E+`
 # is `a`, the backslash, and `b` repeated.
-piece_quoted_run_quantified = "\\Q" quoted_run_inner_piece* quoted_single_char "\\E" transparent* quantifier
+# Release 1.1.121 (ledger REGEX-0183): a full stop in such a run is returned as `\.` is. As a bare string it was the atom of the `.`
+# that reads any character, so `\Qa.b\E+` and `a.b+` had one tree.
+piece_quoted_run_quantified = "\\Q" quoted_run_inner_piece* quoted_run_last_char "\\E" transparent* quantifier
 -> [$2**, {type: "piece", atom: $3, quantifier: $6}]
 
 # Each prefix char inside the quoted run becomes its own piece object
@@ -470,7 +564,10 @@ piece_quoted_run_quantified = "\\Q" quoted_run_inner_piece* quoted_single_char "
 # Maintenance update of 2026-12-14 (leaf REGEX-PCRE2-FIDELITY.4.8.1): the second alternative reads its backslash
 # through a rule of its own, `quoted_run_lone_backslash`, where the sample generator's gate stands (see
 # `quoted_lone_backslash`). The rule returns the backslash, so the piece is the one the inline `"\\"` gave.
-quoted_run_inner_piece = quoted_literal_char !"\\E"
+@branch_policy: ordered
+quoted_run_inner_piece = quoted_run_full_stop !"\\E"
+-> {type: "piece", atom: $1, quantifier: []}
+   | quoted_literal_char !"\\E"
 -> {type: "piece", atom: $1, quantifier: []}
    | quoted_run_lone_backslash
 -> {type: "piece", atom: $1, quantifier: []}
@@ -547,10 +644,14 @@ lookbehind_left = "" -> {type: "atom", kind: "mark"}
 # `regex_lb_skip` is recorded by a `DEFINE` group that stands in the length of a lookbehind (`define_skip_open`, with
 # the conditional's rules): PCRE2 skips such a group whole, and nothing in it is judged. `in_lookbehind` holds where
 # the position stands in the length of a lookbehind and in no such group.
-@fact_kind: { name: regex_lb_skip, attributes: [skipped], visibility: lexical, description: "A DEFINE group that stands in the length of a lookbehind: PCRE2 skips it whole." }
+@fact_kind: { name: regex_lb_skip, attributes: [skipped], visibility: lexical, description: "What PCRE2 skips as it measures a lookbehind: a DEFINE group, and the rest of an alternative behind a direct (*ACCEPT) or (*F)." }
 @predicate: { name: latest_fact_attribute_equals, args: [regex_lb_skip, skipped, yes], phase: pre }
 in_skipped_define = "" -> {type: "atom", kind: "mark"}
 in_lookbehind = in_lookbehind_length !in_skipped_define -> $1
+@profiles: ["pcre2"]
+@predicate: { name: tree_measure_holds, args: [lookbehind_length], phase: final }
+@witness: "(?<=a)"
+lookbehind_measured = "" -> {type: "atom", kind: "mark"}
 # Release 1.1.117 (ledgers REGEX-0148 and REGEX-0140): the lazy or possessive mark reaches its quantifier through the
 # text a quantifier reaches its item through: `a+\E?` is the lazy `a+?`, `(?x)a + +` the possessive `a++`. That text
 # is read here only when a mark follows it, so `a+\E` keeps its tree.
@@ -825,6 +926,10 @@ quoted_literal_escaped_char = "\\" quoted_literal_escape_tail
 quoted_literal_escape_tail = letter_no_upper_e | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char
 quoted_single_char = letter | digit | whitespace | class_safe_special | ']' | unicode_char | raw_control_char | quoted_lone_backslash
 quoted_run_last_ahead = quoted_single_char "\\E"
+@branch_policy: ordered
+quoted_run_last_char = quoted_run_full_stop | quoted_single_char
+@witness: "\\Q.\\E+"
+quoted_run_full_stop = "." -> {type: "escape", kind: "shorthand", char: "."}
 # REGEX-SELF-HOSTING.5c: `literal_char` = letter|digit|<its punct subset>|unicode_char (its original set
 # `[A-Za-z0-9!"#%&',\-\/:;<=>@\]{}_\`~]|[^\x00-\x7F]`). `'"'`=double-quote, `"'"`=single-quote.
 # REGEX-PCRE2-FIDELITY.3.18: `'{'` moved to the guarded `literal_open_brace`
@@ -872,7 +977,8 @@ anchor         = "^"   -> {type: "anchor", kind: "start_of_line"}
 # the valid `(?=ab)\K`). `\K` has a single parse (`K` ∉ `simple_escape_letter_strict`,
 # no literal fallback), so gating this one rule is complete. `phase: pre` — the
 # predicate reads no capture, so it short-circuits before consuming `\K`.
-@predicate: { name: not_in_scope_kind, args: [lookaround], phase: pre }
+@fact_kind: { name: regex_lookaround, attributes: [inside], visibility: lexical, description: "A lookaround is open around this point." }
+@predicate: { name: lacks_fact, args: [regex_lookaround, around], phase: pre }
 keep_out       = "\\K" -> {type: "anchor", kind: "keep_out"}
 
 # Backreferences. Typed `{type:"backreference", kind:<form>, ...}` so
@@ -1034,8 +1140,11 @@ numeric_backreference_single_any = "\\" backreference_digits_single !"0" !"1" !"
 # `octal_escape`). `backreference_digits_single` is exactly one
 # nonzero digit (the N < 10 family; the rule stands below `name_ref`). The transform on each
 # parses the matched digit string to a typed integer.
+# At most nine digits (release 1.1.121, ledger REGEX-0172): every such number fits its field in any build, and no
+# pattern has that many groups. Until then a run of twenty was read as the number 0, which named no group and was
+# asked for none: `\99999999999999999999` was accepted, and `\19999999999999999999` was not the octal escape it is.
 @transform: str::parse::<usize>().unwrap_or(0)
-backreference_digits = nonzero_digit digit+
+backreference_digits = nonzero_digit digit{1,8} !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9"
 
 # Named-reference forms — surface the matched name string directly so
 # consumers don't walk the raw `["<", <name>, ">"]` Sequence wrapping.
@@ -1124,8 +1233,9 @@ group_digits_unchecked = group_number_long !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"
 # `group_number_long` stands BELOW the two rules that read it. Written above them, with `@profiles` on the line after
 # it, the parser generated from the meta-grammar read that `@profiles` line as part of `group_number_long`
 # (LANG-CAPABILITY-AUDIT.10.14), and the dual-run gate counted 40 envelope divergences where its ceiling is 38.
-@transform: str::parse::<usize>().unwrap_or(0)
-group_number_long  = "0"* nonzero_digit digit digit digit digit digit digit*
+# At most nineteen digits after the zeros: each such number fits 64 bits (release 1.1.121, ledger REGEX-0172).
+@transform: str::parse::<u64>().unwrap_or(0)
+group_number_long  = "0"* nonzero_digit digit{5,18}
 group_ref             = &digit group_number_existing -> $2 | &digit group_number_any -> $2 | &( "-" digit ) group_number_back -> $2 | &( "-" digit ) group_number_back_any -> $2 | &( "+" digit ) group_number_ahead -> $2 | &( "+" digit ) group_number_ahead_any -> $2 | group_number_unchecked -> $1
 group_ref_or_whole    = &"0" group_number_whole -> $2 | &digit group_number_existing -> $2 | &digit group_number_any -> $2 | &( "-" digit ) group_number_back -> $2 | &( "-" digit ) group_number_back_any -> $2 | &( "+" digit ) group_number_ahead -> $2 | &( "+" digit ) group_number_ahead_any -> $2 | group_number_unchecked -> $1
 group_number_or_whole = &"0" group_number_whole -> $2 | &digit group_number -> $2 | group_digits_unchecked -> $1
@@ -1146,10 +1256,8 @@ group_number_or_whole = &"0" group_number_whole -> $2 | &digit group_number -> $
 # `existing_group_name`: the generator cannot build a bare name's sample by force (it writes the group's opening,
 # `(?<A>`, where the name goes; an engine defect, logged), and witnesses that rule on the way to
 # `existing_group_name_checked`. That way exists while a bare name is the only reader of the checked rule.
-# KNOWN WRONG TREE (ledger REGEX-0133, open): for PCRE2 `(?(R)` and `(?(R1)` test the GROUP named `R` or `R1` when the
-# pattern has one, before or after the condition (pcre2pattern, Checking for pattern recursion). `recursion_condition`
-# returns a recursion node whatever the names are: the node depends on a fact written later in the text
-# (ENGINE-UNIVERSAL-SERVICES.139).
+# `(?(R)` and `(?(R1)` test the GROUP named `R` or `R1` when the pattern has one, before or after the condition
+# (pcre2pattern, Checking for pattern recursion): see `recursion_test_whole`.
 @profiles: ["pcre2"]
 existing_group_name_ref_checked = scs_capture_name_ref                                   -> $1
 @profiles: ["relaxed"]
@@ -1163,7 +1271,7 @@ existing_group_name_unchecked = name                                            
 recursion_group_name_checked = scs_capture_name                                          -> $1.name
 @profiles: ["relaxed"]
 recursion_group_name_unchecked = name                                                    -> $1
-existing_group_name = !( "DEFINE" ")" ) !( "R" ( group_number_value | group_number_zeros )? ")" ) !"R&" !( "VERSION" ( ">" | "=" ) ) existing_group_name_checked -> $5 | existing_group_name_unchecked -> $1
+existing_group_name = !( "DEFINE" ")" ) !( "R" ( group_number_value | group_number_zeros )? ")" ) !"R&" !( "VERSION" ( ">" | "=" ) ) existing_group_name_checked -> $5 | !( "DEFINE" ")" ) existing_group_name_unchecked -> $2
 sign           = "+" | "-"
 # `name` rewritten as a single regex literal — emits the matched name
 # string as a Terminal directly. Pre-rewrite the rule was `name_start
@@ -1184,7 +1292,11 @@ sign           = "+" | "-"
 # which `name` counts natively — matching PCRE2's 32-bit code-unit semantics exactly, no primitive
 # needed (BOUNDED-QUANT.1 made `{N,M}` first-class). Migrates the length half of
 # `regex_compile_validation.rs::is_pcre2_capture_name` (which used 8-bit BYTE `name.len()`) into the EBNF.
-name           = ( letter | '_' | unicode_char ) ( letter | digit | '_' | unicode_char ){0,127} -> $text
+name           = name_known -> $1 | name_any -> $1
+@profiles: ["pcre2"]
+name_known     = ( letter | '_' | builtin_unicode_L ) ( letter | digit | '_' | builtin_unicode_L | builtin_unicode_Nd ){0,127} -> $text
+@profiles: ["relaxed"]
+name_any       = ( letter | '_' | unicode_char ) ( letter | digit | '_' | unicode_char ){0,127} -> $text
 # GRAMMAR-WELLFORMED.H.10.1: the former `name_start` / `name_continue`
 # helpers (inlined into `name` above by REGEX-SELF-HOSTING.5c) were
 # removed as proven-dead (unreachable_from_entry).
@@ -1320,7 +1432,9 @@ class_item_visible_core = posix_class
                         | class_member_literal
                         | class_escape
                         | class_run_range
-class_item_visible_nocaret = !invalid_class_range class_item_visible_nocaret_core -> $2
+# Release 1.1.121 (ledger REGEX-0184): `!"^"`. A range could begin with the caret, so `[^-z-a]`, whose negated reading is refused (108),
+# was read a second time as the class of the range from `^` to `z`, a hyphen and `a`. Releases 1.1.113 to 1.1.116 refused it.
+class_item_visible_nocaret = !"^" !invalid_class_range class_item_visible_nocaret_core -> $3
 class_item_visible_nocaret_core = posix_class
                                 | class_range
                                 | quoted_class_literal_member
@@ -1461,7 +1575,7 @@ class_run_range_rest = class_run_inner* quoted_class_literal_char "\\E" class_no
 class_run_range_tail = !class_run_tail_invalid class_run_range_tail_core -> $2
 class_run_tail_invalid = class_run_tail_descending
    | class_run_tail_blank_last
-   | class_quoted_last_any "\\E" class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token )
+   | class_quoted_last_any "\\E" class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token | class_posix_syntax_end )
 class_run_range_tail_core = quoted_single_char "\\E" class_zero_width* "-" class_zero_width* class_atom
    -> [{type: "class_range", start: {type: "class_quoted_range_atom", char: $1}, end: $6}]
    | quoted_single_char "\\E" class_zero_width* "-" class_zero_width* "\\Q" class_quoted_first class_run_inner* quoted_class_literal_char "\\E" class_no_range_hyphen
@@ -1507,7 +1621,7 @@ empty_quoted_class_literal = "\\Q" "\\E"   -> {type: "class_quoted_literal", bod
 # escapes, so `class_range` never forms and the mid-class `-` falls through to a literal member —
 # the reject was therefore owned only by the out-of-band `validate_regex_compile_contract`. This
 # migrates it into the EBNF (`find_invalid_char_class_construct` range half; the POSIX-left
-# `[[:alpha:]-z]` and the `-[`-right cases (`.4.5.a`) stay validator-owned pending `.4.5.c`).
+# `[[:alpha:]-z]` and the `-[`-right cases (`.4.5.a`) followed with `.4.5.c`).
 # `invalid_class_range` is a zero-width NEGATIVE-LOOKAHEAD guard on `class_item` /
 # `class_item_visible` / `class_item_visible_nocaret`, referenced ONLY inside `!(…)`, so it — and
 # its `class_range_nonliteral_atom` / `class_range_nonliteral_shorthand` sub-rules — are
@@ -1531,15 +1645,15 @@ empty_quoted_class_literal = "\\Q" "\\E"   -> {type: "class_quoted_literal", bod
 # guard), referencing the lookahead-only `class_bracket_token` recognizer defined below; the standalone / member
 # / range-LEFT collating cases are owned by the member + class-open `!class_bracket_token(_tail)` guards. NOTE:
 # alternatives must stay CONTIGUOUS — a comment line between `|` branches terminates the rule in the EBNF frontend.
-# Release 1.1.117: NOTHING of the range check is left to the validator. `regex_compile_validation.rs` no longer reads
-# a class (ledger REGEX-0153: it read bytes and knew no option). The cases the comment above names as deferred are
+# Release 1.1.117: NOTHING of the range check is left to the validator, which read bytes and knew no option (ledger
+# REGEX-0153). The cases the comment above names as deferred are
 # read here: a quoted end by `class_run_range`, the `]` that opens the class by `class_initial_range`, a blank end
 # and a raw newline by the values of `class_range_endpoint`.
 invalid_class_range = class_range_nonliteral_atom class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | class_atom )
-                    | class_atom class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token )
+                    | class_atom class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token | class_posix_syntax_end )
                     | &class_range_start_ahead descending_class_range
-                    | posix_class class_zero_width* "-" class_zero_width* class_atom
-                    | "\\Q" class_run_inner+ quoted_class_literal_char "\\E" class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token )
+                    | posix_class class_zero_width* "-" class_zero_width* ( class_atom | class_range_nonliteral_judged )
+                    | "\\Q" class_run_inner+ quoted_class_literal_char "\\E" class_zero_width* "-" class_zero_width* ( class_range_nonliteral_atom | posix_class | class_bracket_token | class_posix_syntax_end )
                     | ( class_range_nonliteral_atom | posix_class ) class_zero_width* "-" class_zero_width* "\\Q" quoted_class_literal_char quoted_class_literal_char
 # The NONLITERAL class atoms `.4.5.b` forbids as a range endpoint: the shorthand character-class
 # escapes and the Unicode property escapes. Used ONLY inside the `invalid_class_range` lookahead, so
@@ -1590,6 +1704,14 @@ class_bracket_token = "[" class_bracket_token_tail
 class_bracket_token_tail = "." ( "\\" "]" | "\\" "\\" | !".]" !"]" !"[." builtin_any_char )* ".]"
                          | "=" ( "\\" "]" | "\\" "\\" | !"=]" !"]" !"[=" builtin_any_char )* "=]"
 class_posix_token_tail   = ":" ( "\\" "]" | "\\" "\\" | !":]" !"]" !"[:" builtin_any_char )* ":]"
+# Release 1.1.121 (ledger REGEX-0176): A RANGE THAT ENDS AT POSIX SYNTAX. PCRE2 refuses `[A-[:digit:]]` before it looks at the name
+# (its error 150), so `[A-[:foo:]]` is refused as well. `posix_class` reads the names that exist; this rule reads any text of that
+# syntax, under the default profile. `relaxed` keeps the reading of 1.1.120: a range to `[` and then the characters.
+@profiles: ["pcre2"]
+class_posix_syntax_end   = "[" class_posix_token_tail
+# The other end, in the same release: a range FROM a POSIX class to a shorthand or a property, `[[:digit:]-\d]`, `[[:digit:]-\p{L}]` (150 too).
+@profiles: ["pcre2"]
+class_range_nonliteral_judged = class_range_nonliteral_atom
 # REGEX-PCRE2-FIDELITY.4.5.c: a DESCENDING class range — two LITERAL endpoints whose left code point
 # exceeds the right (`[z-a]`, `[9-0]`, `[\x39-\x30]`, `[\x{100}-a]`) — is PCRE2 err 108 "range out of
 # order in character class" (oracle `pcre2test` 10.47). The grammar ACCEPTS these today (the
@@ -1605,10 +1727,7 @@ class_posix_token_tail   = ":" ( "\\" "]" | "\\" "\\" | !":]" !"]" !"[:" builtin
 # back to being reparsed as separate literal members `z`,`-`,`a` — the reason a plain `le` `@predicate`
 # ON `class_range` does not work: the failed range branch just backtracks to members and the class still
 # accepts). Nonliteral endpoints are already blocked by the first two alternatives (err 150, before an
-# order question arises), so this alternative only ever sees two LITERAL endpoints. Behavior-NEUTRAL at
-# the released `--parse` surface (the validator still rejects — its range-check deletion is deferred to
-# `.4.5.d`, when the `-[`/POSIX-left cases also become grammar-owned); the effect is observable only at
-# the GRAMMAR layer (the certified interpreter, no validator). Duality-safe by the `.4.3` empirical
+# order question arises), so this alternative only ever sees two LITERAL endpoints. Duality-safe by the `.4.3` empirical
 # argument: the duality oracle already rejects descending ranges, so the store-aware generator provably
 # never emits them (no new `duality_hunt_gate` signature).
 @predicate: { name: value_compare_codepoint, args: [$1, gt, $5], phase: post }
@@ -1638,7 +1757,7 @@ class_range_start_ahead = class_range_start_value class_zero_width* "-"
 # resolve correctly). So `class_range_decodable_atom` spells out the NON-WHITESPACE `class_literal`
 # alternatives directly (dropping the `whitespace` branch — `class_literal` itself is unchanged and still
 # used for members) and `descending_class_range` simply does not form for a bare-whitespace endpoint; the
-# range is left to the validator, joining the `-[`/POSIX-left/`\Q..\E`/`\u{}` cases deferred to `.4.5.d`.
+# range is read by a rule of its own since `.4.5.d`, with the `-[`/POSIX-left/`\Q..\E`/`\u{}` cases.
 # (The empty-`$text`-for-whitespace-in-a-post-predicate-arg behavior is a GENERAL latent pipeline finding,
 # recorded durably for a future engine investigation; a bare-whitespace escape spelling stays gated here.)
 # (3) Since release 1.1.115 (ledger REGEX-0135) a BACKSLASH BEFORE A WHITESPACE character (`\ `) is excluded as well,
@@ -1876,6 +1995,13 @@ quoted_class_range_atom = "\\Q" quoted_single_char "\\E"      -> {type: "class_q
 # slice 14 in the non-class-range escape path.
 @witness: "[\\n-z]"
 class_range_escape = "\\" class_range_escape_unit                     -> $2
+# An endpoint written `\a \b \e \f \n \r \t` names a control character, so `[\t-z]` is not `[t-z]`: the node is the
+# one the same escape has as a member of a class. Through release 1.1.120 the endpoint was the bare letter (ledger
+# REGEX-0136). Any other escaped character that may end a range stands for itself and stays a text, `[\!-a]`. It
+# matches what `class_range_simple_escape` matches and stands before it in the choice below: the first of two equal
+# matches is kept.
+@witness: "[\\t-z]"
+class_range_letter_escape = ( "a" | "b" | "e" | "f" | "n" | "r" | "t" ) -> {type: "escape", kind: "shorthand", char: $1}
 class_range_escape_unit = hex_escape
                         | hex_escape_braced
                         | unicode_escape
@@ -1883,6 +2009,7 @@ class_range_escape_unit = hex_escape
                         | octal_escape_braced
                         | control_escape
                         | codepoint_escape
+                        | class_range_letter_escape
                         | class_range_simple_escape
 class_range_simple_escape = class_range_any_char_no_orphan_quote_end
 class_range_any_char_no_orphan_quote_end = class_range_literal_escape_letter | digit | whitespace | special_char | unicode_char | raw_control_char
@@ -1991,8 +2118,7 @@ single_byte_escape = "C" -> {type: "escape", kind: "single_byte"}
 # a brace-form escape — forcing the parse to fail (correct PCRE2
 # behavior). Bare `\o`/`\x`/`\p`/`\P` (no following `{`) still
 # match as simple_escape since the lookahead requires both chars.
-# `\u{...}` is already rejected by the host-side compile validator
-# (slice 15 note); no negative lookahead needed for `u`.
+# `\u{...}` needs no lookahead here: `u` is no letter of this set under the default profile.
 #
 # PGEN-RGX-0087: the `!"0"…!"9"` guards make `simple_escape` NEVER
 # match `\<digit>`. Per PCRE2 (authoritative oracle: `pcre2test`
@@ -2113,6 +2239,11 @@ simple_escape_letter_n = simple_escape_letter_n_strict -> $1 | simple_escape_let
 # before did. The tagged rule reads one rule with no tag, for the reason given at `simple_escape_n_checked`.
 codepoint_escape_form = "N{" brace_ws? "U+" codepoint_scalar brace_ws? "}" -> {type: "escape", kind: "codepoint", digits: $4}
 @profiles: ["pcre2"]
+# Release 1.1.121 (ledger REGEX-0181): WHAT A PATTERN SAYS OF THE MODE. `\N{U+hex}` compiles in UTF mode alone, and a value above U+10FFFF or
+# a surrogate, `\x{110000}`, outside it alone. No library compiles a pattern with both, so each asks for the other's fact. A pattern that
+# holds one of the two is read as before.
+@predicate: { name: lacks_fact, args: [regex_wide_value, mode], phase: pre }
+@emit_fact: { kind: regex_utf, name: mode, stated: yes }
 codepoint_escape = codepoint_escape_form -> $1
 
 @type: "hexadecimal_escape"
@@ -2142,7 +2273,19 @@ hex_braced_value = codepoint_scalar !form_hex -> $1
 @witness: "\\x{110000}"
 @witness: "\\o{7777777}"
 @gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_no_utf_option, 1], phase: pre }
-braced_wide_strict = "" -> {type: "atom", kind: "mark"}
+@fact_kind: { name: regex_wide_value, attributes: [stated], description: "A value that only a reading without UTF holds." }
+@emit_fact: { kind: regex_wide_value, name: mode, stated: yes }
+braced_wide_strict = braced_wide_casing -> {type: "atom", kind: "mark"}
+# `(*TURKISH_CASING)` asks for UTF mode or for `(*UCP)` (PCRE2's error 204).
+@branch_policy: ordered
+@witness: "\\x{110000}"
+braced_wide_casing = casing_not_turkish | casing_with_ucp
+@predicate: { name: lacks_fact, args: [regex_casing, turkish], phase: pre }
+@witness: "\\x{110000}"
+casing_not_turkish = "" -> {type: "atom", kind: "mark"}
+@predicate: { name: has_fact, args: [regex_casing, ucp], phase: pre }
+@witness: "(*TURKISH_CASING)(*UCP)\\x{110000}"
+casing_with_ucp = "" -> {type: "atom", kind: "mark"}
 @profiles: ["relaxed"]
 @witness: "\\o{7777777}"
 braced_wide_relaxed = "" -> {type: "atom", kind: "mark"}
@@ -2244,7 +2387,9 @@ octal_nonzero_digit = '1' | '2' | '3' | '4' | '5' | '6' | '7'
 # `control_escape_char`: the two unit rules that list `control_escape` are as they were, and an escape that is not
 # `\c` meets one literal there, as before.
 control_escape = "c" control_escape_char -> {type: "escape", kind: "control", char: $2}
-control_char_ascii = !unicode_char any_char -> $2
+# Release 1.1.121 (ledger REGEX-0179): a PRINTING character, as PCRE2 asks (error 168): the space is one, the five controls that are white
+# space are not. `relaxed` keeps them.
+control_char_ascii = letter | digit | ' ' | special_char
 @profiles: ["pcre2"]
 control_escape_char_strict = control_char_ascii -> $1
 # Release 1.1.115 (ledger REGEX-0134): `relaxed` keeps its reading of `\c_`, the escape of the letter `c` and a literal
@@ -2283,7 +2428,56 @@ short_prop_letter = ( 'C' | 'L' | 'M' | 'N' | 'P' | 'S' | 'Z' | 'c' | 'l' | 'm' 
 # Terminal (native, no Rust regex) — without the `[first_char, [rest_chars]]`
 # structure a bare `+` would produce. Character set as before:
 # letter | digit | whitespace | '_' | ':' | '-' | '=' | '&' | '^'.
-prop_name      = ( letter | digit | whitespace | '_' | ':' | '-' | '=' | '&' | '^' )+ -> $text
+@predicate_def: {
+  name: regex_property_is_known,
+  args: [n],
+  body: "loosely($n, ' _-\t\n\r\f\v') in ['adlam', 'adlm', 'aghb', 'ahex', 'ahom', 'alpha', 'alphabetic', 'anatolianhieroglyphs', 'any', 'arab', 'arabic', 'armenian', 'armi', 'armn', 'ascii', 'asciihexdigit', 'avestan', 'avst', 'bali', 'balinese', 'bamu', 'bamum', 'bass', 'bassavah', 'batak', 'batk', 'beng', 'bengali', 'berf', 'beriaerfe', 'bhaiksuki', 'bhks', 'bidial', 'bidian', 'bidib', 'bidibn', 'bidic', 'bidicontrol', 'bidics', 'bidien', 'bidies', 'bidiet', 'bidifsi', 'bidil', 'bidilre', 'bidilri', 'bidilro', 'bidim', 'bidimirrored', 'bidinsm', 'bidion', 'bidipdf', 'bidipdi', 'bidir', 'bidirle', 'bidirli', 'bidirlo', 'bidis', 'bidiws', 'bopo', 'bopomofo', 'brah', 'brahmi', 'brai', 'braille', 'bugi', 'buginese', 'buhd', 'buhid', 'c', 'cakm', 'canadianaboriginal', 'cans', 'cari', 'carian', 'cased', 'caseignorable', 'caucasianalbanian', 'cc', 'cf', 'chakma', 'cham', 'changeswhencasefolded', 'changeswhencasemapped', 'changeswhenlowercased', 'changeswhentitlecased', 'changeswhenuppercased', 'cher', 'cherokee', 'chorasmian', 'chrs', 'ci', 'cn', 'co', 'common', 'copt', 'coptic', 'cpmn', 'cprt', 'cs', 'cuneiform', 'cwcf', 'cwcm', 'cwl', 'cwt', 'cwu', 'cypriot', 'cyprominoan', 'cyrillic', 'cyrl', 'dash', 'defaultignorablecodepoint', 'dep', 'deprecated', 'deseret', 'deva', 'devanagari', 'di', 'dia', 'diacritic', 'diak', 'divesakuru', 'dogr', 'dogra', 'dsrt', 'dupl', 'duployan', 'ebase', 'ecomp', 'egyp', 'egyptianhieroglyphs', 'elba', 'elbasan', 'elym', 'elymaic', 'emod', 'emoji', 'emojicomponent', 'emojimodifier', 'emojimodifierbase', 'emojipresentation', 'epres', 'ethi', 'ethiopic', 'ext', 'extendedpictographic', 'extender', 'extpict', 'gara', 'garay', 'geor', 'georgian', 'glag', 'glagolitic', 'gong', 'gonm', 'goth', 'gothic', 'gran', 'grantha', 'graphemebase', 'graphemeextend', 'graphemelink', 'grbase', 'greek', 'grek', 'grext', 'grlink', 'gujarati', 'gujr', 'gukh', 'gunjalagondi', 'gurmukhi', 'guru', 'gurungkhema', 'han', 'hang', 'hangul', 'hani', 'hanifirohingya', 'hano', 'hanunoo', 'hatr', 'hatran', 'hebr', 'hebrew', 'hex', 'hexdigit', 'hira', 'hiragana', 'hluw', 'hmng', 'hmnp', 'hung', 'idc', 'idcompatmathcontinue', 'idcompatmathstart', 'idcontinue', 'ideo', 'ideographic', 'ids', 'idsb', 'idsbinaryoperator', 'idst', 'idstart', 'idstrinaryoperator', 'idsu', 'idsunaryoperator', 'imperialaramaic', 'incb', 'inherited', 'inscriptionalpahlavi', 'inscriptionalparthian', 'ital', 'java', 'javanese', 'joinc', 'joincontrol', 'kaithi', 'kali', 'kana', 'kannada', 'katakana', 'kawi', 'kayahli', 'khar', 'kharoshthi', 'khitansmallscript', 'khmer', 'khmr', 'khoj', 'khojki', 'khudawadi', 'kiratrai', 'kits', 'knda', 'krai', 'kthi', 'l', 'l&', 'lana', 'lao', 'laoo', 'latin', 'latn', 'lc', 'lepc', 'lepcha', 'limb', 'limbu', 'lina', 'linb', 'lineara', 'linearb', 'lisu', 'll', 'lm', 'lo', 'loe', 'logicalorderexception', 'lower', 'lowercase', 'lt', 'lu', 'lyci', 'lycian', 'lydi', 'lydian', 'm', 'mahajani', 'mahj', 'maka', 'makasar', 'malayalam', 'mand', 'mandaic', 'mani', 'manichaean', 'marc', 'marchen', 'masaramgondi', 'math', 'mc', 'mcm', 'me', 'medefaidrin', 'medf', 'meeteimayek', 'mend', 'mendekikakui', 'merc', 'mero', 'meroiticcursive', 'meroitichieroglyphs', 'miao', 'mlym', 'mn', 'modi', 'modifiercombiningmark', 'mong', 'mongolian', 'mro', 'mroo', 'mtei', 'mult', 'multani', 'myanmar', 'mymr', 'n', 'nabataean', 'nagm', 'nagmundari', 'nand', 'nandinagari', 'narb', 'nbat', 'nchar', 'nd', 'newa', 'newtailue', 'nko', 'nkoo', 'nl', 'no', 'noncharactercodepoint', 'nshu', 'nushu', 'nyiakengpuachuehmong', 'ogam', 'ogham', 'olchiki', 'olck', 'oldhungarian', 'olditalic', 'oldnortharabian', 'oldpermic', 'oldpersian', 'oldsogdian', 'oldsoutharabian', 'oldturkic', 'olduyghur', 'olonal', 'onao', 'oriya', 'orkh', 'orya', 'osage', 'osge', 'osma', 'osmanya', 'ougr', 'p', 'pahawhhmong', 'palm', 'palmyrene', 'patsyn', 'patternsyntax', 'patternwhitespace', 'patws', 'pauc', 'paucinhau', 'pc', 'pcm', 'pd', 'pe', 'perm', 'pf', 'phag', 'phagspa', 'phli', 'phlp', 'phnx', 'phoenician', 'pi', 'plrd', 'po', 'prependedconcatenationmark', 'prti', 'ps', 'psalterpahlavi', 'qaac', 'qaai', 'qmark', 'quotationmark', 'radical', 'regionalindicator', 'rejang', 'ri', 'rjng', 'rohg', 'runic', 'runr', 's', 'samaritan', 'samr', 'sarb', 'saur', 'saurashtra', 'sc', 'sd', 'sentenceterminal', 'sgnw', 'sharada', 'shavian', 'shaw', 'shrd', 'sidd', 'siddham', 'sidetic', 'sidt', 'signwriting', 'sind', 'sinh', 'sinhala', 'sk', 'sm', 'so', 'softdotted', 'sogd', 'sogdian', 'sogo', 'sora', 'sorasompeng', 'soyo', 'soyombo', 'space', 'sterm', 'sund', 'sundanese', 'sunu', 'sunuwar', 'sylo', 'sylotinagri', 'syrc', 'syriac', 'tagalog', 'tagb', 'tagbanwa', 'taile', 'taitham', 'taiviet', 'taiyo', 'takr', 'takri', 'tale', 'talu', 'tamil', 'taml', 'tang', 'tangsa', 'tangut', 'tavt', 'tayo', 'telu', 'telugu', 'term', 'terminalpunctuation', 'tfng', 'tglg', 'thaa', 'thaana', 'thai', 'tibetan', 'tibt', 'tifinagh', 'tirh', 'tirhuta', 'tnsa', 'todhri', 'todr', 'tolongsiki', 'tols', 'toto', 'tulutigalari', 'tutg', 'ugar', 'ugaritic', 'uideo', 'unifiedideograph', 'unknown', 'upper', 'uppercase', 'vai', 'vaii', 'variationselector', 'vith', 'vithkuqi', 'vs', 'wancho', 'wara', 'warangciti', 'wcho', 'whitespace', 'wspace', 'xan', 'xidc', 'xidcontinue', 'xids', 'xidstart', 'xpeo', 'xps', 'xsp', 'xsux', 'xuc', 'xwd', 'yezi', 'yezidi', 'yi', 'yiii', 'z', 'zanabazarsquare', 'zanb', 'zinh', 'zl', 'zp', 'zs', 'zyyy', 'zzzz']"
+}
+@predicate_def: {
+  name: regex_script_is_known,
+  args: [n],
+  body: "loosely($n, ' _-\t\n\r\f\v') in ['adlam', 'adlm', 'aghb', 'ahom', 'anatolianhieroglyphs', 'arab', 'arabic', 'armenian', 'armi', 'armn', 'avestan', 'avst', 'bali', 'balinese', 'bamu', 'bamum', 'bass', 'bassavah', 'batak', 'batk', 'beng', 'bengali', 'berf', 'beriaerfe', 'bhaiksuki', 'bhks', 'bopo', 'bopomofo', 'brah', 'brahmi', 'brai', 'braille', 'bugi', 'buginese', 'buhd', 'buhid', 'cakm', 'canadianaboriginal', 'cans', 'cari', 'carian', 'caucasianalbanian', 'chakma', 'cham', 'cher', 'cherokee', 'chorasmian', 'chrs', 'common', 'copt', 'coptic', 'cpmn', 'cprt', 'cuneiform', 'cypriot', 'cyprominoan', 'cyrillic', 'cyrl', 'deseret', 'deva', 'devanagari', 'diak', 'divesakuru', 'dogr', 'dogra', 'dsrt', 'dupl', 'duployan', 'egyp', 'egyptianhieroglyphs', 'elba', 'elbasan', 'elym', 'elymaic', 'ethi', 'ethiopic', 'gara', 'garay', 'geor', 'georgian', 'glag', 'glagolitic', 'gong', 'gonm', 'goth', 'gothic', 'gran', 'grantha', 'greek', 'grek', 'gujarati', 'gujr', 'gukh', 'gunjalagondi', 'gurmukhi', 'guru', 'gurungkhema', 'han', 'hang', 'hangul', 'hani', 'hanifirohingya', 'hano', 'hanunoo', 'hatr', 'hatran', 'hebr', 'hebrew', 'hira', 'hiragana', 'hluw', 'hmng', 'hmnp', 'hung', 'imperialaramaic', 'inherited', 'inscriptionalpahlavi', 'inscriptionalparthian', 'ital', 'java', 'javanese', 'kaithi', 'kali', 'kana', 'kannada', 'katakana', 'kawi', 'kayahli', 'khar', 'kharoshthi', 'khitansmallscript', 'khmer', 'khmr', 'khoj', 'khojki', 'khudawadi', 'kiratrai', 'kits', 'knda', 'krai', 'kthi', 'lana', 'lao', 'laoo', 'latin', 'latn', 'lepc', 'lepcha', 'limb', 'limbu', 'lina', 'linb', 'lineara', 'linearb', 'lisu', 'lyci', 'lycian', 'lydi', 'lydian', 'mahajani', 'mahj', 'maka', 'makasar', 'malayalam', 'mand', 'mandaic', 'mani', 'manichaean', 'marc', 'marchen', 'masaramgondi', 'medefaidrin', 'medf', 'meeteimayek', 'mend', 'mendekikakui', 'merc', 'mero', 'meroiticcursive', 'meroitichieroglyphs', 'miao', 'mlym', 'modi', 'mong', 'mongolian', 'mro', 'mroo', 'mtei', 'mult', 'multani', 'myanmar', 'mymr', 'nabataean', 'nagm', 'nagmundari', 'nand', 'nandinagari', 'narb', 'nbat', 'newa', 'newtailue', 'nko', 'nkoo', 'nshu', 'nushu', 'nyiakengpuachuehmong', 'ogam', 'ogham', 'olchiki', 'olck', 'oldhungarian', 'olditalic', 'oldnortharabian', 'oldpermic', 'oldpersian', 'oldsogdian', 'oldsoutharabian', 'oldturkic', 'olduyghur', 'olonal', 'onao', 'oriya', 'orkh', 'orya', 'osage', 'osge', 'osma', 'osmanya', 'ougr', 'pahawhhmong', 'palm', 'palmyrene', 'pauc', 'paucinhau', 'perm', 'phag', 'phagspa', 'phli', 'phlp', 'phnx', 'phoenician', 'plrd', 'prti', 'psalterpahlavi', 'qaac', 'qaai', 'rejang', 'rjng', 'rohg', 'runic', 'runr', 'samaritan', 'samr', 'sarb', 'saur', 'saurashtra', 'sgnw', 'sharada', 'shavian', 'shaw', 'shrd', 'sidd', 'siddham', 'sidetic', 'sidt', 'signwriting', 'sind', 'sinh', 'sinhala', 'sogd', 'sogdian', 'sogo', 'sora', 'sorasompeng', 'soyo', 'soyombo', 'sund', 'sundanese', 'sunu', 'sunuwar', 'sylo', 'sylotinagri', 'syrc', 'syriac', 'tagalog', 'tagb', 'tagbanwa', 'taile', 'taitham', 'taiviet', 'taiyo', 'takr', 'takri', 'tale', 'talu', 'tamil', 'taml', 'tang', 'tangsa', 'tangut', 'tavt', 'tayo', 'telu', 'telugu', 'tfng', 'tglg', 'thaa', 'thaana', 'thai', 'tibetan', 'tibt', 'tifinagh', 'tirh', 'tirhuta', 'tnsa', 'todhri', 'todr', 'tolongsiki', 'tols', 'toto', 'tulutigalari', 'tutg', 'ugar', 'ugaritic', 'unknown', 'vai', 'vaii', 'vith', 'vithkuqi', 'wancho', 'wara', 'warangciti', 'wcho', 'xpeo', 'xsux', 'yezi', 'yezidi', 'yi', 'yiii', 'zanabazarsquare', 'zanb', 'zinh', 'zyyy', 'zzzz']"
+}
+@predicate_def: {
+  name: regex_bidi_class_is_known,
+  args: [n],
+  body: "loosely($n, ' _-\t\n\r\f\v') in ['al', 'an', 'b', 'bn', 'cs', 'en', 'es', 'et', 'fsi', 'l', 'lre', 'lri', 'lro', 'nsm', 'on', 'pdf', 'pdi', 'r', 'rle', 'rli', 'rlo', 's', 'ws']"
+}
+@predicate_def: {
+  name: regex_key_is_script,
+  args: [n],
+  body: "loosely($n, ' _-\t\n\r\f\v') in ['sc', 'script', 'scx', 'scriptextensions']"
+}
+@predicate_def: {
+  name: regex_key_is_bidi_class,
+  args: [n],
+  body: "loosely($n, ' _-\t\n\r\f\v') in ['bc', 'bidiclass']"
+}
+prop_name      = prop_name_known -> $1 | prop_name_any -> $1
+@profiles: ["pcre2"]
+prop_name_known = prop_ignored* "^"? ( prop_word_bare | prop_key_script ( ":" | "=" ) prop_word_script | prop_key_bidi ( ":" | "=" ) prop_word_bidi ) -> $text
+@profiles: ["relaxed"]
+prop_name_any  = ( letter | digit | whitespace | '_' | ':' | '-' | '=' | '&' | '^' )+ -> $text
+prop_ignored   = whitespace | '_' | '-'
+prop_word      = ( letter | digit | whitespace | '_' | '-' | '&' )+ -> $text
+@sample: "Lu"
+@predicate: { name: regex_property_is_known, args: [$1], phase: post }
+prop_word_bare = prop_word -> $1
+@witness: "\\p{sc:Latin}"
+@sample: "Latin"
+@predicate: { name: regex_script_is_known, args: [$1], phase: post }
+prop_word_script = prop_word -> $1
+@witness: "\\p{bc:AL}"
+@sample: "AL"
+@predicate: { name: regex_bidi_class_is_known, args: [$1], phase: post }
+prop_word_bidi = prop_word -> $1
+@sample: "sc"
+@predicate: { name: regex_key_is_script, args: [$1], phase: post }
+prop_key_script = prop_word -> $1
+@sample: "bc"
+@predicate: { name: regex_key_is_bidi_class, args: [$1], phase: post }
+prop_key_bidi = prop_word -> $1
+
 # GRAMMAR-WELLFORMED.H.10.1: the former `prop_name_chars` helper
 # (inlined into `prop_name` above) was removed as proven-dead
 # (unreachable_from_entry).
@@ -2322,12 +2516,13 @@ capture_open         = "(" !"?" !"*"                  -> {type: "atom", kind: "c
 #    `(?|(a)|(b))(c)\2` names `(c)`. Three facts of the kind `regex_group_numbering` say so to the store: `open` where
 #    the group opens, `next` at each bar of its own (`branch_reset_bar`), `close` at its end.
 # The choice is `ordered`, the form that asks first: both forms read the same byte.
+@emit_fact: { kind: regex_uncounted_group, name: capture }
 @witness: "(?n)(a)"
 uncounted_open       = "(" !"?" !"*" nmode_on         -> {type: "atom", kind: "capture_open"}
 @branch_policy: ordered
 plain_group_open     = uncounted_open | capture_open
-capturing_group      = plain_group_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "capturing_group", body: $3}
-noncapturing_group   = "(?:" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "noncapturing_group", body: $3}
+capturing_group      = plain_group_open group_enter pattern? group_leave ")" -> {type: "atom", kind: "capturing_group", body: $3}
+noncapturing_group   = "(?:" group_enter pattern? group_leave ")" -> {type: "atom", kind: "noncapturing_group", body: $3}
 # Both `(?<name>...)` (angle) and `(?'name'...)` (quote) syntactic
 # forms produce the same `kind:"named_group"` typed shape; PCRE2
 # treats them as semantically equivalent, paralleling the
@@ -2359,17 +2554,33 @@ noncapturing_group   = "(?:" xmode_push? pattern? xmode_pop? ")" -> {type: "atom
 # generator registers the marker's WHOLE render — exactly the name.
 #
 # TWO GROUPS OF ONE NAME (PCRE2's error 143; release 1.1.114, ledger REGEX-0130). `capture_name` asks
-# `regex_group_name_is_free` when the name is read, BEFORE the open marker emits it: no group has that name yet, or a
-# branch reset is open around this point, or the option `J` is in force here, or the profile is `relaxed`.
-# PCRE2 refuses a superset of what this refuses: inside a branch reset it compares the groups' numbers. Lines 1489,
-# 2969 and 4686 of the oracle and its one row of error 165 (two names for one number) are still accepted:
-# ENGINE-UNIVERSAL-SERVICES.135 owns a group's number as a value that two groups can be compared by.
+# `regex_group_name_is_free` when the name is read, BEFORE the open marker emits it. Since release 1.1.121 it is PCRE2's
+# own question, of the name and of the number the group is about to take. The FIRST earlier group that shares one of the
+# two decides: the same name at the same number is one group written again in a branch reset, `(?|(?<a>x)|(?<a>y))`;
+# the same name at another number is refused (error 143) unless the option `J` is in force here; another name at the
+# same number is refused (error 165), and `J` does not change that: `(?|(?<a>x)|(?<b>y))`. The profile `relaxed` asks
+# nothing. Through 1.1.120 a name was free anywhere inside a branch reset.
 # The question stands HERE and not on the marker: a rule's effects are applied before its own `phase: post`
 # question, so a question on the marker would find the name the marker has just emitted. Its argument is `$1`:
 # `$text` does not resolve on this rule at `phase: post`, and an argument that does not resolve blocks.
+#
+# A NAME PAST ASCII asks for UTF mode (release 1.1.121, ledger REGEX-0181): outside it a name holds the letters and digits of ASCII (PCRE2's
+# errors 142 and 162). So `(?<nä>a)` leaves the fact that `\N{U+hex}` leaves, and a pattern that holds it and a value that only a reading
+# without UTF has, `(?<nä>\x{110000})`, compiles nowhere. A reference needs no mark of its own: it names a group that exists.
 @gen_emit_fact: { kind: regex_capture_name, name: $name }
 @predicate: { name: regex_group_name_is_free, args: [$1], phase: post }
-capture_name         = name                            -> $1
+capture_name         = group_name_text                 -> $1
+@branch_policy: ordered
+group_name_text      = !name_past_ascii name -> $2 | name_past_ascii_strict name -> $2 | name_past_ascii_relaxed name -> $2
+name_past_ascii      = ( letter | digit | '_' )* unicode_char
+@profiles: ["pcre2"]
+@predicate: { name: lacks_fact, args: [regex_wide_value, mode], phase: pre }
+@emit_fact: { kind: regex_utf, name: mode, stated: yes }
+@witness: "(?<nä>a)"
+name_past_ascii_strict = "" -> {type: "atom", kind: "mark"}
+@profiles: ["relaxed"]
+@witness: "(?<nä>a)"
+name_past_ascii_relaxed = "" -> {type: "atom", kind: "mark"}
 @emit_fact: { kind: regex_capture_group, name: capture }
 @emit_fact: { kind: regex_defined_capture_name, name: $name }
 named_group_open_angle = "(?<" relaxed_profile_mark? capture_name ">"        -> {name: $3}
@@ -2390,8 +2601,8 @@ named_group_open_quote = "(?'" relaxed_profile_mark? capture_name "'"        -> 
 # `(?<name>…)` group then, the open marker `(?<name>` now) must not feed
 # a name draw. Nothing draws `regex_defined_capture_name` on the generation side,
 # so this producer is inert there.
-named_group          = named_group_open_angle xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "named_group", name: $1.name, body: $3}
-                     | named_group_open_quote xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "named_group", name: $1.name, body: $3}
+named_group          = named_group_open_angle group_enter pattern? group_leave ")" -> {type: "atom", kind: "named_group", name: $1.name, body: $3}
+                     | named_group_open_quote group_enter pattern? group_leave ")" -> {type: "atom", kind: "named_group", name: $1.name, body: $3}
 # Python-style `(?P<name>...)`. Distinct `kind:"python_named_group"`
 # preserves the syntactic origin (paralleling
 # `python_named_backreference` in slice 19, which used
@@ -2405,10 +2616,10 @@ named_group          = named_group_open_angle xmode_push? pattern? xmode_pop? ")
 @emit_fact: { kind: regex_defined_capture_name, name: $name }
 python_named_group_open = "(?P<" relaxed_profile_mark? capture_name ">"     -> {name: $3}
 # REGEX-PCRE2-FIDELITY.4.11: parse-side capture-NAME inventory (see `named_group`).
-python_named_group   = python_named_group_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "python_named_group", name: $1.name, body: $3}
+python_named_group   = python_named_group_open group_enter pattern? group_leave ")" -> {type: "atom", kind: "python_named_group", name: $1.name, body: $3}
 
-atomic_group         = "(?>" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "atomic_group", body: $3}
-                     | "(*atomic:" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "atomic_group", body: $3}
+atomic_group         = "(?>" group_enter pattern? group_leave ")" -> {type: "atom", kind: "atomic_group", body: $3}
+                     | "(*atomic:" group_enter pattern? group_leave ")" -> {type: "atom", kind: "atomic_group", body: $3}
 # `comment_group` annotated `-> {type:"atom", kind:"comment", text:$2}`.
 # `comment_text` rewritten from `comment_char*` (multi-element chain) to
 # a regex literal that captures the whole comment body in one match.
@@ -2439,7 +2650,11 @@ lookaround           = lookbehind_pos | lookbehind_neg | non_atomic_lookbehind_p
 # `piece`), apart from `lookaround`, because their quantifier is never judged (see `quant_base_judged`). The
 # alphabetic spellings are split the same way (`alpha_lookahead`, `alpha_lookbehind`). Each group below emits the
 # fact `regex_lookbehind` that its body is judged by.
+# Release 1.1.121 (ledger REGEX-0180): PCRE2 reads `[[:<:]]` as `\b(?=\w)` and `[[:>:]]` as `\b(?<=\w)`, and a quantifier that follows
+# belongs to the lookahead or the lookbehind. So the first is a piece as a lookahead is, and its quantifier is not judged for the length
+# of a lookbehind; the second stays a form of `atom` and is judged, as that of a group.
 lookahead_atom       = lookahead_pos | lookahead_neg | non_atomic_lookahead_pos | alpha_lookahead | scan_substring_group
+                     | &"[[:<:]]" posix_word_boundary_alias -> $2
 # REGEX-PCRE2-FIDELITY.4.10: every lookaround OPENS a `lookaround` scope at its
 # opener so an inner `\K` (`keep_out`, above) is rejected by
 # `not_in_scope_kind(lookaround)`. `@open_scope` fires as an EFFECT *after* its
@@ -2452,28 +2667,38 @@ lookahead_atom       = lookahead_pos | lookahead_neg | non_atomic_lookahead_pos 
 # so the shaped AST is byte-identical to the pre-marker form (the alpha marker's
 # `-> $2` surfaces the name so the parent's `name:$1` is likewise shape-preserving,
 # exactly mirroring `named_group_open_angle`).
-@open_scope: { kind: lookaround }
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 lookahead_pos_open        = "(?="                   -> {type: "atom", kind: "lookaround_open"}
-@close_scope: { kind: lookaround }
-lookahead_pos        = lookahead_pos_open lookbehind_left? pattern xmode_pop? ")" -> {type: "atom", kind: "lookahead", positive: true, body: $3}
-@open_scope: { kind: lookaround }
+@close_scope: { kind: regex_group }
+lookahead_pos        = lookahead_pos_open lookbehind_left? pattern ")" -> {type: "atom", kind: "lookahead", positive: true, body: $3}
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 lookahead_neg_open        = "(?!"                   -> {type: "atom", kind: "lookaround_open"}
-@close_scope: { kind: lookaround }
-lookahead_neg        = lookahead_neg_open lookbehind_left? pattern xmode_pop? ")" -> {type: "atom", kind: "lookahead", positive: false, body: $3}
-@open_scope: { kind: lookaround }
+@close_scope: { kind: regex_group }
+lookahead_neg        = lookahead_neg_open lookbehind_left? pattern ")" -> {type: "atom", kind: "lookahead", positive: false, body: $3}
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
-lookbehind_pos_open       = "(?<="                  -> {type: "atom", kind: "lookaround_open"}
-@close_scope: { kind: lookaround }
-lookbehind_pos       = lookbehind_pos_open pattern xmode_pop? ")" -> {type: "atom", kind: "lookbehind", positive: true, body: $2}
-@open_scope: { kind: lookaround }
+lookbehind_pos_open       = "(?<=" lookbehind_measured?                  -> {type: "atom", kind: "lookaround_open"}
+@close_scope: { kind: regex_group }
+lookbehind_pos       = lookbehind_pos_open pattern ")" -> {type: "atom", kind: "lookbehind", positive: true, body: $2}
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
-lookbehind_neg_open       = "(?<!"                  -> {type: "atom", kind: "lookaround_open"}
-@close_scope: { kind: lookaround }
-lookbehind_neg       = lookbehind_neg_open pattern xmode_pop? ")" -> {type: "atom", kind: "lookbehind", positive: false, body: $2}
-@open_scope: { kind: lookaround }
+lookbehind_neg_open       = "(?<!" lookbehind_measured?                  -> {type: "atom", kind: "lookaround_open"}
+@close_scope: { kind: regex_group }
+lookbehind_neg       = lookbehind_neg_open pattern ")" -> {type: "atom", kind: "lookbehind", positive: false, body: $2}
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 non_atomic_lookahead_pos_open  = "(?*"              -> {type: "atom", kind: "lookaround_open"}
-@close_scope: { kind: lookaround }
-non_atomic_lookahead_pos  = non_atomic_lookahead_pos_open lookbehind_left? pattern xmode_pop? ")" -> {type: "atom", kind: "non_atomic_lookahead", positive: true, body: $3}
+@close_scope: { kind: regex_group }
+non_atomic_lookahead_pos  = non_atomic_lookahead_pos_open lookbehind_left? pattern ")" -> {type: "atom", kind: "non_atomic_lookahead", positive: true, body: $3}
 # Ledger REGEX-0143: THE SEVEN OTHER SPELLINGS OF A LOOKBEHIND, `(?<*` and the six alphabetic names, at a pattern's
 # level and as a conditional's assertion. Each opening emits `inside: yes` as `(?<=` does, so the group is judged as
 # PCRE2 judges it (error 125) under both profiles. `relaxed` has a second reading, which is that of 1.1.117: the same
@@ -2481,32 +2706,46 @@ non_atomic_lookahead_pos  = non_atomic_lookahead_pos_open lookbehind_left? patte
 # an `ordered` choice and it opens with a rule tagged for `relaxed` alone, which reads a character of the opening and
 # references nothing. So `relaxed` accepts what either reading accepts, with one tree, and is never narrower than the
 # default profile here; the default profile does not have the second alternative.
-@open_scope: { kind: lookaround }
+@profiles: ["pcre2"]
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@predicate: { name: tree_measure_holds, args: [lookbehind_length], phase: final }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
 non_atomic_lookbehind_pos_open = "(?<*"             -> {type: "atom", kind: "lookaround_open"}
 @profiles: ["relaxed"]
-@open_scope: { kind: lookaround }
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 @witness: "(?<*a*)b"
 non_atomic_lookbehind_pos_open_kept = "(?<*"        -> {type: "atom", kind: "lookaround_open"}
-@close_scope: { kind: lookaround }
+@close_scope: { kind: regex_group }
 @branch_policy: ordered
-non_atomic_lookbehind_pos = non_atomic_lookbehind_pos_open pattern xmode_pop? ")" -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
-                          | non_atomic_lookbehind_pos_open_kept pattern xmode_pop? ")" -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
-@open_scope: { kind: lookaround }
+non_atomic_lookbehind_pos = non_atomic_lookbehind_pos_open pattern ")" -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
+                          | non_atomic_lookbehind_pos_open_kept pattern ")" -> {type: "atom", kind: "non_atomic_lookbehind", positive: true, body: $2}
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 alpha_lookahead_open      = "(*" alpha_lookahead_name ":"       -> $2
-@close_scope: { kind: lookaround }
-alpha_lookahead      = alpha_lookahead_open lookbehind_left? xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $4}
-@open_scope: { kind: lookaround }
+@close_scope: { kind: regex_group }
+alpha_lookahead      = alpha_lookahead_open lookbehind_left? pattern? ")" -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $3}
+@profiles: ["pcre2"]
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@predicate: { name: tree_measure_holds, args: [lookbehind_length], phase: final }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
 alpha_lookbehind_open     = "(*" alpha_lookbehind_name ":"       -> $2
 @profiles: ["relaxed"]
-@open_scope: { kind: lookaround }
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
 @witness: "(*plb:a*)b"
 alpha_lookbehind_colon_kept = ":"                   -> true
-@close_scope: { kind: lookaround }
+@close_scope: { kind: regex_group }
 @branch_policy: ordered
-alpha_lookbehind     = alpha_lookbehind_open xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $3}
-                     | "(*" alpha_lookbehind_name alpha_lookbehind_colon_kept xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "alpha_lookaround", name: $2, body: $5}
+alpha_lookbehind     = alpha_lookbehind_open pattern? ")" -> {type: "atom", kind: "alpha_lookaround", name: $1, body: $2}
+                     | "(*" alpha_lookbehind_name alpha_lookbehind_colon_kept pattern? ")" -> {type: "atom", kind: "alpha_lookaround", name: $2, body: $4}
 alpha_lookahead_name = "pla" | "positive_lookahead" | "nla" | "negative_lookahead" | "napla" | "non_atomic_positive_lookahead"
 alpha_lookbehind_name = "plb" | "positive_lookbehind" | "nlb" | "negative_lookbehind" | "naplb" | "non_atomic_positive_lookbehind"
 alpha_lookaround_name = atomic_alpha_lookaround_name | non_atomic_alpha_lookaround_name
@@ -2527,20 +2766,28 @@ non_atomic_alpha_lookaround_name = "napla"
 # the capture-list spec in `captures` (raw
 # `returned_capture_group_list` shape; sub-rule typing is a separate
 # concern), and the inner body in `body`.
-scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open xmode_push? pattern? xmode_pop? scs_close ")"
+scan_substring_group = "(*" scan_substring_name ":" returned_capture_group_list scs_open keep_out_barred? pattern? scs_close ")"
                        -> {type: "atom", kind: "scan_substring_group", name: $2, captures: $4, body: $7}
 # The body of a scan-substring group stands in no lookbehind's length: a scope of its own, and the fact says no.
-@open_scope: { kind: regex_scs }
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 scs_open = "" -> {type: "atom", kind: "mark"}
-@close_scope: { kind: regex_scs }
+@close_scope: { kind: regex_group }
 scs_close = "" -> {type: "atom", kind: "mark"}
+# Release 1.1.121 (ledger REGEX-0177): `\K` is refused in a scan-substring group and in the assertion that is a condition's test, as in
+# every lookaround (PCRE2's error 199). The mark stands behind the group's opening and writes the fact that `keep_out` asks for into that
+# group's scope. It has no reading under `relaxed`, which accepts `\K` there, as 1.1.120 did.
+@profiles: ["pcre2"]
+@emit_fact: { kind: regex_lookaround, name: around, inside: yes }
+@witness: "(a)(*scs:(1)b)"
+keep_out_barred = "" -> {type: "atom", kind: "mark"}
 scan_substring_name  = "scs" | "scan_substring"
 # `script_run_group` carries the matched syntactic name in `name`
 # (one of `"sr"`/`"script_run"`/`"asr"`/`"atomic_script_run"` —
 # atomic vs non-atomic distinction is encoded in the name itself).
 # `body` carries the inner pattern.
-script_run_group     = "(*" script_run_name ":" xmode_push? pattern? xmode_pop? ")" -> {type: "atom", kind: "script_run_group", name: $2, body: $5}
+script_run_group     = "(*" script_run_name ":" group_enter pattern? group_leave ")" -> {type: "atom", kind: "script_run_group", name: $2, body: $5}
 script_run_name      = "sr" | "script_run" | "asr" | "atomic_script_run"
 # Both branches produce `kind:"subroutine_call"` with `target`
 # carrying the inner shape. Branch 0's `target` is a
@@ -2576,7 +2823,7 @@ returned_capture_group_list = "(" returned_capture_group ("," returned_capture_g
 # GENERATION-side store gates (`@gen_predicate` — StimuliSteering, never
 # serialized into the parser; parse language + AST byte-identical to the
 # former `signed_digits | name_ref` shape). WHY generation-side-only: the
-# post-parse contract validates these references against the FULL-pattern
+# default profile asks these references of the FULL-pattern
 # capture inventory and PCRE2 accepts FORWARD references
 # (`(*scs:('a'))(?<a>x)` — pcre2test-verified), so a parse-time
 # `@predicate` would newly reject valid patterns. The generator instead
@@ -2590,7 +2837,8 @@ returned_capture_group_list = "(" returned_capture_group ("," returned_capture_g
 # Zero prior captures ⇒ both branches backtrack (the count-prune), so the
 # generator only emits scs groups after a capture group exists.
 # Since release 1.1.111 the number is read by `group_ref`, the default profile's syntax of a group number (no zero, no
-# signed zero, five significant digits at most). That the group exists is still the validator's question here.
+# signed zero, five significant digits at most). That the group exists is asked where the whole pattern is known, under the
+# default profile; `relaxed` does not ask (release 1.1.121).
 returned_capture_group = scs_capture_number | scs_capture_name_ref
 @gen_predicate: { name: fact_number_at_least, args: [regex_capture_group, $value, regex_group_numbering], phase: post }
 scs_capture_number = group_ref -> $1
@@ -2666,31 +2914,28 @@ python_named_backreference = "(?P=" reference_name ")"   -> {type: "backreferenc
 # Inline modifier changes: global and scoped. `spec` carries the
 # raw modifier_spec shape; modifier_spec sub-rule typing is a
 # separate concern.
-# Release 1.1.117, the speed repair: `&modifier_spec_ahead` stands before `xmode_push?`. Every group that opens
-# with `(?` reaches this rule by its first two characters, and without the lookahead each of them (`(?:`, `(?=`,
-# `(?<n>`, …) asked the scope question here before the option letters refused it. `modifier_spec_ahead` is the first
-# character an option list can have.
+# `&modifier_spec_ahead` stands before `group_enter`. Every group that opens with `(?` reaches this rule by its first two
+# characters, and without the lookahead each of them (`(?:`, `(?=`, `(?<n>`, …) would open a scope here before the option
+# letters refused it. `modifier_spec_ahead` is the first character an option list can have.
 # `modifier_spec_ahead` stands BEFORE the two rules that follow, not after them: it has no return annotation, and the
 # second EBNF front end binds a directive line to the tail of a rule that ends without one (LANG-CAPABILITY-AUDIT.10.14).
 # After `scoped_inline_modifiers` it stood right before the `@predicate_def` group of `branch_reset_open`.
 modifier_spec_ahead        = "^" | "-" | "a" | "x" | modifier_char
 inline_modifiers           = "(?" modifier_spec? ")"                 -> {type: "atom", kind: "inline_modifiers", spec: $2}
-scoped_inline_modifiers    = "(?" &modifier_spec_ahead xmode_push? modifier_spec ":" pattern? xmode_pop? ")"     -> {type: "atom", kind: "scoped_inline_modifiers", spec: $4, body: $6}
+scoped_inline_modifiers    = "(?" &modifier_spec_ahead group_enter modifier_spec ":" pattern? group_leave ")"     -> {type: "atom", kind: "scoped_inline_modifiers", spec: $4, body: $6}
 # `regex_group_name_is_free(n)`, the question `capture_name` asks (see TWO GROUPS OF ONE NAME there). A composed body
-# holds questions about facts and nothing else, so each condition is a fact: the option `J` (`modifier_spec`), the profile
-# `relaxed` (`relaxed_profile_mark`), and "a branch reset is open". For the last, the open marker of a branch reset
-# is a rule of its own: it opens a scope of its own kind and emits `regex_branch_reset_open` into it, the kind is
-# LEXICAL (visible while its scope is open), and `branch_reset_group` closes the scope. The marker's value is not
-# kept, so the tree is unchanged. Declaring a composed predicate or a lexical kind costs a parse nothing since
-# ENGINE-UNIVERSAL-SERVICES.134, and a question builds no string of its own since ENGINE-UNIVERSAL-SERVICES.136.
+# holds questions about facts and nothing else, so each condition is a fact: the option `J` (`modifier_spec`) and the
+# profile `relaxed` (`relaxed_profile_mark`). The number of a group is no fact of its own: the engine derives it from
+# the groups and the branch resets before it (THE NUMBER OF A GROUP, at `capture_open`; ENGINE-UNIVERSAL-SERVICES.135).
+# Declaring a composed predicate costs a parse nothing since ENGINE-UNIVERSAL-SERVICES.134, and a question builds no
+# string of its own since ENGINE-UNIVERSAL-SERVICES.136.
 @predicate_def: {
   name: regex_group_name_is_free,
   args: [n],
-  body: "!has_fact(regex_defined_capture_name, $n) || has_fact(regex_branch_reset_open, open) || latest_fact_attribute_equals(regex_jmode, names, shared) || has_fact(regex_profile, relaxed)"
+  body: "(!next_number_bears_another_name(regex_defined_capture_name, $n, regex_capture_group, regex_group_numbering) && (!name_stands_at_another_number(regex_defined_capture_name, $n, regex_capture_group, regex_group_numbering) || latest_fact_attribute_equals(regex_jmode, names, shared))) || has_fact(regex_profile, relaxed)"
 }
-@fact_kind: { name: regex_branch_reset_open, attributes: [state], visibility: lexical, description: "A branch reset is open around this point." }
-@open_scope: { kind: regex_branch_reset }
-@emit_fact: { kind: regex_branch_reset_open, name: open }
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
 @emit_fact: { kind: regex_group_numbering, name: open }
 branch_reset_open          = "(?|"                                  -> {type: "atom", kind: "branch_reset_open"}
 # Its bars are read by a rule of their own since release 1.1.119: at each the numbering goes back to where the group
@@ -2699,9 +2944,9 @@ branch_reset_open          = "(?|"                                  -> {type: "a
 # (LANG-CAPABILITY-AUDIT.10.14).
 @emit_fact: { kind: regex_group_numbering, name: next }
 branch_reset_bar           = "|" -> $1
-@close_scope: { kind: regex_branch_reset }
+@close_scope: { kind: regex_group }
 @emit_fact: { kind: regex_group_numbering, name: close }
-branch_reset_group         = branch_reset_open xmode_push? branch_reset_body? xmode_pop? ")" -> {type: "atom", kind: "branch_reset_group", body: $3}
+branch_reset_group         = branch_reset_open branch_reset_body? ")" -> {type: "atom", kind: "branch_reset_group", body: $2}
 branch_reset_body          = alternative (branch_reset_bar alternative)*
 # `arg` carries the raw callout_arg shape (Or of callout_number | callout_string).
 # Consumer dispatches on inner shape: integer → numeric callout-arg;
@@ -2824,8 +3069,8 @@ dupnames_option_mark       = ""    -> {type: "atom", kind: "dupnames_option_mark
 @emit_fact: { kind: regex_jmode, name: mode, names: distinct }
 dupnames_unset_mark        = ""    -> {type: "atom", kind: "dupnames_unset_mark"}
 @branch_policy: ordered
-jmode_mark                 = &dupnames_unset_ahead xmode_tail dupnames_unset_mark
-                           | &dupnames_option_ahead xmode_tail dupnames_option_mark
+jmode_mark                 = &dupnames_unset_ahead dupnames_unset_mark
+                           | &dupnames_option_ahead dupnames_option_mark
 modifier_spec              = "^" jmode_mark? xmode_reset_mark nmode_reset_mark modifier_reset_seq?   -> {reset: true, seq: $5}
                            | jmode_mark? xmode_mark? nmode_mark? modifier_seq               -> {reset: false, seq: $4}
 dupnames_option_ahead      = dupnames_option_before* "J"
@@ -2843,9 +3088,11 @@ dupnames_option_before     = "i" | "m" | "s" | "U" | "n" | "r" | "x" | "a" ascii
 # array of raw modifier_item entries — per-rule typing of items
 # is a separate concern; most are single-char strings, the `a`
 # and `x` forms with suffixes/doublings are 2-element seqs).
-modifier_seq               = modifier_group "-" modifier_group        -> {set: $1, unset: $3}
+# Release 1.1.121 (ledger REGEX-0175): the options after the hyphen may be missing. `(?i-)a`, `(?-)a` and `(?-:a)` compile in PCRE2
+# and unset nothing; `unset` is then the empty list. A second hyphen is no option (PCRE2's error 194).
+modifier_seq               = modifier_group "-" modifier_group?       -> {set: $1, unset: $3}
                            | modifier_group                           -> {set: $1, unset: []}
-                           | "-" modifier_group                       -> {set: [], unset: $2}
+                           | "-" modifier_group?                      -> {set: [], unset: $2}
 modifier_group             = modifier_item+                           -> [$1**]
 # `modifier_item` split from 3 branches with internal optionals
 # into 5 explicit branches so each carries a single typed value
@@ -2902,8 +3149,10 @@ modifier_dupnames_letter   = "J"
 # no-branch when present, or maps `[]` to null.
 # `conditional_branch = piece*` annotated `[$1**]` — flat array of
 # pieces, same shape as `concatenation`.
-conditional       = "(?(" define_condition ")" define_enter xmode_push? yes_branch ("|" no_branch)? xmode_pop? define_leave ")"   -> {type: "atom", kind: "conditional", condition: $2, yes_branch: $6, no_branch: $7}
-                  | "(?(" condition ")" xmode_push? yes_branch ("|" no_branch)? xmode_pop? ")"   -> {type: "atom", kind: "conditional", condition: $2, yes_branch: $5, no_branch: $6}
+# A `DEFINE` group has ONE branch (PCRE2's error 154; release 1.1.121, line 1906 of the oracle): its bar is a rule of
+# its own, `define_bar`, which the profile `relaxed` alone reads. A bar inside a group of the body is that group's.
+conditional       = "(?(" define_condition ")" define_enter yes_branch (define_bar no_branch)? define_leave ")"   -> {type: "atom", kind: "conditional", condition: $2, yes_branch: $5, no_branch: $6}
+                  | "(?(" group_enter condition ")" yes_branch ("|" no_branch)? group_leave ")"   -> {type: "atom", kind: "conditional", condition: $3, yes_branch: $5, no_branch: $6}
 # A `DEFINE` group says no: its body is not part of a lookbehind's length. A lookbehind written inside it says yes
 # for its own body and is judged: `(?(DEFINE)(?<=a*))b` is refused, as PCRE2 refuses it (error 125).
 # ONE PLACE IS DIFFERENT (ledger REGEX-0154). Where the `DEFINE` group itself stands in the length of a lookbehind,
@@ -2927,11 +3176,15 @@ define_skip_close = "" -> {type: "atom", kind: "mark"}
 @branch_policy: ordered
 define_enter = define_skip_open define_skip_emit define_open | define_open
 define_leave = define_close define_skip_close?
-@open_scope: { kind: regex_define }
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 define_open = "" -> {type: "atom", kind: "mark"}
-@close_scope: { kind: regex_define }
+@close_scope: { kind: regex_group }
 define_close = "" -> {type: "atom", kind: "mark"}
+@profiles: ["relaxed"]
+@witness: "(?(DEFINE)a|b)"
+define_bar        = "|" -> $1
 yes_branch        = conditional_branch
 no_branch         = conditional_branch
 conditional_branch = inner_piece*                                          -> [$1**]
@@ -2939,7 +3192,7 @@ conditional_branch = inner_piece*                                          -> [$
 # follows the default profile's syntax (`existing_group_name_ref`, `existing_group_name`, `group_ref`). The alternative
 # `digits` that stood last here was shadowed by `signed_digits` (an equal match, standing earlier) and is gone: no
 # tree came from it.
-condition         = version_condition | condition_callout_assertion | condition_assertion | existing_group_name_ref | recursion_condition | existing_group_name | group_ref
+condition         = version_condition | condition_callout_assertion | condition_assertion | condition_behind_comment | existing_group_name_ref | recursion_condition | existing_group_name | group_ref
 # `define_condition` typed to disambiguate from a `name`/`name_ref`
 # string condition that happens to be `"DEFINE"` (rare, but
 # semantically distinct).
@@ -2959,8 +3212,14 @@ version_operator  = ">=" | "="
 # The annotation language doesn't currently support extracting
 # from a parens-grouped optional pair via positional or field
 # access, so the 2-branch split is the simplest typed shape.
-version_number    = digits "." digits                                       -> {major: $1, minor: $3}
-                  | digits                                                   -> {major: $1, minor: null}
+# Each of the two is at most 1000, as PCRE2 reads them (its error 179; release 1.1.121, ledger REGEX-0172); leading
+# zeros are read. The choice stands in a rule of its own, as in `callout_number`.
+version_number    = version_part "." version_part                           -> {major: $1, minor: $3}
+                  | version_part                                             -> {major: $1, minor: null}
+@transform: str::parse::<usize>().unwrap_or(0)
+version_part      = version_part_body
+version_part_body = "0"+ version_part_core? | version_part_core
+version_part_core = "1000" | nonzero_digit digit{0,2}
 # `condition_callout_assertion` typed `{kind:"callout_assertion", callout, assertion}`.
 # `callout` and `assertion` carry the typed sub-shapes from
 # `condition_callout` and `condition_assertion`.
@@ -2969,7 +3228,14 @@ version_number    = digits "." digits                                       -> {
 # compiles (the oracle's line 5387 has the shape), and a quote that holds a character there is error 128. Through 1.1.107
 # the `(` had to follow the callout at once. `zero_width*` reads the invisible items; they are not kept in the tree, and
 # `assertion` is the assertion, as before.
-condition_callout_assertion = condition_callout zero_width* "(" condition_assertion   -> {kind: "callout_assertion", callout: $1, assertion: $4}
+# Release 1.1.121 (ledger REGEX-0187): and everything else PCRE2 ignores where it reads the next item (`transparent`): a comment,
+# `(?(?C1)(?#c)(?=a)b)`, and under the option `x` white space and a `#` comment.
+condition_callout_assertion = condition_callout transparent* "(" condition_assertion   -> {kind: "callout_assertion", callout: $1, assertion: $4}
+# The same release and ledger: a comment may stand in front of the test, `(?(?#c)(?<=a)b)`, and then more of what is ignored. Only a comment can
+# be the first: behind `(?(` PCRE2 asks for a `?` or a `*`, and behind a comment for an assertion, so `(?(?#c)1)` is its error 128. Nothing
+# of it is kept in the tree.
+condition_behind_comment = "?#" comment_text ")" transparent* "(" condition_asserted   -> $6
+condition_asserted = condition_callout_assertion | condition_assertion
 # `condition_callout` is the inside-condition variant of the
 # atom-level `callout` (without the leading `(?` since the
 # surrounding `(?(...)` already consumed it). Same `{kind, arg}`
@@ -2982,28 +3248,30 @@ condition_callout = "?C" callout_arg? ")"                                 -> {ki
 # lookaround (slice 23) — consumers distinguish the two contexts
 # by surrounding `type` field (atom-level has `type:"atom"`,
 # condition-context doesn't).
-condition_assertion = "?=" cond_la_open xmode_push? pattern xmode_pop? cond_assert_close -> {kind: "lookahead", positive: true, body: $4}
-                    | "?!" cond_la_open xmode_push? pattern xmode_pop? cond_assert_close -> {kind: "lookahead", positive: false, body: $4}
-                    | "?<=" cond_lb_open xmode_push? pattern xmode_pop? cond_assert_close -> {kind: "lookbehind", positive: true, body: $4}
-                    | "?<!" cond_lb_open xmode_push? pattern xmode_pop? cond_assert_close -> {kind: "lookbehind", positive: false, body: $4}
+condition_assertion = "?=" cond_la_open keep_out_barred? pattern cond_assert_close -> {kind: "lookahead", positive: true, body: $4}
+                    | "?!" cond_la_open keep_out_barred? pattern cond_assert_close -> {kind: "lookahead", positive: false, body: $4}
+                    | "?<=" cond_lb_open keep_out_barred? pattern cond_assert_close -> {kind: "lookbehind", positive: true, body: $4}
+                    | "?<!" cond_lb_open keep_out_barred? pattern cond_assert_close -> {kind: "lookbehind", positive: false, body: $4}
                     | alpha_condition_assertion
 # `alpha_condition_assertion` typed `{kind:"alpha_lookaround", name, body}`,
 # paralleling slice 23's atom-level `alpha_lookaround`. `name`
 # carries the matched atomic_alpha_lookaround_name string
 # (`"pla"`/`"positive_lookahead"`/etc.).
-alpha_condition_assertion = "*" atomic_alpha_lookahead_name ":" cond_la_open xmode_push? pattern? xmode_pop? cond_assert_close -> {kind: "alpha_lookaround", name: $2, body: $6}
+alpha_condition_assertion = "*" atomic_alpha_lookahead_name ":" cond_la_open keep_out_barred? pattern? cond_assert_close -> {kind: "alpha_lookaround", name: $2, body: $6}
                           | "*" atomic_alpha_lookbehind_name cond_alpha_lb_body -> {kind: "alpha_lookaround", name: $2, body: $3}
 atomic_alpha_lookahead_name = "pla" | "positive_lookahead" | "nla" | "negative_lookahead"
 atomic_alpha_lookbehind_name = "plb" | "positive_lookbehind" | "nlb" | "negative_lookbehind"
 # A conditional's assertion opens a scope of its own, `regex_cond_assert`, and says whether its body is judged:
 # `?<=` and `?<!` yes; `?=`, `?!` and the alphabetic lookaheads no.
-@open_scope: { kind: regex_cond_assert }
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: yes }
-cond_lb_open = "" -> {type: "atom", kind: "mark"}
-@open_scope: { kind: regex_cond_assert }
+cond_lb_open = lookbehind_measured? -> {type: "atom", kind: "mark"}
+@predicate: { name: scope_kind_depth_below, args: [regex_group, 250], phase: pre }
+@open_scope: { kind: regex_group }
 @emit_fact: { kind: regex_lookbehind, name: ctx, inside: no }
 cond_la_open = "" -> {type: "atom", kind: "mark"}
-@close_scope: { kind: regex_cond_assert }
+@close_scope: { kind: regex_group }
 cond_assert_close = "" -> {type: "atom", kind: "mark"}
 # The body of a conditional's alphabetic lookbehind (ledger REGEX-0143; see `non_atomic_lookbehind_pos`): judged in a
 # scope of its own as `?<=` is, and under `relaxed` read a second time as 1.1.117 read it, with no scope and nothing
@@ -3011,11 +3279,14 @@ cond_assert_close = "" -> {type: "atom", kind: "mark"}
 # this rule, and a judged body that stops before an unbounded quantifier must not be taken for the whole of it.
 @branch_policy: ordered
 @witness: "(?(*plb:a)b)"
-cond_alpha_lb_body = ":" cond_lb_open xmode_push? pattern? xmode_pop? cond_assert_close &")" -> $4
-                   | cond_alpha_lb_colon_kept xmode_push? pattern? xmode_pop? -> $3
+cond_alpha_lb_body = cond_alpha_lb_colon_judged cond_lb_open keep_out_barred? pattern? cond_assert_close &")" -> $4
+                   | cond_alpha_lb_colon_kept group_enter pattern? group_leave -> $3
 @profiles: ["relaxed"]
 @witness: "(?(*plb:a*)b)"
 cond_alpha_lb_colon_kept = ":" -> true
+@profiles: ["pcre2"]
+@witness: "(?(*plb:a)b)"
+cond_alpha_lb_colon_judged = ":" -> true
 # `recursion_condition` per-branch typed `{kind:"recursion", ...}`.
 # `(?(R)...)` matches branch 0 with `group:[]`, written in the annotation.
 # `(?(R3)...)` matches branch 1 with `group:3` (typed int). `(?(R&name)...)`
@@ -3025,10 +3296,37 @@ cond_alpha_lb_colon_kept = ":" -> true
 # `R&name` must exist. Since release 1.1.115 that name is read by two rules of its own, one per profile
 # (`recursion_group_name_checked`, `recursion_group_name_unchecked`), without the guards of a bare name: any name of a
 # group. (One wrapper rule for the two was not witnessed by the certificate, and a choice in a group moved the tree.)
-recursion_condition = "R"                                                     -> {kind: "recursion", group: []}
-                    | "R" group_number_or_whole                               -> {kind: "recursion", group: $2.value}
+#
+# A TEST FOR RECURSION OR A TEST OF THE GROUP NAMED `R` (release 1.1.121, ledger REGEX-0133). PCRE2 cannot tell the two
+# apart before it has seen every name, and neither can this grammar where the condition stands: the group may come
+# later. So `recursion_test_whole` and the two rules of `R` with a number return both readings, and the engine keeps
+# the one that the finished pattern asks for (`phase: choose`, ENGINE-UNIVERSAL-SERVICES.139): the name, as
+# `(?(<R>)a)` returns it, where a group bears it, and the recursion node where none does. A tree holds one of the two,
+# never both. Where no group bears the name, the group that the number names must exist under the default profile
+# (PCRE2's error 115 on `(?(R2)a)`), before or after the condition.
+recursion_condition = recursion_test_whole
+                    | recursion_test_numbered
+                    | recursion_test_numbered_any
                     | "R&" recursion_group_name_checked                       -> {kind: "recursion_named", name: $2}
                     | "R&" recursion_group_name_unchecked                     -> {kind: "recursion_named", name: $2}
+@predicate: { name: has_fact, args: [regex_defined_capture_name, "R"], phase: choose }
+recursion_test_whole = "R" -> {if_so: "R", if_not: {kind: "recursion", group: []}}
+@predicate_def: {
+  name: regex_recursion_test_names_a_group,
+  args: [n, v],
+  body: "has_fact(regex_defined_capture_name, $n) || fact_number_at_least(regex_capture_group, $v, regex_group_numbering)"
+}
+@profiles: ["pcre2"]
+@predicate: { name: has_fact, args: [regex_defined_capture_name, $if_so], phase: choose }
+@predicate: { name: regex_recursion_test_names_a_group, args: [$if_so, $if_not.group], phase: final }
+@witness: "(a)(?(R1)b)"
+recursion_test_numbered = recursion_test_number -> {if_so: $1.name, if_not: {kind: "recursion", group: $1.group}}
+@profiles: ["relaxed"]
+@predicate: { name: has_fact, args: [regex_defined_capture_name, $if_so], phase: choose }
+recursion_test_numbered_any = recursion_test_number_any -> {if_so: $1.name, if_not: {kind: "recursion", group: $1.group}}
+recursion_test_number = "R" group_number_listed -> {name: $text, group: $2.value}
+recursion_test_number_any = "R" group_number_or_whole -> {name: $text, group: $2.value}
+group_number_listed = &"0" group_number_whole -> $2 | &digit group_number_drawn !"0" !"1" !"2" !"3" !"4" !"5" !"6" !"7" !"8" !"9" -> {sign: [], value: $2}
 
 # PCRE2 verbs and start-of-pattern directives
 # REGEX-PCRE2-FIDELITY.3.20: `directive_verb` is split into two atom-producing
@@ -3042,8 +3340,22 @@ recursion_condition = "R"                                                     ->
 # relaxed `(*foo)+` accepted (relaxed = a strict superset that never newly
 # rejects), while a KNOWN non-ACCEPT directive stays non-quantifiable in BOTH
 # profiles (relaxed-parity: recognized names keep their exact PCRE2 shape).
-directive_verb    = "(*" directive_body_quantifiable ")"           -> {type: "atom", kind: "directive_verb", body: $2}
-directive_verb_nonquant = "(*" directive_body_nonquantifiable ")"  -> {type: "atom", kind: "directive_verb", body: $2}
+directive_verb    = "(*" directive_body_quantifiable ")" lookbehind_ended?           -> {type: "atom", kind: "directive_verb", body: $2}
+directive_verb_nonquant = "(*" directive_body_nonquantifiable ")" lookbehind_ended?  -> {type: "atom", kind: "directive_verb", body: $2}
+# Ledger REGEX-0174 (RGX report PGEN-RGX-0099), release 1.1.121: NOTHING BEHIND A DIRECT `(*ACCEPT)`, `(*FAIL)` OR `(*F)`
+# COUNTS FOR THE LENGTH OF A LOOKBEHIND, to the end of the alternative the verb stands in. `(?<=a(*ACCEPT)b*)c` is valid.
+# `@tree_measure` says so (`ends: true`) and judges the finished tree; but the check of `quant_base_judged` refused the
+# `*` before there was a tree. So a verb that stands in the length of a lookbehind takes that check away for the rest of
+# the group, and the measure decides alone: `(?<=a(*ACCEPT)b*|d*)c` and `(?<=a(*COMMIT)b*)c` stay refused (error 125).
+# Under the default profile only, which has the measure; `relaxed` reads a text it refuses once more as that profile does.
+# Ledger REGEX-0186, the same release: what stands behind the verb is not judged even where it is itself a lookbehind, as in
+# `(?<=(*F)(?<=b+))`. The verb said `inside: no`, and the `(?<=` behind it said `inside: yes` again. It records `regex_lb_skip`, the
+# fact of a `DEFINE` group in a lookbehind, which no opening undoes.
+@profiles: ["pcre2"]
+@predicate: { name: latest_fact_attribute_equals, args: [regex_lookbehind, inside, yes], phase: pre }
+@emit_fact: { kind: regex_lb_skip, name: ctx, skipped: yes }
+@witness: "(?<=a(*ACCEPT)b*)c"
+lookbehind_ended = "" -> {type: "atom", kind: "mark"}
 # The quantifiable body: the ACCEPT verb (`directive_accept_named`) + the
 # `@profiles:["relaxed"]` unknown-name catch-all. The non-quantifiable body: the
 # 6 non-ACCEPT verbs, MARK, and the `(*:x)` shorthand. Each named branch keeps
@@ -3079,8 +3391,7 @@ directive_body_nonquantifiable = directive_mark_named
 # byte-identically — the literal `payload: []` on the bare-option branch
 # matches the unmatched-optional shape (the `.3.13` piece-branch precedent).
 # Honest bounds (stay OUT of the grammar): the start-option POSITION rule
-# (`a(*UTF)` rejects, err 160) is contextual — validator-owned until capstone
-# `.4`. REGEX-PCRE2-FIDELITY.3.21: the LIMIT value RANGE
+# (`a(*UTF)` rejects, err 160) is contextual: it is read by the rules of the pattern's start, not here. REGEX-PCRE2-FIDELITY.3.21: the LIMIT value RANGE
 # (`(*LIMIT_HEAP=<overflow>)` rejects, err 160) is now GRAMMAR-encoded
 # structurally on `directive_payload_digits` ([0, 4294967289], see below) — it
 # was the last `@range`-class honest bound; the value constraint landed after the
@@ -3151,7 +3462,7 @@ utf_emit = "" -> {type: "atom", kind: "mark"}
 # so it still excludes ALL 7 recognized verb names at a name boundary — keeping
 # the strict shapes authoritative in both profiles and preventing an
 # `(*ACCEPT)`-in-relaxed tie between `directive_accept_named` and this catch-all.
-directive_relaxed_named = !( ( "MARK" | "ACCEPT" | directive_verb_name_nonaccept | directive_limit_name | directive_option_name ) ( ":" | "=" | ")" ) ) directive_name_relaxed directive_payload_suffix? -> {kind: "named", name: $2, payload: $3}
+directive_relaxed_named = !( scan_substring_name ":" "(" ) !( ( "MARK" | "ACCEPT" | directive_verb_name_nonaccept | directive_limit_name | directive_option_name ) ( ":" | "=" | ")" ) ) directive_name_relaxed directive_payload_suffix? -> {kind: "named", name: $3, payload: $4}
 directive_mark_shorthand = ":" directive_payload_required          -> {kind: "mark_shorthand", payload: $2}
 # Payload shapes, one per name class; `{separator, value}` carrier preserved.
 # The REQUIRED form demands at least one payload char (the PCRE2 err-166
@@ -3246,12 +3557,64 @@ directive_payload_suffix = ":" directive_payload_simple?              -> {separa
 # preserved (`FAIL`>`F`).
 directive_verb_name_nonaccept = "FAIL" | "F" | "COMMIT" | "PRUNE" | "SKIP" | "THEN"
 directive_limit_name  = "LIMIT_HEAP" | "LIMIT_MATCH" | "LIMIT_DEPTH" | "LIMIT_RECURSION"
-directive_option_name = "UTF32" | "UTF16" | "UTF8" | "UTF" | "UCP"
+directive_option_name = directive_option_width | directive_option_width_any | "UTF" | directive_option_ucp
                       | "NOTEMPTY_ATSTART" | "NOTEMPTY"
                       | "NO_AUTO_POSSESS" | "NO_DOTSTAR_ANCHOR" | "NO_JIT" | "NO_START_OPT"
-                      | "CASELESS_RESTRICT" | "TURKISH_CASING"
+                      | directive_option_casing | directive_option_casing_any
                       | "CRLF" | "CR" | "LF" | "ANYCRLF" | "ANY" | "NUL"
                       | "BSR_ANYCRLF" | "BSR_UNICODE"
+# Release 1.1.121 (ledger REGEX-0181): `(*TURKISH_CASING)` and `(*CASELESS_RESTRICT)` exclude each other (PCRE2's error 206); `relaxed`
+# keeps the pair. The two and `(*UCP)` leave a fact, which `braced_wide_casing` asks.
+@fact_kind: { name: regex_casing, attributes: [stated], description: "A start option on casing." }
+@emit_fact: { kind: regex_casing, name: ucp, stated: yes }
+@witness: "(*UCP)a"
+directive_option_ucp = "UCP" -> $1
+@profiles: ["pcre2"]
+@witness: "(*TURKISH_CASING)a"
+directive_option_casing = directive_option_turkish | directive_option_restrict
+@predicate: { name: lacks_fact, args: [regex_casing, restrict], phase: pre }
+@emit_fact: { kind: regex_casing, name: turkish, stated: yes }
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_the_casing_option, 1], phase: pre }
+@witness: "(*TURKISH_CASING)a"
+directive_option_turkish = "TURKISH_CASING" -> $1
+@predicate: { name: lacks_fact, args: [regex_casing, turkish], phase: pre }
+@emit_fact: { kind: regex_casing, name: restrict, stated: yes }
+@witness: "(*CASELESS_RESTRICT)a"
+directive_option_restrict = "CASELESS_RESTRICT" -> $1
+@profiles: ["relaxed"]
+@witness: "(*TURKISH_CASING)a"
+directive_option_casing_any = "CASELESS_RESTRICT" | "TURKISH_CASING"
+# `(*UTF8)`, `(*UTF16)` and `(*UTF32)` name the width of one library each, and the two others refuse the name (160): two widths in one
+# pattern compile nowhere. `relaxed` keeps them. The first two also ask the second table of lengths (ledger REGEX-0182): in UTF-8 and UTF-16
+# a lookbehind holds no `\C`. After `(*UTF)` alone the 32-bit library compiles it, and after `(*UTF32)` too.
+# Of the three widths, and of the two options on casing, the sample generator draws one (`@gen_predicate`): it does not ask for the facts
+# that a pattern lacks, and would write two in one pattern. The others are certified by their witnesses.
+@fact_kind: { name: regex_utf_width, attributes: [stated], description: "A start option that names a width." }
+@profiles: ["pcre2"]
+@witness: "(*UTF8)a"
+directive_option_width = directive_option_utf32 | directive_option_utf16 | directive_option_utf8
+@predicate: { name: lacks_fact, args: [regex_utf_width, w16], phase: pre }
+@predicate: { name: lacks_fact, args: [regex_utf_width, w32], phase: pre }
+@predicate: { name: tree_measure_holds, args: [lookbehind_length_in_utf], phase: final }
+@emit_fact: { kind: regex_utf_width, name: w8, stated: yes }
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_the_width_option, 1], phase: pre }
+@witness: "(*UTF8)a"
+directive_option_utf8 = "UTF8" -> $1
+@predicate: { name: lacks_fact, args: [regex_utf_width, w8], phase: pre }
+@predicate: { name: lacks_fact, args: [regex_utf_width, w32], phase: pre }
+@predicate: { name: tree_measure_holds, args: [lookbehind_length_in_utf], phase: final }
+@emit_fact: { kind: regex_utf_width, name: w16, stated: yes }
+@gen_predicate: { name: fact_count_at_least, args: [regex_gen_knows_the_width_option, 1], phase: pre }
+@witness: "(*UTF16)a"
+directive_option_utf16 = "UTF16" -> $1
+@predicate: { name: lacks_fact, args: [regex_utf_width, w8], phase: pre }
+@predicate: { name: lacks_fact, args: [regex_utf_width, w16], phase: pre }
+@emit_fact: { kind: regex_utf_width, name: w32, stated: yes }
+@witness: "(*UTF32)a"
+directive_option_utf32 = "UTF32" -> $1
+@profiles: ["relaxed"]
+@witness: "(*UTF8)a"
+directive_option_width_any = "UTF32" | "UTF16" | "UTF8"
 @profiles: ["relaxed"]
 directive_name_relaxed = letter ( letter | digit | '_' | '-' )* -> $text
 
@@ -3541,7 +3904,8 @@ ecx_litem_core = ecx_posix | ecx_lquoted | class_escape | ecx_lchar | "^"
 ecx_litem_first_core = ecx_posix | ecx_lquoted | class_escape | ecx_lchar
 ecx_lquoted = "\\Q" quoted_class_literal_char* "\\E"            -> [$1, $2*, $3]
             | "\\E"                                    -> [$1]
-ecx_lchar = letter | digit | whitespace | ecx_lspecial | unicode_char
+# Release 1.1.121 (ledger REGEX-0178): a raw control character is a member of a nested class, as of a plain one (REGEX-0150).
+ecx_lchar = letter | digit | whitespace | ecx_lspecial | unicode_char | raw_control_char
 ecx_lspecial = '[' | '!' | '"' | '#' | '$' | '%' | '&' | '\'' | '(' | ')' | '*' | '+' | ',' | '-' | '.' | '/' | ':' | ';' | '<' | '=' | '>' | '?' | '@' | '_' | '`' | '{' | '|' | '}' | '~'
 
 # Embedded code blocks for rgx hooks

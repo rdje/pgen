@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::ast_pipeline::runtime_logger_box;
-use crate::ast_pipeline::unified_semantic_ast::decode_code_point_escape;
+use crate::ast_pipeline::unified_semantic_ast::{decode_code_point_escape, decode_one_character_escape};
 #[cfg(has_generated_ebnf_parser)]
 use crate::ebnf_generated_parser::EbnfParser;
 
@@ -44,59 +44,17 @@ pub fn parse_ebnf_text_to_raw_ast_envelope(
     // the rule set before anything downstream sees it. Every EBNF consumer in the
     // repository funnels through this function or its file-reading sibling, so
     // composing here is what makes include support universal rather than per-caller.
-    let scanned_rules = scan_rules_with_includes(input, source_file)?;
-    let has_multiline_annotations = scanned_rules
-        .iter()
-        .flat_map(|rule| rule.annotations.iter())
-        .any(|annotation| annotation.contains('\n'));
+    let (scanned_rules, included_files) = scan_rules_with_includes(input, source_file)?;
     let mut raw_ast = Vec::with_capacity(scanned_rules.len());
-    let mut has_inline_semantic_annotations = false;
-    // LEXICAL-ANNOTATIONS.3c — when a grammar declares before-rule lexical
-    // follow-restriction directives (`[> …]` / `[>! …]`), the generated
-    // `EbnfParser` (built from the seed `grammars/ebnf.ebnf`) does not yet know
-    // the construct, so its cross-check would spuriously fail. Gate the soft
-    // cross-check on their presence, exactly as `has_inline_semantic_annotations`
-    // already does for inline semantic annotations.
-    let mut has_lexical_annotations = false;
     for rule in &scanned_rules {
-        let converted = convert_scanned_rule(rule)?;
-        has_inline_semantic_annotations |=
-            contains_token_type(&converted, "semantic_annotation_inline")
-                || contains_token_type(&converted, "semantic_annotation_mid_sequence");
-        has_lexical_annotations |= contains_token_type(&converted, "lexical_annotation");
-        raw_ast.push(converted);
+        raw_ast.push(convert_scanned_rule(rule)?);
+    }
+    // The meta-grammar has the last word, after the reading above, whose refusals name the rule and the remedy.
+    verify_with_meta_grammar(input, source_file.unwrap_or("<memory>"))?;
+    for file in &included_files {
+        verify_with_meta_grammar(&file.text, &file.path.display().to_string())?;
     }
 
-    // Cross-check the input against the generated `EbnfParser` when it
-    // is available. This is purely a verification step — the hand-written
-    // path above (`scan_top_level_rules` + `convert_scanned_rule`) has
-    // already produced the `raw_ast` envelope below. We skip the
-    // cross-check entirely when `generated/ebnf.rs` hasn't been built
-    // yet (cold-clone bootstrap), letting the hand-written path bootstrap
-    // it without compile-time circular dependencies.
-    #[cfg(has_generated_ebnf_parser)]
-    if !has_inline_semantic_annotations && !has_lexical_annotations {
-        let node_arena = crate::ast_pipeline::NodeArena::new();
-        let mut parser =
-            EbnfParser::new(input, &node_arena, runtime_logger_box("generated.ebnf_frontend"));
-        if let Err(err) = parser.parse_full_grammar_file() {
-            if !has_multiline_annotations && generated_verify_required() {
-                return Err(anyhow!("Rust EBNF parser failed: {}", err));
-            }
-            eprintln!(
-                "warning: Rust EBNF generated-parser verification skipped for '{}': {}",
-                grammar_name, err
-            );
-        }
-    }
-    #[cfg(not(has_generated_ebnf_parser))]
-    {
-        let _ = (
-            has_inline_semantic_annotations,
-            has_multiline_annotations,
-            has_lexical_annotations,
-        );
-    }
     let source_file_value = source_file.unwrap_or("<memory>");
 
     Ok(json!({
@@ -114,21 +72,89 @@ pub fn parse_ebnf_text_to_raw_ast_envelope(
     }))
 }
 
-fn generated_verify_required() -> bool {
-    matches!(
-        env::var("PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY"),
-        Ok(value) if matches!(value.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on")
-    )
+/// Ask the parser generated from `grammars/ebnf.ebnf` about one grammar file. `ebnf.ebnf` defines the notation, so a text
+/// that its parser refuses is no grammar, whatever the hand-written reading above made of it.
+///
+/// Until 2026-12-16 the answer was a warning that no gate read, and it was not asked at all for a grammar with an
+/// annotation inside a rule or a `[> … ]` line: the meta-grammar did not know them. `PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY=0`
+/// turns a refusal back into a warning. The one use for it is the build of a new `generated/ebnf.rs`, when `ebnf.ebnf`
+/// itself writes a construct that the parser of the version before does not know. A build without `generated/ebnf.rs`
+/// (the first step of a fresh clone) cannot ask.
+#[cfg(has_generated_ebnf_parser)]
+fn verify_with_meta_grammar(input: &str, label: &str) -> Result<()> {
+    // The parser recurses with the nesting of the text; the caller may be a test thread with a small stack.
+    const STACK_BYTES: usize = 256 * 1024 * 1024;
+    let refusal = std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .name("ebnf_meta_grammar".to_string())
+            .stack_size(STACK_BYTES)
+            .spawn_scoped(scope, || {
+                let node_arena = crate::ast_pipeline::NodeArena::new();
+                let mut parser =
+                    EbnfParser::new(input, &node_arena, runtime_logger_box("generated.ebnf_frontend"));
+                let verdict = parser.parse_full_grammar_file().map(|_| ());
+                verdict.err().map(|error| error.to_string())
+            })
+            .map(|handle| handle.join())
+    });
+    let refusal = match refusal {
+        Ok(Ok(refusal)) => refusal,
+        Ok(Err(_)) => Some("the parser of the meta-grammar panicked".to_string()),
+        Err(error) => Some(format!("no thread for the parser of the meta-grammar: {error}")),
+    };
+    let Some(refusal) = refusal else {
+        return Ok(());
+    };
+    let message = format!(
+        "grammars/ebnf.ebnf, the definition of the notation, does not accept '{label}': {refusal}{}",
+        refused_line(input, &refusal)
+    );
+    if generated_verify_required() {
+        return Err(anyhow!(message));
+    }
+    eprintln!("warning: {message}");
+    Ok(())
 }
 
-fn contains_token_type(rule_tokens: &Value, expected_type: &str) -> bool {
-    rule_tokens.as_array().into_iter().flatten().any(|token| {
-        token
-            .as_array()
-            .and_then(|parts| parts.first())
-            .and_then(Value::as_str)
-            == Some(expected_type)
-    })
+#[cfg(not(has_generated_ebnf_parser))]
+fn verify_with_meta_grammar(_input: &str, _label: &str) -> Result<()> {
+    Ok(())
+}
+
+/// ` (line N: \`text\`)` for a refusal that ends in a byte position.
+#[cfg(has_generated_ebnf_parser)]
+fn refused_line(input: &str, refusal: &str) -> String {
+    let digits = refusal
+        .rsplit(|ch: char| !ch.is_ascii_digit())
+        .next()
+        .unwrap_or_default();
+    let Some(before) = digits
+        .parse::<usize>()
+        .ok()
+        .and_then(|position| input.get(..position))
+    else {
+        return String::new();
+    };
+    // The position is where the last complete item ended; the refused text is behind the white space that follows it.
+    let blank = input[before.len()..].len() - input[before.len()..].trim_start().len();
+    let start = before.len() + blank;
+    let line = input[..start].matches('\n').count() + 1;
+    let text: String = input[start..]
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .take(80)
+        .collect();
+    format!(" (line {line}: `{text}`)")
+}
+
+#[cfg(has_generated_ebnf_parser)]
+fn generated_verify_required() -> bool {
+    !matches!(
+        env::var("PGEN_EBNF_FRONTEND_REQUIRE_GENERATED_VERIFY"),
+        Ok(value) if matches!(value.trim().to_ascii_lowercase().as_str(), "0" | "false" | "no" | "off")
+    )
 }
 
 #[derive(Debug)]
@@ -167,7 +193,11 @@ fn scan_top_level_rules(input: &str) -> Result<Vec<ScannedRule>> {
         }
 
         if leading_whitespace_len(line) != 0 {
-            idx += 1;
+            return Err(stray_text_error(idx, trimmed));
+        }
+
+        if trimmed.starts_with("/*") {
+            idx = skip_block_comment(&lines, idx)?;
             continue;
         }
 
@@ -216,10 +246,51 @@ fn scan_top_level_rules(input: &str) -> Result<Vec<ScannedRule>> {
             continue;
         }
 
-        idx += 1;
+        return Err(stray_text_error(idx, trimmed));
+    }
+
+    if let Some(annotation) = pending_annotations
+        .first()
+        .or_else(|| pending_lexical_annotations.first())
+    {
+        return Err(anyhow!(
+            "no rule follows the annotation `{}`: an annotation line steers the rule below it",
+            annotation.lines().next().unwrap_or_default()
+        ));
     }
 
     Ok(rules)
+}
+
+/// A line of the file that starts neither a rule nor an annotation, an include directive or a comment. Such a line was
+/// skipped in silence until 2026-12-16 (EBNF-FRONTEND-SILENT-TRUNCATION.8).
+fn stray_text_error(line_index: usize, text: &str) -> anyhow::Error {
+    anyhow!(
+        "line {}: `{}` belongs to no rule: a rule (`name := …`), an annotation (`@name: …`, `[> … ]`), an include \
+         directive and a comment start in the first column",
+        line_index + 1,
+        text
+    )
+}
+
+/// The index of the line after a block comment that starts in the first column of line `start_idx`. Only white space or a
+/// line comment may follow its `*/` on that line: the next item of the file starts in the first column of a line.
+fn skip_block_comment(lines: &[&str], start_idx: usize) -> Result<usize> {
+    let mut rest = lines[start_idx].get(2..).unwrap_or_default();
+    let mut idx = start_idx;
+    loop {
+        if let Some(end) = rest.find("*/") {
+            let after = rest[end + 2..].trim();
+            if after.is_empty() || after.starts_with('#') || after.starts_with("//") {
+                return Ok(idx + 1);
+            }
+            return Err(stray_text_error(idx, after));
+        }
+        idx += 1;
+        rest = lines.get(idx).copied().ok_or_else(|| {
+            anyhow!("line {}: the block comment `/*` is not closed", start_idx + 1)
+        })?;
+    }
 }
 
 fn convert_scanned_rule(rule: &ScannedRule) -> Result<Value> {
@@ -230,9 +301,14 @@ fn convert_scanned_rule(rule: &ScannedRule) -> Result<Value> {
         if raw_annotation.trim().is_empty() {
             continue;
         }
-        if let Some((name, payload)) = parse_semantic_annotation_text(raw_annotation) {
-            tokens.push(json!(["semantic_annotation", [name, payload]]));
-        }
+        let Some((name, payload)) = parse_semantic_annotation_text(raw_annotation) else {
+            return Err(anyhow!(
+                "rule '{}': `{}` is no annotation: it is written `@name: payload`",
+                rule.name,
+                raw_annotation.trim()
+            ));
+        };
+        tokens.push(json!(["semantic_annotation", [name, payload]]));
     }
 
     // LEXICAL-ANNOTATIONS.3c — emit a structured `lexical_annotation` token per
@@ -482,7 +558,27 @@ fn register_rule_definitions(
     Ok(())
 }
 
-fn scan_rules_with_includes(input: &str, source_file: Option<&str>) -> Result<Vec<ScannedRule>> {
+/// The files that the include directives of a grammar file bring in, at any depth, in the order in which their rules are
+/// composed behind the file's own.
+pub fn composing_grammar_files(path: &str) -> Result<Vec<PathBuf>> {
+    let input = crate::source_text::read_source_file(path)
+        .with_context(|| format!("failed to read EBNF input file '{}'", path))?
+        .text;
+    let (_, included) = scan_rules_with_includes(&input, Some(path))?;
+    Ok(included.into_iter().map(|file| file.path).collect())
+}
+
+/// A file that an include directive brought in, as it was read.
+struct IncludedFile {
+    path: PathBuf,
+    text: String,
+}
+
+/// The rules of `input` and of its includes, and the included files in composition order.
+fn scan_rules_with_includes(
+    input: &str,
+    source_file: Option<&str>,
+) -> Result<(Vec<ScannedRule>, Vec<IncludedFile>)> {
     let base_dir = source_file
         .map(Path::new)
         .and_then(Path::parent)
@@ -501,6 +597,7 @@ fn scan_rules_with_includes(input: &str, source_file: Option<&str>) -> Result<Ve
     let mut owners: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
     register_rule_definitions(&rules, origin, &mut owners)?;
 
+    let mut composed_files = Vec::new();
     let included = collect_included_rules(
         input,
         base_dir.as_deref(),
@@ -508,9 +605,10 @@ fn scan_rules_with_includes(input: &str, source_file: Option<&str>) -> Result<Ve
         &mut visited,
         origin,
         &mut owners,
+        &mut composed_files,
     )?;
     rules.extend(included);
-    Ok(rules)
+    Ok((rules, composed_files))
 }
 
 /// Resolve every include directive in `input` and return the rules they
@@ -527,6 +625,7 @@ fn collect_included_rules(
     visited: &mut BTreeSet<PathBuf>,
     origin: &str,
     owners: &mut std::collections::BTreeMap<String, String>,
+    composed_files: &mut Vec<IncludedFile>,
 ) -> Result<Vec<ScannedRule>> {
     let directives = scan_include_directives(input);
     if directives.is_empty() {
@@ -604,6 +703,10 @@ fn collect_included_rules(
                 })?;
                 register_rule_definitions(&file_rules, &target_display, owners)?;
                 collected.extend(file_rules);
+                composed_files.push(IncludedFile {
+                    path: target.clone(),
+                    text: contents.clone(),
+                });
 
                 collected.extend(collect_included_rules(
                     &contents,
@@ -612,6 +715,7 @@ fn collect_included_rules(
                     visited,
                     &target_display,
                     owners,
+                    composed_files,
                 )?);
             }
         }
@@ -692,8 +796,8 @@ fn annotation_requires_continuation(annotation: &str) -> Result<bool> {
 /// ⛔ WHAT ENDS A RULE BODY IS DECIDED BY THE META-GRAMMAR, NOT BY THIS FUNCTION
 /// (EBNF-FRONTEND-SILENT-TRUNCATION.2, 2026-09-03). `grammars/ebnf.ebnf` reads
 /// `grammar_file := (include_directive | semantic_annotation | grammar_rule | comment | whitespace)*`
-/// with `alternation := sequence (return_annotation? "|" sequence)*` and `@stop_at_rule_boundary` on
-/// `sequence`: a rule runs until the next rule header, `@` annotation, `[>` directive or include
+/// with `alternation := sequence (return_annotation? "|" sequence)*` and a `!rule_start` before each
+/// element of a `sequence`: a rule runs until the next rule header, `@` annotation, `[>` directive or include
 /// directive; blank lines and comment lines — at ANY column — are trivia inside it. The
 /// hand-written frontend used to end the body at a column-0 blank or comment line as well, so
 /// `a := b\n# note\n   | c` read ONE alternative (SV-CORPUS-GRAD.3.19 lost two `use_clause`
@@ -720,6 +824,7 @@ fn collect_rule_body(lines: &[&str], start_idx: usize, first_body: String) -> (S
                 // in a stacked run binds). Mirrors the `scan_top_level_rules`
                 // `[>` handler; keeps stacked per-rule restrictions working.
                 || trimmed.starts_with("[>")
+                || trimmed.starts_with("/*")
                 || is_include_directive(trimmed)
                 || parse_rule_header(trimmed).is_some())
         {
@@ -793,6 +898,9 @@ fn extract_inline_return_annotation_payload(
             }
             continue;
         }
+        if ch == '/' && next == Some('*') && tracker.in_quote.is_none() && !tracker.in_regex {
+            return Err(block_comment_in_rule_error(payload_start + rel_idx));
+        }
         let consumed = tracker.consume(ch, next, ScanMode::RuleExpression);
         if tracker.line_comment {
             // `ch` opened a comment (`#`, or the first `/` of `//`): not payload.
@@ -804,6 +912,7 @@ fn extract_inline_return_annotation_payload(
         }
         if ch == '|' && tracker.is_top_level() {
             let abs_idx = payload_start + rel_idx;
+            check_template_extent(&kept)?;
             return Ok((kept.trim().to_string(), abs_idx));
         }
         kept.push(ch);
@@ -822,7 +931,52 @@ fn extract_inline_return_annotation_payload(
         ));
     }
 
+    check_template_extent(&kept)?;
     Ok((kept.trim().to_string(), expression.len()))
+}
+
+/// The text of a return template, comments cut, with the kind of token it is. For the reader of the meta-grammar's tree
+/// (`ebnf_envelope_differential`), which gets the source text.
+pub(crate) fn read_return_template(source: &str) -> Result<(&'static str, String)> {
+    let (text, _) = extract_inline_return_annotation_payload(source, 0)?;
+    Ok((classify_return_annotation(&text), text))
+}
+
+/// A template is there, its brackets close, and an object or array template ends at its closing bracket. Until 2026-12-16
+/// an arrow without a template was dropped, and text behind a template, or a bracket left open, made an object a scalar,
+/// all in silence (EBNF-FRONTEND-SILENT-TRUNCATION.7).
+fn check_template_extent(payload: &str) -> Result<()> {
+    let payload = payload.trim();
+    let first_line = |text: &str| text.lines().next().unwrap_or_default().to_string();
+    if payload.is_empty() {
+        return Err(anyhow!("no return template follows `->`"));
+    }
+    if !payload.starts_with(['{', '[']) {
+        return Ok(());
+    }
+    let Some(end) = parse_balanced_annotation_payload(payload, 0) else {
+        return Err(anyhow!(
+            "a bracket of the return template `{}` is not closed",
+            first_line(payload)
+        ));
+    };
+    let after = payload[end..].trim();
+    if after.is_empty() {
+        return Ok(());
+    }
+    Err(anyhow!(
+        "`{}` stands behind the return template `{}` and belongs to no alternative",
+        first_line(after),
+        first_line(payload)
+    ))
+}
+
+fn block_comment_in_rule_error(byte: usize) -> anyhow::Error {
+    anyhow!(
+        "`/*` at byte {} of the rule body: a block comment stands between two rules, in the first column; inside a rule a \
+         comment is written `#` or `//`",
+        byte
+    )
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -976,7 +1130,9 @@ fn tokenize_rule_expression(expression: &str) -> Result<Vec<Value>> {
     let mut tokens = Vec::new();
     let bytes = expression.as_bytes();
     let mut idx = 0usize;
-    let mut optional_depth = 0usize;
+    // The brackets that are open, each with whether an alternative starts here: a weight stands at such a place only.
+    let mut open_brackets: Vec<char> = Vec::new();
+    let mut alternative_starts = true;
     let mut sequence_group_depth = 0usize;
     let mut branch_has_syntax = false;
 
@@ -997,34 +1153,43 @@ fn tokenize_rule_expression(expression: &str) -> Result<Vec<Value>> {
             continue;
         }
 
+        if ch == '/' && bytes.get(idx + 1) == Some(&b'*') {
+            return Err(block_comment_in_rule_error(idx));
+        }
+        let starts_alternative = std::mem::replace(&mut alternative_starts, matches!(ch, '(' | '[' | '|'));
+
         match ch {
             '(' => {
+                open_brackets.push(ch);
                 tokens.push(json!(["group_open", "("]));
                 sequence_group_depth = sequence_group_depth.saturating_add(1);
                 branch_has_syntax = true;
                 idx += 1;
             }
             ')' => {
+                if open_brackets.pop() != Some('(') {
+                    return Err(unread_text_error(expression, idx));
+                }
                 tokens.push(json!(["group_close", ")"]));
                 sequence_group_depth = sequence_group_depth.saturating_sub(1);
                 branch_has_syntax = true;
                 idx += 1;
             }
             '[' => {
-                optional_depth = optional_depth.saturating_add(1);
+                open_brackets.push(ch);
                 tokens.push(json!(["group_open", "("]));
                 sequence_group_depth = sequence_group_depth.saturating_add(1);
                 branch_has_syntax = true;
                 idx += 1;
             }
             ']' => {
-                if optional_depth > 0 {
-                    optional_depth -= 1;
-                    tokens.push(json!(["group_close", ")"]));
-                    tokens.push(json!(["operator", "?"]));
-                    sequence_group_depth = sequence_group_depth.saturating_sub(1);
-                    branch_has_syntax = true;
+                if open_brackets.pop() != Some('[') {
+                    return Err(unread_text_error(expression, idx));
                 }
+                tokens.push(json!(["group_close", ")"]));
+                tokens.push(json!(["operator", "?"]));
+                sequence_group_depth = sequence_group_depth.saturating_sub(1);
+                branch_has_syntax = true;
                 idx += 1;
             }
             '|' | '*' | '+' | '?' | '!' | '&' => {
@@ -1078,15 +1243,12 @@ fn tokenize_rule_expression(expression: &str) -> Result<Vec<Value>> {
                     let payload_start = idx + 2;
                     let (payload_text, payload_end) =
                         extract_inline_return_annotation_payload(expression, payload_start)?;
-                    if !payload_text.is_empty() {
-                        let token_type = classify_return_annotation(&payload_text);
-                        tokens.push(json!([token_type, payload_text]));
-                        // The `->` annotation does not introduce its own
-                        // syntax token; it carries on the current branch.
-                    }
+                    // The `->` annotation introduces no syntax token of its own; it belongs to the current branch.
+                    let token_type = classify_return_annotation(&payload_text);
+                    tokens.push(json!([token_type, payload_text]));
                     idx = payload_end;
                 } else {
-                    idx += 1;
+                    return Err(unread_text_error(expression, idx));
                 }
             }
             '{' => {
@@ -1095,7 +1257,7 @@ fn tokenize_rule_expression(expression: &str) -> Result<Vec<Value>> {
                     branch_has_syntax = true;
                     idx = next_idx;
                 } else {
-                    idx += 1;
+                    return Err(unread_text_error(expression, idx));
                 }
             }
             '@' => {
@@ -1110,12 +1272,22 @@ fn tokenize_rule_expression(expression: &str) -> Result<Vec<Value>> {
                     tokens.push(json!([token_type, [name, payload]]));
                     idx = next_idx;
                 } else if let Some((probability, next_idx)) =
-                    parse_probability_quantifier(expression, idx)
+                    parse_alternative_weight(expression, idx)
                 {
+                    // The sample generator reads a weight in front of an alternative. Behind an element it had no
+                    // effect and no error until 2026-12-16 (LANG-CAPABILITY-AUDIT.10.20).
+                    if !starts_alternative {
+                        return Err(anyhow!(
+                            "the weight `@{}%` at byte {} of the rule body does not stand at the start of an alternative: \
+                             `@30% a | @70% b`",
+                            probability,
+                            idx
+                        ));
+                    }
                     tokens.push(json!(["probability", probability]));
                     idx = next_idx;
                 } else {
-                    idx += 1;
+                    return Err(unread_text_error(expression, idx));
                 }
             }
             '"' | '\'' => {
@@ -1152,7 +1324,7 @@ fn tokenize_rule_expression(expression: &str) -> Result<Vec<Value>> {
                     branch_has_syntax = true;
                     idx = next_idx;
                 } else {
-                    idx += 1;
+                    return Err(unread_text_error(expression, idx));
                 }
             }
             _ => {
@@ -1161,13 +1333,41 @@ fn tokenize_rule_expression(expression: &str) -> Result<Vec<Value>> {
                     branch_has_syntax = true;
                     idx = next_idx;
                 } else {
-                    idx += 1;
+                    return Err(unread_text_error(expression, idx));
                 }
             }
         }
     }
 
+    if let Some(bracket) = open_brackets.last() {
+        return Err(anyhow!(
+            "the bracket `{}` is not closed in the rule body {:?}",
+            bracket,
+            expression
+        ));
+    }
     Ok(tokens)
+}
+
+/// Text in a rule body that is no element of the notation. The reader skipped such a character in silence until
+/// 2026-12-16 (EBNF-FRONTEND-SILENT-TRUNCATION.8): `a := b c := "d"` lost its second rule, `[a-z]` became the optional
+/// sequence `a z`, and the mark of `@inline` left a reference to a rule `inline`.
+fn unread_text_error(expression: &str, byte: usize) -> anyhow::Error {
+    let text: String = expression
+        .get(byte..)
+        .unwrap_or_default()
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .chars()
+        .take(40)
+        .collect();
+    anyhow!(
+        "`{}` at byte {} of the rule body is no element of the notation (a terminal, a rule name, a group, `[ … ]`, a \
+         quantifier, `!`, `&`, `|`, `->`, an annotation `@name: …` or a weight `@30%`)",
+        text,
+        byte
+    )
 }
 
 fn parse_inline_semantic_annotation(
@@ -1322,15 +1522,7 @@ pub(crate) fn decode_quoted_literal_body(body: &str) -> String {
                 continue;
             }
             match chars.next() {
-                Some('n') => output.push('\n'),
-                Some('r') => output.push('\r'),
-                Some('t') => output.push('\t'),
-                Some('f') => output.push('\u{000C}'),
-                Some('v') => output.push('\u{000B}'),
-                Some('\\') => output.push('\\'),
-                Some('\'') => output.push('\''),
-                Some('"') => output.push('"'),
-                Some(other) => output.push(other),
+                Some(escaped) => output.push(decode_one_character_escape(escaped)),
                 None => output.push('\\'),
             }
         } else {
@@ -1490,14 +1682,19 @@ fn parse_braced_quantifier(input: &str, start: usize) -> Option<(String, usize)>
         return None;
     }
 
+    // `{n}`, `{n,}`, `{,m}` or `{n,m}`
     let content = input.get(start + 1..idx)?.trim().to_string();
-    if content.is_empty() {
+    let bounds: Vec<&str> = content.split(',').map(str::trim).collect();
+    let digits = |bound: &&str| bound.bytes().all(|byte| byte.is_ascii_digit());
+    let some_bound = bounds.iter().any(|bound| !bound.is_empty());
+    if bounds.len() > 2 || !some_bound || !bounds.iter().all(digits) {
         return None;
     }
     Some((content, idx + 1))
 }
 
-fn parse_probability_quantifier(input: &str, start: usize) -> Option<(String, usize)> {
+/// The weight of an alternative, `@30%`, for the sample generator: the digits and the byte behind it.
+fn parse_alternative_weight(input: &str, start: usize) -> Option<(String, usize)> {
     let bytes = input.as_bytes();
     if bytes.get(start).copied() != Some(b'@') {
         return None;
@@ -1714,10 +1911,10 @@ mod tests {
 
     #[test]
     fn parses_semantic_annotation_name_and_payload() {
-        let parsed = parse_semantic_annotation_text("@stop_at_rule_boundary: true");
+        let parsed = parse_semantic_annotation_text("@glued: true");
         assert_eq!(
             parsed,
-            Some(("stop_at_rule_boundary".to_string(), "true".to_string()))
+            Some(("glued".to_string(), "true".to_string()))
         );
     }
 
@@ -1745,7 +1942,7 @@ mod tests {
     #[test]
     fn parses_ebnf_text_into_raw_ast_envelope_with_annotations() {
         let input = r#"
-@stop_at_rule_boundary: true
+@glued: true
 entry := "a" -> {type: "node"}
 "#;
         let envelope = parse_ebnf_text_to_raw_ast_envelope(input, "mini", None)
@@ -1769,7 +1966,7 @@ entry := "a" -> {type: "node"}
             first_rule
         );
         assert!(
-            first_rule.contains("[\"semantic_annotation\",[\"stop_at_rule_boundary\",\"true\"]]"),
+            first_rule.contains("[\"semantic_annotation\",[\"glued\",\"true\"]]"),
             "expected semantic annotation token in raw_ast, got: {}",
             first_rule
         );
@@ -2434,5 +2631,130 @@ entry = alpha
         let inc = parse_ebnf_file_to_raw_ast_envelope(root.join("encoding_includer_utf8.ebnf").to_str().unwrap())
             .unwrap_or_else(|e| panic!("a UTF-8 grammar including a Latin-1 file must parse: {e:#}"));
         assert!(scrub(inc).contains("[\"rule\",\"top\"]"), "the included Latin-1 rules are present");
+    }
+
+    /// What the two readers of a grammar file say: the hand-written one of this module, without its question to the other,
+    /// and the parser generated from `grammars/ebnf.ebnf`.
+    #[cfg(has_generated_ebnf_parser)]
+    fn both_verdicts(text: &str) -> (bool, bool) {
+        let by_hand = super::scan_top_level_rules(text)
+            .and_then(|rules| {
+                rules
+                    .iter()
+                    .map(super::convert_scanned_rule)
+                    .collect::<anyhow::Result<Vec<_>>>()
+            })
+            .is_ok();
+        let by_grammar = std::thread::scope(|scope| {
+            std::thread::Builder::new()
+                .stack_size(256 * 1024 * 1024)
+                .spawn_scoped(scope, || {
+                    let arena = crate::ast_pipeline::NodeArena::new();
+                    let mut parser = super::EbnfParser::new(
+                        text,
+                        &arena,
+                        super::runtime_logger_box("both_verdicts"),
+                    );
+                    parser.parse_full_grammar_file().is_ok()
+                })
+                .expect("a thread for the generated parser")
+                .join()
+                .expect("the generated parser returns")
+        });
+        (by_hand, by_grammar)
+    }
+
+    /// EBNF-FRONTEND-SILENT-TRUNCATION.7 and .8: text that is no element of the notation is refused, by both readers. The
+    /// hand-written one skipped each of these in silence until 2026-12-16 and went on with another grammar.
+    #[cfg(has_generated_ebnf_parser)]
+    #[test]
+    fn text_outside_the_notation_is_refused_by_both_readers() {
+        for text in [
+            // a character that starts no element
+            "a := b % c\n",
+            "a := [a-z]\n",
+            "a := b ; c\n",
+            "a := \\n\n",
+            "a := b ~ \"x\"\n",
+            "a := \u{3b5}\n",
+            // two rules on one line, and a rule that does not start in the first column
+            "a := b c := \"d\"\n",
+            "a := b\n  c := \"d\"\n",
+            // brackets
+            "a := b )\n",
+            "a := b ]\n",
+            "a := ( b\n",
+            "a := [ b )\n",
+            // quantifiers and weights
+            "a := b{}\n",
+            "a := b{x}\n",
+            "a := b{1,2,3}\n",
+            "a := b @30%\n",
+            "a := b @30% | c\n",
+            "a := ( b @30% c )\n",
+            // annotations
+            "a := @inline b\n",
+            "@inline\na := b\n",
+            "a := b\n@kept: true\n",
+            "a := b\n[> \"x\" ]\n",
+            "[> ]\na := b\n",
+            "[> b ]\na := b\n",
+            // return templates
+            "a := b ->\n",
+            "a := b -> | c\n",
+            "a := b -> {k: $1\n",
+            "a := b -> {k: $1}\nstray words\n/ c\n",
+            // block comments stand between rules
+            "a := b /* c */ d\n",
+            "a := b -> $1 /* c */ $2\n",
+            "/* not closed\na := b\n",
+            "/* c */ ) a := b\n",
+            // text outside every rule
+            "stray words\na := b\n",
+            "(* c *)\na := b\n",
+        ] {
+            assert_eq!(both_verdicts(text), (false, false), "{text:?}");
+        }
+    }
+
+    /// Each construct of the notation, read by both readers.
+    #[cfg(has_generated_ebnf_parser)]
+    #[test]
+    fn every_construct_of_the_notation_is_accepted_by_both_readers() {
+        for text in [
+            "a := b\n",
+            "a ::= b\nc = d\ne :- f\n",
+            "a := b | c\n",
+            "a := b\n\n# comment\n// comment\n   | c\n",
+            "a := ( b | c ) [ d ] e? f* g+ h{2} i{2,} j{,3} k{2,3} !l &m\n",
+            "a := \"x\" 'y' r\"z\\\" /[a-z]+/ /[^/]/ / / /\\//\n",
+            "a := @30% b | @70% c\n",
+            "a := ( @30% b | @70% c )\n",
+            "@entry: true\na := b\n",
+            "@rows: [\n  { open: \"[\", close: ']' },\n  { open: \"}\" }\n]\na := b\n",
+            "[> /[^a/]/, \"x\" ]\n[>! /\\w/ ]\n@kept: true\na := b\n",
+            "a := @sample: \"b c\" b @sample: {k: 1} c | @note: word d\n",
+            "a := b -> $1\n",
+            "a := b -> {k: $1[$2], w: word, t: ($1*).x, s: \"|\"} | c -> [$1, # why\n  $2::2*]\n",
+            "/* c */\na := b\n/* a commented rule:\nc := d\n*/\ne := f\n",
+            "@kept: true\n/* c */\na := b\n",
+        ] {
+            assert_eq!(both_verdicts(text), (true, true), "{text:?}");
+        }
+    }
+
+    /// A file that the meta-grammar refuses is refused with the place, and its line, named.
+    #[cfg(has_generated_ebnf_parser)]
+    #[test]
+    fn the_refusal_of_the_meta_grammar_names_the_line() {
+        let text = "a := b\n/* c */ d := e\n";
+        let refusal = super::verify_with_meta_grammar("a := b\n\n) c\n", "g.ebnf")
+            .expect_err("`) c` is no grammar")
+            .to_string();
+        assert!(refusal.contains("'g.ebnf'"), "{refusal}");
+        assert!(refusal.contains("(line 3: `) c`)"), "{refusal}");
+        // The meta-grammar lets an item follow a block comment on its line; the hand-written reader, which the pipeline
+        // runs first, asks for a new line.
+        assert_eq!(both_verdicts(text), (false, true));
     }
 }

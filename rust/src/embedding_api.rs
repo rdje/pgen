@@ -2,10 +2,6 @@
 
 use crate::ast_pipeline::{ParseError, UnifiedReturnAST, UnifiedSemanticAST, runtime_logger};
 
-use crate::regex_compile_validation::{
-    RegexCompileValidationError, validate_regex_compile_contract,
-};
-
 use serde::{Deserialize, Serialize};
 
 use serde_json::Value as JsonValue;
@@ -5079,7 +5075,8 @@ mod tests {
 
                 // Manifestation B (parse path) — the exact entry RGX's
                 // adapter calls. Over-ceiling => clean Failure with a located
-                // diagnostic; the recursive-descent parser is never invoked.
+                // diagnostic. Since regex release 1.1.121 the grammar counts the
+                // open groups (ledger REGEX-0170): nothing scans the text before.
                 for pat in [
                     plain(200_000),
                     plain(2_000),
@@ -5097,10 +5094,13 @@ mod tests {
                         .diagnostic
                         .expect("over-ceiling input must carry a ParseDiagnostic");
                     assert_eq!(d.code, "E_PARSE_FAILURE");
+                    // PCRE2 gives the same offset for its error 119: right behind the group's opening.
+                    let opened = pat.match_indices('(').nth(250).expect("251 openings").0 + 1;
                     assert!(
-                        d.location.is_some(),
-                        "diagnostic must locate the offending `(`"
+                        d.location.as_ref().is_some_and(|at| at.byte_offset.abs_diff(opened) <= 3),
+                        "diagnostic must locate the 251st group, at {opened}: {d:?}"
                     );
+                    assert!(d.message.contains("the limit of 250 open"), "the limit is named: {d:?}");
                 }
 
                 // Within-ceiling still parses (depth 250 == limit is allowed

@@ -15,11 +15,23 @@ When investigating "what changed and why," start with the contract document, dro
 
 ## Why this index is short by design
 
-The SystemVerilog parser's changelog index is long because its return-annotation campaign landed rule-by-rule across 115 slices, each bumping the schema version and getting its own row. **The rtl_const_expr grammar is different: it is a small grammar (constant expressions only) that was typed in a single comprehensive slice — RTL-CE-Slice-1 — followed by one correctness fix — RTL-CE-Slice-2 — so the rtl_const_expr schema timeline has exactly three entries.** This is the intended state, not an incomplete index. Subsequent shape-affecting slices, if any, will each add a contract Highlights section, a [Schema Versioning](schema-versioning.md) row, and an entry below.
+The SystemVerilog parser's changelog index is long because its return-annotation campaign landed rule-by-rule across 115 slices, each bumping the schema version and getting its own row. **The rtl_const_expr grammar is different: it is a small grammar (constant expressions only) that was typed in a single comprehensive slice — RTL-CE-Slice-1 — followed by one correctness fix — RTL-CE-Slice-2 — so the rtl_const_expr schema timeline has exactly three entries.** (Release `1.0.3` moves no shape, so it has no row in that timeline.) This is the intended state, not an incomplete index. Subsequent shape-affecting slices, if any, will each add a contract Highlights section, a [Schema Versioning](schema-versioning.md) row, and an entry below.
 
 ## Releases relevant to this book
 
-This book is **live** and tracks current main HEAD. The three entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
+This book is **live** and tracks current main HEAD. The entries below mirror the release sections and the "Schema Versioning" table in `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
+
+### 1.0.3 / Contract 1.0.3 — ENGINE-UNIVERSAL-SERVICES.161 (`PGEN-REGEX-PCRE2-0103`, 2026-12-17), ledger `RTL-CE-0002` — the comments are SystemVerilog's
+
+IEEE 1800-2017 §5.4 knows two comments, `//` to the end of the line and `/* … */`. Until `1.0.2` the engine skipped `#` to the end of the line too, in every language. The grammar declares its comments now (`@comments:`), and the parser skips those and no other.
+
+| Text | `1.0.2` | `1.0.3` |
+|---|---|---|
+| `1 # x`, then `+ 2` on the next line | accepted | **refused** |
+| `1 // x`, then `+ 2` on the next line | accepted | accepted |
+| `1 /* x */ + 2` | accepted | accepted |
+
+**Consumers.** Nothing to change, unless your expressions carry `#` comments. No tree moves; AST-dump schema `2` and the 26 annotations are unchanged.
 
 ### 1.0.2 / Contract 1.0.2 — RTL-CE-Slice-2: correctness fix (3 bugs); schema 1 → 2
 
@@ -58,7 +70,7 @@ The pre-typing baseline.
 
 ## Bug ledger status
 
-`docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md` is the canonical per-bug tracker. As of this writing it carries no accepted rtl_const_expr rows — the three defects corrected in release `1.0.2` were caught internally by a worked-example pass before any downstream report, so they are tracked as the RTL-CE-Slice-2 contract Highlights section rather than as ledger rows. When a downstream rtl_const_expr bug is accepted, it gets a ledger row recording the reproducer bundle, root cause, fix proof, and the parser release it was fixed in; this index will then point at the relevant contract Highlights section for any accompanying shape change. Reports follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`.
+`docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md` is the canonical per-bug tracker. It carries one rtl_const_expr row, `RTL-CE-0002` (release `1.0.3`) — the three defects corrected in release `1.0.2` were caught internally by a worked-example pass before any downstream report, so they are tracked as the RTL-CE-Slice-2 contract Highlights section rather than as ledger rows. When a downstream rtl_const_expr bug is accepted, it gets a ledger row recording the reproducer bundle, root cause, fix proof, and the parser release it was fixed in; this index will then point at the relevant contract Highlights section for any accompanying shape change. Reports follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`.
 
 ## How to follow per-slice changes
 

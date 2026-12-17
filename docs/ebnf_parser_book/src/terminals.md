@@ -75,14 +75,16 @@ nul            := '\u{0}'
 
 ## Regex literals
 
-A regex literal `/pattern/` matches against a regular expression, with optional trailing flags
-(`/pattern/flags`):
+A regex literal `/pattern/` matches against a regular expression:
 
 ```ebnf
 identifier := /[a-zA-Z_][a-zA-Z0-9_]*/
 number     := /\d+(\.\d+)?/
 ws         := /\s+/
 ```
+
+Nothing may follow the closing `/`: an option is written inside the pattern, `/(?i)select/`. A `/` inside the pattern is escaped, `/\//`, or
+stands in a class, `/[^/]*/`. White space inside the slashes belongs to the pattern, so `/ +/` matches blanks.
 
 Regex literals are where **character classes** (`[abc]`, `[^abc]`), **ranges** (`[a-z]`), and the regex
 shorthands (`\d`, `\w`, `\s`, …) live in a PGEN grammar. They are the most concise way to express a
@@ -96,7 +98,7 @@ lexical token.
 
 ## The `builtin_any_char` built-ins
 
-PGEN provides two native single-character matchers that need no regex engine
+PGEN provides native single-character matchers that need no regex engine
 (`rust/src/ast_pipeline/ast_based_generator.rs`). You reference them by name like a rule, but they
 are built in — you do **not** define them:
 
@@ -104,6 +106,19 @@ are built in — you do **not** define them:
 | --- | --- |
 | `builtin_any_char` | any single UTF-8 character |
 | `builtin_ascii_char` | any single ASCII character |
+| `builtin_unicode_<CATEGORY>` | one character of a Unicode general category, ASCII included (since 2026-12-17) |
+
+**A character by its category.** The suffix is the short name that the Unicode Standard gives a general category: `L` (a
+letter), `LC`, `Lu`, `Ll`, `Lt`, `Lm`, `Lo`, `M`, `Mn`, `Mc`, `Me`, `N`, `Nd` (a decimal digit), `Nl`, `No`, `P`, `Pc`, `Pd`, `Ps`, `Pe`, `Pi`, `Pf`, `Po`, `S`,
+`Sm`, `Sc`, `Sk`, `So`, `Z`, `Zs`, `Zl`, `Zp`, `C`, `Cc`, `Cf`, `Co`, `Cn`. An identifier of most modern languages is two of them:
+
+```ebnf
+identifier := ( builtin_unicode_L | '_' ) ( builtin_unicode_L | builtin_unicode_Nd | '_' )* -> $text
+```
+
+`né`, `日本` and `x٣` are read; `x²`, `€` and `٣x` are not. The tables are those of Unicode 17.0.
+A regex terminal such as `/\p{L}/` still reads the Unicode 16.0 tables of its library, and differs on the 4,804 characters that 17.0 added or changed. Another suffix,
+`builtin_unicode_Letter` for one, is an undefined name: the linter's error shows the form that exists.
 
 > ⚠️ **The `builtin_` prefix is part of the name, not decoration.** There is no un-prefixed
 > `any_char` / `ascii_char` built-in. `grammars/regex.ebnf` defines its *own* ordinary rule named
@@ -131,13 +146,13 @@ character class.
 
 ## The complete built-in list
 
-The `builtin_any_char` pair are the *whole* list
-(`AstBasedGenerator::NATIVE_UNRESOLVED_REFERENCE_BUILTINS`) — exactly two names:
+The `builtin_any_char` pair (`AstBasedGenerator::NATIVE_UNRESOLVED_REFERENCE_BUILTINS`) and the categories are the *whole* list:
 
 | Name | What it is |
 | --- | --- |
 | `builtin_any_char` | the single-UTF-8-character matcher above |
 | `builtin_ascii_char` | the single-ASCII-character matcher above |
+| `builtin_unicode_<CATEGORY>` | the matchers of a Unicode general category above |
 
 > **This list used to be longer, and every name that left it was hiding a bug.** Until
 > `LANG-CAPABILITY-AUDIT.10.4` it also carried `true` and `false`, which compiled to matchers that
@@ -184,8 +199,9 @@ The EBNF frontend lowers a `[` to a group-open `(` and a `]` to a group-close `)
 quantifier (`rust/src/ebnf_frontend.rs`). So:
 
 ```ebnf
-# WRONG if you meant "one lowercase letter": this matches an OPTIONAL run of the
-# rule references a, -, and z — almost never what you want.
+# WRONG if you meant "one lowercase letter": a bare `-` is no element of a rule, so
+# the grammar is refused. Without the `-`, `[ a z ]` is the optional sequence of the
+# two rules `a` and `z`.
 maybe := [ a-z ]
 
 # RIGHT — a character class belongs inside a regex literal:

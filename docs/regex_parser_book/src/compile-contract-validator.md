@@ -1,57 +1,31 @@
-# The Compile-Contract Validator
+# Agreement with PCRE2: the Grammar Alone Decides
 
-> **Consumer takeaway up front.** Regex acceptance is
-> `accepted = (what the grammar accepts) ∩ (what the compile-contract validator accepts)`.
-> Both layers reject with the **same error code** (`E_PARSE_FAILURE`); only the message
-> text differs. So **match on the code, never on the message** — and treat *which* layer
-> rejected a given pattern as an internal detail that shifts release-to-release as checks
-> migrate from the validator into the grammar.
+> **Consumer takeaway up front.** `accepted = what the grammar accepts`, under both profiles, since regex release `1.1.121`.
+> Every refusal carries the same error code, `E_PARSE_FAILURE`. Match on the code, never on the message.
 
-## What it is
+## What decides
 
-The `regex` parser is the **one** PGEN family that layers an out-of-band acceptance
-check on top of its generated parser. After the generated parser accepts an input, the
-registry runs a second pass — `validate_regex_compile_contract`
-(`rust/src/regex_compile_validation.rs`) — that rejects a small set of patterns which
-**PCRE2 rejects at compile time but the grammar, at the current release, still
-structurally accepts**. If the validator finds a violation, the overall parse fails.
+The regex parser is generated from `grammars/regex.ebnf`, and nothing else judges a pattern. `pcre2`, the default profile, refuses
+what PCRE2 refuses. `relaxed` keeps texts that older releases accepted and constructs of other dialects.
 
-Concretely, `rust/src/parser_registry.rs` runs the two layers **in series**:
+**Until release `1.1.120` a second layer stood behind the parser.** After the parse, a checker written in Rust
+(`regex_compile_validation.rs`, the *compile-contract validator*) read the pattern's bytes again and refused what PCRE2 refuses and
+the grammar did not yet express. A rule outside the grammar is invisible to everything that is derived from the grammar: the sample
+generator wrote patterns that the parser then refused. So each check moved into the grammar, one release at a time. Release `1.1.119`
+took the last one of the default profile. Release `1.1.121` removed the file.
 
-```
-parse_full_regex(input)      →  the generated parser (grammars/regex.ebnf → regex_parser.rs)
-        │  accepted?
-        ▼
-validate_regex_compile_contract(input)   →  the out-of-band PCRE2 compile contract
-```
+**What its removal changes: three forms, under `relaxed` alone.** (Ledger `REGEX-0173`.) They are accepted now:
 
-The validator is only consulted **after** the grammar accepts, so a pattern the grammar
-already rejects never reaches it. Since release `1.1.116` it is called with the profile the parse
-ran under (`validate_regex_compile_contract_as`), and reads the pattern as that profile's grammar
-read it; the section *One reader of a pattern's items*, below, has what that means. Since release
-`1.1.117` two checks are left in it; the section *The two checks that remain* names them.
+| Form | Example | Why `relaxed` takes it |
+| --- | --- | --- |
+| A scan-substring list that names by number a group that does not exist | `(a)(*scs:(2)a)`, `(*scs:(+0)a)`, `(*scs:(-2)a)` | `relaxed` accepts such a number everywhere else: `(?9)`, `\g{9}`, `(?(9)a\|b)` |
+| A braced hex or octal escape in a class whose value does not fit 32 bits | `[\x{100000000}]`, `[\o{40000000000}]` | `relaxed` accepts the same escape outside a class |
+| A bare `\o` at the end of a class range | `[a-\o]`, `[\o-z]` | `\o` is the letter `o` under `relaxed`, in a class and outside |
 
-## Why it exists (and why it is shrinking)
+All three stood in the Rust file or in the engine, and no line of the grammar said why `relaxed` refused them there and accepted them elsewhere. Under
+the default profile they are refused, as PCRE2 refuses them. No verdict and no tree of the default profile moves.
 
-PGEN's north-star doctrine is that **the EBNF grammar is the single source of truth for
-the accepted language** (see the platform book's *Quality & Closure Model → THE EBNF IS
-THE SINGLE SOURCE OF TRUTH*). An acceptance constraint that lives *outside* the EBNF is
-invisible to the stimuli generator, which derives its samples from the grammar alone — a
-defect class, because the generator can emit structurally-valid samples the parser then
-rejects.
-
-The compile-contract validator is therefore **transitional**: every check in it is a
-PCRE2 rule that has not *yet* been expressed in `regex.ebnf`. The `REGEX-PCRE2-FIDELITY`
-task tree is migrating them into the grammar one family at a time; each migration is a
-**behavior-neutral** move — the accept/reject *set* is unchanged (proven byte-identical
-against the `pcre2test` oracle, `regex_pcre2_compile_oracle_gate`), only the reject's
-source (and message) moves from the validator into the grammar. When the last family is
-grammar-owned, the capstone (`REGEX-PCRE2-FIDELITY.4`) deletes the module entirely and
-the EBNF becomes the sole source of truth.
-
-A mechanical gate (`scripts/check_ebnf_source_of_truth.sh`, in the pre-commit hook and
-CI) forbids any *new* out-of-band validator from being wired into the registry, so this
-one instance is the only one and it can only ever shrink.
+A gate (`scripts/check_ebnf_source_of_truth.sh`, in the pre-commit hook and in CI) refuses a new checker of this kind for any parser.
 
 ## The current conformance snapshot
 
@@ -63,7 +37,7 @@ values (a gain passes, a loss stops it), and holds every mismatch by case agains
 table. The real tuple (cells / oracle **matches** / **false-accepts** / **false-rejects**;
 mismatches = false-accepts + false-rejects) has evolved `2189/1858/285/46` → `2189/1867/274/48` →
 `2189/1871/270/48` → `2189/1879/262/48` → `2256/2053/153/50` → `2309/2143/162/4` →
-`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → `2309/2217/92/0` → `2309/2254/55/0` (release `1.1.114`, 2026-12-02) → `2309/2253/56/0` (release `1.1.117`, 2026-12-14: one cell opened, line 4615, a relative call of a group that does not exist, which earlier releases refused for a wrong reason) → `2309/2277/32/0` (release `1.1.118`, 2026-12-15: 24 cells closed, a reference by number to a group that does not exist) → **`2309/2285/24/0`** (current since release `1.1.119`, 2026-12-15: 8 cells closed, the number of a group as PCRE2 counts it, and the scope of the option `J`).
+`2309/2147/161/1` → `2309/2170/139/0` → `2309/2173/136/0` → `2309/2196/113/0` → `2309/2217/92/0` → `2309/2254/55/0` (release `1.1.114`, 2026-12-02) → `2309/2253/56/0` (release `1.1.117`, 2026-12-14: one cell opened, line 4615, a relative call of a group that does not exist, which earlier releases refused for a wrong reason) → `2309/2277/32/0` (release `1.1.118`, 2026-12-15: 24 cells closed, a reference by number to a group that does not exist) → `2309/2285/24/0` (release `1.1.119`, 2026-12-15: 8 cells closed, the number of a group as PCRE2 counts it, and the scope of the option `J`) → **`2309/2308/1/0`** (current since release `1.1.121`, 2026-12-17: 23 cells closed, 18 of them lookbehinds whose length is measured over the finished tree; the one left is an embedded code block, a feature of this grammar).
 
 The steps to `2256/…` and to `2309/2143/…` changed the oracle, not the parser (`REGEX-PCRE2-FIDELITY`
 `ROUTED-IN-5`); one build of release `1.1.107` reads those three tuples, each on its oracle. The
@@ -145,41 +119,26 @@ further down this chapter cite the tuple **at their own era**: that is historica
 drift; only the value in this section is maintained as current
 (`REGEX-PCRE2-FIDELITY.DOCSYNC.1`, 2026-07-17).
 
-## The default profile has no check left here (release `1.1.119`)
+## Where the last checks went
 
-Under the default profile the validator judges nothing: every verdict is the grammar's, so a caller
-of the generated entry alone gets the verdict of the parser registry. The last check that the
-default profile had here was a capture list with `+N`, `(*scs:(+1)a)`; the grammar asks it since
-`1.1.119` (`ENGINE-UNIVERSAL-SERVICES.135`, leaf `REGEX-PCRE2-FIDELITY.4.7.c`).
+The order of a class range and the length of a lookbehind are rules of the grammar since release `1.1.117` (ledgers `REGEX-0137`,
+`REGEX-0141`, `REGEX-0142`, `REGEX-0147`, `REGEX-0149`, `REGEX-0156`, and `REGEX-0153` in part). The grammar knows what the checker could
+not know: the options in force at each position, the profile, the items of a quote, and the number of each group. The capture list of
+a scan-substring group, `(*scs:(+1)a)`, is judged by the grammar since `1.1.119` (`ENGINE-UNIVERSAL-SERVICES.135`, leaf
+`REGEX-PCRE2-FIDELITY.4.7.c`).
 
-Two checks remain, **under `relaxed` alone**. They keep the verdicts `relaxed` has had, for what its
-grammar reads without asking:
+A text that `relaxed` refuses is read once more as the default profile reads it, so `relaxed` refuses nothing that the default profile
+accepts.
 
-| Check | What it refuses under `relaxed` |
-|---|---|
-| The capture list of a scan-substring group | `(*scs:(1)a)` where the pattern has no group 1, `(*scs:(+1)a)` where no group follows, `(*scs:(0)a)` and a relative reference of value zero |
-| A braced hex or octal escape of a class whose value does not fit 32 bits | `[\x{100000000}]`, `[\o{40000000000}]` (PCRE2's error 134) |
+**What the checker got wrong until `1.1.118`** (ledger `REGEX-0164`). It counted the parentheses of a branch reset one after the
+other, where PCRE2 starts each alternative again. So `(?|(a)(b)|(*scs:(+1)x))` was refused under both profiles, and PCRE2 compiles it:
+in the second alternative the next group is number 1. Both profiles accept it since `1.1.119`. And under the option `x` it counted a
+parenthesis that stands in a `#` comment (ledger `REGEX-0153`).
 
-A text that `relaxed` refuses is read once more as the default profile reads it, so `relaxed` still
-refuses nothing that the default profile accepts. The first check counts every parenthesis the
-pattern writes: under the option `x` it counts one that stands in a `#` comment, so
-`(?x)(*scs:(+1)a) # (x)` is accepted under `relaxed`. The default profile refuses it, as PCRE2 does
-(ledger `REGEX-0153`, released in `1.1.119`).
+> **Everything below this line that speaks of the validator is history.** It describes releases `1.1.95` to `1.1.117` as they were.
+> A consumer of `1.1.121` needs *The current conformance snapshot* above and the list of closed and open entries further down.
 
-**What the check got wrong until `1.1.118`** (ledger `REGEX-0164`). It counted the parentheses of a
-branch reset one after the other, where PCRE2 starts each alternative again. So `(?|(a)(b)|(*scs:(+1)x))`
-was refused under both profiles, and PCRE2 compiles it: in the second alternative the next group is
-number 1. Both profiles accept it now.
-
-The order of a class range and the length of a lookbehind are rules of the grammar since
-release `1.1.117` (ledgers `REGEX-0137`, `REGEX-0141`, `REGEX-0142`, `REGEX-0147`, `REGEX-0149`, `REGEX-0156`,
-and `REGEX-0153` in part). The grammar knows what the validator could not know: the options in force
-at each position, the profile, the items of a quote, and the number of each group.
-
-## The remaining check families
-
-> **A record of release `1.1.106`.** Of the rows below, the scan-substring row alone still describes a
-> check of the validator; the section above says what is kept today.
+## The check families as of release `1.1.106`
 
 As of regex release `1.1.106`, the validator dispatches these families (each row is a
 `find_*` check in `regex_compile_validation.rs`, and each maps to the
@@ -331,21 +290,8 @@ forward/suffix-count primitive).
 
 ## Which layer rejected my pattern?
 
-Because the two layers run in series, the **rejection message names its own source**,
-and a one-line probe classifies any reject without guessing. This is the
-**message-source probe**, documented in full in the platform book's *Diagnostic & Debug
-Toolbox → Is a reject grammar-owned or validator-owned?*:
-
-- exit `0` → **ACCEPT** (both layers passed);
-- `Parser did not consume full input …` → the **grammar** rejected (the validator was
-  never reached);
-- any other message (e.g. `… character class …`) → the **validator** rejected — the
-  grammar accepted, so the reject is **load-bearing** (deleting the validator would make
-  the input accept).
-
-Downstream consumers should not depend on this distinction — it is exactly what the
-migration keeps shifting — but it is the authoritative way to scope and verify each
-behavior-neutral validator→grammar slice.
+There is one layer. A refusal comes from the grammar, and its `location` is where the parse could go no further, or the place of the
+question that was answered no. Until `1.1.120` a message that spoke of a class or of a capture list came from the checker in Rust.
 
 ## One reader of a pattern's items (release `1.1.116`)
 
@@ -441,23 +387,22 @@ Closed in release `1.1.119` (each stood here as open):
 - `REGEX-0164`: a capture list inside a branch reset, `(?|(a)(b)|(*scs:(+1)x))`, is accepted.
 - `REGEX-0165`: the option `J` ends with its group and with `(?-J)`.
 
-Still open:
+Closed in release `1.1.121` (each stood here as open):
 
-- `REGEX-0163`, for one form: the recursion test of a group that does not exist, `(?(R1)a)`, is
-  accepted. Whether `R1` is a recursion test or a group's name is decided by a name that may stand
-  later in the text (`ENGINE-UNIVERSAL-SERVICES.139`, with `REGEX-0133`).
-- `REGEX-0161` (opened 2026-12-15): a back reference inside a lookbehind is accepted in two cases
-  where no PCRE2 library compiles the pattern (its error 125). PCRE2 allows such a reference only
-  when the pattern uses no `(?|` anywhere, and, for a reference by name, when one group alone
-  carries the name. Accepted here: `(?J)(?<A>a)(?<A>b)(?<=\k<A>)z`, `(?J)(?<A>a)(?<=\k<A>)(?<A>b)z`,
-  `(a)(?<=\1)(?|b)z`, `(?|(a))(?<=\1)z`, in every spelling of the reference and of the lookbehind,
-  under both profiles, in releases `1.1.113` to `1.1.117`. With one group of the name, with the
-  reference by number, or with a subroutine call, PCRE2 compiles and the parser agrees.
-  A third case, read the same day: PCRE2 also requires that the referenced group match a
-  substring of limited length, so it refuses `(a+)(?<=\1)z`, and the parser accepts it. A group
-  of bounded length, `(a{2,3})(?<=\1)z`, compiles and is accepted. The reference counts anywhere
-  in the lookbehind's body and in a group the lookbehind calls; it does not count in a lookahead
-  or a `DEFINE` group inside the lookbehind.
+- `REGEX-0163`, its last form: the recursion test of a group that does not exist, `(?(R1)a)`, is refused
+  under the default profile. `R1` is a group's name where the pattern has such a group, before or after it
+  (`REGEX-0133`).
+- `REGEX-0161`: the longest text of a lookbehind is measured when the parse is done, through every call
+  and reference in it. PCRE2 allows a back reference in a lookbehind only when the pattern uses no `(?|`
+  anywhere, when a name that it uses belongs to one group alone, and when that group matches a text of
+  limited length: `(a)(?<=\1)(?|b)z`, `(?J)(?<A>a)(?<A>b)(?<=\k<A>)z` and `(a+)(?<=\1)z` are refused
+  (error 125), and `(a{2,3})(?<=\1)z` is accepted. A lookbehind of variable length reaches back at most 255
+  characters and a fixed one 65,535 (errors 200 and 187).
+
+The grammar says this with one directive at its entry rule, `@tree_measure`, which gives the length of each
+kind of node; the engine measures. The platform book's page on directives has it with an example.
+Since release `1.1.121` there is a second table, the first with one more row, which the start options `(*UTF8)` and
+`(*UTF16)` ask: there `\C` has no length (error 136, ledger `REGEX-0182`).
 
 **Release `1.1.117`: two of the three checks left this validator** (decided on 2026-12-08). The
 validator reads a pattern's bytes and knows no option. The grammar knows which of `x` and `xx` is in
@@ -476,8 +421,6 @@ The reference lists are in `docs/tasks/artifacts/regex_pcre2_fidelity/validator_
 ## Cross-references
 
 - Platform book — *Quality & Closure Model → THE EBNF IS THE SINGLE SOURCE OF TRUTH* —
-  the doctrine that makes the validator a shrinking, transitional layer.
-- Platform book — *Diagnostic & Debug Toolbox → the message-source probe* — the tool
-  that measures load-bearing vs shadowed rejects.
+  the doctrine that removed the validator.
 - [Changelog Index](changelog-index.md) — the per-release record of which check migrated
   when, and the version each migration shipped in.

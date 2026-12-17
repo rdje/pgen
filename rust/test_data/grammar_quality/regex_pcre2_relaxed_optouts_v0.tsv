@@ -51,7 +51,6 @@ line	pcre2_code	since_release	note
 4035	219	1.1.111	a \g that is no reference
 4041	219	1.1.111	a \g that is no reference
 4043	219	1.1.111	a \g that is no reference
-4715	161	1.1.111	a group number above 65535
 4795	161	1.1.111	a group number above 65535
 5329	219	1.1.111	a \g that is no reference
 5331	219	1.1.111	a \g that is no reference
@@ -148,3 +147,26 @@ line	pcre2_code	since_release	note
 5392	161	1.1.119	a reference by number to a group that does not exist
 5394	115	1.1.119	a reference by number to a group that does not exist
 8061	115	1.1.119	a reference by number to a group that does not exist
+1489	143	1.1.121	a second group of a name
+1906	154	1.1.121	a DEFINE group with two alternatives
+2897	125	1.1.121	a lookbehind whose longest text has no bound
+2899	125	1.1.121	a lookbehind whose longest text has no bound
+2903	125	1.1.121	a lookbehind whose longest text has no bound
+2951	165	1.1.121	two names for one group number
+2969	143	1.1.121	a second group of a name
+4617	125	1.1.121	a lookbehind whose longest text has no bound
+4686	143	1.1.121	a second group of a name
+4709	125	1.1.121	a lookbehind whose longest text has no bound
+5050	187	1.1.121	a lookbehind longer than 65535
+5095	135	1.1.121	a lookbehind too long to be counted
+5278	125	1.1.121	a lookbehind whose longest text has no bound
+5283	125	1.1.121	a lookbehind whose longest text has no bound
+5321	125	1.1.121	a lookbehind whose longest text has no bound
+6132	187	1.1.121	a lookbehind longer than 65535
+6135	187	1.1.121	a lookbehind longer than 65535
+6210	125	1.1.121	a lookbehind whose longest text has no bound
+6352	125	1.1.121	a lookbehind whose longest text has no bound
+6507	200	1.1.121	a lookbehind whose longest text passes 255
+6509	200	1.1.121	a lookbehind whose longest text passes 255
+6516	187	1.1.121	a lookbehind longer than 65535
+6528	187	1.1.121	a lookbehind longer than 65535

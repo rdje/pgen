@@ -108,14 +108,14 @@ Four primitives, each O(1) average / O(log n) worst-case per §3.5 of the design
 pub fn store.has_fact(kind: KindHandle, name: &str) -> bool;                                  // Stable
 pub fn store.fact_attribute(kind: KindHandle, name: &str, attr: &str) -> Option<&Value>;      // Stable
 pub fn store.fact_count_at_least(kind: KindHandle, m: usize) -> bool;                         // Stable
-pub fn store.resolve_path(dotted: &str) -> ResolveResult;                                     // Stable
+pub fn store.resolve_path(path: &str, separator: &str, leads_to: &str) -> ResolveResult;      // Stable (three arguments since 2026-12-16)
 ```
 
 - **`has_fact`** — preconditions: kind registered. Postconditions: for a kind declared `visibility: store` (the default), returns true iff a fact of this kind with this name exists anywhere in the store — any scope, open or closed, or any imported library scope; for a kind declared `visibility: lexical`, true iff such a fact exists in a scope that is still on the active chain (`ENGINE-UNIVERSAL-SERVICES.89`, 2026-09-29 — before it the store-wide reading was the only one, and the book's "in scope" wording overstated it). The same rule governs `lacks_fact`, `has_fact_attribute`, `fact_attribute_equals`, `lacks_fact_attribute_equals`, `latest_fact_attribute_equals`, `fact_count_at_least`, and `has_fact_in_current_scope` (innermost OPEN scope by identity for a lexical kind, exact depth for a store kind). Complexity: O(1) avg via the `(scope, kind, name)` index for a store kind; O(facts of that `(kind, name)`) × O(active depth) for a lexical kind.
 - **`fact_attribute`** — preconditions: kind registered; attr declared for the kind. Postconditions: returns the value if a fact exists and the attribute was supplied; returns None otherwise; never panics. Complexity: O(1) avg.
 - **`fact_count_at_least`** — preconditions: kind registered. Postconditions: returns true iff the store contains at least M facts of this kind in any visible scope. Complexity: O(1) (counter-backed).
 - **The number of a fact** (grammar-level, `ENGINE-UNIVERSAL-SERVICES.135`, 2026-12-15) — two predicates beside `fact_count_at_least` and no fifth primitive of this API: `fact_number_at_least(kind, N[, region_kind])` and, at `phase: final`, `fact_number_from_here_at_least(kind, N[, region_kind])`. The facts of a region kind, named `open`, `next` and `close`, make alternatives number alike. Complexity: O(1) with no region in the store, O(facts in the store) with one. The normative text is `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`, *The Number of a Fact*.
-- **`resolve_path`** — preconditions: dotted name well-formed (matches `simple_identifier ( . simple_identifier )*`). Postconditions: returns `ResolveResult::Resolved { kind, attributes }` if every segment resolves to a fact, or `ResolveResult::Unresolved { last_resolved_segment_index, last_resolved_kind }` describing how far the walk got before failing. Complexity: O(number of segments) — linear in path depth, not store size.
+- **`resolve_path`** — `separator` parts the names of `path`, and `leads_to` is the attribute of a fact that names the scope in which the next name is looked up; until `ENGINE-UNIVERSAL-SERVICES.161` (2026-12-16) the engine took a dot and `type_ref` for every language. Preconditions: no name of the path is empty. Postconditions: returns `ResolveResult::Resolved { kind, attributes }` if every segment resolves to a fact, or `ResolveResult::Unresolved { last_resolved_segment_index, last_resolved_kind }` describing how far the walk got before failing. Complexity: O(number of segments) — linear in path depth, not store size.
 
 ```rust
 pub enum ResolveResult {                                                     // Stable
@@ -227,7 +227,7 @@ The annotation language extensions live in `grammars/semantic_annotation.ebnf` (
 ```
 
 - **Where it appears:** at the top of a grammar, before any rule that emits or queries this kind.
-- **Validation:** at grammar-compile time (codegen): uniqueness across the grammar; every name in `required`/`indexes` appears in `attributes`; no zero-length index tuple; `scope_kind` must be one of the labels used in this grammar's `@open_scope`; `visibility` (optional, default `store`) is `store` or `lexical` (V-DECL-8).
+- **Validation:** at grammar-compile time (codegen): uniqueness across the grammar; every name in `required`/`indexes` appears in `attributes`; no zero-length index tuple; `scope_kind` must be `global`, `current`, one of the labels used in this grammar's `@open_scope`, or `enclosing_` and such a label; `visibility` (optional, default `store`) is `store` or `lexical` (V-DECL-8).
 - **Stability:** Stable.
 
 ### 4.2 EMIT — `@emit_fact:`
@@ -252,7 +252,7 @@ some_decl_rule := ...
 @predicate has_fact args:[variable_binding, $variable_name] phase: branch
 @predicate fact_attribute_equals args:[variable_binding, $variable_name, type_kind, array] phase: post
 @predicate fact_count_at_least args:[variable_binding, 1] phase: pre
-@predicate resolve_path args:[$dotted_receiver] phase: branch
+@predicate resolve_path args:[$dotted_receiver, ".", type_ref] phase: branch
 ```
 
 - **Phases:** `pre` (before rule body), `branch` (inside alternation, gates which branch fires), `post` (after rule body, before commit).
@@ -264,7 +264,7 @@ some_decl_rule := ...
 @predicate_def: {
   name: receiver_is_array,
   args: [receiver_path],
-  body: resolve_path($receiver_path).attribute("type_kind") in ["array", "queue", "dynamic_array", "assoc_array"]
+  body: resolve_path($receiver_path, ".", "type_ref").attribute("type_kind") in ["array", "queue", "dynamic_array", "assoc_array"]
 }
 ```
 

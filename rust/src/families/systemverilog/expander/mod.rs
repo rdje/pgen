@@ -85,3 +85,35 @@ pub(super) fn expand_text(
         ))
     }
 }
+
+/// A 1800-2023 condition (§22.6's `ifdef_macro_expression`) as the older reader takes it from the parser: its value, its
+/// text, and what follows it on the line.
+pub(super) struct ConditionRead<'a> {
+    pub(super) value: bool,
+    pub(super) written: &'a str,
+    pub(super) remainder: &'a str,
+}
+
+/// `SV-CORPUS-GRAD.13c.2v.72` (ledger `SVPP-0073`): the argument of `` `ifdef ``, `` `ifndef `` or `` `elsif `` as the parser's
+/// rule `if_condition` reads it, for the older reader, which has no grammar of conditions. `None`: a name or a macro
+/// usage, which that reader reads itself. A text the rule does not read is refused with the clause the grammar names.
+/// Through service 1.1.12 the older reader took such a text for the name of a macro that is not defined. `site` is where
+/// an expansion on the line says it is. A binary without the preprocessor's parser reads names alone, as before.
+pub(super) fn condition_on_a_line<'a>(
+    directive: &str,
+    rest: &'a str,
+    state: &mut PreprocessorState,
+    file_path: &Path,
+    line_no: usize,
+    site: (&Path, usize),
+) -> Result<Option<ConditionRead<'a>>> {
+    #[cfg(all(feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser))]
+    {
+        conditions::condition_on_a_line(directive, rest, state, file_path, line_no, site)
+    }
+    #[cfg(not(all(feature = "generated_parsers", has_generated_systemverilog_preprocessor_parser)))]
+    {
+        let _ = (directive, rest, state, file_path, line_no, site);
+        Ok(None)
+    }
+}

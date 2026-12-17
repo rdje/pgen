@@ -1,5 +1,10 @@
 # Development Guide - PGEN Test Automation System
 
+> Historical note
+> This document describes an older test-automation system centered on `sync_tests`. The system is gone, and so are its
+> last two modules, `rust/src/test_registry.rs` and `rust/src/test_discovery.rs` (`ENGINE-UNIVERSAL-SERVICES.161`).
+> It is preserved for context. For the tests of today start with `README.md` and `docs/book/src/cli-and-workflows.md`.
+
 **Contributing, Extending, and Maintaining the Test Automation System**
 
 ---

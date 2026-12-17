@@ -76,14 +76,11 @@ impl SemanticBranchPolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A run of characters of one ASCII table. How a language writes a name, a number or a truth value is no such table: it
+/// is the grammar's to write (`ENGINE-UNIVERSAL-SERVICES.161`).
 pub enum SemanticTokenClass {
-    Identifier,
-    Integer,
-    Float,
-    Boolean,
-    Whitespace,
-    Hexadecimal,
-    Binary,
+    Digit,
+    HexDigit,
     Word,
     Alnum,
     Lower,
@@ -94,13 +91,8 @@ pub enum SemanticTokenClass {
 impl SemanticTokenClass {
     pub fn as_str(self) -> &'static str {
         match self {
-            SemanticTokenClass::Identifier => "identifier",
-            SemanticTokenClass::Integer => "integer",
-            SemanticTokenClass::Float => "float",
-            SemanticTokenClass::Boolean => "boolean",
-            SemanticTokenClass::Whitespace => "whitespace",
-            SemanticTokenClass::Hexadecimal => "hexadecimal",
-            SemanticTokenClass::Binary => "binary",
+            SemanticTokenClass::Digit => "digit",
+            SemanticTokenClass::HexDigit => "xdigit",
             SemanticTokenClass::Word => "word",
             SemanticTokenClass::Alnum => "alnum",
             SemanticTokenClass::Lower => "lower",
@@ -111,13 +103,8 @@ impl SemanticTokenClass {
 
     pub fn regex_pattern(self) -> &'static str {
         match self {
-            SemanticTokenClass::Identifier => r"[A-Za-z_][A-Za-z0-9_]*",
-            SemanticTokenClass::Integer => r"[+-]?[0-9]+",
-            SemanticTokenClass::Float => r"[+-]?(?:[0-9]+\.[0-9]+|[0-9]+)",
-            SemanticTokenClass::Boolean => r"(?:true|false)",
-            SemanticTokenClass::Whitespace => r"[ \t\r\n]+",
-            SemanticTokenClass::Hexadecimal => r"(?:0[xX][0-9A-Fa-f]+|[0-9A-Fa-f]+)",
-            SemanticTokenClass::Binary => r"(?:0[bB][01]+|[01]+)",
+            SemanticTokenClass::Digit => r"[0-9]+",
+            SemanticTokenClass::HexDigit => r"[0-9A-Fa-f]+",
             SemanticTokenClass::Word => r"[A-Za-z0-9_]+",
             SemanticTokenClass::Alnum => r"[A-Za-z0-9]+",
             SemanticTokenClass::Lower => r"[a-z]+",
@@ -129,13 +116,8 @@ impl SemanticTokenClass {
     pub fn parse(value: &str) -> Option<Self> {
         let normalized = strip_optional_quotes(value).to_ascii_lowercase();
         match normalized.as_str() {
-            "identifier" | "ident" | "name" => Some(SemanticTokenClass::Identifier),
-            "integer" | "int" | "signed_int" => Some(SemanticTokenClass::Integer),
-            "float" | "number" | "decimal" => Some(SemanticTokenClass::Float),
-            "boolean" | "bool" => Some(SemanticTokenClass::Boolean),
-            "whitespace" | "ws" | "space" => Some(SemanticTokenClass::Whitespace),
-            "hex" | "hexadecimal" => Some(SemanticTokenClass::Hexadecimal),
-            "bin" | "binary" => Some(SemanticTokenClass::Binary),
+            "digit" | "digits" => Some(SemanticTokenClass::Digit),
+            "xdigit" | "xdigits" => Some(SemanticTokenClass::HexDigit),
             "word" => Some(SemanticTokenClass::Word),
             "alnum" | "alphanumeric" => Some(SemanticTokenClass::Alnum),
             "lower" | "lower_alpha" | "lowercase" => Some(SemanticTokenClass::Lower),
@@ -396,6 +378,18 @@ const DIRECTIVES: &[SemanticDirectiveSpec] = &[
         name: "whitespace_characters",
         capability: SemanticDirectiveCapability::ParserSteering,
     },
+    // `ENGINE-UNIVERSAL-SERVICES.161`: the language's comments, which the layout skipper takes between tokens. The
+    // engine knows no comment mark of its own. Compiled by `layout_comments::compile_comment_forms`.
+    SemanticDirectiveSpec {
+        name: "comments",
+        capability: SemanticDirectiveCapability::ParserSteering,
+    },
+    // `ENGINE-UNIVERSAL-SERVICES.161`: how the language spells one character, for `value_compare_codepoint`. The
+    // engine knows no escape of its own. Compiled by `character_spellings::compile_character_spellings`.
+    SemanticDirectiveSpec {
+        name: "character_spellings",
+        capability: SemanticDirectiveCapability::ParserSteering,
+    },
     // `DEFAULT-PROFILE.2`: grammar-level default dialect profile — the
     // profile an UNSPECIFIED requested profile resolves to (e.g. regex →
     // `pcre2`). Compiled by `semantic_runtime::compile_default_profile`;
@@ -437,6 +431,13 @@ const DIRECTIVES: &[SemanticDirectiveSpec] = &[
     // (`semantic_runtime::read_with_profile_inclusion`).
     SemanticDirectiveSpec {
         name: "profile_includes",
+        capability: SemanticDirectiveCapability::ParserSteering,
+    },
+    // `ENGINE-UNIVERSAL-SERVICES.154`: a grammar-level table that measures the tree the grammar returns; a rule asks
+    // with `tree_measure_holds` at `phase: final`. Compiled by `semantic_runtime::compile_tree_measures`; carried in
+    // the compiled annotations of a parser whose grammar declares it.
+    SemanticDirectiveSpec {
+        name: "tree_measure",
         capability: SemanticDirectiveCapability::ParserSteering,
     },
     // `STIMULI-SIGNOFF.12`: rule-level stacked-rendering separator cohesion —
@@ -765,47 +766,6 @@ pub fn effective_rule_deterministic_partition_policy(
     }
 
     policy
-}
-
-/// RGX-0078.5.i.7 (D2-A) — the effective boolean-directive verdict codegen resolves for
-/// `rule_name` under any of the given directive `names` (case-insensitive): presence implies
-/// `true`; an explicit falsy payload (`false`/`0`/`no`/`off`) disables it. Extracted VERBATIM
-/// from codegen's `rule_has_semantic_bool_directive` so the fusibility census's cascade gate
-/// reads the SAME resolution the generated parser's behavior is emitted from (the
-/// `effective_rule_branch_policy` shared-delegate precedent). Codegen's consumer is the
-/// `@stop_at_rule_boundary` / `@stop_on_rule_boundary` / `@line_delimited_sequence` quantifier
-/// break/error family — an outcome-relevant loop policy a fused emission must not silently drop.
-pub fn effective_rule_bool_directive(
-    annotations: Option<&Annotations>,
-    rule_name: &str,
-    names: &[&str],
-) -> bool {
-    let Some(annotations) = annotations else {
-        return false;
-    };
-    let Some(entries) = annotations.semantic_annotations.get(rule_name) else {
-        return false;
-    };
-
-    entries.iter().any(|annotation| {
-        let Some((name, payload)) = semantic_directive_name_payload(annotation) else {
-            return false;
-        };
-        let name_matches = names
-            .iter()
-            .any(|candidate| name.eq_ignore_ascii_case(candidate));
-        if !name_matches {
-            return false;
-        }
-
-        // Presence implies true; explicit falsy payload disables the gate.
-        let normalized = payload
-            .trim()
-            .trim_matches('"')
-            .trim_matches('\'')
-            .to_ascii_lowercase();
-        !matches!(normalized.as_str(), "false" | "0" | "no" | "off")
-    })
 }
 
 /// RGX-0078.5.i.7 (D2-A) — the effective `@coverage_target` weight codegen resolves for
@@ -1413,18 +1373,21 @@ mod tests {
     #[test]
     fn parses_semantic_token_class_payloads() {
         assert_eq!(
-            parse_semantic_token_class("identifier"),
-            Some(SemanticTokenClass::Identifier)
+            parse_semantic_token_class("word"),
+            Some(SemanticTokenClass::Word)
         );
         assert_eq!(
-            parse_semantic_token_class("\"int\""),
-            Some(SemanticTokenClass::Integer)
+            parse_semantic_token_class("\"digits\""),
+            Some(SemanticTokenClass::Digit)
         );
         assert_eq!(
             parse_semantic_token_class("ascii_printable"),
             Some(SemanticTokenClass::PrintableAscii)
         );
-        assert_eq!(parse_semantic_token_class("unknown"), None);
+        // What a name, a number or a truth value looks like is a fact of one language: the grammar spells it.
+        for shape in ["unknown", "identifier", "name", "int", "float", "bool", "hex", "binary"] {
+            assert_eq!(parse_semantic_token_class(shape), None, "{shape}");
+        }
     }
 
     #[test]

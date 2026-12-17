@@ -7,9 +7,10 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 
 ## Contract Identity
 - Contract version:
-  - `1.0.7`
+  - `1.0.8`
 - Parser release version:
-  - `1.0.9` (`ENGINE-UNIVERSAL-SERVICES.129`, 2026-11-22, ledger `VHDL-0008`: **the separators between lexical elements are the standard's** — `grammars/vhdl.ebnf` declares `@whitespace_characters:` with the space, the no-break space and the five format effectors of IEEE 1076-2019 §15.3 and §15.2, and the layout skipper is written from it; through `1.0.8` a vertical tab, a form feed or a no-break space between two lexical elements was refused. See the release's section below.)
+  - `1.0.10` (`ENGINE-UNIVERSAL-SERVICES.68`, 2026-12-17: **a deeply nested text parses faster**: the check that cost the square of the depth is gone, the memory still costs it (`.163`); and `ENGINE-UNIVERSAL-SERVICES.161`, ledger `VHDL-0010`: **the comments are the standard's** — `//` starts none any more, and a text may end in a `--` comment. No tree moves. See the release's section below.)
+  - previously `1.0.9` (`ENGINE-UNIVERSAL-SERVICES.129`, 2026-11-22, ledger `VHDL-0008`: **the separators between lexical elements are the standard's** — `grammars/vhdl.ebnf` declares `@whitespace_characters:` with the space, the no-break space and the five format effectors of IEEE 1076-2019 §15.3 and §15.2, and the layout skipper is written from it; through `1.0.8` a vertical tab, a form feed or a no-break space between two lexical elements was refused. See the release's section below.)
   - previously `1.0.8` (`ENGINE-UNIVERSAL-SERVICES.112` slice 3, 2026-09-28: **the dialect this grammar implements is grammar-declared** — `grammars/vhdl.ebnf` carries `@default_profile: vhdl_1076_2019` and `@profiles: ["vhdl_1076_2019"]` on its entry rule, so the generated parser carries `GRAMMAR_PROFILES` / `DEFAULT_GRAMMAR_PROFILE` and the embedding API derives the profile it has published as `vhdl_1076_2019` since 1.0 instead of typing it. Every parse runs under that profile by default, exactly as before; a request for it resolves to it; a request for any OTHER profile is now refused at the entry rule (before, an unknown requested profile was silently ignored). No rule, no verdict on any input that names no profile, no AST byte moved; AST-dump schema stays `3`.)
   - previously `1.0.7` (`ENGINE-UNIVERSAL-SERVICES.65`, 2026-08-28: engine-level, grammar-agnostic, ledger
     `VHDL-0006` — **the 4096-frame recursion ceiling is replaced by a bound the parse thread's own
@@ -22,8 +23,8 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
     SV shape added by `ENGINE-UNIVERSAL-SERVICES.71` whose 192 MiB point was PREDICTED to ≈2 284
     before the run and measured 2 286), and `PGEN_PARSE_STACK_BYTES`
     lets a host that can afford more depth buy it. Corpus: **0 differences over 13 720 files**;
-    AST-dump schema stays `3`. ⚠️ Cost is **quadratic in depth** and an over-ceiling refusal is now
-    far dearer than it was (`ENGINE-UNIVERSAL-SERVICES.68`); ✅ the reservation's DEFAULT is
+    AST-dump schema stays `3`. Cost is **quadratic in depth**: release `1.0.10` removed one
+    of its two causes (`ENGINE-UNIVERSAL-SERVICES.68`), the memory of a nested text is the other (`.163`); ✅ the reservation's DEFAULT is
     no longer a literal — since `.69`(a) (2026-08-31) it is derived from the host, readable with
     `parseability_probe --stack-reservation`, and since `.87`(d) the same day it is derived in
     BOTH directions: `max(96 MiB, physical_memory / 64)`, with no upper clamp. The share is
@@ -76,6 +77,29 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 - **Now** the dump is encoded where the parse ran. No verdict, tree or dump byte changes, and no call changes its form.
 - **For a consumer:** nothing to do. A thread of 2 MiB is enough to ask for a dump; `rust/docs/EMBEDDING_API_CONTRACT.md` states it.
 
+## Release 1.0.10 / Contract 1.0.8 — ENGINE-UNIVERSAL-SERVICES.68 and .161 (2026-12-17): nested text parses faster, and the comments are the standard's (ledger `VHDL-0010`)
+
+- **What changed.** An expression in 3 200 nested parentheses parses in 231 ms; it took 312 ms. At every rule the parser asks whether
+  the same rule is already open at the same place, and it read the whole stack of open rules to answer. It now stops at the
+  first one that began earlier in the text: no older one can be at the same place.
+- **What did not change.** The memory of a parse still grows with the square of the depth, and the time with it: 800 levels take 238 MB, 1 600 take 884 MB, in `1.0.9` and in `1.0.10`.
+  Until that is repaired
+  (`ENGINE-UNIVERSAL-SERVICES.163`, the engine's next change), limit the memory of a process that parses untrusted text.
+- **The comments.** IEEE 1076-2019 §15.9 knows two: `--` to the end of the line, and `/* … */`. Until `1.0.9` the engine skipped `//` to the
+  end of the line in every language, and the grammar read a `--` comment only in front of a token. Both are repaired: the
+  grammar declares `@comments: [ { open: "--" }, { open: "/*", close: "*/" } ]`, and the parser skips what is declared and nothing else.
+
+  | Text | `1.0.9` | `1.0.10` |
+  | --- | --- | --- |
+  | `entity e is // x`, then `end entity;` | accepted | **refused** |
+  | `entity e is end entity;`, then `-- x` as the last line | refused | **accepted** |
+  | `entity e is /* x */ end entity;` | accepted | accepted |
+
+- **What did not change.** No tree and no dump byte of a text that both releases accept; AST-dump schema `3`. Ordinary files cost 1.7 % more: instructions counted over 229 files of the corpus, every 60th. Over the VHDL corpus (13,720 files) 23 files move, all from refused to accepted, and each ends in a `--` comment: 4,393 are accepted and 9,327 refused (4,370 and 9,350 before).
+- **The parser's source** is 30 % smaller and its machine code 14.5 %: helper code that a rule does not use is no longer written.
+- **For a consumer:** if your VHDL texts carry `//` comments, which no VHDL standard knows, they are refused now; write `--`.
+  Nothing else is to do.
+
 ## Release 1.0.9 / Contract 1.0.7 — ENGINE-UNIVERSAL-SERVICES.129 (2026-11-22): the separators are the standard's (ledger `VHDL-0008`)
 
 - **The standard.** IEEE 1076-2019 §15.3: "A separator is either a space character (SPACE or NBSP), a format effector, or the end of a
@@ -105,7 +129,7 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 
 The VHDL parser carries two version axes:
 
-1. **Parser release version** (`1.0.9`). Tracks the parser library's release identity. Bumped on every functional change, including bug fixes, perf work, and grammar changes.
+1. **Parser release version** (`1.0.10`). Tracks the parser library's release identity. Bumped on every functional change, including bug fixes, perf work, and grammar changes.
 2. **AST-dump schema version** (`3`). Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
 
 A single parser release can carry the same schema version as the previous release (no shape change) or a bumped schema version (shape changed). The two version numbers move independently.

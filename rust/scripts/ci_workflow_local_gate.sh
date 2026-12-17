@@ -2948,7 +2948,6 @@ audit_regex_pcre2_compile_oracle_surface() {
   assert_tracked "regex_corpus_bundle/scripts/normalize_pcre2_compile_oracle.py"
   assert_tracked "rust/scripts/regex_pcre2_compile_oracle_gate.sh"
   assert_tracked "rust/src/bin/regex_corpus_probe.rs"
-  assert_tracked "rust/src/regex_compile_validation.rs"
   assert_tracked "rust/test_data/grammar_quality/regex_pcre2_compile_oracle_lightweight_v0.env"
 
   assert_file_contains \
@@ -2983,34 +2982,9 @@ audit_regex_pcre2_compile_oracle_surface() {
   assert_file_contains \
     "rust/scripts/regex_pcre2_compile_oracle_gate.sh" \
     'false_accept_total: $false_accept_total'
-  assert_file_contains \
-    "rust/src/regex_compile_validation.rs" \
-    'pub fn validate_regex_compile_contract(input: &str) -> Result<(), RegexCompileValidationError> {'
-  # CI-PARITY-GATE-ROT.67 (2026-09-30): since ENGINE-UNIVERSAL-SERVICES.112 slice 2 the PCRE2 compile
-  # contract is the regex FAMILY's post-parse hook (rust/src/families/regex.rs), applied by the derived
-  # registry template to every accepted parse of that family — the embedding API dispatches through the
-  # same template and carries no regex-specific call of its own. The invariant is unchanged: an accepted
-  # regex parse is still held to the compile contract on every public path.
-  # Regex release 1.1.116 (PGEN-REGEX-PCRE2-0072): the hook receives the resolved profile, as pre_parse
-  # does, and the family hands the validator that profile's reading. The entry with one argument stays
-  # and reads as the default profile.
-  assert_file_contains \
-    "rust/src/regex_compile_validation.rs" \
-    'pub fn validate_regex_compile_contract_as('
-  assert_file_contains \
-    "rust/src/families/regex.rs" \
-    'validate_regex_compile_contract_as(sample, compile_contract_reading(profile))'
-  assert_file_contains \
-    "rust/src/families/regex.rs" \
-    '    post_parse,'
-  # CI-PARITY-GATE-ROT.132 (2026-12-16): the template calls the hook at two places, the parse that answers a
-  # verdict and the one that answers a tree, and the two lines differ. Until this leaf one pattern stood for both.
-  assert_file_contains \
-    "rust/src/parser_registry.rs" \
-    'result.and_then(|()| (hooks.post_parse)(&owned_sample, profile))'
-  assert_file_contains \
-    "rust/src/parser_registry.rs" \
-    '                    (hooks.post_parse)(&owned_sample, profile)?;'
+  # Regex release 1.1.121 (ENGINE-UNIVERSAL-SERVICES.161, 2026-12-16): the compile contract is the grammar's alone. Until
+  # then this block asserted the Rust module that held it and the hook that called it after an accepted parse
+  # (CI-PARITY-GATE-ROT.67, .132); both are gone, and scripts/check_ebnf_source_of_truth.sh refuses a second one.
 
   assert_file_contains \
     "PGEN_USER_GUIDE.md" \
@@ -3026,9 +3000,6 @@ audit_regex_pcre2_compile_oracle_surface() {
   assert_file_contains \
     "docs/reference/RUST_CODEBASE_ANALYSIS.md" \
     '`regex_pcre2_compile_oracle_gate` for compile-truth comparison against pinned PCRE2 source truth'
-  assert_file_contains \
-    "docs/reference/RUST_CODEBASE_ANALYSIS.md" \
-    '`rust/src/regex_compile_validation.rs`'
 }
 
 audit_regex_formal_exhaustive_closure_surface() {

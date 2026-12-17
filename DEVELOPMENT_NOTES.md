@@ -1,5 +1,18 @@
 # DEVELOPMENT_NOTES.md
 
+## 2026-12-17 — the shared release of five parsers (`PGEN-REGEX-PCRE2-0103`)
+
+- **A default is a claim about every language.** The engine skipped three comment marks "unless the grammar uses the mark", and each family's tests passed: nobody had written a JSON text with a comment. The one corpus that had, JSONTestSuite, was filed as a limit of the grammar. Ask of each default in the engine which grammar asked for it; if none did, it belongs in a declaration.
+- **A gate that searches for names finds names.** The neutrality check looked for family names in the engine and was green over thirteen breaches: a character, a rule shape, a file in `rust/src/`. What finds them is reading the engine with one question, "which language is this true of?", and then a check for each kind found.
+- **A warning is a verdict nobody reads.** The generator said "skipped verification" and "could not validate the template", exit code 0, and wrote a parser without the author's template. Both are errors now, and each was one line in hundreds before.
+- **A second definition drifts both ways.** `ebnf.ebnf` held its own grammar of return templates: it accepted what `return_annotation.ebnf` refuses and refused what that one defines. The copy is gone; the text is handed over.
+- **Two readers that agree can agree on the wrong text.** Both readers of the preprocessing service dropped a directive behind a comment, and every test compared one with the other. The new test compares each with an expansion written by hand.
+- **A lane that counts verdicts does not see lost text.** `` `undefineall `` did nothing, and the file that shows it counted as passed: its module had been expanded away, and an empty text parses.
+- **Ask the released program about every sentence of a record.** "Accepted today" was written of `(?<=(a+)b)c` in the draft of this release's checklist. The kept probe refuses it; the text that shows the defect hides the length behind a call.
+- **A second reader of a text loses count where the first does not.** The scan that counted `(` missed quotes, classes and comments, in both directions. The grammar counts its own groups now, and the scan is gone.
+- **A class named "differs inside comments only" held files that did not differ.** The comparison removed the tool's summary line in one of its two steps. Reading four files of the class showed that, and that the line stood in the user's output (`ENGINE-UNIVERSAL-SERVICES.157`).
+- **The applied copy judged by the doctrines, hours before the chain.** `scripts/replay_doctrines_fresh_clone.sh` reads any repository: a clone of this one with the release's authored files applied answered in 93 seconds.
+
 ## 2026-12-15 — regex `1.1.119` (`PGEN-REGEX-PCRE2-0098`): the number of a group
 
 - **Derive a value from what already rolls back, and it needs no rollback of its own.** The number in force is read from the order of the facts. A counter in the state would have been faster and would have needed a place in every checkpoint, delta and replay.

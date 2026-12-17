@@ -175,8 +175,7 @@ enforce_threshold_le() {
 # weeks with every gate green (`SV-EXH-PROOF.7.4.6.8` finding 2), and why the 44 targets
 # `.7.4.6.11` won were protected by nothing at all.
 #
-# The ratchet is TWO-SIDED, in the style proven by `LANG-CAPABILITY-AUDIT.10.6`'s
-# `envelope_divergence_ceiling`: ABOVE the pinned ceiling is a regression; BELOW it is a win
+# The ratchet is TWO-SIDED: ABOVE the pinned ceiling is a regression; BELOW it is a win
 # that must be BANKED by lowering the pin; an UNPINNED profile is a blind spot. A ceiling that
 # can only be met and never tightened is the exact failure `.10.9` had to replace, and it is
 # not being reintroduced here.

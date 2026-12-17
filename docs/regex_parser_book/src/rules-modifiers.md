@@ -24,6 +24,8 @@ Live examples (exact probe output):
 | `(?i)` | `{"type":"atom","kind":"inline_modifiers","spec":{"reset":false,"seq":{"set":["i"],"unset":[]}}}` |
 | `(?imsx)` | `{"type":"atom","kind":"inline_modifiers","spec":{"reset":false,"seq":{"set":["i","m","s","x"],"unset":[]}}}` |
 | `(?-i)` | `{"type":"atom","kind":"inline_modifiers","spec":{"reset":false,"seq":{"set":[],"unset":["i"]}}}` |
+| `(?i-)` | `{"type":"atom","kind":"inline_modifiers","spec":{"reset":false,"seq":{"set":["i"],"unset":[]}}}`, since release `1.1.121` |
+| `(?-)` | `{"type":"atom","kind":"inline_modifiers","spec":{"reset":false,"seq":{"set":[],"unset":[]}}}`, since release `1.1.121` |
 | `(?^)` | `{"type":"atom","kind":"inline_modifiers","spec":{"reset":true,"seq":[]}}` |
 | `(?^i)` | `{"type":"atom","kind":"inline_modifiers","spec":{"reset":true,"seq":{"set":["i"],"unset":[]}}}` |
 | `(?)` | `{"type":"atom","kind":"inline_modifiers","spec":[]}` (absent optional spec — consumer maps `[]` to "no-op") |
@@ -73,8 +75,8 @@ dupnames_option_ahead  = dupnames_option_before* "J"
 dupnames_option_before = "i" | "m" | "s" | "U" | "n" | "r" | "x" | "a" ascii_restrict_modifier?
 modifier_reset_seq = modifier_group !"-"      # the default profile
                    | modifier_seq             # relaxed
-modifier_seq  = modifier_group ("-" modifier_group)?
-              | "-" modifier_group
+modifier_seq  = modifier_group ("-" modifier_group?)?
+              | "-" modifier_group?
 modifier_group = modifier_item+
 modifier_item  = "a" ascii_restrict_modifier?
                | modifier_extended
@@ -109,7 +111,7 @@ generated sample.
 | `seq` | `{set, unset}` object, or `[]` | the modifier items; `[]` when the reset form has no trailing seq (`(?^)`) |
 | `seq.set` after a reset | array of items | since release `1.1.112` (`REGEX-0127`) the default profile reads after `(?^` the options to set and refuses a `-` (`(?^-i)`, `(?^x-i)`: PCRE2's error 194), so `seq.unset` is `[]` there; `relaxed` reads a whole sequence as before |
 | `seq.set` | array of items | items before the `-` |
-| `seq.unset` | array of items | items after the `-` (empty when there is no `-` part) |
+| `seq.unset` | array of items | items after the `-`; empty when there is no `-`, and since release `1.1.121` also when nothing follows it (ledger `REGEX-0175`; a second `-` stays refused, PCRE2's error 194) |
 
 Each item in `set` / `unset` is one of:
 

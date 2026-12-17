@@ -313,7 +313,7 @@ triple_quote_ahead := /"""/
 # every non-white-space character, so the parser already holds it; the restriction declares it for GENERATION,
 # which otherwise rendered `\a` + `(x)` as `\a(x)`, one identifier.
 [>! /\S/]
-macro_argument_escaped := /\\[^ \t\f\r\n]*/
+macro_argument_escaped := /\\[!-~]*/
 # SV-CORPUS-GRAD.13c.2v.16 — a `/` that a `/` or `*` follows is not this token but a comment opener (1800-2017 §5.4;
 # the lexer reads the longest token). The parser already holds it (the layout before it takes the comment); the
 # restriction declares it for GENERATION, which otherwise rendered `/` + `/*c*/` as `//*c*/`, one line comment.
@@ -508,7 +508,7 @@ macro_default_run_multiline := /(?:\/\*([^*]|\*+[^*\/])*\*+\/|"(?:[^"\\\r\n]|\\.
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_default_run_line := /(?:\/\*(?:[^*\r\n]|\*+[^*\/\r\n])*\*+\/|[^`(),?:\[\]{}\\\r\n"\/])+/
 [>! /\S/]
-macro_default_escaped := /\\[^ \t\f\r\n]*/
+macro_default_escaped := /\\[!-~]*/
 # The `.` is here for generation only: a run takes every `.` before this rule is tried, so the parser reads `/` here.
 # SV-CORPUS-GRAD.13c.2v.46 (release 1.0.19; ledger SVPP-0036) — through 1.0.18 this rule also read a `"` that no string had
 # taken, and a `/` whatever followed it. So `define T(a = ") a had one formal whose default was the quote, and `define
@@ -777,8 +777,9 @@ macro_text_backslash := macro_text_name_ending_in_a_backtick
 # refused by the released grammar too). The parser's language is what it was: a backslash or a backtick that begins a
 # token still ends the name where one is written.
 [>! /\S/]
-macro_text_escaped_name := !line_continuation_ahead /\\(?:[^ \t\f\r\n`\\]|`[^ \t\f\r\n`"\\a-zA-Z_])+/
-# An escaped name whose last character is a backtick: white space or the end of the text follows it. It is ONE lexeme, so
+macro_text_escaped_name := !line_continuation_ahead /\\(?:[!-\[\]-_a-~]|`[!#-@\[\]^{-~])+/
+# An escaped name whose last character is a backtick: white space, another character that no name holds, or the end of the text
+# follows it. It is ONE lexeme, so
 # that a generated sample cannot put a space between the name and its backtick, and it carries the follow restriction of
 # the other lexemes that must be followed by white space (a usage with an escaped name, an escaped macro name).
 # With the backtick as a rule of its own after the name (the release's third candidate), 54 of 48,054 generated samples
@@ -787,8 +788,8 @@ macro_text_escaped_name := !line_continuation_ahead /\\(?:[^ \t\f\r\n`\\]|`[^ \t
 # one sample, the same one both times, and its cause was not this rule: a string literal continued over a line
 # (`macro_text_string_continued`, above). This form is the fifth's, the one the other lexemes of its kind carry.
 [>! /\S/]
-macro_text_name_ending_in_a_backtick := !line_continuation_ahead /\\(?:[^ \t\f\r\n`\\]|`[^ \t\f\r\n`"\\a-zA-Z_])*`/ &macro_text_name_end
-macro_text_name_end := /[ \t\f\r\n]/
+macro_text_name_ending_in_a_backtick := !line_continuation_ahead /\\(?:[!-\[\]-_a-~]|`[!#-@\[\]^{-~])*`/ &macro_text_name_end
+macro_text_name_end := /[^!-~]/
                      | end_of_input
 [>! /\r/, /\n/]
 macro_text_lone_backslash := !line_continuation_ahead /\\/
@@ -841,7 +842,7 @@ macro_reference_simple := macro_trivia /`[a-zA-Z_][a-zA-Z0-9_$]*/
 # every non-white-space character, so the parser already holds it; the restriction declares it for GENERATION,
 # which otherwise rendered `\a` + `(x)` as `\a(x)`, one identifier.
 [>! /\S/]
-macro_reference_escaped := macro_trivia /`(?:\\[^ \t\f\r\n`][^ \t\f\r\n]*|\\`(?:[^ \t\f\r\n"][^ \t\f\r\n]*)?)/
+macro_reference_escaped := macro_trivia /`(?:\\[!-_a-~][!-~]*|\\`(?:[!#-~][!-~]*)?)/
 # The same token without its layout, as a macro body's fragment reads it; the restriction above holds for it too.
 # SV-CORPUS-GRAD.13c.2v.58 (release 1.0.23; ledger SVPP-0055) — in a macro's text a backslash that stands immediately
 # before a line end continues the line (§22.5.1, release 1.0.22's decision), so it is no character of this name. Through
@@ -853,17 +854,17 @@ macro_reference_escaped := macro_trivia /`(?:\\[^ \t\f\r\n`][^ \t\f\r\n]*|\\`(?:
 # rule's. The engine's regular expressions have no lookahead, so the lexeme alone cannot stop before such a backslash.
 [>! /\S/]
 macro_reference_escaped_text := macro_reference_escaped_quote_name_2005 -> $text
-                              | /`\\(?:[^ \t\f\r\n`\\][^ \t\f\r\n\\]*|`(?:[^ \t\f\r\n"\\][^ \t\f\r\n\\]*)?)/ escaped_name_piece* -> $text
+                              | /`\\(?:[!-\[\]-_a-~][!-\[\]-~]*|`(?:[!#-\[\]-~][!-\[\]-~]*)?)/ escaped_name_piece* -> $text
                               | /`\\/ escaped_name_piece+ -> $text
 # SV-CORPUS-GRAD.13c.2v.68 (release 1.0.26) — IEEE 1364-2005 has no `\`" token (it is IEEE 1800's, §22.5.1), so there a
 # grave accent, a backslash, a grave accent and a quotation mark begin an escaped name that runs to white space (1364-2005
 # §3.7.1), as every other escaped name does. Through 1.0.25 the name stopped before the quotation mark under every edition,
 # and `define M `\`"abc" read a usage of `\` and a string literal under verilog_2005, where it is a usage of `\`"abc".
 @profiles: ["verilog_2005"]
-macro_reference_escaped_quote_name_2005 := /`\\`"[^ \t\f\r\n\\]*/ escaped_name_piece*
+macro_reference_escaped_quote_name_2005 := /`\\`"[!-\[\]-~]*/ escaped_name_piece*
 # A backslash of an escaped name in a define, where no line end follows it, and the characters after it up to the next
 # backslash or white space.
-escaped_name_piece := !line_continuation_ahead /\\[^ \t\f\r\n\\]*/
+escaped_name_piece := !line_continuation_ahead /\\[!-\[\]-~]*/
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 macro_token_paste := macro_trivia /``/
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -938,7 +939,7 @@ macro_simple_name := directive_trivia !directive_name_word /[a-zA-Z_][a-zA-Z0-9_
 # character of the name: `define \a\ and `1` on the next line define `\a` as `1` (through 1.0.22 the name was `\a\`, the
 # define ended at its line, and the default reader refused a usage of `\a`). The name's text is one token (`$text`).
 macro_escaped_name := directive_trivia macro_escaped_name_text
-macro_escaped_name_text := /\\[^ \t\f\r\n\\]+/ escaped_name_piece* -> $text
+macro_escaped_name_text := /\\[!-\[\]-~]+/ escaped_name_piece* -> $text
                          | /\\/ escaped_name_piece+ -> $text
 # The same name where 1800-2023's single terminating white space is the grammar's own next element
 # (`escaped_name_end`), so no separator is declared.
@@ -951,7 +952,7 @@ macro_escaped_name_text := /\\[^ \t\f\r\n\\]+/ escaped_name_piece* -> $text
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 macro_escaped_formals_name := directive_trivia macro_escaped_formals_name_text
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-macro_escaped_formals_name_text := /\\[^ \t\f\r\n]+/ -> $text
+macro_escaped_formals_name_text := /\\[!-~]+/ -> $text
 directive_name_word := directive_name_word_sv
                      | directive_name_word_2005
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -967,7 +968,7 @@ bt_simple_identifier := inline_trivia /`[a-zA-Z_][a-zA-Z0-9_$]*/
 # every non-white-space character, so the parser already holds it; the restriction declares it for GENERATION,
 # which otherwise rendered `\a` + `(x)` as `\a(x)`, one identifier.
 [>! /\S/]
-bt_escaped_identifier := inline_trivia /`\\[^ \t\f\r\n]+/
+bt_escaped_identifier := inline_trivia /`\\[!-~]+/
 
 # §5.9: a string on one line unless the newline is preceded by a backslash (through 1.0.8 a raw newline passed).
 quoted_string := directive_trivia /"(?:[^"\\\r\n]|\\(?:\r?\n|[^\r\n]))*"/
@@ -1191,7 +1192,7 @@ group_define_usage := /`[a-zA-Z_][a-zA-Z0-9_$]*/
                     | group_define_escaped_usage
 # A grave accent and an escaped name: the name's first character is no white space and no backslash before a line end.
 [>! /\S/]
-group_define_escaped_usage := /`\\(?:[^ \t\f\r\n\\`][^ \t\f\r\n\\]*|`(?:[^ \t\f\r\n\\"][^ \t\f\r\n\\]*)?)/ escaped_name_piece* -> $text
+group_define_escaped_usage := /`\\(?:[!-\[\]-_a-~][!-\[\]-~]*|`(?:[!#-\[\]-~][!-\[\]-~]*)?)/ escaped_name_piece* -> $text
                             | /`\\/ escaped_name_piece+ -> $text
                             | macro_reference_escaped_quote_name_2005 -> $text
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -1302,7 +1303,7 @@ text_string_2005 := /"(?:[^"\\\r\n]|\\[^\r\n])*"/
 # every non-white-space character, so the parser already holds it; the restriction declares it for GENERATION,
 # which otherwise rendered `\a` + `(x)` as `\a(x)`, one identifier.
 [>! /\S/]
-text_escaped_identifier := /\\[^ \t\f\r\n]*/
+text_escaped_identifier := /\\[!-~]*/
 text_macro_usage := !directive_keyword bt_identifier
 text_chars := /(?:[^`"\\\/\r\n]|\/[^\/*`"\\\r\n])+/
 # SV-CORPUS-GRAD.13c.2v.16 — a `/` that a `/` or `*` follows is not this token but a comment opener (1800-2017 §5.4;
@@ -1413,7 +1414,7 @@ p_bt_simple_identifier := p_layout /`[a-zA-Z_][a-zA-Z0-9_$]*/
 # every non-white-space character, so the parser already holds it; the restriction declares it for GENERATION,
 # which otherwise rendered `\a` + `(x)` as `\a(x)`, one identifier.
 [>! /\S/]
-p_bt_escaped_identifier := p_layout /`\\[^ \t\f\r\n]+/
+p_bt_escaped_identifier := p_layout /`\\[!-~]+/
 line_macro_usage := line_space !p_directive_word p_bt_identifier macro_usage_arguments?
                  -> {kind: "macro_usage", name: $3, arguments: $4, lead: $1}
 
@@ -1439,7 +1440,7 @@ condition_name := p_identifier
 # Terminated by white space (A.9.3); the restriction declares that for GENERATION, which would otherwise render `\a` + `)`
 # as `\a)`, one identifier.
 [>! /\S/]
-p_escaped_identifier := p_layout /\\[^ \t\f\r\n]+/
+p_escaped_identifier := p_layout /\\[!-~]+/
 
 # The formal list: white space only between its tokens (§22.5.1 "separated by commas and optionally white
 # space" — a comment there is refused, SVPP-EXPANSION.5(o)), newlines included under 1364-2005 / 1800-2017.

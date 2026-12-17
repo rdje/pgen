@@ -9,8 +9,8 @@
 //!
 //! | instrument | what it compares |
 //! |---|---|
-//! | [`crate::ebnf_frontend`]'s inline cross-check | **verdict only** (`Ok`/`Err`), and soft by default |
-//! | `ebnf_frontend_dual_run_diff_gate.sh` | the generated meta-parser's `parse_full` verdict |
+//! | [`crate::ebnf_frontend`]'s check on every grammar load | **verdict only** (`Ok`/`Err`); a refusal is an error since 2026-12-16 |
+//! | `ebnf_frontend_dual_run_diff_gate.sh` before this module | the generated meta-parser's `parse_full` verdict |
 //! | `parse_harness_equivalence` | interpreter ⟷ generated `ebnf.rs` — the *same* arm twice |
 //!
 //! A verdict says the meta-parser **reads** every grammar we ship. It cannot say it reads them
@@ -31,16 +31,11 @@
 //! ([`Projection::unmapped`]) rather than dropped — an unmapped construct is a measurement gap,
 //! and a differential that silently ignored it would report false parity.
 //!
-//! # What is comparable, and what is honestly not
+//! # What is compared
 //!
-//! Return annotations are the one asymmetry that no projection can close. Arm 1 carries the
-//! **raw source text** of the return expression (`"{type: \"json\", value: $1}"`); arm 2 carries
-//! it **already parsed** into a tree. Re-serializing that tree back to source would require a
-//! pretty-printer — a new trusted surface whose own bugs would show up as false divergences. So
-//! this differential compares return annotations at **kind** level (`return_object` /
-//! `return_array` / `return_scalar`) and reports their payloads as
-//! [`TokenComparison::PayloadNotComparable`]. That bound is stated in the report itself
-//! ([`DifferentialReport::payload_not_comparable`]), never implied.
+//! The kind and the payload of every token. Until 2026-12-16 the payload of a return annotation was compared by kind only:
+//! arm 2 carried it as a tree of its own. `grammars/ebnf.ebnf` reads a template as text now, the way arm 1 does, and
+//! `grammars/return_annotation.ebnf` is the one definition of what may stand in it.
 //!
 //! # Ground truth — this instrument refuses rather than guesses
 //!
@@ -68,24 +63,15 @@ use serde_json::{Value, json};
 pub struct EnvelopeToken {
     /// One of the 14 envelope kinds arm 1 produces (`rule`, `rule_reference`, `operator`, …).
     pub kind: String,
-    /// The token's payload. `None` marks a payload arm 2 structurally cannot supply — today
-    /// only the return-annotation source text; see the module docs.
-    pub payload: Option<Value>,
+    /// The token's payload.
+    pub payload: Value,
 }
 
 impl EnvelopeToken {
     fn new(kind: &str, payload: Value) -> Self {
         Self {
             kind: kind.to_string(),
-            payload: Some(payload),
-        }
-    }
-
-    /// A token whose KIND is comparable but whose payload arm 2 cannot supply.
-    fn kind_only(kind: &str) -> Self {
-        Self {
-            kind: kind.to_string(),
-            payload: None,
+            payload,
         }
     }
 
@@ -99,7 +85,7 @@ impl EnvelopeToken {
         }
         Some(Self {
             kind: items[0].as_str()?.to_string(),
-            payload: Some(items[1].clone()),
+            payload: items[1].clone(),
         })
     }
 }
@@ -122,8 +108,7 @@ impl RuleEnvelope {
         let name = tokens
             .first()
             .filter(|token| token.kind == "rule")
-            .and_then(|token| token.payload.as_ref())
-            .and_then(Value::as_str)
+            .and_then(|token| token.payload.as_str())
             .map(str::to_string);
         Self { name, tokens }
     }
@@ -142,16 +127,29 @@ pub struct Projection {
     pub skipped_non_rule_elements: usize,
     /// Top-level `include(…)` directives arm 2 parsed but did NOT resolve.
     ///
-    /// ⚠️ This is a REAL asymmetry, not a projection shortcut. Arm 1 resolves includes and
-    /// splices the included rules into its envelope; arm 2 is a parser and stops at the
-    /// directive. So the two arms describe different rule sets, and any token-level parity
-    /// number over them would be meaningless. A non-zero count therefore defeats
-    /// [`DifferentialReport::is_envelope_equivalent`] and is named in the report rather than
-    /// quietly folded into the counts.
+    /// Arm 1 resolves includes and puts the included rules into its envelope; arm 2 is a parser and
+    /// stops at the directive. A count that is not zero means that the two arms describe different
+    /// rule sets: it defeats [`DifferentialReport::is_envelope_equivalent`] and is named in the
+    /// report. [`Projection::compose`] clears it by adding the projections of the included files.
     pub unresolved_include_directives: usize,
 }
 
 impl Projection {
+    /// Put the rules of the included files behind the rules of the including one. `included` holds one projection per
+    /// file, in the order in which arm 1 composes them (`ebnf_frontend::composing_grammar_files`), so both arms describe
+    /// the whole grammar.
+    pub fn compose(mut self, included: Vec<Projection>) -> Projection {
+        for file in included {
+            self.rules.extend(file.rules);
+            for (label, count) in file.unmapped {
+                *self.unmapped.entry(label).or_insert(0) += count;
+            }
+            self.skipped_non_rule_elements += file.skipped_non_rule_elements;
+        }
+        self.unresolved_include_directives = 0;
+        self
+    }
+
     fn note_unmapped(&mut self, label: String) {
         *self.unmapped.entry(label).or_insert(0) += 1;
     }
@@ -163,9 +161,6 @@ impl Projection {
 pub enum TokenComparison {
     /// Same kind, same payload.
     Match,
-    /// Same kind; payload is one arm 2 structurally cannot supply (return-annotation source
-    /// text). Counted separately so it is never silently folded into either column.
-    PayloadNotComparable,
     /// Same kind, different payload.
     PayloadDivergence,
     /// Different kind, or one arm ran out of tokens.
@@ -195,7 +190,6 @@ pub struct DifferentialReport {
     pub rule_name_sequence_identical: bool,
     pub tokens_compared: usize,
     pub token_matches: usize,
-    pub payload_not_comparable: usize,
     pub payload_divergences: usize,
     pub kind_divergences: usize,
     /// Tokens after a rule's first divergence. One inserted or dropped token desynchronizes
@@ -218,15 +212,12 @@ pub struct DifferentialReport {
 }
 
 impl DifferentialReport {
-    /// The headline number: the share of compared token positions where the arms agree, with
-    /// not-comparable payloads counted as agreement on the KIND (which is all that was checked).
-    /// `None` when nothing was comparable at all.
+    /// The headline number: the share of compared token positions where the arms agree. `None` when nothing was compared.
     pub fn agreement_ratio(&self) -> Option<f64> {
         if self.tokens_compared == 0 {
             return None;
         }
-        let agreed = self.token_matches + self.payload_not_comparable;
-        Some(agreed as f64 / self.tokens_compared as f64)
+        Some(self.token_matches as f64 / self.tokens_compared as f64)
     }
 
     /// Derive [`Self::is_envelope_equivalent`] from the final counts. Private, and called once
@@ -290,14 +281,18 @@ pub fn project_meta_parser_ast(ast: &Value) -> Projection {
                 let rule = project_grammar_rule(element, &mut projection);
                 projection.rules.push(rule);
             }
-            // Arm 1 drops comments entirely, so an arm-2 comment element is an expected
-            // asymmetry, not a divergence.
-            Some("line_comment") | Some("block_comment") | Some("whitespace") => {
+            // Arm 1 drops comments, so an arm-2 comment element is no divergence.
+            Some("line_comment")
+            | Some("block_comment")
+            | Some("documentation_comment")
+            | Some("whitespace") => {
                 projection.skipped_non_rule_elements += 1;
             }
-            // Arm 1 RESOLVES includes; arm 2 only parses the directive. Counted and reported —
-            // see `Projection::unresolved_include_directives`.
-            Some("include_directive") => projection.unresolved_include_directives += 1,
+            // Arm 1 RESOLVES includes; arm 2 parses the directive of the one file it reads. See
+            // `Projection::compose`.
+            Some("include") | Some("include_file") | Some("include_dir") => {
+                projection.unresolved_include_directives += 1;
+            }
             Some(other) => projection.note_unmapped(format!("grammar_file_element:{}", other)),
             None => projection.note_unmapped("grammar_file_element:<untyped>".to_string()),
         }
@@ -322,9 +317,17 @@ fn project_grammar_rule(element: &Value, projection: &mut Projection) -> RuleEnv
         None => projection.note_unmapped("rule_definition:missing_name".to_string()),
     }
 
-    // `annotation_list? rule_definition` — annotations that PRECEDE the rule attach to it.
-    for annotation in optional_list(element.get("annotations")) {
+    // `annotation_list? rule_definition`: the annotation lines above the rule belong to it. Arm 1 collects the two kinds
+    // in two lists and emits the `@` lines first, then the `[> … ]` lines, each kind in source order.
+    let annotations = optional_list(element.get("annotations"));
+    let is_lexical = |annotation: &&Value| {
+        annotation.get("type").and_then(Value::as_str) == Some("lexical_annotation")
+    };
+    for annotation in annotations.iter().filter(|annotation| !is_lexical(annotation)) {
         project_semantic_annotation(annotation, "semantic_annotation", &mut tokens, projection);
+    }
+    for annotation in annotations.iter().filter(|annotation| is_lexical(annotation)) {
+        project_lexical_annotation(annotation, &mut tokens, projection);
     }
 
     project_expression(rule.get("expression"), &mut tokens, projection);
@@ -344,13 +347,14 @@ fn project_semantic_annotation(
     tokens: &mut Vec<EnvelopeToken>,
     projection: &mut Projection,
 ) {
-    if annotation.get("type").and_then(Value::as_str) != Some("semantic_annotation") {
+    let annotation_type = annotation.get("type").and_then(Value::as_str);
+    if !matches!(
+        annotation_type,
+        Some("semantic_annotation" | "inline_semantic_annotation")
+    ) {
         projection.note_unmapped(format!(
             "annotation:{}",
-            annotation
-                .get("type")
-                .and_then(Value::as_str)
-                .unwrap_or("<untyped>")
+            annotation_type.unwrap_or("<untyped>")
         ));
         return;
     }
@@ -359,38 +363,102 @@ fn project_semantic_annotation(
         .pointer("/name/name")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    let value = annotation.get("value");
-    let payload = match value
-        .and_then(|value| value.get("type"))
-        .and_then(Value::as_str)
-    {
-        // `@name: value` — the payload runs to end of line.
-        Some("line_payload") => value
-            .and_then(|value| value.get("text"))
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
-        // `@name: { … }` — LANG-CAPABILITY-AUDIT.10.2's opaque-payload delimiter form. The body
-        // is carried as a list of source fragments; joining them reconstructs the payload arm 1
-        // slurps in one piece.
-        Some("braced_payload") => value
-            .and_then(|value| value.get("body"))
-            .map(join_source_fragments)
-            .unwrap_or_default(),
-        other => {
-            projection.note_unmapped(format!(
-                "annotation_payload:{}",
-                other.unwrap_or("<untyped>")
-            ));
-            return;
-        }
+    let Some(text) = annotation.get("value").and_then(Value::as_str) else {
+        projection.note_unmapped("annotation_payload:<not text>".to_string());
+        return;
     };
+    // The payload is the source text in both arms; arm 1 cuts the white space around the whole.
+    let payload = without_blanks_at_line_ends(text);
 
     // Arm 1 emits the annotation as a NESTED pair: `["semantic_annotation", [name, payload]]`.
     tokens.push(EnvelopeToken::new(
         kind,
-        json!([annotation_name, payload.trim_end()]),
+        json!([annotation_name, payload.trim()]),
     ));
+}
+
+/// `[> LIST ]` / `[>! LIST ]`: arm 1 emits `["lexical_annotation", {polarity, items: [{kind, value}]}]`.
+fn project_lexical_annotation(
+    annotation: &Value,
+    tokens: &mut Vec<EnvelopeToken>,
+    projection: &mut Projection,
+) {
+    let polarity = match annotation.get("operator").and_then(Value::as_str) {
+        Some("[>") => "require",
+        Some("[>!") => "forbid",
+        _ => {
+            projection.note_unmapped("lexical_annotation:missing_operator".to_string());
+            return;
+        }
+    };
+    let mut nodes = Vec::new();
+    collect_typed_nodes(annotation.get("items"), &mut nodes);
+    let mut items = Vec::with_capacity(nodes.len());
+    for node in nodes {
+        let item = match node.get("type").and_then(Value::as_str) {
+            Some("regex") => node
+                .get("pattern")
+                .and_then(Value::as_str)
+                .map(|pattern| json!({"kind": "regex", "value": pattern})),
+            Some("quoted_string") => node.get("value").and_then(Value::as_str).map(
+                |literal| json!({"kind": "literal", "value": decode_quoted_source_literal(literal)}),
+            ),
+            _ => None,
+        };
+        match item {
+            Some(item) => items.push(item),
+            None => projection.note_unmapped("lexical_annotation:item".to_string()),
+        }
+    }
+    tokens.push(EnvelopeToken::new(
+        "lexical_annotation",
+        json!({"polarity": polarity, "items": items}),
+    ));
+}
+
+/// The nodes of a list whose carrier nests arrays, in source order.
+fn collect_typed_nodes<'v>(value: Option<&'v Value>, nodes: &mut Vec<&'v Value>) {
+    match value {
+        Some(Value::Array(items)) => {
+            for item in items {
+                collect_typed_nodes(Some(item), nodes);
+            }
+        }
+        Some(node @ Value::Object(_)) => nodes.push(node),
+        _ => {}
+    }
+}
+
+/// The kind of an annotation that stands inside the body of a rule, by its place among the tokens before it. Arm 1 calls
+/// it `semantic_annotation_inline` at the start of an alternative of the rule and `semantic_annotation_mid_sequence`
+/// anywhere else; arm 2 reads both by one rule.
+fn inline_annotation_kind(tokens: &[EnvelopeToken]) -> &'static str {
+    let mut depth = 0usize;
+    let mut alternative_has_syntax = false;
+    for token in tokens {
+        match token.kind.as_str() {
+            "group_open" => {
+                depth += 1;
+                alternative_has_syntax = true;
+            }
+            "group_close" => {
+                depth = depth.saturating_sub(1);
+                alternative_has_syntax = true;
+            }
+            "operator" if depth == 0 && token.payload == json!("|") => {
+                alternative_has_syntax = false;
+            }
+            "operator" | "rule_reference" | "quoted_string" | "regex" | "quantifier" => {
+                alternative_has_syntax = true;
+            }
+            _ => {}
+        }
+    }
+    if depth == 0 && !alternative_has_syntax {
+        "semantic_annotation_inline"
+    } else {
+        "semantic_annotation_mid_sequence"
+    }
 }
 
 fn project_expression(
@@ -447,6 +515,17 @@ fn project_expression_node(
                 project_expression(Some(element), tokens, projection);
             }
         }
+        // `@30% a`: arm 1 emits the weight, digits only, in front of the alternative.
+        Some("weighted") => {
+            match node.get("weight").and_then(Value::as_str) {
+                Some(weight) => tokens.push(EnvelopeToken::new(
+                    "probability",
+                    json!(weight.trim_matches(['@', '%'])),
+                )),
+                None => projection.note_unmapped("weighted:missing_weight".to_string()),
+            }
+            project_expression(node.get("sequence"), tokens, projection);
+        }
         Some("non_terminal") => match node.pointer("/name/name").and_then(Value::as_str) {
             Some(name) => tokens.push(EnvelopeToken::new("rule_reference", json!(name))),
             None => projection.note_unmapped("non_terminal:missing_name".to_string()),
@@ -459,6 +538,13 @@ fn project_expression_node(
             tokens.push(EnvelopeToken::new("group_open", json!("(")));
             project_expression(node.get("expression"), tokens, projection);
             tokens.push(EnvelopeToken::new("group_close", json!(")")));
+        }
+        // `[ a ]` is `( a )?`: arm 1 lowers it to those tokens.
+        Some("optional") => {
+            tokens.push(EnvelopeToken::new("group_open", json!("(")));
+            project_expression(node.get("expression"), tokens, projection);
+            tokens.push(EnvelopeToken::new("group_close", json!(")")));
+            tokens.push(EnvelopeToken::new("operator", json!("?")));
         }
         Some("lookahead") => {
             // Arm 1 emits the operator BEFORE its operand (`anchor !quantifier` becomes
@@ -482,19 +568,23 @@ fn project_expression_node(
             }
         }
         Some("raw_string") => match node.get("value").and_then(Value::as_str) {
-            // `r"…"` — no escape processing in either arm.
-            Some(literal) => tokens.push(EnvelopeToken::new("quoted_string", json!(literal))),
+            // `r"…"`: no escape processing in either arm. Arm 2 keeps the source delimiters.
+            Some(literal) => {
+                let body = literal
+                    .strip_prefix("r\"")
+                    .and_then(|rest| rest.strip_suffix('"'))
+                    .unwrap_or(literal);
+                tokens.push(EnvelopeToken::new("quoted_string", json!(body)));
+            }
             None => projection.note_unmapped("raw_string:missing_value".to_string()),
         },
         Some("regex") => match node.get("pattern").and_then(Value::as_str) {
             Some(pattern) => tokens.push(EnvelopeToken::new("regex", json!(pattern))),
             None => projection.note_unmapped("regex:missing_pattern".to_string()),
         },
-        // An annotation reached through the EXPRESSION rather than through `annotation_list` is
-        // arm 2 binding it to a different rule than arm 1 does. Project it at its arm-2 position
-        // so the differential LOCATES the rebinding instead of hiding it.
-        Some("semantic_annotation") => {
-            project_semantic_annotation(node, "semantic_annotation", tokens, projection);
+        Some("inline_semantic_annotation") => {
+            let kind = inline_annotation_kind(tokens);
+            project_semantic_annotation(node, kind, tokens, projection);
         }
         // A PER-BRANCH return annotation: `a := x -> $1 | y -> $2` puts one `->` inside each
         // alternative, so it reaches the walk through the expression rather than through
@@ -519,16 +609,25 @@ fn project_quantifier(
             Some(symbol) => tokens.push(EnvelopeToken::new("operator", json!(symbol))),
             None => projection.note_unmapped("simple_quantifier:missing_symbol".to_string()),
         },
-        // `{m,n}` — arm 1 emits it as a single `["quantifier", "m,n"]` token.
+        // `{n}`, `{n,}`, `{,m}`, `{n,m}`: arm 1 emits the text between the braces as one token.
         Some("bounded_quantifier") => {
-            let min = quantifier.pointer("/bounds/min").and_then(Value::as_str);
-            let max = quantifier.pointer("/bounds/max").and_then(Value::as_str);
-            match (min, max) {
-                (Some(min), Some(max)) => tokens.push(EnvelopeToken::new(
-                    "quantifier",
-                    json!(format!("{},{}", min, max)),
-                )),
-                _ => projection.note_unmapped("bounded_quantifier:missing_bounds".to_string()),
+            let bound = |name: &str| {
+                quantifier
+                    .pointer(&format!("/bounds/{name}"))
+                    .and_then(Value::as_str)
+            };
+            let text = match quantifier.pointer("/bounds/type").and_then(Value::as_str) {
+                Some("exact") => bound("count").map(str::to_string),
+                Some("minimum") => bound("count").map(|count| format!("{count},")),
+                Some("maximum") => bound("count").map(|count| format!(",{count}")),
+                Some("range") => bound("min")
+                    .zip(bound("max"))
+                    .map(|(min, max)| format!("{min},{max}")),
+                _ => None,
+            };
+            match text {
+                Some(text) => tokens.push(EnvelopeToken::new("quantifier", json!(text))),
+                None => projection.note_unmapped("bounded_quantifier:missing_bounds".to_string()),
             }
         }
         other => projection.note_unmapped(format!("quantifier:{}", other.unwrap_or("<untyped>"))),
@@ -540,42 +639,21 @@ fn project_return_annotation(
     tokens: &mut Vec<EnvelopeToken>,
     projection: &mut Projection,
 ) {
-    let expression_type = return_annotation
-        .pointer("/expression/type")
-        .and_then(Value::as_str);
-
-    // The mapping is EXHAUSTIVE by design rather than defaulted: a return form nobody has taught
-    // this table about must surface as `unmapped`, not be silently bucketed as a scalar and
-    // counted as agreement.
-    let kind = match expression_type {
-        Some("object_return") => "return_object",
-        Some("array_return") => "return_array",
-        Some(
-            "positional_reference"
-            | "named_reference"
-            | "flatten_reference"
-            | "quantified_reference"
-            | "property_access"
-            | "extraction"
-            | "literal_return"
-            | "quoted_string"
-            | "boolean"
-            | "integer"
-            | "float"
-            | "null",
-        ) => "return_scalar",
-        other => {
-            projection.note_unmapped(format!(
-                "return_expression:{}",
-                other.unwrap_or("<untyped>")
-            ));
-            return;
-        }
+    let Some(template) = return_annotation.get("template").and_then(Value::as_str) else {
+        projection.note_unmapped("return_annotation:missing_template".to_string());
+        return;
     };
+    // Arm 2 hands back the source text, comments included. Arm 1's own reader cuts them and names the kind, so one
+    // implementation decides both.
+    match crate::ebnf_frontend::read_return_template(&without_blanks_at_line_ends(template)) {
+        Ok((kind, text)) => tokens.push(EnvelopeToken::new(kind, json!(text))),
+        Err(_) => projection.note_unmapped("return_annotation:unreadable_template".to_string()),
+    }
+}
 
-    // Payload deliberately absent — arm 1 carries the raw source text of the return expression
-    // and arm 2 carries it already parsed. See the module docs.
-    tokens.push(EnvelopeToken::kind_only(kind));
+/// The text as arm 1 holds one that spans lines: it reads a rule line by line and cuts the white space at the end of each.
+fn without_blanks_at_line_ends(text: &str) -> String {
+    text.lines().map(str::trim_end).collect::<Vec<_>>().join("\n")
 }
 
 /// Strip arm 2's retained source delimiters and decode the escapes, using the hand-written
@@ -609,15 +687,6 @@ fn optional_list(value: Option<&Value>) -> Vec<&Value> {
         Some(Value::Array(items)) => items.iter().collect(),
         Some(Value::Null) | None => Vec::new(),
         Some(single) => vec![single],
-    }
-}
-
-/// Join a shaped `body` carrier — a nested array of source fragments — back into one string.
-fn join_source_fragments(value: &Value) -> String {
-    match value {
-        Value::String(text) => text.clone(),
-        Value::Array(items) => items.iter().map(join_source_fragments).collect(),
-        _ => String::new(),
     }
 }
 
@@ -661,7 +730,6 @@ pub fn diff_envelopes(
         rule_name_sequence_identical: arm1_names == arm2_names,
         tokens_compared: 0,
         token_matches: 0,
-        payload_not_comparable: 0,
         payload_divergences: 0,
         kind_divergences: 0,
         tokens_unverified: 0,
@@ -704,7 +772,6 @@ pub fn diff_envelopes(
             report.tokens_compared += 1;
             match comparison {
                 TokenComparison::Match => report.token_matches += 1,
-                TokenComparison::PayloadNotComparable => report.payload_not_comparable += 1,
                 TokenComparison::PayloadDivergence => report.payload_divergences += 1,
                 TokenComparison::KindDivergence => {
                     report.kind_divergences += 1;
@@ -744,78 +811,61 @@ fn compare_tokens(arm1: Option<&EnvelopeToken>, arm2: Option<&EnvelopeToken>) ->
     if arm1.kind != arm2.kind {
         return TokenComparison::KindDivergence;
     }
-    match (&arm1.payload, &arm2.payload) {
-        (_, None) => TokenComparison::PayloadNotComparable,
-        (Some(left), Some(right))
-            if canonical_payload(&arm1.kind, left) == canonical_payload(&arm2.kind, right) =>
-        {
-            TokenComparison::Match
-        }
-        (None, Some(_)) => TokenComparison::PayloadDivergence,
-        _ => TokenComparison::PayloadDivergence,
+    if canonical_payload(&arm1.kind, &arm1.payload) == canonical_payload(&arm2.kind, &arm2.payload) {
+        TokenComparison::Match
+    } else {
+        TokenComparison::PayloadDivergence
     }
 }
 
-/// Normalize a payload to the form both arms can be held to.
-///
-/// Today this touches exactly one kind: a **semantic annotation's payload is opaque text**, and
-/// the two arms delimit it differently — arm 1 keeps the source `{ … }` braces around a braced
-/// payload, arm 2 hands back the interior. Comparing them raw reports a representational
-/// difference as a divergence. Normalizing strips the brace delimiter and the whitespace
-/// immediately inside it, so what is compared is the payload's CONTENT.
-///
-/// ⚠️ The bound is deliberate and narrow: only the outermost delimiter and the whitespace at the
-/// two ends are ignored. Interior whitespace, ordering and every character of the payload body
-/// still have to match exactly.
+/// Normalize a payload to the form both arms can be held to. One kind needs it: arm 1 keeps the white space between the
+/// braces of a quantifier, `{ 2 , 3 }`, and arm 2 hands back the bounds. An annotation's payload needed it until
+/// 2026-12-16, when arm 2 handed back the interior of a `{ … }` and dropped its braces; both arms give the source text now.
 fn canonical_payload(kind: &str, payload: &Value) -> Value {
-    if !matches!(
-        kind,
-        "semantic_annotation" | "semantic_annotation_inline" | "semantic_annotation_mid_sequence"
-    ) {
-        return payload.clone();
+    match payload.as_str() {
+        Some(text) if kind == "quantifier" => {
+            json!(text.split_whitespace().collect::<String>())
+        }
+        _ => payload.clone(),
     }
-    // The payload is arm 1's nested `[name, text]` pair.
-    let Some([name, text]) = payload.as_array().map(Vec::as_slice) else {
-        return payload.clone();
-    };
-    let Some(text) = text.as_str() else {
-        return payload.clone();
-    };
-    let trimmed = text.trim();
-    let body = trimmed
-        .strip_prefix('{')
-        .and_then(|rest| rest.strip_suffix('}'))
-        .unwrap_or(trimmed)
-        .trim();
-    json!([name, body])
 }
 
 // ---------------------------------------------------------------------------------------------
 // Ground truth
 // ---------------------------------------------------------------------------------------------
 
-/// The POSITIVE control: a synthetic grammar exercising every construct the projection maps —
-/// rule names, a preceding semantic annotation, alternation, grouping, both quantifier forms, a
-/// negative lookahead, quoted strings (both delimiters, and an escape), a regex terminal, and
-/// all three return-annotation kinds.
+/// The POSITIVE control: a synthetic grammar that writes every construct the projection maps: the annotation lines above
+/// a rule in both kinds, one of them over several lines and with brackets and a comment mark inside quoted strings; an
+/// annotation at the start of an alternative and one inside a sequence; weights; alternation, grouping and the optional
+/// `[ … ]`; every quantifier form; both lookaheads; quoted strings of both delimiters, an escape and a raw string; regular
+/// expressions with a class that holds a `/`, one followed by a word of option letters and one that starts with a blank;
+/// and all three kinds of return annotation, one with a bare word.
 ///
 /// Both arms MUST project this to an exactly-identical envelope. If they do not, the PROJECTION
 /// is wrong and every number this module produces is meaningless — so the instrument refuses.
 pub fn positive_control_grammar() -> &'static str {
-    // ⚠️ Deliberately free of a regex terminal followed by an identifier starting with
-    // `[gimsuyx]`: that combination is a LIVE, tracked defect in `grammars/ebnf.ebnf`
-    // (LANG-CAPABILITY-AUDIT.10.13), and a control's job is to prove the projection faithful,
-    // not to re-assert a defect that is already measured and owned elsewhere.
     concat!(
         "@entry: true\n",
         "control_root := control_alternatives control_terminals\n",
-        "    -> {type: \"control_root\", head: $1, tail: $2}\n",
+        "    -> {type: \"control_root\", head: $1[$2], # a comment, {\n",
+        "        tail: ($2*).x, bar: \"|\",  \n",
+        "        kind: bare}\n",
         "\n",
+        "@note: { rows: [ { a: \"]\" },\n",
+        "  { b: '}' }\n",
+        "] }\n",
+        "[>! /[^/a-z]/, \"x\" ]\n",
+        "@other: plain text # no comment\n",
         "control_alternatives := (control_atom | \"literal\" | 'single')* control_atom{0,4}\n",
         "    -> [$1*, $2]\n",
         "\n",
-        "control_terminals := /[a-z]+/ !control_atom \"esc\\\\aped\"?\n",
+        "control_terminals := /[a-z]+/ simple !control_atom \"esc\\\\aped\"? / +/ /[^/]/ r\"ra\\w\" &control_atom\n",
         "    -> $1\n",
+        "@kept: above_the_rule_below\n",
+        "simple := @at_start: \"a # b\" control_atom{2} @inside: { k: v } control_atom{2,} control_atom{,3}\n",
+        "    | [ control_atom ] control_atom+ control_atom?\n",
+        "\n",
+        "weighted_choice := @30% simple | @70% ( @50% simple | @50 control_atom )\n",
         "\n",
         "control_atom := \"atom\"\n",
         "    -> $1\n",
@@ -837,7 +887,7 @@ pub fn negative_control_mutation(arm1: &[RuleEnvelope]) -> Vec<RuleEnvelope> {
         .get_mut(NEGATIVE_CONTROL_RULE_INDEX)
         .and_then(|rule| rule.tokens.get_mut(NEGATIVE_CONTROL_TOKEN_INDEX))
     {
-        token.payload = Some(json!("a_name_no_arm_produces"));
+        token.payload = json!("a_name_no_arm_produces");
     }
     mutated
 }
@@ -932,9 +982,7 @@ mod tests {
                             {"type": "non_terminal", "name": {"type": "rule_name", "name": "b"}}
                         ]}
                     ]},
-                    "return_annotation": {"type": "return_annotation", "expression": {
-                        "type": "positional_reference", "index": "1"
-                    }}
+                    "return_annotation": {"type": "return_annotation", "template": " $1"}
                 }}
             ]}}
         })
@@ -952,8 +1000,7 @@ mod tests {
         let tokens = &projection.rules[0].tokens;
         assert_eq!(tokens[0], EnvelopeToken::new("rule", json!("a")));
         assert_eq!(tokens[1], EnvelopeToken::new("rule_reference", json!("b")));
-        // The return annotation compares by KIND only — arm 2 has no source text to offer.
-        assert_eq!(tokens[2], EnvelopeToken::kind_only("return_scalar"));
+        assert_eq!(tokens[2], EnvelopeToken::new("return_scalar", json!("$1")));
     }
 
     #[test]
@@ -963,8 +1010,7 @@ mod tests {
         let report = diff_envelopes("fixture", &arm1, &projection);
         assert!(report.is_envelope_equivalent, "{:?}", report.divergences);
         assert_eq!(report.tokens_compared, 3);
-        assert_eq!(report.token_matches, 2);
-        assert_eq!(report.payload_not_comparable, 1);
+        assert_eq!(report.token_matches, 3);
         assert_eq!(report.agreement_ratio(), Some(1.0));
     }
 
@@ -1060,18 +1106,14 @@ mod tests {
                             {"type": "non_terminal", "name": {"type": "rule_name", "name": "x"}}
                         ]},
                         [
-                            {"type": "return_annotation", "expression": {
-                                "type": "positional_reference", "index": "1"
-                            }},
+                            {"type": "return_annotation", "template": " $1 "},
                             "|",
                             {"type": "sequence", "elements": [
                                 {"type": "non_terminal", "name": {"type": "rule_name", "name": "y"}}
                             ]}
                         ]
                     ]},
-                    "return_annotation": {"type": "return_annotation", "expression": {
-                        "type": "positional_reference", "index": "2"
-                    }}
+                    "return_annotation": {"type": "return_annotation", "template": " $2"}
                 }}
             ]}}
         });
@@ -1101,29 +1143,71 @@ mod tests {
         assert!(diff_envelopes("fixture", &arm1, &projection).is_envelope_equivalent);
     }
 
-    /// Regression pin. Arm 1 keeps a braced annotation payload's `{ … }`; arm 2 hands back the
-    /// interior. Comparing them raw reported a representational difference as a divergence.
+    /// Both arms give an annotation's payload as source text: brackets, inner line ends and order count. Only the white
+    /// space inside the braces of a quantifier does not.
     #[test]
-    fn a_braced_annotation_payload_compares_modulo_its_delimiter() {
+    fn a_payload_is_compared_as_the_source_text() {
         let kind = "semantic_annotation";
-        let arm1 = json!(["profile_alias", "{ \"2017\": sv_2017 }"]);
-        let arm2 = json!(["profile_alias", "\"2017\": sv_2017 "]);
+        let braced = json!(["profile_alias", "{ \"2017\": sv_2017 }"]);
+        let bare = json!(["profile_alias", "\"2017\": sv_2017"]);
+        assert_ne!(canonical_payload(kind, &braced), canonical_payload(kind, &bare));
         assert_eq!(
-            canonical_payload(kind, &arm1),
-            canonical_payload(kind, &arm2)
+            canonical_payload("quantifier", &json!("2 , 3")),
+            canonical_payload("quantifier", &json!("2,3"))
         );
+    }
 
-        // The normalization is narrow: a genuinely different body still diverges.
-        let other = json!(["profile_alias", "\"2023\": sv_2023"]);
-        assert_ne!(
-            canonical_payload(kind, &arm1),
-            canonical_payload(kind, &other)
+    /// The annotation lines above a rule: arm 1 emits the `@` lines first, then the `[> … ]` lines.
+    #[test]
+    fn the_two_kinds_of_annotation_line_are_projected_in_arm1s_order() {
+        let mut ast = arm2_single_rule();
+        ast["content"]["Json"]["elements"][0]["annotations"] = json!([
+            {"type": "lexical_annotation", "operator": "[>!", "items": [
+                {"type": "regex", "pattern": "[^/a-z]"},
+                [{"type": "quoted_string", "value": "\"\\n\"", "quote_style": "double"}]
+            ]},
+            {"type": "semantic_annotation", "name": {"type": "annotation_key", "name": "note"},
+             "value": " { a: 1,  \n  b: 2 } "}
+        ]);
+        let projection = project_meta_parser_ast(&ast);
+        assert!(projection.unmapped.is_empty(), "{:?}", projection.unmapped);
+        let tokens = &projection.rules[0].tokens;
+        assert_eq!(
+            tokens[1],
+            EnvelopeToken::new("semantic_annotation", json!(["note", "{ a: 1,\n  b: 2 }"]))
         );
+        assert_eq!(
+            tokens[2],
+            EnvelopeToken::new(
+                "lexical_annotation",
+                json!({"polarity": "forbid", "items": [
+                    {"kind": "regex", "value": "[^/a-z]"},
+                    {"kind": "literal", "value": "\n"}
+                ]})
+            )
+        );
+    }
 
-        // And it applies to annotation payloads ONLY — a rule reference that happens to be
-        // brace-wrapped is never normalized.
-        let reference = json!("{x}");
-        assert_eq!(canonical_payload("rule_reference", &reference), reference);
+    /// An annotation inside a body gets its kind from its place, as arm 1 decides it.
+    #[test]
+    fn an_annotation_inside_a_body_is_named_by_its_place() {
+        let word = || EnvelopeToken::new("rule_reference", json!("a"));
+        let bar = || EnvelopeToken::new("operator", json!("|"));
+        let open = || EnvelopeToken::new("group_open", json!("("));
+        let rule = || EnvelopeToken::new("rule", json!("r"));
+        assert_eq!(inline_annotation_kind(&[rule()]), "semantic_annotation_inline");
+        assert_eq!(
+            inline_annotation_kind(&[rule(), word()]),
+            "semantic_annotation_mid_sequence"
+        );
+        assert_eq!(
+            inline_annotation_kind(&[rule(), word(), bar()]),
+            "semantic_annotation_inline"
+        );
+        assert_eq!(
+            inline_annotation_kind(&[rule(), open(), word(), bar()]),
+            "semantic_annotation_mid_sequence"
+        );
     }
 
     #[test]

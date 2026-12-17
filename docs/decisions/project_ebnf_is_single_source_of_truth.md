@@ -76,7 +76,13 @@ repeatedly, each time retiring an engine-side gate in favour of a declaration:
 | `@profile_alias` (PROFILE-ALIAS.2) | the engine's alias tables (`parser_registry.rs`, `main.rs`) |
 | `@profile_includes` (ENGINE-UNIVERSAL-SERVICES.149) | a promise kept by hand, rule by rule: that a wide profile refuses nothing the strict one accepts |
 | `@quantified_separator` (STIMULI-SIGNOFF.12) | the svpp grammar-name + container-rule name gate |
-| `@lexical_token` (LEX-ADJACENCY.2, in flight) | the hard-coded `string_content_double`/`string_content_single` no-layout allowlist |
+| `@glued` (ENGINE-UNIVERSAL-SERVICES.103; the two rules declare it since `.161`) | the hard-coded `string_content_double`/`string_content_single` no-layout allowlist |
+| `@comments` (`ENGINE-UNIVERSAL-SERVICES.161`) | three comment marks, `#`, `//` and `/* */`, that the engine skipped in every language |
+| `@character_spellings` (`ENGINE-UNIVERSAL-SERVICES.161`) | a table of C and Perl escapes in the engine, read by `value_compare_codepoint` |
+| a lookahead in `ebnf.ebnf` (`ENGINE-UNIVERSAL-SERVICES.161`) | `@stop_at_rule_boundary` and the engine's knowledge of EBNF's rule header |
+| `signs` of `@tree_measure` (`ENGINE-UNIVERSAL-SERVICES.161`) | `-` and `+` as the signs of a relative reference |
+| `exportable: true` of `@fact_kind` (`ENGINE-UNIVERSAL-SERVICES.161`) | a fact kind named `type_name` that was exportable by its name |
+| the default profile of `regex.ebnf` (`ENGINE-UNIVERSAL-SERVICES.161`) | a compile checker of 1,338 lines in Rust that judged regex patterns after the parse |
 
 **Consequences to apply:**
 
@@ -99,3 +105,19 @@ or out-of-band-semantic (a validator the EBNF/generator don't share, this case)?
 the constraint as an EBNF semantic annotation (so generation honors it), OR relax/remove the validator.
 Owned by the `EBNF-SOURCE-OF-TRUTH` task tree; composes with [[feedback_certifying_linter_trustworthiness]]
 (the duality this protects) and [[feedback_ast_pipeline_parser_agnostic]]. See KM `ebnf-single-source-of-truth`.
+
+## The ruling repeated, 2026-12-16 (director, verbatim)
+
+On learning that every generated parser carries a helper that knows EBNF's own rule header:
+
+> "Neutrality or parser (EBNF) agnosticity is of utmost importance. That critical to PGEN. PGEN makes absolutely non sense if neutrality is lost. The sole source of trust is the EBNF input file that precisely and
+> unambiguously defines, describes the parser to build, breaking that principle is the same of killing the whole project ! So please address this very critical issue. PGEN engine shall remain neutral, parser agnostic
+> no matter what !"
+
+The same evening, on the way to repair it:
+
+> "if new syntaxes or features need to be added to the EBNF do it, but absolutely nothing specific to parsers shall be in PGEN core engine, nothing!"
+
+**How to apply.** A breach is repaired before the release that found it goes on, not scheduled behind it. Neutral means more than "names no language": no byte of a language's syntax (a comment mark, an operator, a rule header) and no rule
+name of any grammar, PGEN's own EBNF and annotation grammars included, decides anything in the engine. What a parser does beyond the text of its grammar is a defect. The breaches found that day and their repair:
+`ENGINE-UNIVERSAL-SERVICES.161`.

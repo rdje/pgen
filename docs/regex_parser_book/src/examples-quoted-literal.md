@@ -27,6 +27,8 @@ Pre-PGEN-RGX-0077 (released 1.1.40), a separate codegen bug in the `[$1**]` flat
 | `\Qabc\E{2}` | `a` `b` `c{2}` | 3 pieces |
 | `\Qab\E{3}` | `a` `b{3}` | 2 pieces |
 | `\Qa\E{3}` | `a{3}` | 1 piece (degenerate) |
+| `\Qa.b\E+` | `a` `\.` `b+` | 3 pieces; the second atom is the escape node of `\.` since `1.1.121` (ledger `REGEX-0183`), and was the bare `"."` of `.` before |
+| `\Q.\E+` | `\.+` | 1 piece, likewise |
 | `\Q\E{2}` | — | **REJECT** (err 109 since `1.1.89` — empty quote is unrepeatable) |
 | `\Q)` | `)` literal | 1 piece (unterminated, quote-to-end; ACCEPT since `1.1.89`) |
 
@@ -169,8 +171,8 @@ The branch:
 
 ```ebnf
 piece_quoted_run_quantified
-   = "\\Q" quoted_run_inner_piece* quoted_literal_char "\\E" quantifier
-   -> [$2**, {type: "piece", atom: $3, quantifier: $5}]
+   = "\\Q" quoted_run_inner_piece* quoted_run_last_char "\\E" transparent* quantifier
+   -> [$2**, {type: "piece", atom: $3, quantifier: $6}]
 ```
 
 Fires only when:

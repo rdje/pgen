@@ -7,9 +7,9 @@ This is the document downstream projects (primarily RTLSyn, for deterministic pa
 
 ## Contract Identity
 - Contract version:
-  - `1.0.2`
+  - `1.0.3`
 - Parser release version:
-  - `1.0.2`
+  - `1.0.3` (`ENGINE-UNIVERSAL-SERVICES.161`, 2026-12-17, ledger `RTL-CE-0002`: `#` starts no comment; no tree moves. See the release's section below.)
 - Embedding API contract baseline:
   - tracked under `rust/docs/EMBEDDING_API_CONTRACT.md`
 - rtl_const_expr AST-dump schema version:
@@ -70,7 +70,7 @@ This is the document downstream projects (primarily RTLSyn, for deterministic pa
 
 The rtl_const_expr parser carries two version axes:
 
-1. **Parser release version** (`1.0.2`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.3`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`2`). Tracks the AST output shape.
 
 | Schema version | First parser release | Notable changes |
@@ -78,6 +78,21 @@ The rtl_const_expr parser carries two version axes:
 | 2 | 1.0.2 | **RTL-CE correctness fix (breaking).** Three return-annotation bugs corrected, regenerated + gate-locked: (a) the 10 `binop_chain` levels no longer emit `"<invalid_sequence_access>"` on any operator input — the five multi-token inner operator alternations were lifted into named rules (`equality_op`, `relational_op`, `shift_op`, `additive_op`, `multiplicative_op`) mirroring the proven `systemverilog.ebnf` op-chain idiom, and `rest` is now a clean array of `[op-envelope, operand]` iteration entries; (b) `identifier.text` was `$1` (empty leading `trivia`) → `$2`, now the real name; (c) `based_integer` / `decimal_integer` were unannotated (surfacing the `["", "42"]` envelope) → annotated `-> $2`, so `literal.text` is a clean string. Annotation count `24 → 26` (the two new leaf scalar captures). Same accept set. |
 | 1.0.0 | 1.0.1 | **RTL-CE-Slice-1** — initial 24-annotation baseline. Expression hierarchy (conditional + 10-rule binop_chain + unary + primary), literal (2 kinds), identifier all typed. **NOTE:** the binop_chain `rest` shape and `identifier`/`literal` `text` in this baseline were defective — see schema `2` for the correction. |
 | 0.1.0 | 1.0.0 | Foundation baseline. Grammar (`grammars/rtl_const_expr.ebnf`) with the `rtl_const_expr -> {type, expr}` root, `unary_expr` per-branch typed shapes, `primary_expr` / `literal` typed shapes, and `identifier -> {type, text}` already in place; the 10 binop-chain rules were the unannotated tail. |
+
+## Release 1.0.3 / Contract 1.0.3 Highlights — ENGINE-UNIVERSAL-SERVICES.161 (2026-12-17): the comments are SystemVerilog's (ledger `RTL-CE-0002`)
+
+- **The standard.** IEEE 1800-2017 §5.4 knows two comments: `//` to the end of the line, and `/* … */`.
+- **The defect.** Until `1.0.2` the engine skipped `#` to the end of the line too, in every language: `1 # x` with `+ 2` on the next line was accepted as `1 + 2`.
+- **The change.** The grammar declares `@comments: [ { open: "//" }, { open: "/*", close: "*/" } ]`, and the parser skips what is declared and nothing else.
+
+  | Text | `1.0.2` | `1.0.3` |
+  | --- | --- | --- |
+  | `1 # x`, then `+ 2` | accepted | **refused** |
+  | `1 // x`, then `+ 2` | accepted | accepted |
+  | `1 /* x */ + 2` | accepted | accepted |
+
+- **What did not change.** No tree and no dump byte of a text that both releases accept; AST-dump schema `2`, 26 annotations.
+- **For a consumer:** nothing to do, unless your expressions carry `#` comments.
 
 ## Release 1.0.2 / Contract 1.0.2 Highlights — RTL-CE correctness fix (binop_chain / identifier / literal); schema 1 → 2
 
@@ -406,7 +421,7 @@ machine-checkable enumeration of every `(rule, branch_index,
 annotation_type, normalized_text)` tuple is
 `generated/rtl_const_expr_return_annotations.json` and its embedded copy
 `rust/test_data/ast_shape_contract/rtl_const_expr_v1.json`. The full
-typed surface of contract `1.0.2` is **26 return annotations across 18
+typed surface of contract `1.0.3` is **26 return annotations across 18
 distinct rules** (19 `return_object` + 7 `return_scalar`; 10 of the 18
 rules emit `binop_chain`), AST-dump schema version `2`. If this section
 and either artifact disagree, the artifact wins; this integration
@@ -582,8 +597,8 @@ Contract-scoped definitions of the terms a downstream integrator needs to
 read this document. Where a term has a normative definition, this contract
 is authoritative; the per-parser book's
 [glossary](../rtl_const_expr_parser_book/src/glossary.md) paraphrases the
-same terms for quick lookup. Numbers below are pinned to contract `1.0.2` /
-AST-dump schema `2` / parser release `1.0.2` / **26 annotations across 18
+same terms for quick lookup. Numbers below are pinned to contract `1.0.3` /
+AST-dump schema `2` / parser release `1.0.3` / **26 annotations across 18
 distinct rules** (19 `return_object` + 7 `return_scalar`; 10 `binop_chain`).
 
 - **`AstDumpPayload`** — the success return of the rtl_const_expr
@@ -616,9 +631,9 @@ distinct rules** (19 `return_object` + 7 `return_scalar`; 10 `binop_chain`).
   consumer-visible ways. Pure perf work / internal codegen
   reorganization do not bump it.
 - **Parser release version** — the parser library's release identity,
-  currently `1.0.2`. Bumped on every functional change (bug fixes, perf
+  currently `1.0.3`. Bumped on every functional change (bug fixes, perf
   work, grammar changes). Moves independently of the schema version; the
-  `1.0.2` release carries AST-dump schema `2`.
+  `1.0.2` and `1.0.3` releases carry AST-dump schema `2`.
 - **Conditional / `binop_chain` / unary / primary expression
   hierarchy** — rtl_const_expr's expression-precedence cascade:
   `conditional_expr` (the ternary head) → a **ten-level** `binop_chain`
@@ -676,7 +691,7 @@ distinct rules** (19 `return_object` + 7 `return_scalar`; 10 `binop_chain`).
   generator-side source of truth for the typed surface; mirrored by the
   embedded shape-contract manifest copy. (The `version: 1` field is the
   inventory-file format version, distinct from the AST-dump schema
-  version `2` and the parser release version `1.0.2`.)
+  version `2` and the parser release version `1.0.3`.)
 - **Recursive envelope** — the default JSON shape produced by
   un-annotated rules: a recursive composition of arrays (sequences,
   quantified iterations, the `rest` tail of an op-chain), strings

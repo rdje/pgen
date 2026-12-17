@@ -19,7 +19,7 @@ is `quant_base` with one question added: inside the length of a lookbehind, a qu
 validator until release `1.1.116` and is a rule of the grammar now, which knows where a lookbehind's length
 ends: a lookahead, a scan-substring group and a `DEFINE` group inside the lookbehind are not part of it
 (`quantifier_free` reads the quantifier of the first two and is never judged). See the
-[validator](compile-contract-validator.md).
+chapter on [agreement with PCRE2](compile-contract-validator.md).
 
 ### Shape
 

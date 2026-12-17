@@ -181,7 +181,7 @@ codepoint_escape      = codepoint_escape_form
 
 Typed object `{type: "escape", kind: "codepoint", digits: <codepoint_scalar>}`: the character whose code point is the hex number `digits`. Since release `1.1.113` (ledger `REGEX-0128`).
 
-PCRE2 reads `\N{U+hex}` in UTF mode alone and refuses it outside (its error 193). The grammar does not know the mode, so it reads the form; a host that compiles outside UTF mode refuses the node. A blank or a tab may stand after `{` and before `}`, never after `U+`. `digits` is the hex text as written, leading zeros kept, blanks left out.
+PCRE2 reads `\N{U+hex}` in UTF mode alone and refuses it outside (its error 193). The grammar does not know the mode, so it reads the form; a host that compiles outside UTF mode refuses the node. What the grammar does know is that the pattern now needs UTF mode: since release `1.1.121` (ledger `REGEX-0181`) a value that UTF mode refuses, a surrogate or anything above `10FFFF`, cannot stand in the same pattern. `\N{U+41}\x{110000}` is refused in either order, and so is `\N{U+41}\x{D800}`; a group name with a character outside ASCII asks for UTF mode as well, so `(?<nä>\x{110000})` is refused too; `\x{110000}` alone stays accepted, because the 32-bit library compiles it without UTF. A blank or a tab may stand after `{` and before `}`, never after `U+`. `digits` is the hex text as written, leading zeros kept, blanks left out.
 
 `codepoint_scalar` holds the value by the form of its digits, as `quant_bound_number` holds a quantifier's bound: at most `10FFFF`, and no surrogate (`D800` to `DFFF` have no alternative, so no text the rule can write is one). `\N{U+110000}` and `\N{U+D800}` are refused, as every PCRE2 library refuses them.
 
@@ -217,7 +217,7 @@ control_escape_char = !unicode_char any_char      # the default profile
                     | any_char                    # relaxed
 ```
 
-Since release `1.1.112` the character after `\c` is a character of ASCII under the default profile: PCRE2 refuses `\c` at the end of the pattern (error 102) and before a character outside ASCII (error 168). `relaxed` reads any character, as before, and the object is the same under both. The two forms stand below the literal `c`, so an escape that is not `\c` is read as it was.
+Since release `1.1.112` the character after `\c` is a character of ASCII under the default profile: PCRE2 refuses `\c` at the end of the pattern (error 102) and before a character outside ASCII (error 168). Since release `1.1.121` the character is a printing one, as PCRE2 asks: `\c` before a raw tab, line feed, vertical tab, form feed or carriage return is refused too (ledger `REGEX-0179`), and `\c ` with a space is accepted. `relaxed` reads any character, as before, and the object is the same under both. The two forms stand below the literal `c`, so an escape that is not `\c` is read as it was.
 
 Typed object:
 
@@ -247,11 +247,21 @@ Live-verified: `\p{Lu}` → `{"kind":"property","name":"Lu","negated":false}`; `
 `name:"L"`; `\PN` → `{"name":"N","negated":true}`. `name` is the clean joined
 property name (braced) or the single category letter (short form).
 
-> **A braced name is not checked (ledger `REGEX-0151`, open since 2026-12-08).** `prop_name` reads any run of
-> letters, digits, white space and the characters `_ : - = & ^`. `\p{Foo}`, `[\p{Foo}]` and `\p{sc:L}` are
-> accepted under both profiles; every PCRE2 library refuses a property it does not know (error 147). A consumer
-> checks `name` against its own property table. The repair narrows the default profile and keeps `relaxed` as
-> it is; it needs PCRE2's table of names in the grammar and is not in the next release.
+**The name between the braces is one PCRE2 knows** (since release `1.1.121`, ledger `REGEX-0151`). The default profile
+refuses any other, as PCRE2 does with its error 147; the profile `relaxed` accepts any run of letters, digits, white space
+and `_ : - = & ^`, as both did before. The tree holds the name as it was written, so a consumer compares it as the table says.
+
+| Form | The names | Examples |
+|---|---|---|
+| bare | 45 general categories and the like (`Lu`, `L&`, `Any`, `Xan`, …), 106 properties, 344 scripts, long and short | `\p{Lu}`, `\p{Alphabetic}`, `\p{Greek}`, `\p{Grek}` |
+| `sc`, `script`, `scx`, `scriptextensions`, then `:` or `=` | a script | `\p{sc:Greek}`, `\p{script=Grek}` |
+| `bc`, `bidiclass`, then `:` or `=` | 23 bidirectional classes | `\p{bc:AL}` |
+| `bidi` and the class as one word | the same 23 | `\p{bidiAL}`, `\p{bidi_AL}` |
+
+Case, white space, `-` and `_` do not count, and one `^` in front negates: `\p{^ s-c : La_tin}` is `\p{^sc:Latin}`. PCRE2 has
+no long names of the general categories and no key for them, so `\p{Letter}`, `\p{Uppercase_Letter}` and `\p{gc=Lu}`, which Perl
+reads, are refused. The names are those of PCRE2 10.48 with Unicode 17.0 (`pcre2test -LP` and `-LS` print them, all but the one-word bidirectional classes). 10.47 lacks four of the scripts:
+`Beria_Erfe`, `Sidetic`, `Tai_Yo` and `Tolong_Siki`.
 
 **Bare short-form validity (REGEX-PCRE2-FIDELITY.4.1, release 1.1.90).** In PCRE2 a bare (un-braced) `\p`/`\P` MUST be one of the 14 one-letter general categories in [`short_prop_letter`](#short_prop_letter). `\p`/`\P` are ALWAYS property introducers — they are excluded from `simple_escape` (dropped from `simple_escape_letter_strict`; the `!"p"`/`!"P"` whole-letter lookaheads on `simple_escape` / `class_simple_escape`), so a bad-letter (`\pA`, `\P_`), at-EOF (`\p`, `\P`), or class-context (`[\pA]`) form has **no fully-consuming parse and hard-REJECTS** rather than decomposing into `\p` + a literal. This is grammar-owned (the acceptance rule migrated out of the out-of-band `regex_compile_validation.rs::find_invalid_property_escape` — the EBNF is now the single source of truth). Behavior-neutral for downstream: these forms were rejected by the validator before and by the grammar now.
 
@@ -267,18 +277,16 @@ short_prop_letter = 'C' | 'L' | 'M' | 'N' | 'P' | 'S' | 'Z'
 ## `prop_name`
 
 ```ebnf
-prop_name = prop_name_chars+
+prop_name       = prop_name_known          # the default profile: the table above
+                | prop_name_any            # relaxed: any run of the characters
+prop_name_known = prop_ignored* "^"? ( prop_word_bare
+                                     | prop_key_script ( ":" | "=" ) prop_word_script
+                                     | prop_key_bidi   ( ":" | "=" ) prop_word_bidi )
+prop_name_any   = ( letter | digit | whitespace | '_' | ':' | '-' | '=' | '&' | '^' )+
 ```
 
-Quantified-`+` of `prop_name_chars`. Concatenate to recover the name string.
-
-## `prop_name_chars`
-
-```ebnf
-prop_name_chars = letter | digit | whitespace | '_' | ':' | '-' | '=' | '&' | '^'
-```
-
-9-way Or, each emitting a Terminal of the matched char.
+`Terminal(<the name as written>)`. Each `prop_word_…` and `prop_key_…` is one run of characters that a composed question
+compares with its list of names (`loosely(…) in […]`, the platform book's page on the semantic store).
 
 ## Walking a `\d+` example
 

@@ -93,7 +93,7 @@ PGEN's `@transform` machinery is currently hard-coded to `str::parse::<TYPE>().u
 }
 ```
 
-**Validator note:** PGEN's host-side compile validator currently rejects `\u{...}` escapes ("unsupported regex escape `\u`"). The annotation IS in place and correct when the validator allows the escape through; for inputs the validator rejects, no AST is produced. That validator behavior is pre-existing and tracked separately from the slice 15 shape work.
+**Profile note:** PCRE2 has no `\u{...}`, so the default profile `pcre2` refuses it and produces no AST. The profile `relaxed` accepts it with the shape above.
 
 ## Octal escape (braced) — `\o{777}`
 
@@ -388,7 +388,7 @@ Typed `{type:"escape", kind:"control", char:<C>}` — the `c` prefix is dropped,
 }
 ```
 
-For `\p{Letter}` (long name): `name:"Letter"`. For `\P{Nd}` (negated): `name:"Nd", negated:true`. The `prop_name` regex literal admits the full PCRE2 property-identifier alphabet (letters, digits, whitespace, `_`, `:`, `-`, `=`, `&`, `^`).
+For `\p{Alphabetic}` (a long name): `name:"Alphabetic"`. For `\P{Nd}` (negated): `name:"Nd", negated:true`. Since release `1.1.121` the name is one that PCRE2 knows; the `name` field holds it as written, so `\p{ l_u }` gives `name:" l_u "`. See [the table of names](rules-escape.md).
 
 ## Short property escape — `\pL`, `\PN`
 

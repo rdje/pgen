@@ -149,7 +149,15 @@ use std::sync::Arc;
 /// no-break space or any other character of Unicode's white space for white space: through `1.1.11` it trimmed with Rust's
 /// `str::trim`, so `` `define `` followed by a vertical tab defined a macro there and was refused by the default reader. The
 /// outputs' shape is unchanged.
-pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.12";
+///
+/// `1.1.13` (`SV-CORPUS-GRAD.13c.2v.72`, `.73`; ledgers `SVPP-0073` to `SVPP-0075`, `SVPP-0077`, `SVPP-0078`; with svpp
+/// `1.0.29`). Both readers read a directive wherever it stands on its line: after a block comment, whose text is passed on,
+/// where through `1.1.12` the whole line was passed on as text; and the older reader after other text, where it read none.
+/// `` `include `` after text and `` `line `` after anything are refused (IEEE 1800-2017 §22.4, §22.12). `` `undefineall ``
+/// undefines the macros that a `` `define `` defined (§22.5.3). The older reader reads a condition by the parser's own rule: one
+/// that is no name is refused, and an expression of IEEE 1800-2023 §22.6 is evaluated. An escaped name holds printable ASCII
+/// characters alone (§5.6.1). The outputs' shape is unchanged.
+pub const PREPROCESSING_SERVICE_VERSION: &str = "1.1.13";
 
 /// The preprocessed-output schema (the contract's second stability axis): the shape of the five
 /// outputs. `1` is the serde form of [`PreprocessedOutput`] / `StageOutput` as it has been since
@@ -595,7 +603,7 @@ mod tests {
 
     #[test]
     fn the_stability_axes_are_the_contracts() {
-        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.12");
+        assert_eq!(PREPROCESSING_SERVICE_VERSION, "1.1.13");
         assert_eq!(PREPROCESSED_OUTPUT_SCHEMA_VERSION, 1);
         assert_eq!(PREPROCESSING.service_version, PREPROCESSING_SERVICE_VERSION);
         // every kind has a code, and no two kinds share one

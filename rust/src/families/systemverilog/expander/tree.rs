@@ -22,7 +22,7 @@ use super::super::preprocessor::{
     parse_line_directive, parse_macro_name_token, preprocess_file_internal, protect_pragma_has_keyword,
     reads_1800_2023, refuse_lone_backtick, resolve_include_path, split_lines_preserve_terminator, strip_line_continuation,
     without_last_line_end, block_comment_in_macro_text_message, unterminated_protected_envelope_message,
-    WhiteSpace, WHITE_SPACE_IN_A_LINE,
+    WhiteSpace, WHITE_SPACE_IN_A_LINE, after_inline_trivia, comment_before_a_directive,
 };
 use super::fragments::{as_str, field};
 use super::refusal;
@@ -251,11 +251,11 @@ pub(super) fn join_physical_lines_marked(text: &str, lrm_2023: bool, standard: S
 
 /// `SV-CORPUS-GRAD.13c.2v.55` (ledger `SVPP-0051`): the characters of its physical line that stand before `item`
 /// (0 for an item that begins its line, and for the items of a re-entered expansion, which has no line of the file).
-fn item_column_base(walk: &Walk<'_, '_>, item: &Item<'_>) -> usize {
+fn item_column_base(walk: &Walk<'_, '_>, start: usize) -> usize {
     if walk.line_base.is_some() {
         return 0;
     }
-    walk.content.get(walk.lines.line_start(item.range.start)..item.range.start).map_or(0, |before| before.chars().count())
+    walk.content.get(walk.lines.line_start(start)..start).map_or(0, |before| before.chars().count())
 }
 
 /// The stage's passthrough of a directive line: expanded, one event with `detail`, one chunk.
@@ -371,7 +371,7 @@ fn define_item(
             )?,
         }
     }
-    state.macros.insert(name, definition);
+    state.define_by_directive(name, definition);
     Ok(())
 }
 
@@ -543,7 +543,7 @@ fn plain_text_item(
     // item that follows a directive on its line begins after it, and its chunk is mapped to the columns it stands at
     let queue_item = |pending: &mut VecDeque<(String, usize, usize)>, item: &Item<'_>| {
         let first = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
-        let first_base = item_column_base(walk, item);
+        let first_base = item_column_base(walk, item.range.start);
         for (offset, line) in split_lines_preserve_terminator(&content[item.range.clone()]).into_iter().enumerate() {
             let physical = if walk.line_base.is_some() { first } else { first + offset };
             pending.push_back((line, physical, if offset == 0 { first_base } else { 0 }));
@@ -926,24 +926,6 @@ fn collect_define(content: &str, at: usize, lrm_2023: bool, standard: Standard) 
     (raw, joins)
 }
 
-/// The line past its inline trivia — spaces, tabs and block comments closed on the line — as the
-/// grammar's `inline_trivia` reads it before a directive keyword (`.9.3`(d) part 3: iverilog's
-/// `br_gh782*.v` write `` /* comment */ `timescale … ``, and the clause pass had looked for the
-/// backtick at the line's first byte). A block comment the line does not close is not trivia: the
-/// lexical clause names it.
-pub(super) fn after_inline_trivia(line: &str) -> &str {
-    let mut rest = line;
-    loop {
-        let stripped = rest.trim_start_matches(WHITE_SPACE_IN_A_LINE);
-        match stripped.strip_prefix("/*").and_then(|after| after.find("*/").map(|close| &after[close + 2..])) {
-            Some(after_comment) => rest = after_comment,
-            None => return stripped,
-        }
-    }
-}
-
-
-
 /// A file the grammar refused, read for the clause it breaks: first a `` `define ``'s own line by the
 /// stage's reader, whose refusals name what no grammar rule can (a comment inside a formal list, a block
 /// comment the text leaves open); then the grammar's answer ([`grammar_clause`]: its `@refusal` rules, one per
@@ -1130,6 +1112,14 @@ fn grammar_clause_refusal(
     }
 }
 
+/// The refusal the grammar names for `content`, all of it said to stand on line `line_no`; `Ok(())` where it names none.
+pub(super) fn named_refusal(state: &mut PreprocessorState, content: &str, profile: &str, file_path: &Path, line_no: usize) -> Result<()> {
+    match grammar_clause(content, profile) {
+        Some(answer) => grammar_clause_refusal(state, content, &answer, &Lines::new(content), file_path, Some(line_no)),
+        None => Ok(()),
+    }
+}
+
 /// A top-level `` `include `` read as the stage reads it, over the stage's expansion of a macro path:
 /// the grammar sees a usage and no definition, so what the path expands to is this reader's to say.
 fn include_clause(state: &mut PreprocessorState, line_text: &str, file_path: &Path, line_no: usize) -> Result<()> {
@@ -1203,6 +1193,19 @@ pub(super) fn shaped_of<'input>(content: &ParseContent<'input>) -> Option<PgenVa
     }
 }
 
+/// The comment before a directive, as the text it is ([`comment_before_a_directive`]): every line of it as one of a text item.
+pub(super) fn leading_comment(state: &mut PreprocessorState, walk: &Walk<'_, '_>, range: Range<usize>, active: bool) -> Result<()> {
+    let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(range.start));
+    if active {
+        let text = [Item { range, kind: "non_directive_line", body: None, conditional: None }];
+        return plain_text_item(state, walk, &text, &mut 0, walk.depth);
+    }
+    if !skipped_lines_item(state, walk, &walk.content[range], walk.file_path, line_no) {
+        state.push_event(PreprocessorEventKind::SkippedLine, walk.file_path, line_no, false, "inactive branch".to_string());
+    }
+    Ok(())
+}
+
 /// Walk `items` under `active` — the stage's live arms when the group is live, its inactive arms
 /// (the event with `active=false`, a skipped line, no output and no table edit) when it is not.
 pub(super) fn walk_items(
@@ -1221,12 +1224,22 @@ pub(super) fn walk_items(
     let mut index = 0usize;
     while index < items.len() {
         let item = &items[index];
-        let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(item.range.start));
-        let raw = &content[item.range.clone()];
+        // `SV-CORPUS-GRAD.13c.2v.73` (ledger `SVPP-0077`): the grammar lets a comment stand before a directive's keyword; the
+        // comment is passed on as text, and the directive begins after it. A conditional's branches do the same each.
+        let comment = match item.kind {
+            "non_directive_line" | "blank_line" | "conditional" => 0,
+            _ => comment_before_a_directive(&content[item.range.clone()]),
+        };
+        let start = item.range.start + comment;
+        if comment > 0 && walk.protected_depth.get() == 0 {
+            leading_comment(state, walk, item.range.start..start, active)?;
+        }
+        let line_no = walk.line_base.unwrap_or_else(|| walk.lines.line_of(start));
+        let raw = &content[start..item.range.end];
         let trimmed = raw.trim_start_matches(WHITE_SPACE_IN_A_LINE);
         // `.13c.2v.55` (ledger `SVPP-0051`): an item's chunks are mapped to the columns the item stands at
         if walk.line_base.is_none() {
-            state.column_base = item_column_base(walk, item);
+            state.column_base = item_column_base(walk, start);
         }
         // `SVPP-EXPANSION.6b.5`(d): inside a §34 protected envelope every item is the envelope's,
         // consumed until the `pragma protect … end_protected` that closes it; the payload is not
@@ -1276,7 +1289,6 @@ pub(super) fn walk_items(
                 match parse_directive_line(&joined) {
                     Some((_, rest)) if active => define_item(state, &joined, &joins, rest, file_path, line_no, lrm_2023)?,
                     Some((_, rest)) => state.push_event(PreprocessorEventKind::Define, file_path, line_no, false, rest.to_string()),
-                    // the grammar lets trivia precede the keyword; the stage reads such a line as text
                     None if active => plain_line(state, walk, raw, file_path, line_no, depth)?,
                     None => skipped(state, line_no, "inactive branch".to_string()),
                 }
@@ -1301,6 +1313,9 @@ pub(super) fn walk_items(
             "resetall" | "undefineall" | "unconnected_drive" | "nounconnected_drive" | "begin_keywords" | "end_keywords" => {
                 match parse_directive_line(trimmed) {
                     Some((directive, _)) if active => {
+                        if directive == "undefineall" {
+                            state.undefine_all();
+                        }
                         passthrough(state, walk, raw, file_path, line_no, format!("unknown directive `{}`", directive))?
                     }
                     Some((directive, _)) => skipped(state, line_no, format!("inactive unknown directive `{}`", directive)),
@@ -2700,26 +2715,27 @@ mod tests {
     }
 
     #[test]
-    fn an_ifdef_expression_is_evaluated_under_1800_2023_where_the_stage_read_a_symbol() {
-        // `.5`(y): the stage reads `(A && !B)` as one undefined symbol; the grammar yields the
-        // expression under sv_2023 and the tree evaluates it — an adjudicated mover
+    fn an_ifdef_expression_is_evaluated_under_1800_2023_by_both_readers() {
+        // through service 1.1.12 the older reader read `(A && !B)` as one undefined symbol (ledger `SVPP-0073`)
         let text = "`define A\n`ifdef (A && !B)\nlogic y;\n`endif\n`ifdef (B || !A)\nlogic n;\n`endif\n`ifdef (A -> B)\nlogic imp;\n`endif\n`ifdef (A <-> A)\nlogic iff;\n`endif\n`ifndef (A)\nlogic nn;\n`elsif (!A)\nlogic ne;\n`else\nlogic ee;\n`endif\n";
         let tree = preprocess_str("t.sv", text, &ctx(Engine::Tree, "sv_2023")).expect("tree");
         assert_eq!(tree.text, "logic y;\nlogic iff;\nlogic ee;\n");
         let stage = preprocess_str("t.sv", text, &ctx(Engine::Stage, "sv_2023")).expect("stage");
-        assert_ne!(stage.text, tree.text, "the stage's reading of a parenthesized condition is the `.5`(y) finding");
+        assert_eq!(stage.text, tree.text);
+        assert_eq!(stage.events, tree.events);
         assert_eq!(tree.events[1].detail, "(A && !B)", "the event names the condition as written");
     }
 
     #[test]
     fn a_parenthesized_condition_outside_1800_2023_is_refused_by_the_grammar() {
         // `.5`(y): 1800-2017 §22.6 takes a text_macro_identifier; the grammar yields the expression
-        // under the 2023 profiles only, so the tree refuses where the stage accepted
-        let refused = preprocess_str("t.sv", "`ifdef (A)\nlogic a;\n`endif\n", &ctx(Engine::Tree, "sv_2017")).expect_err("refused");
-        // (d) part 2: with the clause naming the edition
-        assert!(refused.message.contains("invalid `ifdef directive at t.sv:1: a parenthesized condition is IEEE 1800-2023 §22.6 syntax"), "{}", refused.message);
-        assert_eq!(refused.line, Some(1));
-        assert!(preprocess_str("t.sv", "`ifdef (A)\nlogic a;\n`endif\n", &ctx(Engine::Stage, "sv_2017")).is_ok());
+        // under the 2023 profiles only, so both readers refuse (the older one since service 1.1.13, ledger `SVPP-0073`)
+        for engine in [Engine::Tree, Engine::Stage] {
+            let refused = preprocess_str("t.sv", "`ifdef (A)\nlogic a;\n`endif\n", &ctx(engine, "sv_2017")).expect_err("refused");
+            // (d) part 2: with the clause naming the edition
+            assert!(refused.message.contains("invalid `ifdef directive at t.sv:1: a parenthesized condition is IEEE 1800-2023 §22.6 syntax"), "{}", refused.message);
+            assert_eq!(refused.line, Some(1));
+        }
     }
 
     #[test]

@@ -122,3 +122,18 @@ group added; PCRE2 tests group 2), `(?J)(?<R>a)(?<R>b)(?(R)c)` and `(?|(?<R>a)|(
 name the two sides agree: `(b)(?(R)a)`, `(b)(?(R1)a)`, `((?(R1)a+|(?1)b))`.
 
 Line numbers count the file's lines, its comment line included.
+
+## A number at and beyond the size of its field (2026-12-17, `PGEN-REGEX-PCRE2-0103`, ledger `REGEX-0172`)
+
+`number_sizes.txt`, 39 patterns: `\NN`, a group named by number in each form, and the version in `(?(VERSION>=N)…)`. Each pattern was asked of eight PCRE2 libraries (10.47 in 8 bits, 10.48 in 8, 16 and 32 bits, each without and with UTF mode); the eight agree on every verdict.
+19 compile and 20 are refused (13 with error 161, seven with 179). Release `1.1.120` accepts seven of the 20, and returns a wrong tree for five of the 19: a
+number too large for its field became 0, so `\19999999999999999999`, an octal escape and digits, was a reference to group 0. Release
+`1.1.121` reads all 39 as PCRE2 does.
+
+## The characters of a group's name (2026-12-17, `PGEN-REGEX-PCRE2-0103`, ledger `REGEX-0152`)
+
+`name_characters.txt`, 91 patterns: a character of 36 kinds above U+007F as the first and as a later character of a name, and references to such
+names. Each was asked of the four PCRE2 libraries in UTF mode; without UTF mode a name is ASCII. They agree on 81; the other ten hold a letter or a digit that
+Unicode 17.0 added, which 10.48 reads and 10.47 refuses. The grammar reads them. 42 compile in 10.48 and 49 are refused
+(errors 142, 144, 162; one 148, one 143). Release `1.1.120` accepts 47 of the 49; release `1.1.121` reads all 91 as 10.48 does. A name of 128
+characters of two bytes is left out: the 8-bit library counts bytes and refuses it, the other two accept it, and this grammar counts characters.
