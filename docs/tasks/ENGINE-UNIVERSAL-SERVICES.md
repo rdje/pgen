@@ -23775,6 +23775,15 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.166` — `todo` (ENGINE tier; opened 2026-12-17 by `CORPUS-GRAD-ALL.2.4`, `PGEN-CORPUS-GRAD-ALL-0012`) — two rule names that are right in a grammar can be refused because of the names the generator gives its own functions
+
+- **Reproduced 2026-12-17** on the VHDL candidate: the grammar has the rules `equal` and `match_equal`, one for `=` and one for `?=`. The interpreter reads it and `--lint-grammar` finds nothing; `ast_pipeline --generate-parser` stops with *fused rule 'match_equal' collides with the emitted cascade_match_equal function of fused rule 'equal' — rename one of the grammar rules*.
+- **Root cause, read in the code.** For a rule `R` the generator writes the functions `cascade_R`, `cascade_match_R`, `cascade_build_R` and `cascade_build_value_R` (`rust/src/ast_pipeline/ast_based_generator/cascade.rs`), and `scan_R` with `scan_rec_R` (`…/scan.rs`). The second part of such a name can be a rule's name. The refusal is loud, so no parser is wrong; but an author has to know the engine's
+  inner names, and learns of it only at the last step.
+- **Repair.** Names that no rule can form: the kind of function goes behind the rule's name with a mark that a rule's name cannot end in, or in front with one it cannot hold; then the two refusals have nothing left to refuse and go. A test generates a grammar with `equal`, `match_equal`, `build_equal` and `rec_equal` and parses with it.
+- **It renames functions in every generated parser** and moves no verdict and no tree, so it is an emission change and goes in the chain of `.163`, `.164` and `.165`. The VHDL candidate does not wait for it: its six rules are called `matching_…` now.
+- **Tier.** ENGINE.
+
 ### ⛔ `.165` — `todo` (ENGINE tier; opened 2026-12-17 by `CORPUS-GRAD-ALL.2.4`, `PGEN-CORPUS-GRAD-ALL-0010`) — a comment in front of a token that begins like a comment is not skipped
 
 - **Reproduced 2026-12-17** on released parsers. `rtl_const_expr` `1.0.3`:
