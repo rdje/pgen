@@ -2163,6 +2163,35 @@ platform book's verdict-coverage anchor carries the raw tuple and the tuple unde
   with `--lib-in` of its predecessors' exports and `--lib-out` of itself (`stimuli/sv/pipeline_library.py` does
   exactly this for the corpus's design suites; the same tool is the reference for a consumer's own flow).
   Neither flag may be given twice; the directory must exist.
+- **A name that another file declares.** SystemVerilog reads `b x;` as a declaration only when `b` is a type, so the parser refuses a type name that nothing in its text declares. What to do depends on where the declaration stands:
+
+<!-- ANCHOR: design-of-several-files -->
+| The declaration stands | What the parser needs |
+| --- | --- |
+| in a package, used as `p::t` | nothing: the name says that it is a type of `p` |
+| in a package, used through `import p::*;` | nothing: an undeclared name `T` may come from `p`, and it is accepted as a type. Through release `1.0.255`, four positions need the exports of `p` as the next row does: `T::new`, `implements T`, `extends T` in an interface class, and `T` as the result of an imported DPI function |
+| in a package, used through `import p::t;` | the exports of the package: parse it first with `--lib-out DIR`, then this file with `--lib-in DIR` |
+| outside every package, in an earlier file of the same compilation unit (3.12.1) | the whole unit as one text: a file that includes each file of the unit in order |
+
+For the last row, `unit.sv` is three lines, and `item.sv` may use a class, a type or a macro of `types.sv`:
+
+```systemverilog
+`include "types.sv"
+`include "item.sv"
+`include "top.sv"
+```
+
+`parseability_probe --parse systemverilog unit.sv --profile sv_2017 --preprocess --include-dir .` parses the three as one unit. A refusal still names the file it stands in: `[origin=bad.sv:2:13]`. `--unit-file types.sv` is not enough here. It carries over the macros
+of `types.sv` and drops its text, so a class or a type of that file stays unknown, and `class item extends base;` is refused at `base`.
+
+⚠️ **Two wrong readings through release `1.0.255`, both repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`). Until then, look the type name up before you trust the node:
+
+| Text | What the tree says | What it is |
+| --- | --- | --- |
+| `import pkg::*; typedef int T; T x;` in a module | `net_declaration` / `alias`: a net of the nettype `T` | a variable of type `T`, unless `T` is declared with `nettype` |
+| `module m(a); input a; typedef int T; T x; endmodule` | `port_declaration` / `interface` / `plain`: an interface port | a variable of type `T`, unless `x` stands in the port list |
+<!-- ANCHOR_END: design-of-several-files -->
+
 - **Trust boundary of this section**: the pipeline's numbers are the SV parser book's, re-derived by
   `PIPELINE-LANE-CURRENCY` on every commit; what the pipeline still refuses is published there by construct
   and by origin, never hidden — including the UVM library's dependence on the `.5`(d) ruling (`const local`,

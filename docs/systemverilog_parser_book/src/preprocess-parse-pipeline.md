@@ -84,6 +84,12 @@ no-op. The library flags compose unchanged: `--lib-out` on a package file and `-
 file that imports it work exactly as they do without `--preprocess`, so a multi-file design is
 `bootstrap files with --lib-out, then the top with --lib-in`, each file preprocessed in its turn.
 
+### A design of several files
+
+SystemVerilog reads `b x;` as a declaration only when `b` is a type, so the parser refuses a type name that nothing in its text declares.
+
+{{#include ../../contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md:design-of-several-files}}
+
 ### Three outcomes, three exit codes
 
 | Exit | Meaning | What you see |

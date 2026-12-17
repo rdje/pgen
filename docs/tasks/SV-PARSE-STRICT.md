@@ -138,7 +138,7 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
 - ID: `SV-PARSE-STRICT`
   Status: `active`
   Goal: the SV parser rejects provably-undeclared type/nettype identifiers at parse time, soundly.
-  Children: `SV-PARSE-STRICT.1`, `SV-PARSE-STRICT.2`, `SV-PARSE-STRICT.3`, `SV-PARSE-STRICT.4`
+  Children: `SV-PARSE-STRICT.1`, `SV-PARSE-STRICT.2`, `SV-PARSE-STRICT.3`, `SV-PARSE-STRICT.4`, `SV-PARSE-STRICT.5`, `SV-PARSE-STRICT.6`, `SV-PARSE-STRICT.7`, `SV-PARSE-STRICT.8`, `SV-PARSE-STRICT.9`
 
 - ID: `SV-PARSE-STRICT.1`
   Status: `done`
@@ -162,25 +162,62 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   Commit: `pending`
 
 - ID: `SV-PARSE-STRICT.4`
-  Status: `todo` (ROUTED + PARKED 2026-09-15 by `SV-CORPUS-GRAD.17`, `PGEN-SV-CORPUS-GRAD-0395`; found while proving the `.13w` store-gate explanations, NOT blocking the SV release — it blocks no bar row, and the row that exposed it leaves the bar by a proof that never reaches this shape)
+  Status: `done` (found already repaired 2026-12-17, see Verification; ROUTED + PARKED 2026-09-15 by `SV-CORPUS-GRAD.17`, `PGEN-SV-CORPUS-GRAD-0395`; found while proving the `.13w` store-gate explanations, NOT blocking the SV release — it blocks no bar row, and the row that exposed it leaves the bar by a proof that never reaches this shape)
   Goal: the unresolved-wildcard-import ESCAPE covers every declaration shape, not only the `net_declaration` alias branch — today `T x = new();` under an in-scope `import pkg::*;` of a package the unit does not declare is REJECTED although the parser cannot prove `T` undeclared, which is the one direction the `2026-06-09` director-confirmed boundary forbids ("accepts when it cannot prove").
   Measured (release `parseability_probe` `bcd1193a…`, `--profile sv_2017`, the five tracked shapes under `docs/tasks/artifacts/sv_parse_strict/wildcard_escape_shapes/`, re-derived by its `probe.sh`): with `import pkg::*;` in scope and `pkg` nowhere declared, `T x;` **PASS**, `T x = 1;` **PASS**, `T x[3];` **PASS**, `T x = new();` **FAIL** (`furthest_position=38` at module scope, `34` at compilation-unit scope); with `class T; endclass` present, `T x = new();` **PASS**. WHERE: `wildcard_escape_nettype_identifier` (`grammars/systemverilog.ebnf:5224`) is reached only from the `net_declaration` alias branch — a net cannot take a class-`new` initializer, so the class-variable reading is the only one that could accept the shape and it is store-gated with no escape.
   Acceptance: `T x = new();` under an unresolved wildcard import ACCEPTS; every `.2` reject case still REJECTS (`endmodulemodule b;`, `module a; zzqq yy;`, `foo_type b;` with NO import, bare `nt a;`); the SV corpus lanes show no `pass → fail` and the accept-set move is enumerated.
-  Verification: `pending`
-  Commit: `pending`
+  Verification: `probe.sh` on release `1.0.255`: the six shapes **PASS**. The escapes of `SV-CORPUS-GRAD.27` to `.31` (releases `1.0.239` to `1.0.243`) brought the type positions one by one, and nobody came back to this leaf. The refusals of `.2` without an import still stand. Two positions and one whole form of import were still missing: they are `.5`.
+  Commit: `PGEN-SV-PARSE-STRICT-0003` (documents only)
+
+- ID: `SV-PARSE-STRICT.5`
+  Status: `todo` (opened 2026-12-17; the grammar is written and checked through the interpreter, nothing is compiled yet)
+  Goal: a name that an import names or may bring is accepted at every type position. The boundary above says that the parser refuses what it can prove undeclared; these it cannot prove.
+  Measured (release `1.0.255`, 138 one-construct texts):
+  - **Under `import pkg::*;`** 130 are right. Refused: `x = T::new;`, `class c implements T;`, `interface class c extends T;` and `import "DPI-C" function T f();`.
+  - **Under `import pkg::T;`** 34 of the 138 are read, and the rest are refused, unless the exports of the package are given (`--lib-in`). Such an import proves that `T` exists (26.3: it is legal only if the package declares it), and the parser treats the name as unknown: `import pkg::T; module m; T x; endmodule` is refused.
+  *Repair:* the explicit import leaves a fact, `imported_name`; each escape asks "an open wildcard import, or this name imported"; the four positions get the escape.
+  *Checked on the candidate:* a text gives the same tree under both forms of import, and every tree that the release gives under a wildcard import stays, apart from what `.6` changes. An undeclared name that no import names is still refused.
+
+- ID: `SV-PARSE-STRICT.6`
+  Status: `todo` (opened 2026-12-17; the grammar is written and checked through the interpreter)
+  Goal: **a variable is not read as a net.** While an `import pkg::*;` is open, `T x;` in a module is returned as `net_declaration` / `alias`, a net of the nettype `T`, also when the text itself declares `T` as a type.
+  Reproducer: `module m; import pkg::*; typedef int T; T x; endmodule`. Without the import the same text gives `data_declaration` / `variable_decl`.
+  Measured (release `1.0.255`): one unrelated open import, put in front of 1,424 real files that the parser reads, turns variables into nets in 80 of them (161 declarations). Of 107 files that hold such an import themselves, 35 have a declaration read that way (404 declarations), and one of the 107 has the word `nettype` in it.
+  WHY + WHERE: `wildcard_escape_nettype_identifier` asks whether an import is open and not whether the text declares the name; and `package_or_generate_item_declaration` (`priority_first`) asks `net_declaration` before `data_declaration`, so an unresolved name never reaches the variable. The escape is of 2026-06-09, when no other rule could read such a declaration; the type positions got their own in `.239` and later.
+  *Repair:* a name that the text declares is never unresolved. An unresolved one is a variable, and a net only where no variable can stand (`T #3 x;`), asked after `data_declaration`.
+  *Who sees it:* every consumer of a module with a package import. It goes to the ledger, the contract's migration notes and the changelog, and the consumer is told.
+
+- ID: `SV-PARSE-STRICT.7`
+  Status: `todo` (opened 2026-12-17; the grammar is written and checked through the interpreter)
+  Goal: an interface port is a port. In a module whose port list holds names only, `T x;` is returned as `port_declaration` / `interface`, whatever `T` and `x` are.
+  Reproducer: `module m(a); input a; typedef int T; T x; endmodule`: `x` is a variable of type `T`, and no port. And `module m(a); input a; T x; endmodule` is accepted, with `T` declared nowhere and `x` not in the list.
+  Measured (release `1.0.255`, the 665 files with such a list that the parser reads): 53 declarations read as interface ports, 20 of them, in 5 files, name no port (verilator's `t_trace_complex.v`, `t_trace_enum.v`, `t_trace_split_struct.v`, `t_bitsel_over32.v`, `t_unopt_bound.v`).
+  *Repair:* the names of the port list are facts of a scope that ends with the body, and an interface port declaration takes only those, and no type of the text (23.2.2.1).
+  *Known rest:* `output x; T x;` with a name `T` that only an import brings is read as an interface port; the direction before it says that it is a variable.
+
+- ID: `SV-PARSE-STRICT.8`
+  Status: `todo` (opened 2026-12-17; the grammar is written and checked through the interpreter)
+  Goal: the first port decides the style of the list. 23.2.2.3: "If the direction, port kind, and data type are all omitted for the first port in the port list, then all ports shall be assumed to be non-ANSI style".
+  Reproducer: `module m(x); endmodule` is returned as `ansi`, and `module m(a, input x);` is accepted.
+  *Repair:* `list_of_port_declarations` refuses a first port that is a bare name. A module of the old style is then parsed once and not twice.
+
+- ID: `SV-PARSE-STRICT.9`
+  Status: `todo` (opened 2026-12-17)
+  Goal: a declared type name ends with its scope. Today it is known to the end of the text: `module a; typedef int T; endmodule module b; T x; endmodule` is accepted, and so are a type of a function, a class or a block used outside it, and an import inside one module used in the next (3.13, 23.9).
+  *Why it matters for trees, not only for verdicts:* the name is then "declared" where it is not, so `.6` and `.7` decide by the wrong fact.
+  *To read first:* `visibility: lexical` (`ENGINE-UNIVERSAL-SERVICES.89`) is made for this. Each scope of the language has to open and close, and the cost of an opened scope was measured once (`SV-CORPUS-GRAD.28`: 43,136 of them, entries +16 %). The exported facts of a package and `p::T` have to keep working.
 
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | — | `SV-PARSE-STRICT.2` | `done` | The sound-gating fix landed (`PGEN-SV-PARSE-STRICT-0002`); the generator-found `endmodulemodule b;` over-acceptance is REJECTED, corpus 14/14. |
-| 2 | `SV-PARSE-STRICT.3` | `deferred` | The broader ungated identifier-categorization class (port-header / net-type family, `GRAMMAR-WELLFORMED.A2.1` "(4b)"); `.2` proved the idiom + corpus-safety. Activate on demand. |
-| 1 | `SV-PARSE-STRICT.4` | `todo` | ⛔ The ESCAPE IS NARROWER THAN THE BOUNDARY IT IMPLEMENTS, and only one declaration shape shows it: `T x = new();` under an unresolved `import pkg::*;` is refused although the parser cannot prove `T` undeclared (`T x;`, `T x = 1;` and `T x[3];` all accept). ROUTED + PARKED by `SV-CORPUS-GRAD.17` — it blocks no axis-2 bar row. |
+| 3 | `SV-PARSE-STRICT.3` | `deferred` | The broader ungated identifier-categorization class (port-header / net-type family, `GRAMMAR-WELLFORMED.A2.1` "(4b)"); `.2` proved the idiom + corpus-safety. Activate on demand. |
+| 1 | `SV-PARSE-STRICT.5`, `.6`, `.7`, `.8` | `todo` | ⛔ Wrong trees in correct code, and legal text refused. One release for the four; the grammar is written. |
+| 2 | `SV-PARSE-STRICT.9` | `todo` | The scopes of type names. After the four, with its cost measured first. |
+| — | `SV-PARSE-STRICT.4` | `done` | Repaired by `SV-CORPUS-GRAD.27` to `.31`; measured 2026-12-17. |
 
-The `.1`/`.2` parser bug is FIXED. Two children are open: `.4` (an
-over-REJECTION inside the confirmed boundary, routed 2026-09-15, the direction
-opposite to `.1`/`.2`'s over-acceptance) and `.3` (the sibling
-ungated-categorization rules), `deferred`.
+The `.1`/`.2` parser bug is FIXED. Open are `.5` to `.8` (one release), `.9`, and `.3` (the sibling ungated-categorization rules), `deferred`.
 
 ## Decisions
 
@@ -218,3 +255,4 @@ ungated-categorization rules), `deferred`.
 
 - `2026-06-09`: Created task tree from the director dialogue; `.1` scoping/design done (tools-first root cause + confirmed parser/elaborator boundary + sound-gating fix design); `.2` (implementation) is the frontier.
 - `2026-06-09`: `.2` DONE (`PGEN-SV-PARSE-STRICT-0002`) — the sound gate landed (grammar-only, consuming `INLINE-ACTIONS.2`'s branch-start `@emit_fact`). `endmodulemodule b;` / undeclared net-types REJECTED; declared nettype + in-scope `pkg::*` + plain `wire`/`logic` ACCEPTED; SV external corpus 14/14; lib 689/0. A mid-implementation `wire a;` regression was root-caused tools-first (an inline `phase: branch` predicate is flattened rule-wide by `branch_predicates_for_rule`) and fixed by moving the wildcard gate to a `phase: post` helper rule (branch-local). KM card `branch-predicate-is-rule-wide`. `.3` (sibling rules) stays deferred.
+- `2026-12-17`: `.4` closed as measured; `.5` to `.9` opened (`PGEN-SV-PARSE-STRICT-0003`). Found by 163 one-construct texts, and by one question put to real files: does an unrelated open import move the tree?
