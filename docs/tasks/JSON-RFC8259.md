@@ -67,12 +67,27 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 
 ### `.1` — Tools-first conformance audit (read-only)
 
-- Status: `next`, on the commit of the shared release. Build the RFC-derived accept/reject probe matrix (expecteds
-  from the RFC text per [[feedback_corpus_expected_from_spec_not_fix]]) and run
-  it through the REAL generated json parser (`--parse` / AST dumps); bank the
-  measured gap matrix as evidence under
-  `docs/tasks/artifacts/json_rfc8259/`. Output = the verified gap list that
-  scopes `.2`.
+- Status: `done` (2026-12-17, `PGEN-JSON-RFC8259-0003`). The verdicts are the standards' own, written before any parser was asked
+  ([[feedback_corpus_expected_from_spec_not_fix]]): `rust/test_data/json_conformance/standard_rows.tsv`, 264 texts, each with its verdict under
+  RFC 8259 / ECMA-404 and under RFC 4627. `docs/tasks/artifacts/json_rfc8259/read_the_rows.py` gives them to a built parser.
+- **Measured on the parser of release `PGEN-REGEX-PCRE2-0103`** (`--no-profiles --show`): `JSON-ROWS: standard=rfc_8259 profile=none rows=264 right=197 refused_wrongly=25 accepted_wrongly=42`.
+
+  | Section of RFC 8259 | right | refused, the standard accepts | accepted, the standard refuses |
+  | --- | --- | --- | --- |
+  | 2, the text and its white space | 33 | 0 | 9: a form feed, a vertical tab, a no-break space and other Unicode blanks between tokens; a byte order mark |
+  | 3, values | 18 | 0 | 0 |
+  | 4, objects | 21 | 0 | 0 |
+  | 5, arrays | 13 | 0 | 0 |
+  | 6, numbers | 50 | 24: every exponent | 4: a leading zero |
+  | 7, strings | 45 | 1: an escaped quote | 29: a raw control character (8), an escape the standard does not have (11), a `\u` without four hexadecimal digits (9), a string left open by a backslash (1) |
+  | 8.2, strings that encode no Unicode text | 5 | 0 | 0 |
+  | ECMA-404 clause 2, nothing that does not conform | 12 | 0 | 0 |
+
+- **A second set, of another maker.** The 36 texts of json.org's `JSON_checker`, and one of simplejson, as CPython's own test suite carries
+  them (`read_json_checker.py`; nothing of them is kept here): this parser gives 28 of 37 the verdict of RFC 8259. The draft grammar of `.2`, read by the interpreter, gives all 37 theirs, under both profiles.
+  With JSONTestSuite that makes two recognized suites, which is what `EXTERNAL-CORPUS.2d` asked for.
+- **What `.2` has to repair**: the number, the string and the white space. The shape of objects and arrays is right. The byte order mark is
+  the file reader's doing, not the grammar's.
 
 ### `.2` — DESIGN (grammar rewrite plan, annotations incl.)
 
@@ -118,8 +133,8 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `JSON-RFC8259.1` (conformance audit) | `next` | Right after the commit of `PGEN-REGEX-PCRE2-0103`. |
-| 2 | `.2` DESIGN → `.3` IMPLEMENT → `.4` VERIFY → `.5` lockstep | `pending` | Sequential, after `.1`. |
+| — | `JSON-RFC8259.1` (conformance audit) | `done` 2026-12-17 | 264 rows from the standards, 197 right. |
+| 1 | `.2` DESIGN → `.3` IMPLEMENT → `.4` VERIFY → `.5` lockstep | `next` | Sequential; the drafts are ready. |
 
 ## Log
 
@@ -155,3 +170,5 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
   - **269 texts written from the standard**, clause by clause, each with its verdict under both profiles (117 JSON texts of RFC 8259, 34 of them no text of RFC 4627, and 152 that are none). Two readers
     of other makers, Python's `json` and Node's `JSON.parse`, give the same verdict on every one. The draft gives 268 under each profile; the one left is the byte order mark, which the command line's
     reader takes away. They are the rows of the gate `.4`: `rust/target/routed_in_5/g24/json_std/rows.py`, to be moved to `docs/tasks/artifacts/json_rfc8259/` with `.1`.
+- `2026-12-17` (`PGEN-JSON-RFC8259-0003`): `.1` done. The rows moved from scratch into the tree, 264 of them: five of the 269 stood there twice. The parser of the release gives 197 the verdict of the
+  standard, refuses 25 that are JSON and accepts 42 that are not.
