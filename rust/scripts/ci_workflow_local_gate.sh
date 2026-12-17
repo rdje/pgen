@@ -578,6 +578,7 @@ audit_top_level_docs_surface() {
 
 audit_contract_docs_surface() {
   local -a expected_contract_docs=(
+    "docs/contracts/PGEN_JSON_PARSER_INTEGRATION_CONTRACT.md"
     "docs/contracts/PGEN_PARSER_INTEGRATION_CONTRACTS.md"
     "docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md"
     "docs/contracts/PGEN_PNR_PARSER_INTEGRATION_CONTRACT.md"
@@ -1117,6 +1118,7 @@ audit_embedding_api_surface() {
   assert_tracked "docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md"
   assert_tracked "docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md"
   assert_tracked "docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md"
+  assert_tracked "docs/contracts/PGEN_JSON_PARSER_INTEGRATION_CONTRACT.md"
   assert_tracked "docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md"
   assert_tracked "docs/contracts/PGEN_RETURN_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md"
   assert_tracked "docs/contracts/PGEN_SEMANTIC_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md"

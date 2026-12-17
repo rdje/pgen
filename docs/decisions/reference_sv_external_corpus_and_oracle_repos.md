@@ -45,7 +45,7 @@ git submodule add https://github.com/chipsalliance/UHDM uhdm
 - **EXTERNAL-CORPUS** (`docs/tasks/EXTERNAL-CORPUS.md`): `sv-tests` is the SV external corpus — a `.3`-class
   item (other-grammar external corpora), currently not blocking the locked program (all-parsers-Done /
   cert-coverage clean + UNKNOWN=0). Characterize, don't game (the SV grammar is a real full-SV grammar, so
-  divergences are genuine parser gaps, unlike the deliberately-simplified `json.ebnf`).
+  divergences are genuine parser gaps, unlike those of `json.ebnf` before its release `1.0.0`, a small subset then).
 - **PARSE-COMPLETENESS** (`docs/tasks/PARSE-COMPLETENESS.md`): `slang` / `verible` / `verilator` / `Surelog`
   are the differential oracles for pillar A ("never wrongly REJECTS valid input"); the tree's `.2` already
   names them and is director-gated on having reference tooling available — this record is that tooling list.

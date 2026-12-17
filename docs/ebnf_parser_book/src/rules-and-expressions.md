@@ -60,17 +60,16 @@ merge into alternatives of a single rule — `start := "a"` followed by `start :
 rule as `start := "a" | "b"`, and `--lint-grammar` counts it as **one** rule:
 
 ```ebnf
-value := object                -> $1
-value := array                 -> $1
-value := /\s*true\s*/          -> {type: "boolean", value: true}
-value := /\s*null\s*/          -> {type: "null"}
+object := "{" "}"          -> {type: "object", members: []}
+object := "{" members "}"  -> {type: "object", members: $2}
 ```
 
 This is the BNF-style spelling, and it is the better choice when each alternative carries a
 substantial return annotation: the annotation sits next to the alternative it shapes instead of
-trailing a long `|` chain. Two shipped grammars use it — `grammars/json.ebnf` (seven `value`
-clauses, exactly as above) and `grammars/rtl_const_expr.ebnf`, whose precedence cascade reads
-naturally one clause per production.
+trailing a long `|` chain. Two shipped grammars use it: `grammars/json.ebnf`, whose `object` and
+`array` are written exactly as above, one clause for the empty one and one for the one with
+content, and `grammars/rtl_const_expr.ebnf`, whose precedence cascade reads naturally one clause
+per production.
 
 Selection semantics are identical to `|`: the clauses form one ordered set of alternatives under
 the rule's effective `@branch_policy`. Which form you use is a readability choice, not a semantic

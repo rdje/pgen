@@ -2,7 +2,7 @@
 authors = ["PGEN Project"]
 language = "en"
 src = "src"
-title = "PGEN JSON Parser — Integration Reference (simplified built-in grammar)"
+title = "PGEN JSON Parser — Integration Reference"
 
 [build]
 build-dir = "../json_parser_book-html"

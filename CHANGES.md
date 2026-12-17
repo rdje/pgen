@@ -4,6 +4,14 @@
 
 - **Logged, not adopted**: how several agents could each develop one language on one neutral engine. The tree keeps a neutral doctrine as a proposal, a draft of PGEN's own values, what the director said about it, and what is open. It starts only on the director's word.
 
+## 2026-12-17 - PGEN-JSON-RFC8259-0005 (JSON 1.0.0: the whole of RFC 8259 and ECMA-404, with RFC 4627 as a second profile)
+
+- **New release, JSON `1.0.0`.** `grammars/json.ebnf` was a simplified JSON; it is the standard now: every escape, exponents, no leading zero, the four characters of white space, UTF-8 files, no extension. `rfc_8259` is the default profile; `rfc_4627`, the standard of 2006, wants an object or an array at the top.
+- **Proof**: 264 of 264 texts written from the standards, under both profiles (197 before); JSONTestSuite 95 of 95 accepted and 188 of 188 refused; json.org's JSON_checker 37 of 37; 120,000 random texts with the verdict and the value that Python's reader gives. `json_conformance_gate` holds it.
+- **Time and memory** grow with the length and the depth, no longer with their square: 160,000 numbers take 0.65 s and 250 MB, where 10,000 took 2.5 GB.
+- **The tree is new**, schema 1, the first that is published: members and elements are flat lists, strings and numbers stand as they are spelled. Who read the old tree has to read the new one; the contract `docs/contracts/PGEN_JSON_PARSER_INTEGRATION_CONTRACT.md` and the JSON book describe it.
+- **Closed**: ledger `JSON-0002` to `JSON-0006`.
+
 ## 2026-12-17 - PGEN-JSON-RFC8259-0004 (leaves JSON-RFC8259.2 and .6: a grammar can say which encodings its files may have; no parser byte)
 
 - **New for a grammar author**: `@source_encoding: ["utf_8"]`. The reader of files tried UTF-8, UTF-16 and ISO 8859-1 for every language, so a file that is no UTF-8 was read as JSON, with characters that it does not hold. A grammar without the directive is read as before. The platform book explains it with an example.

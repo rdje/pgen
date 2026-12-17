@@ -531,12 +531,11 @@ linter is trustworthy *on this grammar*.
 reach `UNKNOWN = 0` end-to-end through the gate. Running
 `ast_pipeline grammars/json.ebnf --report-certificate-coverage --entry-rule json` reports
 `total=9 proof=0 witness=9 UNKNOWN=0 fully_certified=true (sample_parse_failures=0)`, identically across
-seeds and sample counts — every one of its nine rules carries a checked reachability *witness*, none is
-left unknown, and every witness re-parses. This is the internal **well-formedness / coverage** property
-(the linter's claims about *this* grammar are all verified), not a statement about external conformance:
-`grammars/json.ebnf` is a deliberately *simplified* JSON grammar, so "fully certified" here means the
-grammar is provably well-formed and every fragment is constructively reachable — separate from how
-faithfully it matches the full JSON standard, which is measured separately against external corpora.
+seeds and sample counts: every one of the nine rules the grammar then had carried a checked reachability *witness*, none was
+left unknown, and every witness re-parsed. That is the internal **well-formedness / coverage** property, not a statement about the
+language: the grammar was a small subset of JSON at the time, and certified all the same. Since release `1.0.0` it is the whole
+standard, held by two banks of texts from outside the grammar, and the same command reports
+`total=15 proof=0 witness=15 UNKNOWN=0 fully_certified=true (sample_parse_failures=0)`.
 
 **Rolling the gate out per grammar (Phase H).** The certificate-coverage gate is parser-agnostic, so it is
 being wired to run for every PGEN grammar in turn (each grammar needs a small `parse_and_cover_<grammar>`

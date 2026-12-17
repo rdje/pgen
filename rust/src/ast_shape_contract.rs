@@ -324,6 +324,9 @@ pub fn extract_declared_annotations_from_json<P: AsRef<Path>>(
         })?;
 
     let mut annotations = Vec::new();
+    // A rule may be written in several productions (`a := B` and again `a := C`). The pipeline merges them into one rule, so
+    // the branches of a later production are counted on from those of the earlier ones.
+    let mut branches_before = std::collections::HashMap::<String, usize>::new();
     for rule_arr in raw_ast {
         let arr = match rule_arr.as_array() {
             Some(a) if !a.is_empty() => a,
@@ -472,11 +475,14 @@ pub fn extract_declared_annotations_from_json<P: AsRef<Path>>(
                 }
             }
         }
+        let first_branch = branches_before.entry(rule_name.clone()).or_default();
+        let offset = *first_branch;
+        *first_branch += mapped_count;
         for (branch_index, slot) in mapped_slots.into_iter().enumerate() {
             if let Some((annotation_type, text)) = slot {
                 annotations.push(DeclaredAnnotation {
                     rule: rule_name.clone(),
-                    branch_index,
+                    branch_index: offset + branch_index,
                     annotation_type,
                     normalized_text: normalize_annotation_text(&text),
                 });
@@ -932,6 +938,18 @@ mod tests {
                     ["group_close", ")"],
                     ["operator", "*"],
                     ["return_scalar", "$1"]
+                ],
+                [
+                    ["rule", "several"],
+                    ["rule_reference", "a"],
+                    ["operator", "|"],
+                    ["rule_reference", "b"],
+                    ["return_scalar", "$1"]
+                ],
+                [
+                    ["rule", "several"],
+                    ["rule_reference", "c"],
+                    ["return_object", "{type: \"c\"}"]
                 ]
             ]
         });
@@ -968,6 +986,12 @@ mod tests {
             by_rule("quantified"),
             vec![(0usize, "return_scalar".to_string())],
             "quantified-group rule keeps the single rule-level row"
+        );
+        // `several := a | b -> ann` and `several := c -> ann`: one rule of three branches.
+        assert_eq!(
+            by_rule("several"),
+            vec![(1usize, "return_scalar".to_string()), (2usize, "return_object".to_string())],
+            "the branches of a second production are counted on from the first"
         );
     }
 
@@ -1718,6 +1742,21 @@ mod tests {
                 .map_err(|err| err.to_string())
         });
         assert_report("systemverilog_preprocessor", &report);
+    }
+
+    #[cfg(all(feature = "generated_parsers", has_generated_json_parser))]
+    #[test]
+    fn json_ast_shape_contract_holds_against_running_generated_parser() {
+        use crate::ast_pipeline::runtime_logger_box;
+        use crate::generated_parsers::json::JsonParser;
+
+        let path = manifest_path("json_v1.json");
+        let manifest = load_manifest(&path).unwrap_or_else(|err| panic!("failed to load {}: {}", path.display(), err));
+        let report = run_manifest(&manifest, |input, _rule, arena| {
+            let mut parser = JsonParser::new(input, arena, runtime_logger_box("ast_shape_contract.json"));
+            parser.parse_full_json().map_err(|err| err.to_string())
+        });
+        assert_report("json", &report);
     }
 
     #[cfg(all(feature = "generated_parsers", has_generated_vhdl_parser))]

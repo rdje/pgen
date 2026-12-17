@@ -99,25 +99,25 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
   - **White space is declared** (`@whitespace_characters`), no longer written into every token.
   - **The encoding of a file is declared** (`@source_encoding`, `.6`): the reader of files decoded Latin-1 and UTF-16 for every language, and §8.1 wants UTF-8.
 
-### `.3` — IMPLEMENT (grammar + regen + cert)
+### `.3`, `.4`, `.5` — the grammar, the standing gate, the books
 
-- Land the new grammar via canonical `make focus_json`; cert seeds 0/7/42
-  `fully_certified spf=0` re-earned at the NEW rule census; other 10 grammars
-  byte-inert; lib tests; clippy; release/schema/ledger bumps as adjudicated in
-  `.2` (accepted-language change ⇒ bump expected).
+- Status: `done` (2026-12-17, `PGEN-JSON-RFC8259-0005`, JSON parser release `1.0.0`, integration contract `1.0.0`, AST-dump schema `1`). Ledger `JSON-0002` to `JSON-0006`.
+- **The standing gate**: `make -C rust json_conformance_gate`, two tests of `rust/src/families/json.rs`: every row of the bank under both profiles, and the 318 files of JSONTestSuite as their names say. The library suite runs both at every push.
 
-### `.4` — VERIFY: the standing JSON conformance gate
+#### Acceptance Checklist (enforced) — `.3`, `.4`, `.5`
+- [x] **REPRODUCE / ISSUE** — `read_the_rows.py PROBE --no-profiles --show` on the release before: 197 of 264 texts get the verdict of the standard, 25 JSON texts are refused and 42 that are none are accepted (`.1`). JSONTestSuite: 163 of 188 refused that must be.
+- [x] **ROOT CAUSE (WHY + WHERE)** — `grammars/json.ebnf`, which called itself simplified: `string := /\s*"[^"]*"\s*/` knows no escape and takes raw control characters, `number := /\s*-?[0-9]+(\.[0-9]+)?\s*/` knows no exponent and takes leading
+  zeros, and `\s` is wider than the four characters of §2. The list rules recur, so a list of N items is N levels. The old probe refuses `[1e1]` and `["a\"b"]` with `furthest_position=1`: the array is open, and its first element is no value.
+- [x] **FIX** — EBNF tier: the grammar alone, 16 rules after the productions of RFC 8259. No engine byte.
+- [x] **ADDRESSED (verified)** — `read_the_rows.py` on the built parser: 264 of 264 right under `rfc_8259` and 264 of 264 under `rfc_4627`. `read_json_checker.py`: 37 of 37 under both profiles. `json_conformance_gate`: 528 verdicts of the bank and 318 files, none wrong. `json_against_reference.py`, the verdict and the value against Python's reader on random texts: 120,000 texts of three kinds and both profiles, no verdict and no value differs. Certificate at seeds 0, 7 and 42 under both profiles: total=15 proof=0 witness=15 UNKNOWN=0 fully_certified=true (sample_parse_failures=0).
+- [x] **NO REGRESSION** — the other ten generated parsers are byte-identical (`cmp`); the library suite reads 1,593 passed, none failed, 38 ignored, with `interpreter_is_byte_identical_to_the_json_registry_parser` among them. The texts the parser before read rightly are read as before; the tree is new, schema `1`, the first that is published
+- [x] **LOCKSTEP** — the json book, the platform book, the contract, the ledger, the done-bar register, the two recognized suites' pages, `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`.
 
-- A spec-derived accept+reject corpus locked as a re-runnable gate (the
-  per-family conformance-gate pattern); both fidelity directions asserted;
-  determinism across seeds.
+### `.7` — Time and memory of a deep text
 
-### `.5` — Lockstep
-
-- json book + umbrella/family contract + LIVE tracker + MEMORY/CHANGES/
-  TASK_TREE; the decision record cross-referenced.
-- The done-bar register: `json` is `external-standard` from here (its owner row reads `unadjudicated`, because the grammar was a subset; the
-  director's word of 2026-12-16 makes it the whole standard), and `json_corpus_bundle/` is its declared corpus surface.
+- Status: `done` (2026-12-17, with `.3`). The parser keeps, for a rule it may ask twice at one place, a copy of all that the rule wrote (`ENGINE-UNIVERSAL-SERVICES.163`). The old list rules called themselves, so each copy held the rest of the
+  list and a text cost the square of its length and of its depth. In the new grammar a value is built before the list around it is remembered, and the copy holds one word for it.
+  Read on this release: 1,000 nested arrays 39 MB, 2,000 74 MB, 4,000 143 MB, 8,000 279 MB (debug build; the parser before: 100 MB for 1,000 and 366 for 2,000, release build). A long list: 10,000 numbers 0.05 s and 21 MB, 160,000 (1.76 MB) 0.65 s and 250 MB; the parser before took 2.5 GB for the 10,000. Ledger `JSON-0006`.
 
 ### `.6` — A grammar says which encodings its files may have: `@source_encoding`
 
@@ -132,6 +132,13 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 - [x] **ADDRESSED (verified)** — the same two files on the new build: the one with the byte `FF` is refused before the parse, "file is not valid UTF-8 (first invalid byte at file offset 2), and the grammar declares that a file of the language is UTF-8", and the one with a byte order mark is refused by the grammar, which is handed the mark. A declared name the engine does not know, an empty list and a value that is no list are errors of the generator. Tests: `a_language_that_is_utf_8_alone_refuses_other_bytes_and_keeps_the_mark`, `each_step_is_allowed_by_its_own_name`, `a_language_that_declares_nothing_is_read_as_before`
 - [x] **NO REGRESSION** — no generated parser moves: all eleven come out byte-identical (`cmp`), the JSON parser of the grammar before among them, so no verdict and no tree can move by the directive. The readers of files are the part that changed, and a language that declares nothing is read as before. The library suite, run with this and with `.3` together: 1,593 passed, none failed, 38 ignored
 - [x] **LOCKSTEP** — the annotation specification, the steering matrix, the platform book with an example, the EBNF book.
+
+### `.8` — The family's status gate, and the claim `Done`
+
+- Status: `next` (opened 2026-12-17 by `.3`). JSON `1.0.0` passes an official suite whole, and no gate reads the three legs of the done bar for the family: `report_family_status.sh json` says "no family-status gate computes this
+  family's closure at all", the certificate, the sample generator and the outside suite each stand alone.
+- **To do:** `json_conformance_gate` writes a summary (files, wrong, accepted among the `i_` files); the register names it as the family's leg 3; a `json_parser_family_status_gate` reads the three legs, as regex, SystemVerilog and VHDL have one; CI invokes both.
+- **Done when.** The computed status decides the label in the register, the tracker and the book, whatever it says.
 
 ## Acceptance Criteria (tree)
 
@@ -149,7 +156,9 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 | --- | --- | --- | --- |
 | — | `JSON-RFC8259.1` (conformance audit) | `done` 2026-12-17 | 264 rows from the standards, 197 right. |
 | — | `.2` DESIGN, `.6` (`@source_encoding`) | `done` 2026-12-17 | The grammar can say that a file is UTF-8. |
-| 1 | `.3` IMPLEMENT → `.4` VERIFY → `.5` lockstep | `next` | One commit: the grammar, the gate and the books. |
+| — | `.3`, `.4`, `.5` | `done` 2026-12-17 | JSON `1.0.0`: the whole standard, held by `json_conformance_gate`. |
+| — | `.7` (time and memory of a deep text) | `done` 2026-12-17 | Both grow with the length and the depth, no longer with their square. |
+| 1 | `.8` (status gate, the claim `Done`) | `next` | The parser passes an official suite whole; the bar has to read it. |
 
 ## Log
 
@@ -188,3 +197,4 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 - `2026-12-17` (`PGEN-JSON-RFC8259-0003`): `.1` done. The rows moved from scratch into the tree, 264 of them: five of the 269 stood there twice. The parser of the release gives 197 the verdict of the
   standard, refuses 25 that are JSON and accepts 42 that are not.
 - `2026-12-17` (`PGEN-JSON-RFC8259-0004`): `.2` written down and `.6` done: a grammar says which encodings its files may have. No generated parser moves.
+- `2026-12-17` (`PGEN-JSON-RFC8259-0005`): `.3`, `.4` and `.5` done in one commit, JSON `1.0.0`. The grammar is the whole standard, the gate holds it in both directions, and the family has a release identity and a contract of its own.

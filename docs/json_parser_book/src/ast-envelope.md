@@ -1,13 +1,13 @@
 # AST Envelope Structure
 
-The json parser returns PGEN's standard typed parse node. The top node carries `rule_name`, a `span`, and
-a `content` whose `Json` variant holds the shaped object produced by the rule's return annotation. For
+The parser returns PGEN's typed parse node: `rule_name`, `span` (byte offsets into the text) and `content`, whose `Json` member holds the
+tree. The tree's schema version is `1`. For
 
 ```json
 {"a": [1, "x", true, null], "b": -2.5}
 ```
 
-`parseability_probe --parse-dump-ast-pretty json` returns (abridged):
+`parseability_probe --parse-dump-ast-pretty json` returns, with the members of each node in the reading order:
 
 ```json
 {
@@ -17,15 +17,20 @@ a `content` whose `Json` variant holds the shaped object produced by the rule's 
       "value": {
         "type": "object",
         "members": [
-          { "type": "pair", "key": "\"a\"", "value": {
+          {
+            "type": "pair",
+            "key": "\"a\"",
+            "value": {
               "type": "array",
               "elements": [
                 { "type": "number", "value": "1" },
-                [ { "type": "string", "value": "\"x\"" },
-                  [ { "type": "boolean", "value": true },
-                    [ { "type": "null" } ] ] ]
-              ] } },
-          [ { "type": "pair", "key": "\"b\"", "value": { "type": "number", "value": "-2.5" } } ]
+                { "type": "string", "value": "\"x\"" },
+                { "type": "boolean", "value": true },
+                { "type": "null" }
+              ]
+            }
+          },
+          { "type": "pair", "key": "\"b\"", "value": { "type": "number", "value": "-2.5" } }
         ]
       }
     }
@@ -35,29 +40,23 @@ a `content` whose `Json` variant holds the shaped object produced by the rule's 
 }
 ```
 
-## Per-node shapes
+## The nodes
 
-| Form | Shape |
+| Text | Node |
 | --- | --- |
-| document | `{ "type": "json", "value": <value> }` |
-| object | `{ "type": "object", "members": [ <pair>, [ <pair>, [ … ] ] ] }` (or `[]` when empty) |
-| pair | `{ "type": "pair", "key": <string>, "value": <value> }` |
-| array | `{ "type": "array", "elements": [ <value>, [ <value>, [ … ] ] ] }` (or `[]` when empty) |
-| string | `{ "type": "string", "value": "\"…\"" }` |
-| number | `{ "type": "number", "value": "<digits>" }` |
-| boolean | `{ "type": "boolean", "value": true \| false }` |
-| null | `{ "type": "null" }` |
+| the whole text | `{ "type": "json", "value": <value> }` |
+| object | `{ "type": "object", "members": [ <pair>, … ] }`, with `[]` for `{}` |
+| member | `{ "type": "pair", "key": <string>, "value": <value> }` |
+| array | `{ "type": "array", "elements": [ <value>, … ] }`, with `[]` for `[]` |
+| string | `{ "type": "string", "value": <string> }` |
+| number | `{ "type": "number", "value": <string> }` |
+| `true`, `false` | `{ "type": "boolean", "value": true }`, `{ "type": "boolean", "value": false }` |
+| `null` | `{ "type": "null" }` |
 
-## Three things to know when consuming the AST
+## Three things to know
 
-1. **Lists are a cons-shape, not a flat array.** `members` and `elements` come from the `-> [$1, $3*]`
-   return annotation, which produces `[head, [next, [next, …]]]` — the first element is the head and the
-   second element is the *tail list* of the rest. Walk it recursively (head, then recurse on element `[1]`)
-   rather than assuming a flat list. A single-element list is `[ <item> ]`.
-2. **String values retain their surrounding quotes.** `string` returns its whole matched text (`-> $1`),
-   so the value is `"\"x\""` (the quotes are part of the string), and **no escape decoding is performed**
-   (see [Grammar and Scope](grammar-and-scope.md)). Consumers that need the decoded contents must strip the
-   quotes and decode themselves.
-3. **Numbers are strings.** `number` returns the matched text as a string (`"1"`, `"-2.5"`); convert to a
-   numeric type downstream. Booleans (`true`/`false`) and `null` are the only values lowered to native
-   JSON scalars.
+1. **`members` and `elements` are flat lists**, in the order of the text. (Until release `1.0.0` they were nested pairs, a first item and a
+   list of the rest.)
+2. **A string or a key is its spelling**: the characters of the text with their quotation marks, escapes not decoded, and without the white space
+   around them. The text ` "A\n" ` gives `"\"\\u0041\\n\""`. So a lone surrogate is kept, and a consumer decodes as it needs.
+3. **A number is its spelling too**, a string: `"1"`, `"-2.5"`, `"1e400"`. No precision is lost on the way.

@@ -16,6 +16,7 @@ Root-level parser-family handoff docs (`PGEN_*_PARSER_INTEGRATION_CONTRACT.md`) 
     - `pgen::families::systemverilog::embed::parse_systemverilog_2017(...)` / `_2023(...)`
     - `pgen::families::vhdl::embed::parse_vhdl_1076_2019(...)`
     - `pgen::families::regex::embed::parse_regex_default(...)`
+    - `pgen::families::json::embed::parse_json_rfc_8259(...)` / `parse_json_rfc_4627(...)`, and the two `*_ast_dump` forms
     - plus `*_with_limits`, `*_result`, `*_with_limits_result` variants
   - host-oriented convenience grammar AST-dump entry points (same modules):
     - `parse_systemverilog_2017_ast_dump(...)` / `_2023_ast_dump(...)`

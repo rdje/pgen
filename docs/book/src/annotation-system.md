@@ -80,7 +80,7 @@ them between two tokens, as it skips white space:
 
 - **Each form has the text that opens a comment.** With `close`, the comment runs to that text. Without it, to the end of the line.
 - **A grammar that declares nothing has no comments.** Its parser skips white space only, and refuses `[1, // two` where the
-  language has no such thing. JSON is the example: `grammars/json.ebnf` declares none.
+  language has no such thing. JSON is the example: the standard has no comment, and `grammars/json.ebnf` declares none.
 - **A comment that never closes is no comment.** The parser stops in front of it, so a file that ends inside one is refused.
 - **Two openings that begin alike** are read longest first, whatever their order in the list.
 - **A token may share its first characters with a comment.** Where a rule asks for `/` and `//` opens a comment, the bytes belong to
@@ -138,7 +138,7 @@ mark, UTF-16 with one, and ISO 8859-1 for bytes that are none of these. A langua
 | `iso_8859_1` | bytes that are no UTF-8 are read one by one |
 
 - **A step that the list leaves out is not tried.** Bytes that are no UTF-8 are then refused before the parse, with the place of the
-  first one, and a byte order mark stays a character of the text, for the grammar to accept or refuse. A grammar of JSON wants both: RFC 8259 asks for
+  first one, and a byte order mark stays a character of the text, for the grammar to accept or refuse. JSON does both: RFC 8259 asks for
   UTF-8 and has no byte order mark in its grammar.
 - **A grammar without the directive has all four**, as before.
 - **It speaks of files.** A program that hands the parser a string has decoded it already.

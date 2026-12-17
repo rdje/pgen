@@ -457,8 +457,8 @@
         "owed_by": "DONE-BAR.3"
       },
       "json": {
-        "class": "ownership_unadjudicated",
-        "owed_by": "DONE-BAR.3"
+        "class": "corpus_wired_no_census",
+        "owed_by": "JSON-RFC8259.8"
       }
     }
   }

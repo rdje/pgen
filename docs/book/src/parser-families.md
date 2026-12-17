@@ -10,8 +10,7 @@ shipped families — a per-release changelog). The `src/*.md` source is tracked 
 `*-html/` is a build output and is not in Git, where generated artifacts never go (2026-11-18): `mdbook build docs/<book>`,
 or the book's gate, writes it locally. One command builds and checks all eleven books in a few seconds,
 `make -C rust SHELL=/bin/bash mdbook_docs_gate`; each then opens in a browser at `docs/<book>-html/index.html`
-(this book at `docs/book-html/index.html`). The `json` book is
-explicit that json is a *simplified built-in* grammar, not a conforming JSON parser. Start at each book's
+(this book at `docs/book-html/index.html`). Start at each book's
 **Welcome** page:
 
 | Parser family | Per-parser book (source) | Rendered HTML (local, after a build) | Repo-standard gate |
@@ -22,7 +21,7 @@ explicit that json is a *simplified built-in* grammar, not a conforming JSON par
 | vhdl | [PGEN VHDL Parser — Integration Reference](../../vhdl_parser_book/src/welcome.md) | `docs/vhdl_parser_book-html/` | `make -C rust SHELL=/bin/bash vhdl_parser_book_gate` |
 | rtl_frontend | [PGEN rtl_frontend Parser — Integration Reference](../../rtl_frontend_parser_book/src/welcome.md) | `docs/rtl_frontend_parser_book-html/` | `make -C rust SHELL=/bin/bash rtl_frontend_parser_book_gate` |
 | rtl_const_expr | [PGEN rtl_const_expr Parser — Integration Reference](../../rtl_const_expr_parser_book/src/welcome.md) | `docs/rtl_const_expr_parser_book-html/` | `make -C rust SHELL=/bin/bash rtl_const_expr_parser_book_gate` |
-| json (built-in, simplified) | [PGEN JSON Parser — Integration Reference](../../json_parser_book/src/welcome.md) | `docs/json_parser_book-html/` | `make -C rust SHELL=/bin/bash json_parser_book_gate` |
+| json | [PGEN JSON Parser — Integration Reference](../../json_parser_book/src/welcome.md) | `docs/json_parser_book-html/` | `make -C rust SHELL=/bin/bash json_parser_book_gate` |
 | return_annotation | [PGEN Return-Annotation Parser — Integration Reference](../../return_annotation_parser_book/src/welcome.md) | `docs/return_annotation_parser_book-html/` | `make -C rust SHELL=/bin/bash return_annotation_parser_book_gate` |
 | semantic_annotation | [PGEN Semantic-Annotation Parser — Integration Reference](../../semantic_annotation_parser_book/src/welcome.md) | `docs/semantic_annotation_parser_book-html/` | `make -C rust SHELL=/bin/bash semantic_annotation_parser_book_gate` |
 | ebnf (meta-grammar) | [PGEN EBNF — Grammar-Author's Reference](../../ebnf_parser_book/src/welcome.md) | `docs/ebnf_parser_book-html/` | `make -C rust SHELL=/bin/bash ebnf_parser_book_gate` |
@@ -136,33 +135,27 @@ Primary sources:
 - `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`
 - `docs/RETURN_ANNOTATIONS_REFERENCE.md`
 
-## JSON (built-in, deliberately simplified)
+## JSON
 
-`grammars/json.ebnf` is a small **built-in** grammar used for examples and cross-family stimuli work. It
-is a **deliberately simplified subset** of JSON, *not* a conforming RFC 8259 / ECMA-404 parser — and PGEN
-says so out loud, with evidence. Per the **external-corpus doctrine** (every parser is proven by BOTH the
-internal stimuli generator AND an officially-recognized external corpus), the json parser is characterized
-against **JSONTestSuite** (Nicolas Seriot's *"Parsing JSON is a Minefield"*, MIT) vendored under
-`json_corpus_bundle/`:
+`grammars/json.ebnf` reads the whole of JSON and nothing that is not JSON. It has two profiles, the two languages that the standards
+define: `rfc_8259`, the default, for RFC 8259 and ECMA-404, 2nd edition, whose syntax is one; and `rfc_4627`, where a text is an object
+or an array. `42` is a JSON text under the first and none under the second.
 
-- the EBNF-internal duality is clean — json is the first grammar to report `fully_certified=true` from the
-  certificate-coverage gate (see [Grammar Well-Formedness](./grammar-wellformedness.md)); but
-- the **external** corpus shows the simplified grammar diverges from the standard: of the recognized
-  test files it accepts **81/95** must-accept (`y_`) and rejects **163/188** must-reject (`n_`), and
-  none of the 318 files crashes it (2026-12-16). The divergences root-cause to the grammar
-  lacking number **exponents** and string **escapes**, allowing **leading zeros**, and taking a form feed for
-  white space: limits of this grammar. Five more documents, with a comment in them, were accepted until that day, and that was the
-  engine's fault: it skipped three comment marks in every language (ledger `JSON-0001`).
+Release `1.0.0` is the family's first. Before it the grammar was a small example that knew no exponent and no escape, and took leading
+zeros and raw control characters. Two banks hold the new one, each in both directions:
 
-This is the whole point of pairing the two oracles: the generator can only manufacture what the grammar
-already describes, so only an independently-authored external corpus exposes the gap between the grammar
-and the real language. The full root-caused report and the RFC-8259 upgrade plan live in
-`json_corpus_bundle/results/characterization.md`.
+- 264 texts written from the sentences of the standards, with a verdict under each profile;
+- **JSONTestSuite** (Nicolas Seriot's *"Parsing JSON is a Minefield"*, MIT), vendored under `json_corpus_bundle/`: 95 files that must be
+  accepted and 188 that must be refused.
+
+`make -C rust SHELL=/bin/bash json_conformance_gate` reads both. The second bank is the reason to have it: the generator can only write
+what the grammar already describes, so a text from outside is what shows a gap between the grammar and the language.
 
 Primary sources:
 
 - **Per-parser book:** [PGEN JSON Parser — Integration Reference](../../json_parser_book/src/welcome.md)
-- `json_corpus_bundle/README.md` and `json_corpus_bundle/results/characterization.md`
+- `docs/contracts/PGEN_JSON_PARSER_INTEGRATION_CONTRACT.md`
+- `json_corpus_bundle/README.md`
 - `grammars/json.ebnf`
 
 ## Phase S Families

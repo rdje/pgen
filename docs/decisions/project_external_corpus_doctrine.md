@@ -51,7 +51,7 @@ corresponding parser is accurate and robust and can handle any type of input, in
   real-world designs for SV/VHDL; PCRE2 `testdata` for regex). Where none exists, curate a sufficient set
   of external fragments and SAY it is curated (do not pass curated fragments off as an official corpus).
 - ⚠️ **Characterize, do not game.** Some PGEN grammars are deliberately *simplified subsets* of their
-  language (e.g. `grammars/json.ebnf` has no string escapes / unicode escapes / number exponents). An
+  language (`grammars/json.ebnf` was one until its release `1.0.0`: no escapes, no number exponents). An
   external conformance corpus WILL surface divergences that are **grammar-scope limits, not parser bugs**.
   MEASURE the gap tools-first ([[feedback_no_codebase_change_without_tool_backed_facts]]), report it
   honestly ([[feedback_always_signoff_decisions]]), and let that evidence decide whether the grammar

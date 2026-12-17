@@ -40,7 +40,7 @@ Measured at seed 0, `--count 40`, against the generated parsers in the tree.
 
 | grammar | certified | coverage | notes |
 |---|---|---|---|
-| `json` | ✅ **yes** | 9 rules · 9 witness · 0 proof · 0 unknown | every rule proven or witnessed |
+| `json` | ✅ **yes** | 15 rules · 15 witness · 0 proof · 0 unknown | every rule proven or witnessed |
 | `regex` | ✅ **yes** | 599 rules · 461 witness · 138 proof · 0 unknown | every rule proven or witnessed; 74 rule(s) have a text the grammar declares (`@witness`) as their only witness: the parser reaches them, the sample generator does not (56 of 56 declared texts hold) |
 | `return_annotation` | ⛔ **no** | 35 rules · 33 witness · 0 proof · 2 unknown | **2 rule(s) UNKNOWN** — no generated sample reaches them and no proof covers them |
 | `rtl_const_expr` | ✅ **yes** | 48 rules · 48 witness · 0 proof · 0 unknown | every rule proven or witnessed |

@@ -31,6 +31,7 @@
       "docs/book/src/quality-and-closure-model.md": { "charter": "status", "_why": "named by COMMIT.md as the home of the status-vocabulary rules" },
       "docs/reference/PGEN_README_STABILITY_POLICY.md": { "charter": "status", "_why": "the reviewed policy behind the README caps" },
       "docs/reference/RUST_CODEBASE_ANALYSIS.md": { "charter": "status", "_why": "the LIVE Rust architecture assessment, per COMMIT.md" },
+      "docs/contracts/PGEN_JSON_PARSER_INTEGRATION_CONTRACT.md": { "charter": "status", "_why": "published downstream contract" },
       "docs/contracts/PGEN_PARSER_INTEGRATION_CONTRACTS.md": { "charter": "status", "_why": "the contract index" },
       "docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md": { "charter": "status", "_why": "the current downstream reporting protocol" },
       "docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md": { "charter": "log", "_why": "a LEDGER of dated bug records — a log by name and by charter" },

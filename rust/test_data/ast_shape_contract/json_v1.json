@@ -1,0 +1,150 @@
+{
+ "version": 1,
+ "grammar": "json",
+ "purpose": "The shape of the tree of grammars/json.ebnf, AST-dump schema 1, held to the generated parser.",
+ "doctrine": "A changed shape is a new schema version of the family, with its row in the integration contract.",
+ "samples": [
+  {
+   "name": "an_object",
+   "input": "{\"a\": [1, true, null]}",
+   "rule_under_test": "json",
+   "declared_annotation": "{type: \"json\", value: $1}",
+   "expected_content_kind": "json_object",
+   "expected_json_object_keys_present": [
+    "type",
+    "value"
+   ],
+   "expected_json_object_string_values": {
+    "type": "json"
+   },
+   "current_content_kind": "json_object",
+   "drift_status": "aligned",
+   "drift_tracked_in": "JSON-RFC8259.3: an object with one member"
+  },
+  {
+   "name": "empty_containers",
+   "input": "[{}, []]",
+   "rule_under_test": "json",
+   "declared_annotation": "{type: \"json\", value: $1}",
+   "expected_content_kind": "json_object",
+   "expected_json_object_keys_present": [
+    "type",
+    "value"
+   ],
+   "expected_json_object_string_values": {
+    "type": "json"
+   },
+   "current_content_kind": "json_object",
+   "drift_status": "aligned",
+   "drift_tracked_in": "JSON-RFC8259.3: members and elements are lists, empty here"
+  },
+  {
+   "name": "a_lone_value",
+   "input": "\"x\\n\"",
+   "rule_under_test": "json",
+   "declared_annotation": "{type: \"json\", value: $1}",
+   "expected_content_kind": "json_object",
+   "expected_json_object_keys_present": [
+    "type",
+    "value"
+   ],
+   "expected_json_object_string_values": {
+    "type": "json"
+   },
+   "current_content_kind": "json_object",
+   "drift_status": "aligned",
+   "drift_tracked_in": "JSON-RFC8259.3: a string alone is a JSON text of RFC 8259"
+  }
+ ],
+ "declared_annotation_inventory": {
+  "pipeline_inventory_artifact": "generated/json_return_annotations.json",
+  "optional_grammar_json_crosscheck": "generated/json.json",
+  "extracted_at": "2026-12-17",
+  "annotations": [
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"array\", elements: []}",
+    "rule": "array"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 1,
+    "normalized_text": "{type: \"array\", elements: $2}",
+    "rule": "array"
+   },
+   {
+    "annotation_type": "return_array",
+    "branch_index": 0,
+    "normalized_text": "[$1, $2::2*]",
+    "rule": "elements"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"boolean\", value: false}",
+    "rule": "false"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"json\", value: $1}",
+    "rule": "json"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"pair\", key: $1, value: $3}",
+    "rule": "member"
+   },
+   {
+    "annotation_type": "return_array",
+    "branch_index": 0,
+    "normalized_text": "[$1, $2::2*]",
+    "rule": "members"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"null\"}",
+    "rule": "null"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"number\", value: $1}",
+    "rule": "number"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"object\", members: []}",
+    "rule": "object"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 1,
+    "normalized_text": "{type: \"object\", members: $2}",
+    "rule": "object"
+   },
+   {
+    "annotation_type": "return_scalar",
+    "branch_index": 0,
+    "normalized_text": "$1",
+    "rule": "string"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"string\", value: $1}",
+    "rule": "string_value"
+   },
+   {
+    "annotation_type": "return_object",
+    "branch_index": 0,
+    "normalized_text": "{type: \"boolean\", value: true}",
+    "rule": "true"
+   }
+  ]
+ }
+}

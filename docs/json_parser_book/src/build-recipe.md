@@ -33,8 +33,9 @@ cd rust && PGEN_SYSTEMVERILOG_PARSER_PATH=/nonexistent PGEN_VHDL_PARSER_PATH=/no
   PGEN_RTL_FRONTEND_PARSER_PATH=/nonexistent PGEN_REGEX_PARSER_PATH=/nonexistent \
   cargo build --features generated_parsers,ebnf_dual_run --bin parseability_probe && cd ..
 
-# accept/reject (exit 0 = accepted, nonzero = rejected)
+# accept/reject (exit 0 = accepted, nonzero = rejected); the default profile is rfc_8259
 ./rust/target/debug/parseability_probe --parse json path/to/input.json
+./rust/target/debug/parseability_probe --parse json path/to/input.json --profile rfc_4627
 
 # dump the typed AST envelope
 ./rust/target/debug/parseability_probe --parse-dump-ast-pretty json path/to/input.json out.json
@@ -44,17 +45,17 @@ cd rust && PGEN_SYSTEMVERILOG_PARSER_PATH=/nonexistent PGEN_VHDL_PARSER_PATH=/no
 
 ```bash
 ./rust/target/debug/ast_pipeline grammars/json.ebnf --report-certificate-coverage --entry-rule json
-# => total=9 proof=0 witness=9 UNKNOWN=0 fully_certified=true (sample_parse_failures=0)
+# => total=15 proof=0 witness=15 UNKNOWN=0 fully_certified=true (sample_parse_failures=0)
 ```
 
-## External-corpus characterization (real-world conformance)
+## Conformance
 
 ```bash
-PGEN_PARSEABILITY_PROBE=./rust/target/debug/parseability_probe \
-  json_corpus_bundle/scripts/run_json_corpus.sh
+make -C rust SHELL=/bin/bash json_conformance_gate
 ```
 
-See [External-Corpus Characterization](external-corpus-characterization.md) for the interpretation.
+It reads both banks, the rows written from the standards under both profiles and JSONTestSuite under `rfc_8259`:
+[Conformance](external-corpus-characterization.md).
 
 ## Book gate
 

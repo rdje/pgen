@@ -1609,8 +1609,8 @@ seed:
 
 - **regex ← the PCRE2 upstream test corpus** (2 187 patterns from `regex_corpus_bundle/`, 1 981
   accepted): proximity `0.58 vs 0.43` (+0.15) at seed 0, `+0.17` at seed 7, `+0.21` at seed 42;
-- **json ← the JSONTestSuite `y_` corpus** (95 files from `json_corpus_bundle/`, 81 accepted —
-  matching the bundle's tracked characterization exactly): `0.73 vs 0.56` (+0.17) at seed 0,
+- **json ← the JSONTestSuite `y_` corpus** (95 files from `json_corpus_bundle/`; the figures are of the grammar before release `1.0.0`,
+  which accepted 81 of them): `0.73 vs 0.56` (+0.17) at seed 0,
   `+0.17` at seed 7, `+0.11` at seed 42.
 
 Both runs are **deterministic** — repeating a seed reproduces the JSON report byte-for-byte.

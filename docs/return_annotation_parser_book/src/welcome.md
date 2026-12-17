@@ -10,7 +10,7 @@ the platform book's [Parser Families](../../book/src/parser-families.md) chapter
 ## What a return annotation is
 
 In a PGEN grammar, a rule may carry a **return annotation** — the `-> …` payload that says how that
-rule's match should be lowered into the returned AST. For example, in `grammars/json.ebnf`:
+rule's match should be lowered into the returned AST. For example, in `grammars/return_annotation.ebnf`:
 
 ```ebnf
 object_property := property_key ':' expression

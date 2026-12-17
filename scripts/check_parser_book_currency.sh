@@ -62,7 +62,7 @@ CLASSES = {
     "return_annotation":          ("date_keyed",       "schema-and-versioning.md"),
     "semantic_annotation":        ("date_keyed",       "schema-and-versioning.md"),
     "ebnf":                       ("no_contract",      None),
-    "json":                       ("no_contract",      None),
+    "json":                       ("release_sections", "changelog-index.md"),
 }
 
 # Two heading conventions are in the tree and BOTH are legitimate; a checker that knew only the

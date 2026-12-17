@@ -38,7 +38,8 @@ for repo_file in \
   "${BOOK_ROOT}/src/ast-envelope.md" \
   "${BOOK_ROOT}/src/external-corpus-characterization.md" \
   "${BOOK_ROOT}/src/grammar-reference.md" \
-  "${BOOK_ROOT}/src/glossary.md"; do
+  "${BOOK_ROOT}/src/glossary.md" \
+  "${BOOK_ROOT}/src/changelog-index.md"; do
   [[ -f "${repo_file}" ]] || fail "required json parser book surface missing: ${repo_file}"
 done
 

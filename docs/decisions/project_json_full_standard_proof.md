@@ -33,6 +33,10 @@ conformance is far harder to demonstrate so cleanly.
 - *(stretch)* the cert-coverage RAW-witness `sample_parse_failures` driven back toward 0 (the generator
   faithfully samples the stricter terminals — the G.4.7/F2 raw-generation-fidelity item).
 
+**REACHED (2026-12-17, json release `1.0.0`, `JSON-RFC8259.3`).** `y_` 95/95 accepted, `n_` 188/188 refused, no crash, and 264 texts written
+from the sentences of the standards with a verdict under each profile; `make -C rust SHELL=/bin/bash json_conformance_gate` holds it. The
+grammar is the standard, with RFC 4627 as a profile. The status below is history.
+
 **Status (2026-06-08).** `y_` 95/95, `n_` 181/188 (5 trailing + 2 crash remain), 3 crashes. The lexical
 standard is met; the residual is **structural robustness** (end-of-input + recursion guard), tracked by
 `EXTERNAL-CORPUS.2c` + `.2b`, rolled up under the umbrella `EXTERNAL-CORPUS.2F`.

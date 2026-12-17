@@ -1,5 +1,8 @@
 # PGEN `json` parser — external-corpus characterization
 
+> **History.** The reading of the grammar before json release `1.0.0`. Since that release every `y_` file is accepted and every `n_` file
+> refused, and `make -C rust SHELL=/bin/bash json_conformance_gate` holds it (`JSON-RFC8259.4`).
+
 - Corpus: **JSONTestSuite** (`test_parsing/`, pinned commit `1ef36fa0`, MIT) — 318 files.
 - Parser: PGEN generated `json` parser from `grammars/json.ebnf` (`make -C rust focus_json`).
 - Runner: `json_corpus_bundle/scripts/run_json_corpus.sh` (deterministic; the corpus's own

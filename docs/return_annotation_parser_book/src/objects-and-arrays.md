@@ -30,7 +30,7 @@ An object is brace-delimited, comma-separated `key: value` pairs. A key is an **
 
 Each pair parses to `{key: …, value: …}`, and `properties` is the **flat, source-order list** of those
 pair nodes (see *List shape* below). A worked end-to-end example (`object_property` from
-`grammars/json.ebnf`):
+`grammars/return_annotation.ebnf`, the grammar of this language itself):
 
 ```ebnf
 object_property := property_key ':' expression
@@ -76,8 +76,8 @@ single most important thing to know when walking the AST:
   `(sep, X)` tuples, `::2` pulls the `X` out of each tuple (index 2, 1-based: 1 = separator, 2 = item),
   and `*` spreads them. The result is a flat `[item1, item2, item3, …]` in source order. Walk it as an
   ordinary array.
-- **`[$1, $3*]` — plain spread → a CONS list.** Some grammars (e.g. `json.ebnf`'s `members`/`elements`)
-  use a plain `*` spread, which produces the nested `[head, [next, [next, …]]]` cons-shape. There the
+- **`[$1, $3*]` — plain spread → a CONS list.** A rule that calls itself for the rest of the list, such as
+  `items := item "," items -> [$1, $3*]`, uses a plain `*` spread, which produces the nested `[head, [next, [next, …]]]` cons-shape. There the
   first element is the head and the second is the *tail list* of the rest; walk it recursively.
 
 The return-annotation grammar itself uses the **flat** `::2*` idiom for its own `properties`/`elements`,

@@ -14,7 +14,7 @@ json_corpus_bundle/
 ├── README.md                                    (this file)
 ├── scripts/run_json_corpus.sh                   (the reproducible runner)
 ├── results/
-│   ├── characterization.md                      (the dated, root-caused measurement)
+│   ├── characterization.md                      (the reading of 2026-06-08, before the grammar was the standard)
 │   └── json_corpus_results.tsv                  (per-file: name, class, outcome, exit code; the runner writes it:
 │                                                 a local output, not in Git since 2026-11-19)
 └── third_party/upstream/JSONTestSuite/          (immutable vendored snapshot)
@@ -48,18 +48,25 @@ PGEN_PARSEABILITY_PROBE=./rust/target/debug/parseability_probe \
   json_corpus_bundle/scripts/run_json_corpus.sh --tsv json_corpus_bundle/results/json_corpus_results.tsv
 ```
 
-## Current characterization (2026-06-08)
+## What it measures
 
-`grammars/json.ebnf` is a deliberately **simplified subset** of JSON, so this corpus is a
-**characterization, not a pass/fail gate** (per the doctrine's *characterize-don't-game* rule). Measured:
+Since json release `1.0.0` (`JSON-RFC8259.3`) the grammar is the whole standard, and the suite is a **gate**
+(`make -C rust SHELL=/bin/bash json_conformance_gate`): every `y_` file accepted, every `n_` file refused.
 
-| Class | Files | Result | Conformance |
-| --- | --- | --- | --- |
-| `y_` MUST accept | 95 | 81 accept / 14 reject | **81 / 95** |
-| `n_` MUST reject | 188 | 158 reject / 28 accept / 2 crash | **158 / 188** |
-| `i_` impl-defined | 35 | 13 accept / 21 reject / 1 crash | n/a |
+Read with `json` `1.0.0` (2026-12-17), profile `rfc_8259`:
 
-The 14+28 divergences root-cause to the simplified grammar (no number **exponent**, no string
-**escapes**, **leading zeros** allowed, loose **trailing/whitespace**), and **3 deep-nesting files crash**
-(no stack/recursion guard). Full root-cause analysis and the RFC-8259 upgrade plan:
+| Files | accepted | refused |
+| --- | --- | --- |
+| `y_`, 95 | 95 | 0 |
+| `n_`, 188 | 0 | 188 |
+| `i_`, 35 | 21 | 14 |
+
+No file ends the process, the one with 100,000 opening brackets included.
+
+Beside the suite, `scripts/json_against_reference.py compare --probe parseability_probe --kind values|edited|short` holds the parser against
+Python's `json` reader on texts made at random: the same verdict, and the same value read from the tree. It is run before a release of the
+parser; no gate runs it.
+
+Until then the grammar was a small subset, and the suite a characterization of its distance (2026-06-08: 81 of 95 and 158 of 188, three
+crashes). That reading, with the cause of each difference, is kept:
 [`results/characterization.md`](results/characterization.md).

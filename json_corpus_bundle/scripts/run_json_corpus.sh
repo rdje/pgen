@@ -12,10 +12,8 @@
 #   n_*  MUST be rejected
 #   i_*  implementation-defined (either outcome is acceptable)
 #
-# This script does NOT assert a pass/fail conformance bar — `grammars/json.ebnf`
-# is a deliberately SIMPLIFIED subset of JSON, so divergences are expected and
-# are a CHARACTERIZATION, not a gate (see results/characterization.md and the
-# EXTERNAL-CORPUS tree). It prints per-file outcomes (TSV) + a summary.
+# This script prints per-file outcomes (TSV) and a summary; `make -C rust json_conformance_gate` asserts them (every y_ file
+# accepted, every n_ file refused, under both profiles where the profile has the text).
 #
 # Usage:
 #   PGEN_PARSEABILITY_PROBE=/path/to/parseability_probe \

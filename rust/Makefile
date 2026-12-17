@@ -1901,6 +1901,13 @@ return_annotation_support_gate:
 	@$(MAKE) -C $(RUST_DIR) return_annotation_exhaustiveness_gate
 	@echo "✅ Return annotation support gate passed."
 
+# JSON-RFC8259.4: the two banks of the JSON family, the rows written from the standards and JSONTestSuite.
+.PHONY: json_conformance_gate
+json_conformance_gate: focus_json
+	@echo "🧾 Reading the JSON conformance banks..."
+	cd $(RUST_DIR) && cargo test --features generated_parsers --lib families::json:: -- --nocapture
+	@echo "✅ JSON conformance gate passed."
+
 .PHONY: ast_shape_contract_gate
 ast_shape_contract_gate:
 	@echo "🧬 Running per-parser-family AST-shape contract gate..."

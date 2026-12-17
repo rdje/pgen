@@ -111,9 +111,11 @@
       "gate_prefixes": [
         "json_"
       ],
-      "corpus_roots": [],
-      "language_owner": "unadjudicated",
-      "standard": "a deliberately SIMPLIFIED built-in subset -- the json parser book states plainly it is not a conforming JSON parser, so the ECMA-404/RFC-8259 corpora exercise far more than PGEN's grammar delimits. Same shape as rtl_frontend/rtl_const_expr; DONE-BAR.3 owes the ruling.",
+      "corpus_roots": [
+        "json_corpus_bundle"
+      ],
+      "language_owner": "external-standard",
+      "standard": "RFC 8259 (STD 90) and ECMA-404, 2nd edition, one syntax; RFC 4627 as the profile rfc_4627. The recognized external suite is JSONTestSuite, vendored under json_corpus_bundle/third_party/upstream.",
       "leg3_surface": null
     },
     "semantic_annotation": {

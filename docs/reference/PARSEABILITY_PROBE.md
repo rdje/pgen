@@ -147,6 +147,7 @@ Some grammars expose multiple host profiles; pass `--profile <name>` to select o
 |---|---|---|
 | `regex` | `regex_default` | `docs/regex_parser_book/` |
 | `systemverilog` | `sv_2017`, `sv_2023` | `docs/systemverilog_parser_book/` |
+| `json` | `rfc_8259` (default), `rfc_4627` | `docs/json_parser_book/` |
 | `vhdl` | (TBD) | `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md` |
 | _(others — see per-grammar contract)_ | | |
 

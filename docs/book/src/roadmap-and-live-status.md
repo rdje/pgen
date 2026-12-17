@@ -76,7 +76,7 @@ are not restated here, so there is no second copy to drift.
 | `rtl_frontend` | Mostly Done | unadjudicated | *(none declared)* |
 | `rtl_const_expr` | Mostly Done | unadjudicated | *(none declared)* |
 | `ebnf` | In Progress | pgen | *(none declared)* |
-| `json` | Mostly Done | unadjudicated | *(none declared)* |
+| `json` | Mostly Done | external-standard | *(none declared)* |
 | `semantic_annotation` | Mostly Done | pgen | *(none declared)* |
 
 <!-- LIVE-STATUS-SNAPSHOT:END -->
@@ -94,15 +94,16 @@ The cross-family view of the same derivation is [below](#the-distance-behind-the
 
 Reading the table honestly:
 
-- **No family is `Done`, and that is the current truth, not an oversight.** Leg 3 of the bar — an
-  officially-recognized external corpus, asserted as a pass — has **no declared surface for any
-  family yet**, so `Done` is unreachable across the board. Wiring the first one is `DONE-BAR.3`.
+- **No family is `Done`, and that is the current truth, not an oversight.** Leg 3 of the bar is an
+  officially-recognized external corpus, asserted as a pass. SystemVerilog declares its surface, and it does not pass whole yet.
+  JSON `1.0.0` passes its suite whole, JSONTestSuite, since 2026-12-17; the gate that reads the three legs for the family is
+  `JSON-RFC8259.8`, and until it stands the label does not move.
 - **`language owner` decides which `Provisional` qualifier a family can ever hold.** `pgen` ⇒
   `(ceiling)`, because no third-party corpus for PGEN's own languages exists or ever will;
   `external-standard` ⇒ `(corpus pending)`, because one exists in the world and wiring it is
   outstanding work.
-- **`unadjudicated` is not a shrug — it blocks.** Three families delimit a *subset* of somebody
-  else's standard (`rtl_frontend` and `rtl_const_expr` of IEEE 1800, `json` of ECMA-404/RFC 8259),
+- **`unadjudicated` is not a shrug — it blocks.** Two families delimit a *subset* of somebody
+  else's standard (`rtl_frontend` and `rtl_const_expr` of IEEE 1800),
   so whether a corpus for the full standard counts is a genuine open ruling that `DONE-BAR.3` owes.
   A family-status gate asked to judge one of these **refuses** rather than guessing, because the
   comfortable label is the one that closes the row.

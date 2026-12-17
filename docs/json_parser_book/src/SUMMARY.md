@@ -12,7 +12,7 @@
 
 # Grammar
 
-- [Grammar and Scope (a simplified subset)](grammar-and-scope.md)
+- [Grammar and Scope](grammar-and-scope.md)
 
 # AST Reference
 
@@ -20,9 +20,10 @@
 
 # Quality
 
-- [External-Corpus Characterization](external-corpus-characterization.md)
+- [Conformance](external-corpus-characterization.md)
 
 # Reference
 
 - [Grammar Reference — Every Rule, Derived from the EBNF](grammar-reference.md)
 - [Glossary](glossary.md)
+- [Changelog Index](changelog-index.md)
