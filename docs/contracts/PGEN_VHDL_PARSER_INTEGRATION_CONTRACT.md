@@ -72,21 +72,30 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 ## What release 1.0.10 does not read
 
 <!-- ANCHOR: not-read -->
-The grammar of this release is a subset of IEEE 1076-2019. Texts written from the standard's clauses show which parts are missing (leaf `CORPUS-GRAD-ALL.2.4`, read 2026-12-17). The next release reads them.
+The grammar of this release is a subset of IEEE 1076-2019, and a smaller one than these documents said until 2026-12-17. Of 203 texts with one ordinary construct each, written from the standard's clauses, it refuses **106** (leaf `CORPUS-GRAD-ALL.2.4`). The next release reads them all.
 
 **Refused, although the standard allows it:**
 
 | Construct | Example | Clause |
 | --- | --- | --- |
+| integer, real, physical, access, file and protected types; an enumeration of characters; an array with two ranges; a record with its name at the end; an incomplete type | `type t is range 0 to 3;`, `type t is ('0', '1');` | 5 |
+| every type, subtype and component declaration in a package **body** | `package body p is type t is (a, b); end;` | 4.8 |
+| a resolved subtype, a constraint with `(open)`; a constant without a value; a signal with `bus` or `register` | `subtype t is resolved u;` | 6.3, 6.4.2 |
+| declarations of attributes, aliases, files, shared variables, groups, disconnections; attribute specifications | `attribute keep : string;`, `alias a is b;` | 6, 7 |
+| a subprogram body that ends with `end;` or `end f;`; an operator as the name of a function; `pure`; `signal` or `variable` in front of a parameter; generics, `parameter`, an instance of a subprogram | `function "+" (a, b : t) return t;` | 4.2 to 4.4 |
+| a port without a mode in a component; `signal` in front of a port; a mode view | `component c is port (a : bit); end component;` | 6.5.2, 6.8 |
+| generics that are types, subprograms or packages; a package with a generic clause; an instance of a package; a package inside a package | `package p is new work.g;` | 4.7, 4.9, 6.5 |
+| declarations and statements in an entity | `entity e is begin assert a; end;` | 3.2.3, 3.2.4 |
+| configurations that bind a component, configuration specifications | `for all : c use open;` | 3.4, 7.3 |
 | real literals, exponents | `12.0`, `1E6`, `16#F.F#` | 15.5 |
-| a quotation mark in a string, the character `'`, extended identifiers | `"a""b"`, `'''`, `\a b\` | 15.4, 15.6, 15.7 |
-| bit strings with a length, `D"…"` | `12SX"F-"`, `D"35"` | 15.8 |
-| qualified expressions and allocators | `byte'(a)`, `new node` | 9.3.5, 9.3.7 |
-| declarations of attributes, aliases, access types, files, physical types, protected types, groups, disconnections; attribute specifications; shared variables | `attribute keep : string;` | 4 to 7 |
-| configurations that bind a component | `for all : c use open;` | 3.4, 7.3 |
-| delays, `force`, `release`, selected assignments | `q <= transport a after 2 ns;` | 10.5, 11.6 |
-| concurrent procedure calls, `postponed`, generate statements with `else` or `case` | `check(a, b);` | 11.4, 11.8 |
-| a label in front of a sequential statement | `l : v := 1;` | 10 |
+| a quotation mark in a string, the character `'`, extended identifiers, letters outside ASCII | `"a""b"`, `'''`, `\a b\`, `é` | 15.4, 15.6, 15.7 |
+| bit strings with a length, or with the bases `UB`, `UO`, `UX`, `SB`, `SO`, `SX` and `D` | `12SX"F-"`, `UX"FF"` | 15.8 |
+| the operators `sll`, `srl`, `sla`, `sra`, `rol`, `ror`, `?=` and its relatives, `??`, `abs`; a logical operator with one operand | `a sll 2`, `and data` | 9.2 |
+| qualified expressions, allocators, conditional expressions, external names, a range as a choice | `byte'(a)`, `new node`, `(0 to 3 => '1')` | 8.7, 9.3 |
+| a label in front of a concurrent assignment or assertion; `postponed`; `transport`, `reject`, `inertial`, `guarded`; selected assignments; a procedure call | `l : y <= a;`, `check(a, b);` | 11.3 to 11.6 |
+| an instance of an entity with its architecture, or with the word `component`; a conversion in a port map | `u : entity work.e(rtl) port map (a);` | 11.7 |
+| a block with a guard or ports; `for … generate` with `begin`, with declarations or with its name at the end; `if … generate` with `else` or `elsif`; `case … generate` | `end generate g;` | 11.2, 11.8 |
+| a label in front of a sequential statement, and so `next l;`; a range in `when`; `case?`; `force`, `release`; conditional and selected assignments of variables; `return when`; a sequential block | `l : v := 1;`, `when 3 to 4 =>` | 10 |
 | a comment in front of `/` (leaf `ENGINE-UNIVERSAL-SERVICES.165`) | `a /* x */ / b` | 15.9 |
 
 **Accepted, although the standard forbids it:**

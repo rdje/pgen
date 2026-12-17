@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-17 - PGEN-CORPUS-GRAD-ALL-0011 (leaf CORPUS-GRAD-ALL.2.4: the whole list of what the released VHDL parser does not read)
+
+- **VHDL `1.0.10` refuses 106 of 203 ordinary constructs**, one construct in each text. The list published with the entry below was made from longer texts and named a part of them. Missing from it were, among others, the integer types, every type in a package body, subprogram bodies that end with
+  `end;`, the shift operators, and instances of the form `entity work.e(rtl)`. The contract and the VHDL book now have the whole list, with an example and the clause of each row.
+- The candidate for the next release reads all 203. Documents only.
+
 ## 2026-12-17 - PGEN-CORPUS-GRAD-ALL-0010 (leaves CORPUS-GRAD-ALL.2.4 and ENGINE-UNIVERSAL-SERVICES.165 opened: how much of VHDL the released parser reads)
 
 - **The released VHDL parser reads a small part of the language.** 253 texts written from the clauses of IEEE 1076-2019, each with its verdict: `1.0.10` refuses 84 of the 96 valid ones and accepts 34 of the 157 invalid ones. The contract and the VHDL book now list

@@ -431,16 +431,8 @@ the `(corpus pending)` clause the register already admits. The 29.4% below is li
 - **Read 2026-12-17.** 253 short texts were written from the numbered clauses 3 to 15, each with the verdict that its clause gives, and put to the released parser `1.0.10`: 96 are valid and **84 of them are refused**; 157 are invalid and **34 of them are
   accepted**. A text can hold a dozen constructs and one unread construct refuses it whole, so this says how many parts of the language are missing, not how many files fail. Over the corpus the same release reads 4,393 of 13,720 files.
 
-  | The release refuses, valid | Clause |
-  | --- | --- |
-  | `12.0`, `1E6`, `1.0e-3`, `16#F.F#` | 15.5 |
-  | `"a""b"`, `'''`, `\a b\`, `12SX"F-"`, `D"35"` | 15.4, 15.6 to 15.8 |
-  | `byte'(a)`, `new node`, `a /* x */ / b` | 9.3.5, 9.3.7, 15.9 |
-  | attribute, alias, access, file, physical, protected, group and disconnection declarations; a shared variable | 4 to 7 |
-  | a configuration that binds a component; `for all : c use open;` | 3.4, 7.3 |
-  | `transport`, `reject … inertial`, `force`, `release`, selected assignments | 10.5, 11.6 |
-  | concurrent procedure calls, `postponed`, if-generate with `else`, case-generate | 11.4, 11.8 |
-  | a label in front of a sequential statement | 10 |
+  **One construct at a time gives the measure**, read the same evening: of 203 texts with one construct each, the release refuses **106** and the candidate none. The first list published here, made from the long texts, named a part of them. It missed that the release reads no integer type, no type in a
+  package body, no subprogram body that ends with `end;`, no shift operator and no instance `entity work.e(rtl)`. The whole list, with an example and the clause of each, is the table *What release 1.0.10 does not read* of the contract, which the VHDL book shows too.
 
   | The release accepts, invalid | Clause |
   | --- | --- |
@@ -451,6 +443,7 @@ the `(corpus pending)` clause the register already admits. The 29.4% below is li
   | a generate statement without a label, a configuration without a block, a signal in a package body | 3.4, 4.8, 11.8 |
   | `a(1 to 2, 3 to 4)`, `f(a => 1, 2)`, an element or an alternative after `others` | 6.5.7.1, 8.5, 9.3.3.1, 10.9 |
 
+- **A verdict does not see a tree.** Reading the pages of the new book showed a fault that every text had passed: the last element `others` of an aggregate stood in an array of its own. The trees of the valid texts are read by a second check since: no list that holds both nodes and lists, no `null`, the same fields for the same construct.
 - **Root cause.** The grammar was a seed, as its first lines say, and grew by the failures of the corpus. Nobody had put the standard's productions beside it one by one, so what no corpus file reaches first stayed unseen, and what is accepted wrongly no corpus count shows: `.2.2` had
   seen the reserved words and routed them out, and no leaf took them.
 - **Decided.** One candidate holds every production of clauses 3 to 11, 13 and 15, and goes out as one release with one new tree (AST-dump schema `4`). A release for each class would move the tree a dozen times under Nexsim, which reads it. The numbered clause counts; Annex C is informative, and
@@ -459,7 +452,7 @@ the `(corpus pending)` clause the register already admits. The 29.4% below is li
 - **Not checked by it, because the text of one construct does not decide it:** that an `exit` stands in a loop, a `wait` in no function, a `return` in a subprogram, and everything that needs a declaration.
 - **A flaw of the standard, read and decided.** 10.8 defines `sequential_statement_body`, declarations and a `begin` in the body of an `if`, and no production uses it; Annex C does not have it. So `if a then variable v : t; begin … end if;` has no derivation and is refused. The sequential
   block of 10.15 does the same work.
-- **State.** Candidate grammar of 510 rules, read by the interpreter only, nothing compiled: every one of the 253 texts has the standard's verdict. Over the corpus an earlier state of it read **12,526 of 13,720 files**. 115 files that the release accepts were refused, and each was read: 80 use a
+- **State.** Candidate grammar of 512 rules, read by the interpreter only, nothing compiled: every one of the 253 texts has the standard's verdict (259 texts since, with the aliases of 6.6). Over the corpus an earlier state of it read **12,526 of 13,720 files**. 115 files that the release accepts were refused, and each was read: 80 use a
   reserved word as the name of a unit and 16 hold another marked error, all in the suite's own list of error tests; 7 use a word that a later edition reserved (`context`, `default`, `parameter`); 4 are marked as errors by the suites of GHDL and NVC; 4 are empty; and 4 write a comparison or an `or` as a
   choice, where the standard wants a simple expression and two tools are lenient. Then the 983 error tests of VESTS that it accepted were read too, and gave the last rules of the second table. The corpus is read again before the release.
   It stands in `rust/target/routed_in_5/g24/vhdl/` (ignored storage: `head.ebnf`, `body.ebnf`, `make.py`, `texts.txt`), as do the pages of the new book. The texts become the table of `DONE-BAR.5l` for VHDL.
