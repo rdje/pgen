@@ -23775,12 +23775,33 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.168` — `todo` (ENGINE tier; opened 2026-12-17 by `SV-AST-SHAPE-FIDELITY.11`) — an expression comes as a flat chain, and every consumer has to know the precedence
+
+- **What.** A grammar of a language with operators reads `a + b * c` as one chain, `first` and a list of steps, because a rule for each level of the standard's table would be slow (`rtl_const_expr`'s 16 levels, `PARSE-HARNESS.5.5`). The grouping is then left to each consumer. The capability audit lists it as **P2-6, a declared precedence ladder**, without an owner (`LANG-CAPABILITY-AUDIT`); this leaf owns it now.
+- **What the engine has already.** A rule that is left-recursive in its own alternatives, `e := e "+" e | n`, is rewritten into `e_lr_base e_lr_suffix*`, and `lr_chain_fold::fold_lr_chain` builds the author's tree back from the steps, with each alternative's own template (`.8`). The fold is one function, which the generated parsers and the interpreter all call. It folds from the left, and the right operand of a step is the whole rule again, so `e "+" e` reads everything behind the `+` as one operand today.
+- **The design.** The author writes the rule as the standard writes its table, and declares the levels once:
+
+  ```ebnf
+  @operator_levels: [{left: ["power"]}, {left: ["star", "slash", "percent"]}, …, {right: ["conditional"]}, {right: ["implies", "iff_arrow"]}]
+  expr := expr binary_operator attribute_instance* expr          -> {kind: "binary", op: $2, attributes: $3, left: $1, right: $4}
+        | expr question attribute_instance* expression colon expr -> {kind: "conditional", condition: $1, attributes: $3, then_expr: $4, else_expr: $6}
+        | expr kw_inside lbrace range_list rbrace                  -> {kind: "inside", expression: $1, ranges: $4}
+        | operand
+  ```
+
+  The first level binds tightest. A step is known by the `kind` of the object its operator returns (`$2`), or by the `kind` of its own template. With the directive, (1) the rewrite puts the operand rule (`expr_lr_base`) where an alternative ends in `expr`, so the steps stay one flat list, and (2) the fold groups the list by the levels instead of from the left, in one pass with two stacks. A step without a right operand, `inside { … }`, is a postfix operator of its level. One step needs no table, so an expression with one operator costs what it costs today. A rule without the directive is folded as before, byte for byte.
+- **The lint checks the table.** Each `kind` that the operator can return is on exactly one level, each level is `left` or `right`, and no name is on the table that the rule cannot produce. A table can name a rule that declares one, so five chains of one language share one table.
+- **Measured before it ships:** the instructions of the parsers on expressions with many operators, before and after; the trees of all shipped grammars without the directive unchanged.
+- **Where.** `rust/src/ast_pipeline/mod.rs` (`detect_left_recursive_chain_plan`, `rewrite_lr_chain_annotations`), `rust/src/ast_pipeline/lr_chain_fold.rs` (the fold and its levels in `LrChainWrapperSpec`), the directive registry, the lint, `docs/RETURN_ANNOTATIONS_REFERENCE.md`. With `.163` to `.167` in one emission change.
+- **Tier.** ENGINE.
+
 ### ⛔ `.167` — `todo` (ENGINE tier; opened 2026-12-17 by `SV-AST-SHAPE-FIDELITY.9`, `PGEN-SV-AST-SHAPE-FIDELITY-0011`) — `$N::K` on an optional group puts the text `<not_quantified>` into the tree
 
 - **Reproduced 2026-12-17** with a grammar of nine rules: `item := "b" ( lp name rp )? semi -> {v: $2::2}` gives `{"v": "<not_quantified>"}` for `b;` and for `b(x);`. `--lint-grammar` is silent. `[$2::2*]` gives a list with that text in it. `$N::last` has a text of its own, `<no_last_element>`, for a group that is repeated zero times, and on any other it returns the last repetition, where the reference promises the last part of each.
 - **Root cause, read in the code.** An optional element of a sequence holds the parts of its group, or nothing. A repeated one holds a list of repetitions. `generate_quantified_extraction` (`rust/src/ast_pipeline/ast_return_transform.rs`) and `fold_quantified_extraction` (`rust/src/parse_harness_interpreter.rs`) know the second only and write the marker text for the rest. The generated code and the interpreter do the same.
 - **No shipped grammar is affected.** All 181 uses of `::` in the grammars read a group of at least two parts under `*` or `+`, without alternatives (json 2, return_annotation 2, rtl_frontend 18, systemverilog 141, vhdl 18; census: a script over every template of `grammars/*.ebnf`).
 - **Repair, written and not compiled.** One function, `ParseContent::group_child`, serves both engines, so each of the 181 places emits one call where it emitted a loop. On an optional group it gives the part itself, or `[]` where the group is absent. `::last` does what the reference says. The lint refuses `::` on anything that is no group of several parts (`slice_base`), so the marker text has no way into a tree. Unit tests and the reference go with it.
+- **A group without a quantifier gives the marker too** (found 2026-12-17 on the SystemVerilog candidate): `( assign data_type )` with `$3::2`. The function reads it right, as child `K`; the lint was written to refuse it and now allows it, with a test of its own.
 - **An emission change:** it goes in the chain of `.163` to `.166`. The trees of all five grammars must be the same before and after.
 - **Tier.** ENGINE.
 

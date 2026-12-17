@@ -2184,7 +2184,7 @@ For the last row, `unit.sv` is three lines, and `item.sv` may use a class, a typ
 `parseability_probe --parse systemverilog unit.sv --profile sv_2017 --preprocess --include-dir .` parses the three as one unit. A refusal still names the file it stands in: `[origin=bad.sv:2:13]`. `--unit-file types.sv` is not enough here. It carries over the macros
 of `types.sv` and drops its text, so a class or a type of that file stays unknown, and `class item extends base;` is refused at `base`.
 
-⚠️ **Six wrong readings through release `1.0.255`, all repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`, `SV-AST-SHAPE-FIDELITY.6`, `.7`, `.12`). Until then, look the name up before you trust the node:
+⚠️ **Six wrong readings and two misleading names through release `1.0.255`, all repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`, `SV-AST-SHAPE-FIDELITY.6`, `.7`, `.12`, `.13`). Until then, look the name up before you trust the node:
 
 | Text | What the tree says | What it is |
 | --- | --- | --- |
@@ -2194,6 +2194,8 @@ of `types.sv` and drops its text, so a class or a type of that file stays unknow
 | `typedef int T;` and then `n #(T) u();`, `int x[T];`, `$bits(T)`, `type(T)` | a value with the name `T` | the type `T`; `int x[T];` is an associative array |
 | `parameter W = 4;` and then `W'(x)` | `cast` with a `ps_type`: a cast to a type `W` | a cast to the size `W` (6.24.1) |
 | `a -> b;` in a constraint | `expression` with the operator `implies` | the implication of 18.5.6, as `a -> { b; }` is returned: `implies` with `condition` and `body` |
+| `logic [7:0] q;`, `x[7:0]`, and every other range of a dimension, a part select or a queue slice | `{lo: 7, hi: 0}` | `lo` is the bound on the left and `hi` the bound on the right, whatever their values (20.7 calls them left and right bound); a queue's `dollar_hi` is `[a:$]` |
+| `$fullskew(r, d, 4, 6);` | `limit_setup: 4, limit_hold: 6` | limit 1, how long the data event may follow the reference event, and limit 2, the other way round (31.4.3, Table 31-9) |
 <!-- ANCHOR_END: design-of-several-files -->
 
 - **Trust boundary of this section**: the pipeline's numbers are the SV parser book's, re-derived by

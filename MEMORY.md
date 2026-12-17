@@ -8,6 +8,6 @@
 
 ## Current state (OVERWRITE this block each update — do not append)
 - **active_work_unit**: `CI-PARITY-GATE-ROT`, leaf `.125` (`docs/tasks/CI-PARITY-GATE-ROT.md`).
-- **next_action**: read the result of mirror run 21, started 2026-12-17 18:29 on `2ff4872cf`, and do what that leaf's *Owed now* says. Beside it, documents and scratch work only, on `CORPUS-GRAD-ALL.2.4` (the whole syntax of VHDL-2019), which is the next release.
+- **next_action**: ⛔ **publish regex `1.1.121`** (the director asked for it again on 2026-12-17 at 22:03). Read the result of mirror run 21, started 2026-12-17 18:29 on `2ff4872cf`, in `rust/target/mirror_21/mirror.log`. Green: replay the doctrines in a fresh clone, push, send RGX the full commit id with "slot open". Red: find and repair the failed job, run again, then push. The details are in that leaf's *Owed now*. Beside the run, documents and scratch work only: the next SystemVerilog release, `SV-AST-SHAPE-FIDELITY.6` to `.12` with `SV-PARSE-STRICT.5` to `.8`.
 - **in_flight_uncommitted**: none.
 - **blockers**: none.

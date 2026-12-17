@@ -4069,7 +4069,7 @@ priced `schedule:` lane addresses.
 | P1-3 | fact retraction / instance-scoped fact lifetime | — | ⛔ **UNOWNED** |
 | P1-4 | declarative case-insensitive keywords | — | ⛔ **UNOWNED** |
 | P2-5 | parameterized productions | — (needs a director SURFACE call; see below) | ⛔ **UNOWNED** |
-| P2-6 | cross-rule precedence ladder | — | ⛔ **UNOWNED** |
+| P2-6 | cross-rule precedence ladder | `ENGINE-UNIVERSAL-SERVICES.168` (opened 2026-12-17: the levels declared on a left-recursive rule, grouped by the chain fold) | owned |
 | P2-7 | offside rule + lexer modes | gated on `LEX-ADJACENCY.2`, no leaf | ⛔ **UNOWNED** |
 | P3-8 | NFKC identifier normalization | — | ⛔ **UNOWNED** |
 | T-9 | unreferenced-root ("orphan") report | `.2` seed | ⚠️ seed only |

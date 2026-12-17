@@ -342,7 +342,7 @@ This chapter is a flat reference table of every `systemverilog.ebnf` rule that c
 | `select_tail` (NEW; 2 branches) | per-branch typed | Kind labels: `"part_range"` (`{body}` — `[N:M]`) / `"bit_select"` (`{bits, range}` — multi-dim with optional trailing range). Helper extracted from inline parens-Or to dodge task #38. |
 | `constant_select` | `-> {member_chain, tail}` | Parallel to select; uses `constant_select_tail` helper. |
 | `constant_select_tail` (NEW; 2 branches) | per-branch typed | Same kinds as select_tail with constant_* sub-rules. Helper extracted from inline parens-Or. |
-| `constant_range` | `-> {lo, hi}` | LRM `[lo:hi]` part-range. Drops colon. |
+| `constant_range` | `-> {lo, hi}` | LRM `[msb:lsb]` range. `lo` is the bound on the LEFT, `hi` the one on the right: `[7:0]` gives `lo: 7`. Through `1.0.255`; the next release names them `left` and `right` (`SV-AST-SHAPE-FIDELITY.13`). Drops colon. |
 | `constant_range_expression` (2 branches) | per-branch `{kind, body}` | Kind labels: `"expression"` / `"part_select_range"`. |
 | `simple_type` (4 branches) | per-branch `{kind, body}` | Kind labels: `"integer"` / `"non_integer"` / `"ps_type"` / `"ps_parameter"`. Used by casting_type.kind=="simple_type". |
 | `range_expression` (2 branches) | per-branch `{kind, body}` | Kind labels: `"expression"` / `"part_select_range"`. |
