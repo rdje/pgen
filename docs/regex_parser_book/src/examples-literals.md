@@ -72,7 +72,7 @@ The `.` is the dot atom, not a literal:
 }
 ```
 
-Three pieces. The `.` piece's atom is `"."` — the `dot` rule's `Terminal(".")` output. A consumer distinguishes "dot" from a literal `.` by structural signature: both are bare strings, but for `dot`, the string is exactly `"."`. (Compare to literal escaping: `\.` would be an `escape` atom shape, not `dot`.)
+Three pieces. The `.` piece's atom is `"."` — the `dot` rule's `Terminal(".")` output. As an atom, the bare `"."` always reads any character. A full stop that stands for itself is an object: `\.`, and the quoted `\Q.\E+`, are `{"type":"escape","kind":"shorthand","char":"."}`.
 
 ## Empty regex (zero-length input)
 

@@ -39,9 +39,12 @@ one of exactly two things:
   for the structural constructs, `{"type": "escape", "kind": ...}` for the escape
   subtree, or `{"type": "backreference", "kind": ...}` for the backreference family.
 
+{{#include ../../contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md:bare-atom}}
+
 There is no extra `atom`-level wrapper: `to_json_value()` unwraps the internal
 `Alternative` envelope transparently, so the atom field simply IS the matched
-alternative's typed shape. Consumer dispatch is therefore: string ⇒ literal text;
+alternative's typed shape. Consumer dispatch is therefore: string ⇒ that one character
+(`"."` ⇒ any character);
 object ⇒ read `type` + `kind` (the [identification table](#identification-table--what-kind-of-atom-is-this)
 below lists every shape).
 
@@ -436,8 +439,8 @@ identification table below lists every shape). Detailed per-rule documentation:
 
 ## Identification table — what kind of atom is this?
 
-When walking a piece's `atom` field, dispatch is: **bare string ⇒ literal text;
-object ⇒ read `type` then `kind`.** The complete live-verified signature table:
+When walking a piece's `atom` field, dispatch is: **`"."` ⇒ any character; every other bare
+string ⇒ that one character itself; object ⇒ read `type` then `kind`.** The complete live-verified signature table:
 
 | Construct | Signature in JSON | Example source |
 |---|---|---|

@@ -654,6 +654,47 @@ cache is on the campaign roadmap (`RGX-0078.7`). Campaign methodology + scoreboa
 
 **Also in 2026-06-07 — REGEX-PCRE2-FIDELITY.3.2 (`PGEN-REGEX-PCRE2-0008`): `(*verb)` NAME acceptance migrated into the grammar (also SURFACE-NEUTRAL; versions unchanged).** `directive_name` now accepts, in the default (`pcre2`) profile, only the recognized PCRE2 verb names (`MARK ACCEPT F FAIL COMMIT PRUNE SKIP THEN`) and the 26 start-option names — by grammar (`directive_name_strict`), case-sensitively. Unrecognized verb names (`(*FOO)`, `(*MARKX)`, wrong-case `(*accept)`) reject in default exactly as before (the host validator rejected them previously; `regex_pcre2_compile_oracle_gate` false-reject set byte-identical). The validator's unrecognized-name reject was removed; its **structural** verb checks stay and apply in both profiles: **MARK requires a non-empty argument** (`(*MARK)` → reject), **start-options must appear at the pattern start** (`a(*UTF)` → reject), `=value` must be numeric, and only `ACCEPT` may be quantified. AST shape unchanged. A `relaxed` profile re-admits arbitrary verb names (CLI-only; not exposed via the embedding API). **Action for downstream (RGX):** unchanged — default verb acceptance is identical; continue matching on the diagnostic **code** (`E_PARSE_FAILURE`), not message text. *(The "structural verb checks stay in the validator" note above is historical — release `1.1.83` migrated the argument-shape checks into the grammar; see the Release 1.1.83 Highlights.)*
 
+## From release 1.1.117 to 1.1.121 in one step (2026-12-17; DOCUMENTS ONLY)
+
+<!-- ANCHOR: from-1-1-117 -->
+`1.1.117` is the last release that was published before `1.1.121`, so a consumer takes the changes of four releases at once. The sections of `1.1.118`, `1.1.119`, `1.1.120` and `1.1.121` describe them one by one; this one says what they are together. Both parsers read 12,957 texts under the default profile: PCRE2's test patterns, the texts stored with the entries of the ledger, and single characters in every position.
+
+**Refused now: 497 of these texts.** PCRE2 10.48 refuses each of them, in its 8-bit library without UTF and in its 8-bit and 32-bit libraries with UTF. The count says how often a form stands in these texts, not how often people write it.
+
+| PCRE2's error | Texts | What is refused | Examples |
+| --- | --- | --- | --- |
+| 115 | 195 | a reference to a group that does not exist. The group may stand later in the text: `\1(a)` stays accepted | `\1`, `(ab\2)`, `(?1)`, `(a)\g{-2}` |
+| 125 | 124 | a lookbehind whose text has no bound, in every spelling, also through a reference or a call | `(*plb:a*)b`, `(?<*a*)b`, `(a+)(?<=b(?1))` |
+| 200 | 82 | a lookbehind of variable length that can be longer than 255 characters | `(?<=\d{1,256})X` |
+| 187 | 33 | a lookbehind longer than 65,535 characters | `(?<!a{65535}a{5})x` |
+| 143, 165 | 32 | a group name given twice where the option `J` is not in force; two names for one number | `(?J:(?<a>x))(?<a>y)`, `(?\|(?<a>x)\|(?<b>y))` |
+| 136 | 10 | `\C` in a lookbehind of a pattern that is in UTF mode by its own text | `(*UTF8)(?<=(?1))(\C)` |
+| 109 | 10 | a quantifier behind an empty quote and a stray `\E` | `\Q\E\E+` |
+| 154 | 5 | a `DEFINE` group with two alternatives | `(?(DEFINE)a\|b)` |
+| 134, 161 | 4 | a number that is too large | `\x{100000000}`, `(a)(?+65535)` |
+| 135 | 1 | `\X` in a lookbehind | `(?<=\X)b` |
+| 147 | 1 | a property name that PCRE2 does not have. **`\p{Letter}` and `\p{gc=Lu}` are such names; `\p{L}` and `\p{Lu}` are PCRE2's** | `\p{Foo}`, `\p{Letter}` |
+
+The texts hold no example of the other forms that `1.1.121` refuses (errors 108, 142, 144, 150, 162, 168, 199); its section lists them. The profile `relaxed` keeps 473 of the 497. It refuses the ten of error 109 and four references to a group named `true` or `false` in another case, `(?<true>a)\k<TRUE>`; it refused the other ten before.
+
+**Accepted now:** a lookbehind with a `DEFINE` group in its keyword spellings, `(*plb:(?(DEFINE)(?<=a*))b)c`; an unlimited repeat behind a direct `(*ACCEPT)` or `(*FAIL)` in a lookbehind; `(?i-)a`; a capture list with `+N` in a branch reset, `(?|(a)(b)|(*scs:(+1)x))`; a class range from or to a raw U+0085, U+00A0 or U+2028.
+
+**Trees that change.** The comparison found these places and no other:
+
+| Where | `1.1.117` | `1.1.121` |
+| --- | --- | --- |
+| `condition`, when a group has the name `R` or `R1` | `{"kind":"recursion","group":[]}` or `{"kind":"recursion","group":1}` | `"R"` or `"R1"` |
+| `start` and `end` of a class range, for `\a \b \e \f \n \r \t` | the letter, `"t"` | `{"type":"escape","kind":"shorthand","char":"t"}` |
+| `atom`, for a full stop in a quoted run that a quantifier follows, `\Q.\E+` | `"."` | `{"type":"escape","kind":"shorthand","char":"."}` |
+| `atom`, for `\N` of two digits or more where PCRE2 numbers fewer than N groups (after a branch reset, or under the option `n`) | `{"type":"backreference","kind":"numeric","index":11}` | `{"type":"escape","kind":"octal","digits":"11"}` |
+
+A number that no field can hold, `\19999999999999999999`, changes too (the section of `1.1.121`).
+<!-- ANCHOR_END: from-1-1-117 -->
+
+<!-- ANCHOR: bare-atom -->
+**A bare string in a piece's `atom` is one character.** When the field `atom` of a piece is a string and not an object, the string is exactly one character. `"."` is the only one with a meaning of its own: it reads any character. Every other one stands for itself, also the characters that mean something in a pattern: `\Q^\E+` has the atom `"^"` and `\Q$\E+` the atom `"$"`, while the anchors are the objects `{"type":"anchor","kind":"start_of_line"}` and `{"type":"anchor","kind":"end_of_line"}`. A full stop that stands for itself is always an object, the one of `\.`. Under the option `x`, the white space and the comments that PCRE2 skips give no atom. This holds for `atom` only: among the members of a class, `"."` is a full stop. The 12,957 texts of the comparison have 392 different bare atoms and no exception.
+<!-- ANCHOR_END: bare-atom -->
+
 ## Release 1.1.121 / Contract 1.1.124 Highlights — REGEX-0133, REGEX-0136, REGEX-0151, REGEX-0152, REGEX-0161, REGEX-0163, REGEX-0166, REGEX-0170, REGEX-0171, REGEX-0172, REGEX-0173, REGEX-0174, REGEX-0175, REGEX-0176, REGEX-0177, REGEX-0178, REGEX-0179, REGEX-0180, REGEX-0181, REGEX-0182, REGEX-0183, REGEX-0184, REGEX-0185, REGEX-0186, REGEX-0187: the last defects that PCRE2's own patterns show, and the grammar alone decides (`PGEN-REGEX-PCRE2-0103`, 2026-12-17)
 
 **What downstream consumers must do.** (1) **Four trees change, each from a wrong one** (the table below). Read the three that your code can meet: a condition `(?(R)…)`, `(?(R1)…)` beside a group of that name; a class range with a letter escape at an end; and a full stop in a quoted run that a quantifier follows, `\Qa.b\E+`. No node type is new and the schema stays `1`. (2) The default profile NARROWS to PCRE2's verdict on the forms below; `relaxed` keeps each, but for numbers that no field can hold. (3) If you read the message of the nesting limit, read it again: its text changed, its `code` and `location` stay.
