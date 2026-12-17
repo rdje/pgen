@@ -214,6 +214,12 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   *Verilog-2005 already holds the half about defaults:* `ansi_port_default_governed_v2005` lets the header before a bare name decide (`@emit_fact` with `defaults: yes/no`). The SystemVerilog forms have no such rule.
   *Repair:* the header of the port decides where it is written, and the header before it decides for a bare name (`SV-AST-SHAPE-FIDELITY.17`), the same way as in Verilog-2005.
   *Before it ships:* the operative test of `feedback_sv_strict_lrm_compliance_default`. The corpus is read for each of the six forms, and a form that real code writes is ruled on before it is refused.
+  *Corpus read 2026-12-18* (`rust/target/routed_in_5/g24/sv/footnote2.py`, a reading of the text: comments stripped, each ANSI list of a module, interface or program split at its commas, the kind of each port by 23.2.2.3 with the port before; checked first on a file with the six forms, an inherited `c = 1` and eleven legal neighbours: seven found, no legal one). 16,251 files, 5,319 ANSI port lists, 4 hits, 1800-2023 has the same footnote:
+  - `mh4 (var x)` in `ispras-sv-tests` 23.02.02.03_01, under `ifdef NEGATIVE_TEST`: an error test.
+  - `inout [31:0] x, y = 1` in iverilog's `module_inout_port_list_def.v`, listed `CE` (compile error expected).
+  - `output x = #1 1` in sv2v's `test/error/decl_delay_asgn_port.sv`: an error test.
+  - `output wire out1 = 1'b1` in Verilator's `t_var_tieout.v` (bug291), which Verilator compiles and runs.
+  *Ruling:* the six forms are refused under `sv_2017` and `sv_2023`. Under `sv_2023_tolerant` the initializer of an output net stays accepted, since a simulator accepts it; the other forms are refused there too. The one corpus file that moves, `t_var_tieout.v` under `sv_2017`/`sv_2023`, is named in the release's enumeration of moved verdicts.
 
 ## Current Frontier
 
