@@ -1,5 +1,9 @@
 # CHANGES.md
 
+## 2026-12-17 - PGEN-PARALLEL-LANGUAGES-0001 (tree PARALLEL-LANGUAGES opened and parked; documents, nothing released)
+
+- **Logged, not adopted**: how several agents could each develop one language on one neutral engine. The tree keeps a neutral doctrine as a proposal, a draft of PGEN's own values, what the director said about it, and what is open. It starts only on the director's word.
+
 ## 2026-12-17 - PGEN-REGEX-PCRE2-0103 (regex 1.1.121 / contract 1.1.124, svpp 1.0.29 with preprocessing service 1.1.13, SystemVerilog 1.0.255, VHDL 1.0.10, rtl_const_expr 1.0.3)
 
 - **The engine knows no language, again** (director's order of 2026-12-16, `ENGINE-UNIVERSAL-SERVICES.161`). Read over its whole source, the engine held thirteen pieces of knowledge about single languages. Each is gone, or is declared by the grammar that needs it. The two a user can see: a parser skips the comments its grammar declares (`@comments:`) and no others, where it skipped `#`, `//` and `/* */` in every language; and the checker in Rust behind the regex parser is deleted. `scripts/check_engine_neutrality.sh` refuses a family's name, mark or token in the engine.

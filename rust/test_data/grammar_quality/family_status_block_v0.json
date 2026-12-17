@@ -331,6 +331,7 @@
       "MEMO-STORE-SOUNDNESS": "cross-cutting",
       "MEMORY-ARCH": "process",
       "OPS-MEMSAFE": "process",
+      "PARALLEL-LANGUAGES": "process",
       "PARSE-COMPLETENESS": "cross-cutting",
       "PARSE-DIAGNOSTICS": "cross-cutting",
       "PARSE-FIDELITY": "cross-cutting",
