@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-17 - PGEN-MEMORY-ARCH-0026 (leaf MEMORY-ARCH.9: the resume pointer is a pointer again)
+
+- `MEMORY.md` had become a log of finished releases, 32 kB of it. It holds the next action again and is overwritten at each update. The old text stands word for word in
+  `docs/decisions/project_resume_pointer_log_demoted_from_layer_a_2026_12.md`. The byte cap comes down to 4 kB next, so that a check holds it (`MEMORY-ARCH.9`). Documents only.
+
 ## 2026-12-17 - ENGINE-UNIVERSAL-SERVICES.164 read (a rule refused for lack of stack counts as one that does not match)
 
 - The leaf holds the readings: SystemVerilog `1.0.255` accepts four nested shapes in which up to 1,107 rule entries had been refused because the host's stack was spent. The trees are right in all four, and nothing guards that. The repair is decided: the

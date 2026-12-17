@@ -138,6 +138,7 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 - Status: `next` (opened 2026-12-17 by `.3`). JSON `1.0.0` passes an official suite whole, and no gate reads the three legs of the done bar for the family: `report_family_status.sh json` says "no family-status gate computes this
   family's closure at all", the certificate, the sample generator and the outside suite each stand alone.
 - **To do:** `json_conformance_gate` writes a summary (files, wrong, accepted among the `i_` files); the register names it as the family's leg 3; a `json_parser_family_status_gate` reads the three legs, as regex, SystemVerilog and VHDL have one; CI invokes both.
+- **State 2026-12-17:** written and rehearsed in a clone (the gate computes `Done`, the doctrines pass), together with `DONE-BAR.5d`; lands next: `rust/target/routed_in_5/g24/j8/` (`rehearse.sh`, `msg8.txt`).
 - **Done when.** The computed status decides the label in the register, the tracker and the book, whatever it says.
 
 ## Acceptance Criteria (tree)

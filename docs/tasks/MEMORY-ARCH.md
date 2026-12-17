@@ -181,6 +181,13 @@ sits in `~/.claude` and would not survive a machine loss or harness switch.
   Commit: `done — PGEN-MEMORY-ARCH-0009`
   Note: `The shape recurs because a release's one-line summary is written where the next action is rewritten. Since this slice the summary of a finished release goes to its task-tree block and CHANGES.md only; layer A names the next release and nothing of the last.`
 
+- ID: `MEMORY-ARCH.9`
+  Status: `in progress` (opened 2026-12-17 on the director's question; `PGEN-MEMORY-ARCH-0026`)
+  Goal: `MEMORY.md holds the next action alone and is overwritten, and a check refuses it when it grows into a log again.`
+  Context: `The fourth time of .6, .7 and .8. At 32 420 of 32 768 bytes, two bullets held 19 400 of them: finished releases from August to December. .8 had written the rule that a finished release goes to its task block only, and the next releases were added all the same. A sentence did not hold it, and a cap of 32 kB has room for a log.`
+  Done: `the file is the template of MEMORY_ARCHITECTURE.md section 6; its old text is word for word in docs/decisions/project_resume_pointer_log_demoted_from_layer_a_2026_12.md; the work that waits stands in its own leaves.`
+  Owed: `the byte cap of scripts/check_memory_architecture.sh from 32 768 to 4 096, with its self-test, with the next commit that touches a script.`
+
 ## Decisions
 
 - `2026-06-02`: full migration + full enforcement + replace-root-MEMORY.md (director).

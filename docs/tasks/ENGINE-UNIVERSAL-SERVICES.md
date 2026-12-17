@@ -23803,6 +23803,7 @@ cross) and a new blocking doctrine.
   costs one refusal for each alternative. The failures kept under a depth (`.43`) have no reader left and go, in both graphs. The preprocessor's two item loops, which call rule methods themselves, ask the parser the same question.
 - **What it costs.** The strip of the table, at most 25 levels of 6,134 (0.4 %), is refused from then on. That is the right side: there the answer hung on the host's stack and not on the grammar. `PGEN_PARSE_STACK_BYTES` buys depth.
 - **Not the interpreter.** It has no cycle guard, its ceiling is what stops a cyclic rule, so it keeps `.43`.
+- **State 2026-12-17:** written together with `.163`, applied to a clean copy, not compiled: `rust/target/routed_in_5/g24/tape/fresh.sh` (`apply.py`, `like.py`, `ceiling.py`). Comes after `JSON-RFC8259.8` and `REGEX-0168`.
 - **Done when.** A refusal past the boundary takes no longer than an accepted text of the same length, on SystemVerilog, VHDL and JSON; every bank is unchanged.
 - **Schedule.** With `.163`, in the same emission chain.
 - **Tier.** ENGINE.

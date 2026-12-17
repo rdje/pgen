@@ -7749,6 +7749,7 @@ RGX read the trees of `1.1.117` before its move to it (its message of 2026-12-16
   - [x] **LOCKSTEP** — contract `1.1.123`, the regex book (changelog, *Quoted Literals*), the platform book's *Parser Families*, the user guide, the
     ledger, `CHANGES.md`, `docs/TASK_TREE.md`, `MEMORY.md`.
   - [x] **NEUTRALITY TIER** — grammar only; no engine code and no other grammar moves.
+- **Part 3, state 2026-12-17:** the rest of `REGEX-0168`, 22 pages and the calls they show as tested code, is written and rehearsed, not yet compiled in the crate; it lands after `JSON-RFC8259.8`: `rust/target/routed_in_5/g24/r168/` (`msg.txt`).
 - **Part 2, `REGEX-0168` (`PGEN-RGX-0097`): the documents named an API that is gone.** Embedding API `2.0.0` moved the regex calls and
   fields; the regex contract, the API's own contract, the user guide, the reporting protocol, the VHDL contract and four pages
   of the regex book kept the old names, and the CI gate asked for four of them, so it held them in place. Corrected 2026-12-16
