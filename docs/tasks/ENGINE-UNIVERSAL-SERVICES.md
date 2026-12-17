@@ -23775,6 +23775,22 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.170` — `todo` (ENGINE tier; opened 2026-12-17 by `.168`) — the direct left-recursion pass forgets two things about the rule it rewrites
+
+- **Found 2026-12-17** writing the SystemVerilog chains of `.168`. `constraint_condition_chain` is under `@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]`, and its step opens with two lookaheads (`!implies !iff_arrow binary_operator …`). `--lint-grammar` refuses the grammar twice:
+  - `constraint_condition_chain_lr_suffix` is "present under profile 'verilog_2005' but NOT satisfiable there" (a profile orphan).
+  - The same rule's branch "binds a LOOKAHEAD child" (`la_slot`), twice.
+- **Root cause, read in the code.**
+  1. `apply_left_recursive_chain_plan` (`rust/src/ast_pipeline/mod.rs`) writes `<rule>_lr_base`, `<rule>_lr_suffix` and the wrappers without the `@profiles` of the rule. The indirect pass carries them since `.50` (`route_declared_profiles`).
+  2. The record of a step, `{alt_index, captures: [$1 … $M]}`, binds every position so that `$N` stays the grammar's. The lint `detect_lookahead_slot_templates` judges it as if an author had written it.
+- **No shipped grammar is affected.** No left-recursive rule of a shipped grammar is under `@profiles` (the four eliminated in SystemVerilog are not), and none has a lookahead in a step.
+- **Repair, written and not compiled** (`rust/target/routed_in_5/g24/tape/lrprof.py`, after `rank.py`; `fresh.sh` applies it cleanly):
+  - The rules made by the pass get the rule's `@profiles` as written.
+  - The lint skips the records of type `_pgen_lr_chain_synthetic`.
+  - A test reads a gated left-recursive rule whose step opens with a lookahead, under its profile and under another, and lints it clean.
+- **Schedule.** In the emission chain of `.163` to `.169`.
+- **Tier.** ENGINE.
+
 ### ⛔ `.169` — `todo` (ENGINE tier; opened 2026-12-17 by `.168`) — a rule directive that no part of the engine reads passes without a word
 
 - **Reproduced 2026-12-17** on the kept tool of regex `1.1.121` (`rust/target/rel121r/bin/debug/ast_pipeline`). A grammar of four rules with `@brnach_policy: ordered` above a rule: `--lint-grammar` reports nothing about it, and `--interpret-parse` reads the text as if the line were not there. A misspelled `@branch_policy`, or `@operator_levels` on an engine that does not know it yet, changes nothing and no one is told.
@@ -23817,6 +23833,10 @@ cross) and a new blocking doctrine.
   - The serde reader of the bootstrap path refuses such a chain rather than fold it from the left.
   - Tests: four unit tests of the fold and the directive's reader, and one grammar through the interpreter: `1+2*3`, `1-2-3`, `1?2:3?4:5`, `1->2?3:4`, `1?2:3->4`, a postfix `!`.
   - The SystemVerilog `binary_operator` returns a `kind` in each of its 29 alternatives, so the table can be read from it as it is.
+  - **Added 2026-12-17:**
+    - A rule may name another rule instead of a list, `@operator_levels: expression`, and shares its table. SystemVerilog has five chains with one table: `expression`, `constant_expression`, the two that stop in front of `?`, and the condition of a constraint.
+    - The operator is the first part of a step that is no lookahead (`ChainOperator::operator_at`), so a step may open with `!implies !iff_arrow`. Both have a test.
+  - **The grammar side is written** (`SV-AST-SHAPE-FIDELITY.11`, `rust/target/routed_in_5/g24/sv/ops.py`). It needs `.170` too.
 - **Tier.** ENGINE.
 
 ### ⛔ `.167` — `todo` (ENGINE tier; opened 2026-12-17 by `SV-AST-SHAPE-FIDELITY.9`, `PGEN-SV-AST-SHAPE-FIDELITY-0011`) — `$N::K` on an optional group puts the text `<not_quantified>` into the tree
