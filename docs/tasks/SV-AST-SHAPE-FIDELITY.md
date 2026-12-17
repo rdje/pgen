@@ -937,6 +937,19 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
   - Each text of the table becomes a row of the shape table, with its tree.
 - **Ledger:** five rows `SV-0142` onward, written after mirror run 21 (no new open row beside a mirror).
 
+### `.17` — A port written as a bare name in an ANSI list is called a variable or a net; it takes all from the port before it (`todo`, opened 2026-12-17; written and checked through the interpreter)
+
+- **What.** `module test(input wire load, in, output reg out1, out2);`: `in` and `out2` are returned as `{kind: "variable", header: []}` under `sv_2017` and `sv_2023`. Under `verilog_2005` they are `{kind: "net_or_interface"}` with an empty header. 23.2.2.3: "If the direction, port kind and data type are all omitted, then they shall be inherited from the previous port"; unpacked dimensions are not inherited. In Verilog-2005 the name is one more name of the declaration before it.
+- **And the `=` of a default in Verilog-2005.** `module m(output reg a = 1, b = 0);` gives `a` the default `<expression>` and `b` the default `[{kind: "assign"}, <expression>]` (`ansi_port_default_governed_v2005 -> [$1, $2]`, also in the released grammar).
+- **Repair, written** (`rust/target/routed_in_5/g24/sv/inherit.py`, after `twin.py`: `h.ebnf` becomes `i.ebnf`): such a port is `{kind: "inherited", name, dims, default}` in every edition, and it is tried first, so it wins the tie with a header that reads nothing. The two header forms then need their header. The default of Verilog-2005 is the value.
+- **Checked:** the three editions give the same tree for `not_a_latch1.v`. The 15 examples of 23.2.2.3 and two more (`input a, b = 1, output reg c, d [3:0]`, `ref int q[$], r[$]`) get the same verdicts as `1.0.255`. Lint is clean, and the left-recursion pass eliminates the same 4 rules.
+
+### `.18` — The kind of an ANSI port names the form of the grammar that read it, not what the port is (`todo`, opened 2026-12-17)
+
+- **What.** `output reg out1` is returned as `{kind: "net_or_interface"}`, and so is every port with an explicit data type and no `var`. By 23.2.2.3 an output with an explicit data type is a variable, and an input or inout is a net. The two forms of the grammar, `net_port_header` and `variable_port_header`, both read `output reg out1` to the same length, and the first wins.
+- **Why it misleads.** A consumer that trusts the kind treats every `output logic q` as a net. Which it is depends on the direction, `var`, the data type and, for a bare name, the port before it. The parser can answer the first three from the text; the fourth needs `.17`.
+- **Decision.** The kind says what is written, not what the port is: one form for a header, with `direction`, `net_type`, `var_keyword` and `data_type` as written, `interface` for an interface port, `inherited` (`.17`) and `named_dot`. The contract gives the rules of 23.2.2.3 that turn a header into net or variable, with the examples of 23.2.2.3 as rows. It goes into the same release as `.11`, so the tree of a port moves once.
+
 ## Decisions
 
 - 2026-07-01: The corruption class is the same one the released-parser bug ledger reserves

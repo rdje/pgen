@@ -138,7 +138,7 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
 - ID: `SV-PARSE-STRICT`
   Status: `active`
   Goal: the SV parser rejects provably-undeclared type/nettype identifiers at parse time, soundly.
-  Children: `SV-PARSE-STRICT.1`, `SV-PARSE-STRICT.2`, `SV-PARSE-STRICT.3`, `SV-PARSE-STRICT.4`, `SV-PARSE-STRICT.5`, `SV-PARSE-STRICT.6`, `SV-PARSE-STRICT.7`, `SV-PARSE-STRICT.8`, `SV-PARSE-STRICT.9`
+  Children: `SV-PARSE-STRICT.1`, `SV-PARSE-STRICT.2`, `SV-PARSE-STRICT.3`, `SV-PARSE-STRICT.4`, `SV-PARSE-STRICT.5`, `SV-PARSE-STRICT.6`, `SV-PARSE-STRICT.7`, `SV-PARSE-STRICT.8`, `SV-PARSE-STRICT.9`, `SV-PARSE-STRICT.10`
 
 - ID: `SV-PARSE-STRICT.1`
   Status: `done`
@@ -207,6 +207,14 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   *Why it matters for trees, not only for verdicts:* the name is then "declared" where it is not, so `.6` and `.7` decide by the wrong fact.
   *To read first:* `visibility: lexical` (`ENGINE-UNIVERSAL-SERVICES.89`) is made for this. Each scope of the language has to open and close, and the cost of an opened scope was measured once (`SV-CORPUS-GRAD.28`: 43,136 of them, entries +16 %). The exported facts of a package and `p::T` have to keep working.
 
+- ID: `SV-PARSE-STRICT.10`
+  Status: `todo` (opened 2026-12-17 while reading the ports of an ANSI list for `SV-AST-SHAPE-FIDELITY.17`)
+  Goal: the restrictions that footnote 2 of Syntax 23-4 puts on an ANSI port. "A ref port shall be of a variable type and an inout port shall not be. It shall be illegal to initialize a port that is not a variable output port or to specify a default value for a port that is not an input port." The examples of 23.2.2.3 mark `module mh4 (var x);` "ERROR: direction defaults to inout, which cannot be var".
+  Reproducer, release `1.0.255`, `sv_2017` and `sv_2023` alike: all of these are accepted: `module m(ref wire x);`, `module m(inout var x);`, `module m(var x);`, `module m(output b = 1);` (an output of implicit type is a net), `module m(output wire b = 1);`, `module m(inout c = 1);`. `input a = 1`, `output reg b = 1` and `output var b = 1` are legal and stay accepted.
+  *Verilog-2005 already holds the half about defaults:* `ansi_port_default_governed_v2005` lets the header before a bare name decide (`@emit_fact` with `defaults: yes/no`). The SystemVerilog forms have no such rule.
+  *Repair:* the header of the port decides where it is written, and the header before it decides for a bare name (`SV-AST-SHAPE-FIDELITY.17`), the same way as in Verilog-2005.
+  *Before it ships:* the operative test of `feedback_sv_strict_lrm_compliance_default`. The corpus is read for each of the six forms, and a form that real code writes is ruled on before it is refused.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
@@ -215,6 +223,7 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
 | 3 | `SV-PARSE-STRICT.3` | `deferred` | The broader ungated identifier-categorization class (port-header / net-type family, `GRAMMAR-WELLFORMED.A2.1` "(4b)"); `.2` proved the idiom + corpus-safety. Activate on demand. |
 | 1 | `SV-PARSE-STRICT.5`, `.6`, `.7`, `.8` | `todo` | ⛔ Wrong trees in correct code, and legal text refused. One release for the four; the grammar is written. |
 | 2 | `SV-PARSE-STRICT.9` | `todo` | The scopes of type names. After the four, with its cost measured first. |
+| 1 | `SV-PARSE-STRICT.10` | `todo` | Six forms of ANSI port that footnote 2 of Syntax 23-4 forbids are accepted. Goes with `SV-AST-SHAPE-FIDELITY.17`, after the corpus is read for each form. |
 | — | `SV-PARSE-STRICT.4` | `done` | Repaired by `SV-CORPUS-GRAD.27` to `.31`; measured 2026-12-17. |
 
 The `.1`/`.2` parser bug is FIXED. Open are `.5` to `.8` (one release), `.9`, and `.3` (the sibling ungated-categorization rules), `deferred`.

@@ -2184,7 +2184,7 @@ For the last row, `unit.sv` is three lines, and `item.sv` may use a class, a typ
 `parseability_probe --parse systemverilog unit.sv --profile sv_2017 --preprocess --include-dir .` parses the three as one unit. A refusal still names the file it stands in: `[origin=bad.sv:2:13]`. `--unit-file types.sv` is not enough here. It carries over the macros
 of `types.sv` and drops its text, so a class or a type of that file stays unknown, and `class item extends base;` is refused at `base`.
 
-⚠️ **Seven wrong readings and two misleading names through release `1.0.255`, all repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`, `SV-AST-SHAPE-FIDELITY.6`, `.7`, `.12`, `.13`, `.16`). Until then, look the name up before you trust the node:
+⚠️ **Wrong readings and misleading names through release `1.0.255`, all repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`, `SV-AST-SHAPE-FIDELITY.6`, `.7`, `.12`, `.13`, `.16`, `.17`, `.18`). Until then, look the name up before you trust the node:
 
 | Text | What the tree says | What it is |
 | --- | --- | --- |
@@ -2197,8 +2197,11 @@ of `types.sv` and drops its text, so a class or a type of that file stays unknow
 | `logic [7:0] q;`, `x[7:0]`, and every other range of a dimension, a part select or a queue slice | `{lo: 7, hi: 0}` | `lo` is the bound on the left and `hi` the bound on the right, whatever their values (20.7 calls them left and right bound); a queue's `dollar_hi` is `[a:$]` |
 | `$fullskew(r, d, 4, 6);` | `limit_setup: 4, limit_hold: 6` | limit 1, how long the data event may follow the reference event, and limit 2, the other way round (31.4.3, Table 31-9) |
 | `if (e matches 1 &&& b)` | `cond_pattern` with the pattern `1 && &b` | the pattern `1`, then the clause `b`: three `&` in a row are the separator `&&&` (12.6.2) |
+| `module m(input wire a, b);`: the port `b` | `kind: "variable"` with `header: []` (`sv_2017`, `sv_2023`); `kind: "net_or_interface"` with an empty header (`verilog_2005`) | a port that takes direction, kind and type from the port before it (23.2.2.3) |
+| `output reg q`, `output logic q`, every ANSI port with a data type and no `var` | `kind: "net_or_interface"` | the form of the grammar that read the header. Whether the port is a net or a variable follows from the header by 23.2.2.3: an output with an explicit data type is a variable |
+| `module m(output reg a = 1, b = 0);` under `verilog_2005`: the default of `b` | `[{kind: "assign"}, <expression>]` | the expression, as for `a` |
 
-Three texts that the standard allows are refused through `1.0.255`: `if (a ? b : c)`, `if (a ? b : c &&& d)` and `y = e matches 3 ? 1 : 0;`. A conditional in parentheses is read, `if ((a ? b : c))`. A constant pattern in front of `?` has no such way round, since `e matches (3) ? 1 : 0` is refused too; a `.v` or a `tagged` pattern is read right. One text that it does not allow is accepted: `assign y = a &&& b;`, read as `a && &b` (`SV-AST-SHAPE-FIDELITY.16`).
+Three texts that the standard allows are refused through `1.0.255`: `if (a ? b : c)`, `if (a ? b : c &&& d)` and `y = e matches 3 ? 1 : 0;`. A conditional in parentheses is read, `if ((a ? b : c))`. A constant pattern in front of `?` has no such way round, since `e matches (3) ? 1 : 0` is refused too; a `.v` or a `tagged` pattern is read right. One text that it does not allow is accepted: `assign y = a &&& b;`, read as `a && &b` (`SV-AST-SHAPE-FIDELITY.16`). Six forms of ANSI port that footnote 2 of Syntax 23-4 forbids are accepted: `ref wire x`, `inout var x`, `var x` as the first port, `output b = 1`, `output wire b = 1` and `inout c = 1` (`SV-PARSE-STRICT.10`).
 <!-- ANCHOR_END: design-of-several-files -->
 
 - **Trust boundary of this section**: the pipeline's numbers are the SV parser book's, re-derived by
