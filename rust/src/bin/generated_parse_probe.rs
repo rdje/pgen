@@ -45,7 +45,9 @@ fn command_supports(grammar_name: &str) -> Result<()> {
 fn command_parse(grammar_name: &str, input_file: &str) -> Result<()> {
     // SV-CORPUS-GRAD.12c.1 — USER SOURCE TEXT goes through the shared decoder, so a Latin-1 or
     // UTF-16 file is parsed rather than refused before the parser ever sees it.
-    let decoded = pgen::source_text::read_source_file(input_file)
+    // `JSON-RFC8259.6`: with the encodings the grammar allows its files.
+    let allowed = parser_registry::source_encodings_of(grammar_name).unwrap_or_default();
+    let decoded = pgen::source_text::read_source_file_as(input_file, allowed)
         .with_context(|| format!("failed to read input file '{}'", input_file))?;
     if let Some(notice) = decoded.non_utf8_notice(input_file) {
         eprintln!("{notice}");

@@ -617,7 +617,11 @@ fn main() {{
     let profile: Option<&str> = args.get(3).map(|s| s.as_str()).filter(|s| !s.is_empty());
     // SV-CORPUS-GRAD.12c.1 — the probe reads USER SOURCE TEXT, so it decodes through the shared
     // reader (Latin-1 / UTF-16 are read, not refused) exactly like the shipped probes do.
-    let input = pgen::source_text::read_source_file(input_path)
+    // `JSON-RFC8259.6`: with the encodings this parser's grammar allows its files.
+    let asked_arena = pgen::NodeArena::new();
+    let asked = generated::{struct_name}::new("", &asked_arena, Box::new(pgen::NoOpLogger));
+    let allowed = asked.semantic_runtime_annotations().source_encodings();
+    let input = pgen::source_text::read_source_file_as(input_path, allowed)
         .expect("read input file")
         .text;
 
@@ -727,7 +731,11 @@ fn main() {{
         .get(1)
         .expect("usage: probe <input_file> [unused] [requested_profile]");
     let profile: Option<&str> = args.get(3).map(|s| s.as_str()).filter(|s| !s.is_empty());
-    let input = pgen::source_text::read_source_file(input_path)
+    // `JSON-RFC8259.6`: with the encodings this parser's grammar allows its files.
+    let asked_arena = pgen::NodeArena::new();
+    let asked = generated::{struct_name}::new("", &asked_arena, Box::new(pgen::NoOpLogger));
+    let allowed = asked.semantic_runtime_annotations().source_encodings();
+    let input = pgen::source_text::read_source_file_as(input_path, allowed)
         .expect("read input file")
         .text;
 

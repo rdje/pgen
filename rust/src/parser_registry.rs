@@ -2,6 +2,7 @@
 
 use crate::ast_pipeline::{ParseNode, UnifiedSemanticAST, runtime_logger, runtime_logger_box};
 use serde_json::Value as JsonValue;
+use crate::source_text::SourceEncodings;
 
 // SV-EXH-PROOF.3.3.4.b.6.2.17 — rule-level targeted trace, thread-local set.
 // Callers (e.g. parseability_probe) set this before invoking parse_sample_*
@@ -501,6 +502,8 @@ pub struct GeneratedParserRegistryEntry {
     pub profiles: &'static [&'static str],
     default_profile: fn() -> Option<&'static str>,
     resolve_alias: fn(&str) -> &str,
+    /// `JSON-RFC8259.6`: the encodings a file of the language may have, as the parser carries them.
+    source_encodings: fn() -> SourceEncodings,
     detail: DetailFn,
     ast_json: AstJsonFn,
     /// `ENGINE-UNIVERSAL-SERVICES.152`: the same reading, its tree handed to a reader on the parse's own stack.
@@ -637,6 +640,13 @@ macro_rules! generated_parser_row {
             }
             pub(super) fn resolve_alias(requested: &str) -> &str {
                 Parser::resolve_grammar_profile_alias(requested)
+            }
+
+            pub(super) fn source_encodings() -> SourceEncodings {
+                let node_arena = crate::ast_pipeline::NodeArena::new();
+                let parser = Parser::new("", &node_arena, Box::new(crate::NoOpLogger));
+                let encodings = parser.semantic_runtime_annotations().source_encodings();
+                encodings
             }
 
             fn resolved_profile(requested: Option<&str>) -> Option<String> {
@@ -823,6 +833,7 @@ macro_rules! generated_parser_row {
             profiles: $module::grammar_profiles(),
             default_profile: $module::default_profile,
             resolve_alias: $module::resolve_alias,
+            source_encodings: $module::source_encodings,
             detail: $module::detail,
             ast_json: $module::ast_json,
             read_ast: $module::read_ast,
@@ -894,6 +905,7 @@ fn registry() -> &'static [GeneratedParserRegistryEntry] {
             profiles: &[],
             default_profile: no_default_profile,
             resolve_alias: identity_alias,
+            source_encodings: SourceEncodings::default,
             detail: builtin_semantic_detail,
             ast_json: builtin_semantic_ast_json,
             read_ast: builtin_semantic_read_ast,
@@ -974,6 +986,12 @@ pub fn family_contract(grammar_name: &str) -> Option<crate::families::FamilyCont
 /// unregistered grammar) — read from the artifact, never typed.
 pub fn registered_profiles(grammar_name: &str) -> Option<&'static [&'static str]> {
     find_entry(grammar_name).map(|entry| entry.profiles)
+}
+
+/// The encodings a file of the grammar's language may have (`@source_encoding`): what a reader of such a file hands to
+/// [`crate::source_text::read_source_file_as`]. The whole ladder for a grammar that declares none, `None` for an unregistered one.
+pub fn source_encodings_of(grammar_name: &str) -> Option<SourceEncodings> {
+    find_entry(grammar_name).map(|entry| (entry.source_encodings)())
 }
 
 /// `DEFAULT-PROFILE.2` / `PROFILE-ALIAS.2`: the profile a request resolves to — the requested

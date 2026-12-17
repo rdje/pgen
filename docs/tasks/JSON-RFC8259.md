@@ -89,15 +89,15 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 - **What `.2` has to repair**: the number, the string and the white space. The shape of objects and arrays is right. The byte order mark is
   the file reader's doing, not the grammar's.
 
-### `.2` — DESIGN (grammar rewrite plan, annotations incl.)
+### `.2` — DESIGN
 
-- The two profiles above, declared with `@profiles:` and `@default_profile: rfc_8259`. A release identity and an integration contract of its own, as every other published parser has (the family has neither).
-- The RFC-faithful `json.ebnf` architecture: token-level string rule with the
-  escape alternation + `\uXXXX`; the RFC number rule; explicit `ws` handling;
-  AST-shape plan (keep the emitted shape stable where possible — schema-bump
-  adjudication happens here); regen/bootstrap impact check (json is one of the
-  11 shipped artifacts); fix-hierarchy level = EBNF (Level 1 — engine untouched
-  per [[feedback_prefer_grammar_leave_engine_alone]]).
+- Status: `done` (2026-12-17, `PGEN-JSON-RFC8259-0004`). What was decided, each with its reason:
+  - **Two profiles in one grammar**, `rfc_8259` (the default) and `rfc_4627`. Two rules stand under the entry, `any_value` and `structured_value`, each open in one profile, so no text is read twice.
+  - **Lists are repetitions**, `value ("," value)*`, and the tree carries them flat. They were recursions: a list of N items was N levels deep, in the parse and in the tree (`[head, [tail...]]`).
+  - **A string and a number are their spelling**, the string with its quotation marks, without the blanks around them, which the old tokens carried. A lone surrogate is a text of the
+    standard and has no Rust string, so the parser hands over the spelling and leaves the decoding to the reader of the tree.
+  - **White space is declared** (`@whitespace_characters`), no longer written into every token.
+  - **The encoding of a file is declared** (`@source_encoding`, `.6`): the reader of files decoded Latin-1 and UTF-16 for every language, and §8.1 wants UTF-8.
 
 ### `.3` — IMPLEMENT (grammar + regen + cert)
 
@@ -119,6 +119,20 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 - The done-bar register: `json` is `external-standard` from here (its owner row reads `unadjudicated`, because the grammar was a subset; the
   director's word of 2026-12-16 makes it the whole standard), and `json_corpus_bundle/` is its declared corpus surface.
 
+### `.6` — A grammar says which encodings its files may have: `@source_encoding`
+
+- Status: `done` (2026-12-17, `PGEN-JSON-RFC8259-0004`). Opened by `.2`, ENGINE tier, neutral: the engine knows no language's encoding, the grammar names a subset of the reader's steps (`utf_8`, `utf_8_bom`, `utf_16`, `iso_8859_1`).
+  A grammar that declares none is read as before, and the generator writes no byte for it.
+
+#### Acceptance Checklist (enforced) — `.6`
+- [x] **REPRODUCE / ISSUE** — on the released probe, a file that holds the byte `FF` between two quotation marks is accepted as JSON, and so is one that begins with a byte order mark (`parseability_probe --parse json`, return code 0).
+- [x] **ROOT CAUSE (WHY + WHERE)** — `decode_source_bytes` (`rust/src/source_text.rs`) has one ladder for every language (mark, UTF-8, UTF-16, Latin-1), chosen for the hardware languages, whose files are often Latin-1; no
+  grammar could say otherwise: of the sources that `git ls-files 'rust/src/**.rs'` lists, that file alone decodes bytes, and the registry of directives (`semantic_directive_registry.rs`) had no name for an encoding. The probe says it on the accepted file: `source-encoding: … decoded as iso-8859-1 (first non-UTF-8 byte at file offset 2)`, so the parser reads `ÿ`, which the file does not hold.
+- [x] **FIX** — `@source_encoding`, compiled by `rust/src/ast_pipeline/source_encoding.rs`, carried in the parser's compiled annotations, asked by every reader of files: the two probes, the interpreter's host, the harness's generated probe.
+- [x] **ADDRESSED (verified)** — the same two files on the new build: the one with the byte `FF` is refused before the parse, "file is not valid UTF-8 (first invalid byte at file offset 2), and the grammar declares that a file of the language is UTF-8", and the one with a byte order mark is refused by the grammar, which is handed the mark. A declared name the engine does not know, an empty list and a value that is no list are errors of the generator. Tests: `a_language_that_is_utf_8_alone_refuses_other_bytes_and_keeps_the_mark`, `each_step_is_allowed_by_its_own_name`, `a_language_that_declares_nothing_is_read_as_before`
+- [x] **NO REGRESSION** — no generated parser moves: all eleven come out byte-identical (`cmp`), the JSON parser of the grammar before among them, so no verdict and no tree can move by the directive. The readers of files are the part that changed, and a language that declares nothing is read as before. The library suite, run with this and with `.3` together: 1,593 passed, none failed, 38 ignored
+- [x] **LOCKSTEP** — the annotation specification, the steering matrix, the platform book with an example, the EBNF book.
+
 ## Acceptance Criteria (tree)
 
 1. The grammar's accepted language equals RFC 8259/ECMA-404 on the locked
@@ -134,7 +148,8 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | — | `JSON-RFC8259.1` (conformance audit) | `done` 2026-12-17 | 264 rows from the standards, 197 right. |
-| 1 | `.2` DESIGN → `.3` IMPLEMENT → `.4` VERIFY → `.5` lockstep | `next` | Sequential; the drafts are ready. |
+| — | `.2` DESIGN, `.6` (`@source_encoding`) | `done` 2026-12-17 | The grammar can say that a file is UTF-8. |
+| 1 | `.3` IMPLEMENT → `.4` VERIFY → `.5` lockstep | `next` | One commit: the grammar, the gate and the books. |
 
 ## Log
 
@@ -172,3 +187,4 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
     reader takes away. They are the rows of the gate `.4`: `rust/target/routed_in_5/g24/json_std/rows.py`, to be moved to `docs/tasks/artifacts/json_rfc8259/` with `.1`.
 - `2026-12-17` (`PGEN-JSON-RFC8259-0003`): `.1` done. The rows moved from scratch into the tree, 264 of them: five of the 269 stood there twice. The parser of the release gives 197 the verdict of the
   standard, refuses 25 that are JSON and accepts 42 that are not.
+- `2026-12-17` (`PGEN-JSON-RFC8259-0004`): `.2` written down and `.6` done: a grammar says which encodings its files may have. No generated parser moves.

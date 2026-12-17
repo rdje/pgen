@@ -3034,14 +3034,15 @@ fn run_directed_corpus_mimicry(grammar: &LoadedGrammar, run: &DirectedGeneration
     // SV-CORPUS-GRAD.12c.1 — a mimicry corpus is USER SOURCE TEXT, so it goes through the shared
     // decoder: a Latin-1 seed file is read rather than failing the whole run.
     let mut corpus_inputs: Vec<(String, String)> = Vec::new();
+    let allowed = source_encodings_of(grammar)?;
     for path in run.mimicry_corpus_files {
-        let content = pgen::source_text::read_source_file(path)
+        let content = pgen::source_text::read_source_file_as(path, allowed)
             .with_context(|| format!("failed to read --mimicry-corpus-file {path}"))?
             .text;
         corpus_inputs.push((path.clone(), content));
     }
     if let Some(path) = run.mimicry_corpus_lines {
-        let content = pgen::source_text::read_source_file(path)
+        let content = pgen::source_text::read_source_file_as(path, allowed)
             .with_context(|| format!("failed to read --mimicry-corpus-lines {path}"))?
             .text;
         for (idx, line) in content.lines().enumerate() {
@@ -4734,6 +4735,12 @@ fn print_lint_findings<T: LintFinding>(issues: &[T], tag: &str, cap: usize, noun
     }
 }
 
+/// `JSON-RFC8259.6`: the encodings a file of the grammar's language may have (`@source_encoding`).
+fn source_encodings_of(grammar: &LoadedGrammar) -> Result<pgen::source_text::SourceEncodings> {
+    let declared = grammar.annotations.as_ref().map(pgen::ast_pipeline::source_encoding::compile_source_encoding);
+    Ok(declared.transpose().map_err(|err| anyhow::anyhow!(err))?.flatten().unwrap_or_default())
+}
+
 /// `ENGINE-UNIVERSAL-SERVICES.13` — parse `input_path` against an already-loaded arbitrary grammar
 /// with the grammar-AST **interpreter** (TOOLBOX §1.5) and report the verdict on one greppable
 /// `INTERPRET-PARSE:` line. rc 0 on accept, rc 1 on reject (the `parseability_probe --parse`
@@ -4764,7 +4771,8 @@ fn run_interpret_parse(
 ) -> Result<()> {
     // The shared source decoder, so a Latin-1 corpus row reaches the interpreter the same way it
     // reaches the generated parser (SV-CORPUS-GRAD.12c.1) instead of failing the whole run.
-    let input = pgen::source_text::read_source_file(input_path)
+    // `JSON-RFC8259.6`: with the encodings the grammar allows its files.
+    let input = pgen::source_text::read_source_file_as(input_path, source_encodings_of(grammar)?)
         .with_context(|| format!("failed to read --interpret-parse input file {input_path}"))?
         .text;
 

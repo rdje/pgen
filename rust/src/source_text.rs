@@ -147,11 +147,57 @@ impl DecodedSource {
     }
 }
 
+/// The steps of the ladder a language allows for its files, as its grammar declares them with `@source_encoding`
+/// (`JSON-RFC8259.6`). The default, for a grammar that declares none, is the whole ladder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SourceEncodings {
+    utf_8_bom: bool,
+    utf_16: bool,
+    iso_8859_1: bool,
+}
+
+impl Default for SourceEncodings {
+    fn default() -> Self {
+        SourceEncodings { utf_8_bom: true, utf_16: true, iso_8859_1: true }
+    }
+}
+
+impl SourceEncodings {
+    /// The steps `names` lists. An unknown name, a name listed twice, and a list without `utf_8` are refused: a parser reads
+    /// UTF-8, so a list without it would state something the reader does not do.
+    pub fn from_names(names: &[&str]) -> Result<Self, String> {
+        let mut steps = SourceEncodings { utf_8_bom: false, utf_16: false, iso_8859_1: false };
+        let mut utf_8 = false;
+        for name in names {
+            let step = match *name {
+                "utf_8" => &mut utf_8,
+                "utf_8_bom" => &mut steps.utf_8_bom,
+                "utf_16" => &mut steps.utf_16,
+                "iso_8859_1" => &mut steps.iso_8859_1,
+                other => return Err(format!("'{other}' is no step of the reader: utf_8, utf_8_bom, utf_16 or iso_8859_1")),
+            };
+            if std::mem::replace(step, true) {
+                return Err(format!("'{name}' is listed twice"));
+            }
+        }
+        if !utf_8 {
+            return Err("the list has to hold 'utf_8'".to_string());
+        }
+        Ok(steps)
+    }
+
+    /// The names [`Self::from_names`] reads back, in the order of the ladder.
+    pub fn names(self) -> Vec<&'static str> {
+        let optional = [("utf_8_bom", self.utf_8_bom), ("utf_16", self.utf_16), ("iso_8859_1", self.iso_8859_1)];
+        std::iter::once("utf_8").chain(optional.into_iter().filter_map(|(name, allowed)| allowed.then_some(name))).collect()
+    }
+}
+
 /// Why a byte stream could not be decoded.
 ///
 /// Every variant describes a file that **states** its encoding through a BOM and then contradicts
-/// it. There is no variant for "not valid UTF-8": that case is not an error, it is the Latin-1
-/// fallback.
+/// it, or one whose language is UTF-8 alone ([`SourceEncodings`]). For every other language bytes that are no UTF-8 are no
+/// error: they are the Latin-1 fallback.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourceDecodeError {
     /// A UTF-8 BOM was present but the body is not valid UTF-8, first offending byte at this
@@ -166,6 +212,9 @@ pub enum SourceDecodeError {
         encoding: SourceEncoding,
         unit_index: usize,
     },
+    /// The language's files are UTF-8 (`@source_encoding` without `iso_8859_1`) and these bytes are not, first offending byte
+    /// at this offset in the file.
+    NotUtf8 { at: usize },
 }
 
 impl std::fmt::Display for SourceDecodeError {
@@ -186,6 +235,10 @@ impl std::fmt::Display for SourceDecodeError {
             } => write!(
                 f,
                 "file starts with a {encoding} BOM but carries an unpaired surrogate at code unit {unit_index}"
+            ),
+            SourceDecodeError::NotUtf8 { at } => write!(
+                f,
+                "file is not valid UTF-8 (first invalid byte at file offset {at}), and the grammar declares that a file of the language is UTF-8"
             ),
         }
     }
@@ -230,16 +283,32 @@ pub fn decode_source_bytes(mut bytes: Vec<u8>) -> Result<DecodedSource, SourceDe
             encoding: SourceEncoding::Utf8,
             first_non_utf8_byte_offset: None,
         }),
-        Err(err) => {
-            let at = err.utf8_error().valid_up_to();
-            let raw = err.into_bytes();
-            // ISO-8859-1 is a total decoding: U+0000..=U+00FF are exactly byte values 0..=255.
-            Ok(DecodedSource {
-                text: raw.iter().map(|&b| b as char).collect(),
-                encoding: SourceEncoding::Latin1,
-                first_non_utf8_byte_offset: Some(at),
-            })
-        }
+        Err(err) => Ok(latin_1(err)),
+    }
+}
+
+/// The last step of the ladder. ISO-8859-1 is a total decoding: U+0000..=U+00FF are exactly byte values 0..=255.
+fn latin_1(err: std::string::FromUtf8Error) -> DecodedSource {
+    let at = err.utf8_error().valid_up_to();
+    DecodedSource {
+        text: err.into_bytes().iter().map(|&b| b as char).collect(),
+        encoding: SourceEncoding::Latin1,
+        first_non_utf8_byte_offset: Some(at),
+    }
+}
+
+/// [`decode_source_bytes`] with the steps of the ladder that the grammar allows. A step that is not allowed is not tried: a
+/// byte order mark stays a character of the text, and bytes that are no UTF-8 are refused.
+pub fn decode_source_bytes_as(bytes: Vec<u8>, allowed: SourceEncodings) -> Result<DecodedSource, SourceDecodeError> {
+    let first_step = (allowed.utf_8_bom && bytes.starts_with(&BOM_UTF8))
+        || (allowed.utf_16 && (bytes.starts_with(&BOM_UTF16_LE) || bytes.starts_with(&BOM_UTF16_BE)));
+    if first_step {
+        return decode_source_bytes(bytes);
+    }
+    match String::from_utf8(bytes) {
+        Ok(text) => Ok(DecodedSource { text, encoding: SourceEncoding::Utf8, first_non_utf8_byte_offset: None }),
+        Err(err) if allowed.iso_8859_1 => Ok(latin_1(err)),
+        Err(err) => Err(SourceDecodeError::NotUtf8 { at: err.utf8_error().valid_up_to() }),
     }
 }
 
@@ -296,6 +365,11 @@ fn first_unpaired_surrogate(units: &[u16]) -> Option<usize> {
 /// ⛔ Only for files a human or a vendor tool authored. See the module docs for what belongs here
 /// and what must keep using `std::fs::read_to_string`.
 pub fn read_source_file(path: impl AsRef<Path>) -> anyhow::Result<DecodedSource> {
+    read_source_file_as(path, SourceEncodings::default())
+}
+
+/// [`read_source_file`] with the steps of the ladder that the language's grammar allows.
+pub fn read_source_file_as(path: impl AsRef<Path>, allowed: SourceEncodings) -> anyhow::Result<DecodedSource> {
     use anyhow::Context;
     let path = path.as_ref();
     // Both errors name the path: `std::io::Error` does not carry it, and a caller that only
@@ -303,7 +377,7 @@ pub fn read_source_file(path: impl AsRef<Path>) -> anyhow::Result<DecodedSource>
     // report a failure with no way to tell WHICH file failed.
     let bytes =
         std::fs::read(path).with_context(|| format!("failed to read '{}'", path.display()))?;
-    decode_source_bytes(bytes).with_context(|| format!("failed to decode '{}'", path.display()))
+    decode_source_bytes_as(bytes, allowed).with_context(|| format!("failed to decode '{}'", path.display()))
 }
 
 #[cfg(test)]
@@ -312,6 +386,39 @@ mod tests {
 
     fn decode(bytes: &[u8]) -> DecodedSource {
         decode_source_bytes(bytes.to_vec()).expect("decode should succeed")
+    }
+
+    #[test]
+    fn a_language_that_is_utf_8_alone_refuses_other_bytes_and_keeps_the_mark() {
+        let utf_8 = SourceEncodings::from_names(&["utf_8"]).expect("a list of one");
+        assert_eq!(utf_8.names(), ["utf_8"]);
+        let read = |bytes: &[u8]| decode_source_bytes_as(bytes.to_vec(), utf_8);
+        assert_eq!(read("[\"é\"]".as_bytes()).expect("UTF-8").text, "[\"é\"]");
+        assert_eq!(read(b"\xEF\xBB\xBF[]").expect("the mark is a character").text, "\u{FEFF}[]");
+        assert_eq!(read(b"[\"\xE9\"]"), Err(SourceDecodeError::NotUtf8 { at: 2 }));
+        assert_eq!(read(b"\xFF\xFE[\x00]\x00"), Err(SourceDecodeError::NotUtf8 { at: 0 }));
+    }
+
+    #[test]
+    fn a_language_that_declares_nothing_is_read_as_before() {
+        let whole = SourceEncodings::default();
+        assert_eq!(whole.names(), ["utf_8", "utf_8_bom", "utf_16", "iso_8859_1"]);
+        assert_eq!(SourceEncodings::from_names(&whole.names()), Ok(whole));
+        for bytes in [&b"a"[..], b"\xEF\xBB\xBFa", b"\xEF\xBB\xBF\xFF", b"\xFF\xFEa\x00", b"\xFE\xFF\x00a", b"\xFF\xFEa", b"\xE9", b""] {
+            assert_eq!(decode_source_bytes_as(bytes.to_vec(), whole), decode_source_bytes(bytes.to_vec()), "{bytes:?}");
+        }
+    }
+
+    #[test]
+    fn each_step_is_allowed_by_its_own_name() {
+        let only = |name: &str| SourceEncodings::from_names(&["utf_8", name]).expect("two names");
+        assert_eq!(decode_source_bytes_as(b"\xEF\xBB\xBFa".to_vec(), only("utf_8_bom")).expect("read").text, "a");
+        assert_eq!(decode_source_bytes_as(b"\xFF\xFEa\x00".to_vec(), only("utf_16")).expect("read").text, "a");
+        assert_eq!(decode_source_bytes_as(b"\xE9".to_vec(), only("iso_8859_1")).expect("read").text, "é");
+        assert!(decode_source_bytes_as(b"\xE9".to_vec(), only("utf_16")).is_err());
+        for wrong in [&[][..], &["utf_16"], &["utf_8", "utf_8"], &["utf_8", "utf-16"]] {
+            assert!(SourceEncodings::from_names(wrong).is_err(), "{wrong:?}");
+        }
     }
 
     #[test]

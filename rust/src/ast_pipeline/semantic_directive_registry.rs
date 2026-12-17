@@ -390,6 +390,12 @@ const DIRECTIVES: &[SemanticDirectiveSpec] = &[
         name: "character_spellings",
         capability: SemanticDirectiveCapability::ParserSteering,
     },
+    // `JSON-RFC8259.6`: the encodings a file of the language may have, which every reader of such files asks for. Compiled
+    // by `source_encoding::compile_source_encoding`; carried in the compiled annotations of a parser whose grammar declares it.
+    SemanticDirectiveSpec {
+        name: "source_encoding",
+        capability: SemanticDirectiveCapability::ParserSteering,
+    },
     // `DEFAULT-PROFILE.2`: grammar-level default dialect profile — the
     // profile an UNSPECIFIED requested profile resolves to (e.g. regex →
     // `pcre2`). Compiled by `semantic_runtime::compile_default_profile`;

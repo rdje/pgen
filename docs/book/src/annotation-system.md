@@ -121,6 +121,30 @@ The forms with the longest opening that a text begins with decide it, in the ord
 above or names no character, never by the second. A text that names no character makes the comparison *inapplicable*, as before.
 A grammar without the directive compares plain characters only. The regex grammar declares PCRE2's table.
 
+#### How a file of the language is encoded: `@source_encoding` (`JSON-RFC8259.6`)
+
+The reader of source files tries several encodings, because hardware sources come in several: UTF-8, with or without a byte order
+mark, UTF-16 with one, and ISO 8859-1 for bytes that are none of these. A language whose standard settles the question says so:
+
+```text
+@source_encoding: ["utf_8"]
+```
+
+| Name | The step of the reader |
+| --- | --- |
+| `utf_8` | the bytes are UTF-8; every language has this step, and the list has to name it |
+| `utf_8_bom` | a UTF-8 byte order mark in front is taken away |
+| `utf_16` | a file that begins with a UTF-16 byte order mark is transcoded |
+| `iso_8859_1` | bytes that are no UTF-8 are read one by one |
+
+- **A step that the list leaves out is not tried.** Bytes that are no UTF-8 are then refused before the parse, with the place of the
+  first one, and a byte order mark stays a character of the text, for the grammar to accept or refuse. A grammar of JSON wants both: RFC 8259 asks for
+  UTF-8 and has no byte order mark in its grammar.
+- **A grammar without the directive has all four**, as before.
+- **It speaks of files.** A program that hands the parser a string has decoded it already.
+- **One definition, every reader.** The probe, the command line, the harness and the interpreter ask the same compiled value.
+- **A wrong payload stops generation**: an unknown name, a list without `utf_8`, or two different declarations in one grammar.
+
 #### Rule-level adjacency: `@glued` (GLUED-DIRECTIVE, `ENGINE-UNIVERSAL-SERVICES.103`)
 
 A whitespace-INSENSITIVE grammar cannot say "no layout between these two tokens": the engine skips

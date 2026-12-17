@@ -601,6 +601,20 @@ impl AnnotationValidator {
                     });
                 }
             }
+            // `JSON-RFC8259.6`: the encodings of the language's files, linted the same way.
+            "source_encoding" => {
+                if let Err(err) = crate::ast_pipeline::source_encoding::parse_source_encoding_payload(semantic_annotation.ast()) {
+                    report.diagnostics.push(AnnotationDiagnostic {
+                        code: "W_SEM_INVALID_SOURCE_ENCODING_PAYLOAD",
+                        severity: AnnotationSeverity::Warning,
+                        kind: AnnotationKind::Semantic,
+                        rule_name: rule_name.to_string(),
+                        annotation_index: Some(annotation_index),
+                        message: err,
+                        annotation: Some(raw_annotation),
+                    });
+                }
+            }
             // `ENGINE-UNIVERSAL-SERVICES.161`: the language's comments, linted the same way.
             "comments" => {
                 if let Err(err) =

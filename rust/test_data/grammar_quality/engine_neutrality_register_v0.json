@@ -697,6 +697,7 @@
         }
       },
       "rust/src/ast_pipeline/semantic_transform.rs": {},
+      "rust/src/ast_pipeline/source_encoding.rs": {},
       "rust/src/ast_pipeline/tree_measure.rs": {
         "split": {
           "notation": [

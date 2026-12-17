@@ -21,8 +21,10 @@ fn usage() -> &'static str {
 /// them; anything other than plain UTF-8 is announced on **stderr**, which the corpus runner
 /// captures, so a shifted byte offset is never a silent surprise.
 #[cfg(feature = "generated_parsers")]
-fn read_source(input_file: &str) -> Result<String> {
-    let decoded = pgen::source_text::read_source_file(input_file)
+/// `JSON-RFC8259.6`: with the encodings that the grammar of `grammar_name` allows its files.
+fn read_source(grammar_name: &str, input_file: &str) -> Result<String> {
+    let allowed = parser_registry::source_encodings_of(grammar_name).unwrap_or_default();
+    let decoded = pgen::source_text::read_source_file_as(input_file, allowed)
         .with_context(|| format!("failed to read input file '{}'", input_file))?;
     if let Some(notice) = decoded.non_utf8_notice(input_file) {
         eprintln!("{notice}");
@@ -530,7 +532,7 @@ fn load_probe_input(
     options: &GlobalOptions,
 ) -> Result<ProbeInput> {
     if !options.preprocess {
-        return Ok(ProbeInput::Raw(read_source(input_file)?));
+        return Ok(ProbeInput::Raw(read_source(grammar_name, input_file)?));
     }
     let Some(stage) = preprocessing_stage::stage_for(grammar_name) else {
         let with = preprocessing_stage::families_with_stage();

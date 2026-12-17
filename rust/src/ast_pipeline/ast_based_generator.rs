@@ -10649,6 +10649,7 @@ impl AstBasedGenerator {
             && compiled.profile_includes().is_none()
             && compiled.tree_measures().is_empty()
             && compiled.character_spellings().is_empty()
+            && compiled.declared_source_encodings().is_none()
         {
             return Ok(quote! {
                 crate::ast_pipeline::CompiledSemanticRuntimeAnnotations::default()
@@ -10764,6 +10765,15 @@ impl AstBasedGenerator {
             quote! { compiled.install_character_spellings(#table); }
         };
 
+        // `JSON-RFC8259.6`: and the `@source_encoding:` list.
+        let source_encodings_install = match compiled.declared_source_encodings() {
+            Some(encodings) => {
+                let names = encodings.names();
+                quote! { compiled.set_source_encodings(&[#(#names),*]); }
+            }
+            None => quote! {},
+        };
+
         Ok(quote! {
             {
                 let mut directives_by_rule = std::collections::HashMap::new();
@@ -10782,6 +10792,7 @@ impl AstBasedGenerator {
                 #profile_includes_install
                 #tree_measures_install
                 #character_spellings_install
+                #source_encodings_install
                 compiled
             }
         })

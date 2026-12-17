@@ -8018,6 +8018,7 @@ pub mod stimuli_generator;
 pub mod late_choice;
 pub mod character_spellings;
 pub mod layout_comments;
+pub mod source_encoding;
 pub mod tree_measure;
 pub mod unified_return_ast;
 pub mod unified_semantic_ast;

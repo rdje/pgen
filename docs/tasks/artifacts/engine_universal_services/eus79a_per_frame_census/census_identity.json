@@ -3,12 +3,12 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "PGEN-REGEX-PCRE2-0103, 2026-12-16: derive_margins.sh re-run on both census files, its output unchanged; rust/src/ast_pipeline/mod.rs gained the bounded cycle search (.68), the module lines of the new files and the refusal of a bad return template (LANG-CAPABILITY-AUDIT.10.22), its constants unchanged",
-    "verified_at_commit": "0685c83c91ec1b61686c0f9321259e9ac76e617b",
+    "confirmed_by": "PGEN-JSON-RFC8259-0004: mod.rs gains one module line (source_encoding); all eleven generated parsers byte-identical, so no parser frame moves; the margins derived again from both censuses and unchanged",
+    "verified_at_commit": "8c430387efd78a0419abffac3ecde57bf43b0366",
     "inputs": {
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt": "c59db06daa8f67559c0c1145790d4b69de7d45f0d666bb80ddc2db1bd6d9689b",
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_release_96MiB.txt": "9e0af14d880a68a704e59e50f55db16ee494c43996a51faa56243d094b926713",
-      "rust/src/ast_pipeline/mod.rs": "d469325e2c152dfa02a6f7b687b0ab067ed5bfb30933dc7f5683f22ddf6ee8aa",
+      "rust/src/ast_pipeline/mod.rs": "57873ba80434ae354e6f87a03c0b777033fce27277e98abba1598b18eba3aec2",
       "rust/src/dedicated_parse_stack.rs": "f215ad8a9c4ee1a19d113ff1b170e15429dca4e09f3928972f28d5e1c39544b0"
     }
   },

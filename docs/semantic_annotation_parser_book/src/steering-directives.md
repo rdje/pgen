@@ -179,16 +179,17 @@ Relate captures to each other (SC-09):
 | `@requires` | each listed reference must resolve to a non-empty capture |
 | `@implies` | antecedent truth implies consequent truth |
 
-## What the language looks like: comments and character spellings
+## What the language looks like: comments, character spellings, files
 
-Two grammar-level directives say what the engine does not know (`ENGINE-UNIVERSAL-SERVICES.161`). Declare each once, by convention at the entry rule:
+Three grammar-level directives say what the engine does not know (`ENGINE-UNIVERSAL-SERVICES.161`, `JSON-RFC8259.6`). Declare each once, by convention at the entry rule:
 
 | Directive | Purpose |
 | --- | --- |
 | `@comments` | the comments the parser skips between two tokens, `[ { open: "//" }, { open: "/*", close: "*/" } ]`; without it, none |
 | `@character_spellings` | the spellings that stand for one character, such as `\n` and `\x41`; read by `value_compare_codepoint` |
+| `@source_encoding` | the encodings that a file of the language may have, such as `["utf_8"]`; without it, UTF-8, UTF-16 and ISO 8859-1 are tried |
 
-Both are described with their rules and examples in the platform book, *The annotation system*.
+They are described with their rules and examples in the platform book, *The annotation system*.
 
 ## Token steering (regex atom matching)
 

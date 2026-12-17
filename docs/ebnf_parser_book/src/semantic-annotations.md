@@ -58,6 +58,7 @@ The directives the AST pipeline interprets, grouped by what they do:
 | Layout | `@comments` | grammar-level list of the language's comments; without it the parser skips none |
 | Layout | `@glued` | rule-level: no layout in front of this rule's regex terminals |
 | Characters | `@character_spellings` | grammar-level table of the spellings that stand for one character (`\n`, `\x41`), read by `value_compare_codepoint` |
+| Files | `@source_encoding` | grammar-level list of the encodings that a file of the language may have |
 
 The store-backed gating directives are the heart of context-aware parsing — for example, "only treat this
 bare identifier as a type name if a `typedef` already emitted a `type_name` fact for it". A grammar rule

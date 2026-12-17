@@ -322,6 +322,9 @@ Normative runtime leverage behavior for semantic annotations:
   - `@character_spellings` (`ENGINE-UNIVERSAL-SERVICES.161`) is the grammar-level table of the spellings that stand for one character
     (`{ open, value }`, `{ open, base, lead, close, most, blanks }`, `{ open, first, last, upper, and, xor }`). `value_compare_codepoint`
     reads it; without it a text of one character is compared, and no other.
+  - `@source_encoding` (`JSON-RFC8259.6`) is the grammar-level list of the encodings that a file of the language may have, from
+    `utf_8` (required), `utf_8_bom`, `utf_16` and `iso_8859_1`. The hosts that read files do not try a step that the list leaves out;
+    a grammar without it has all four. It says nothing of a string that a host hands to the parser.
   - `@whitespace_sensitive` (WS-DIRECTIVE.2) is the grammar-level LAYOUT-POLICY directive:
     - payload `true` | `false` | `{ terminals: <bool>, regex_tokens: <bool>, trailing: <bool> }` (absent field = `false`),
     - a `true` facet means the generated parser must NOT auto-skip layout at that point (`terminals` → `match_string` leading skip, `regex_tokens` → `match_regex` leading skip, `trailing` → `parse_full` trailing consumption),

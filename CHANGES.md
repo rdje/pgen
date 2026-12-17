@@ -4,6 +4,14 @@
 
 - **Logged, not adopted**: how several agents could each develop one language on one neutral engine. The tree keeps a neutral doctrine as a proposal, a draft of PGEN's own values, what the director said about it, and what is open. It starts only on the director's word.
 
+## 2026-12-17 - PGEN-JSON-RFC8259-0004 (leaves JSON-RFC8259.2 and .6: a grammar can say which encodings its files may have; no parser byte)
+
+- **New for a grammar author**: `@source_encoding: ["utf_8"]`. The reader of files tried UTF-8, UTF-16 and ISO 8859-1 for every language, so a file that is no UTF-8 was read as JSON, with characters that it does not hold. A grammar without the directive is read as before. The platform book explains it with an example.
+
+## 2026-12-17 - PGEN-JSON-RFC8259-0003 (leaf JSON-RFC8259.1: the JSON parser of today read against the standard; nothing released)
+
+- **Read**: 264 texts written from the sentences of RFC 8259, ECMA-404 and RFC 4627. The parser gives 197 of them the standard's verdict, refuses 25 that are JSON (every exponent, an escaped quotation mark) and accepts 42 that are not.
+
 ## 2026-12-17 - PGEN-REGEX-PCRE2-0104 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6: the comparisons with PCRE2 that found the last faults are tracked tools, and one is a gate; no parser byte)
 
 - **New gate stage**: the PCRE2 compile-oracle gate reads all thirty test inputs of PCRE2, 9,310 patterns, where it read one input of the thirty. A pattern that PCRE2 compiles and the parser refuses stops it.

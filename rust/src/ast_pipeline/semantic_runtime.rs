@@ -5,6 +5,7 @@ use super::{
 use super::pgen_value::PgenValue;
 use super::late_choice::{CHOICE_FIELDS, LateAnswers};
 use super::character_spellings::{self, CharacterSpelling, SharedCharacterSpellings};
+use crate::source_text::SourceEncodings;
 use super::tree_measure::{self, TreeMeasure, TreeMeasureVerdict};
 use super::predicate_expr::{
     PredicateDef, PredicateExpr, PredicateValue, PrimitiveCall, parse_predicate_expression,
@@ -2236,6 +2237,9 @@ pub struct CompiledSemanticRuntimeAnnotations {
     /// `ENGINE-UNIVERSAL-SERVICES.161`: the grammar's `@character_spellings:` table, empty when it declares none.
     /// Carried by a generated parser whose grammar declares one, through [`Self::install_character_spellings`].
     character_spellings: SharedCharacterSpellings,
+    /// `JSON-RFC8259.6`: the grammar's `@source_encoding:` list; `None` when it declares none. Carried by a generated parser
+    /// whose grammar declares it, through [`Self::set_source_encodings`].
+    source_encodings: Option<SourceEncodings>,
     /// `RGX-0078.5.j.4` (K3c): dense per-rule-id MIRROR of the two String-keyed
     /// per-rule maps, installed once by [`Self::install_rule_id_index`] from the
     /// generated parser's `RULE_NAMES` table (rule id = table index — the C1
@@ -2279,6 +2283,7 @@ impl CompiledSemanticRuntimeAnnotations {
             profile_includes: None,
             tree_measures: Vec::new(),
             character_spellings: SharedCharacterSpellings::default(),
+            source_encodings: None,
             rule_id_has: Vec::new(),
             rule_id_directives: Vec::new(),
             rule_id_branch_directives: Vec::new(),
@@ -2306,6 +2311,7 @@ impl CompiledSemanticRuntimeAnnotations {
             profile_includes: None,
             tree_measures: Vec::new(),
             character_spellings: SharedCharacterSpellings::default(),
+            source_encodings: None,
             rule_id_has: Vec::new(),
             rule_id_directives: Vec::new(),
             rule_id_branch_directives: Vec::new(),
@@ -2377,6 +2383,22 @@ impl CompiledSemanticRuntimeAnnotations {
     /// `@profile_includes` (the map was validated when the grammar was compiled).
     pub fn set_profile_includes(&mut self, includes: BTreeMap<String, String>) {
         self.profile_includes = (!includes.is_empty()).then_some(includes);
+    }
+
+    /// `JSON-RFC8259.6`: the steps of the source reader that the language allows: the whole ladder when the grammar declares none.
+    pub fn source_encodings(&self) -> SourceEncodings {
+        self.source_encodings.unwrap_or_default()
+    }
+
+    /// `JSON-RFC8259.6`: the declared list itself, for the generator.
+    pub fn declared_source_encodings(&self) -> Option<SourceEncodings> {
+        self.source_encodings
+    }
+
+    /// `JSON-RFC8259.6`: installed by a generated parser whose grammar declares `@source_encoding` (the list was validated when
+    /// the grammar was compiled).
+    pub fn set_source_encodings(&mut self, names: &[&str]) {
+        self.source_encodings = Some(SourceEncodings::from_names(names).expect("a @source_encoding list written by this release's generator"));
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.154`: the declared measures, for the generator.
@@ -7237,6 +7259,8 @@ pub fn compile_semantic_runtime_annotations(
         comment_forms: super::layout_comments::compile_comment_forms(annotations)?.unwrap_or_default(),
         // `ENGINE-UNIVERSAL-SERVICES.161`: how the language spells a character (the same grammar-wide scan).
         character_spellings: character_spellings::compile_character_spellings(annotations)?.into(),
+        // `JSON-RFC8259.6`: the encodings a file of the language may have (the same grammar-wide scan).
+        source_encodings: super::source_encoding::compile_source_encoding(annotations)?,
         // `DEFAULT-PROFILE.2`: the grammar-level default dialect profile
         // (same grammar-wide-scan pattern; never enters the per-rule lists).
         default_profile: compile_default_profile(annotations)?,
