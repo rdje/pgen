@@ -76,7 +76,7 @@ are not restated here, so there is no second copy to drift.
 | `rtl_frontend` | Mostly Done | unadjudicated | *(none declared)* |
 | `rtl_const_expr` | Mostly Done | unadjudicated | *(none declared)* |
 | `ebnf` | In Progress | pgen | *(none declared)* |
-| `json` | Mostly Done | external-standard | *(none declared)* |
+| `json` | Done | external-standard | `json_conformance_gate` |
 | `semantic_annotation` | Mostly Done | pgen | *(none declared)* |
 
 <!-- LIVE-STATUS-SNAPSHOT:END -->
@@ -94,10 +94,10 @@ The cross-family view of the same derivation is [below](#the-distance-behind-the
 
 Reading the table honestly:
 
-- **No family is `Done`, and that is the current truth, not an oversight.** Leg 3 of the bar is an
-  officially-recognized external corpus, asserted as a pass. SystemVerilog declares its surface, and it does not pass whole yet.
-  JSON `1.0.0` passes its suite whole, JSONTestSuite, since 2026-12-17; the gate that reads the three legs for the family is
-  `JSON-RFC8259.8`, and until it stands the label does not move.
+- **One family is `Done`: JSON, since 2026-12-17.** The three legs of the bar hold for release `1.0.0`: the generator's samples close the loop under both profiles, every gate of the family is green
+  and run by CI, and the outside suite, JSONTestSuite, passes whole. `json_parser_family_status_gate` computes the status from those proofs, and the push gates run it.
+- **The other nine are not, and that is the current truth, not an oversight.** Leg 3 of the bar is an officially-recognized external corpus, asserted as a pass. SystemVerilog declares its surface, and
+  it does not pass whole yet; the other families have none.
 - **`language owner` decides which `Provisional` qualifier a family can ever hold.** `pgen` ⇒
   `(ceiling)`, because no third-party corpus for PGEN's own languages exists or ever will;
   `external-standard` ⇒ `(corpus pending)`, because one exists in the world and wiring it is

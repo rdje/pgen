@@ -151,6 +151,23 @@ zeros and raw control characters. Two banks hold the new one, each in both direc
 `make -C rust SHELL=/bin/bash json_conformance_gate` reads both. The second bank is the reason to have it: the generator can only write
 what the grammar already describes, so a text from outside is what shows a gap between the grammar and the language.
 
+The family's status is `Done`, the first of PGEN's families to reach it. `make -C rust SHELL=/bin/bash json_parser_family_status_gate` computes that from
+six criteria and fails when the register claims anything else: the generator's samples and the certificate under both profiles, the texts of the
+standards, no open entry in the bug ledger, no placeholder in an accepted tree, the acceptance boundary of the contract, and JSONTestSuite whole.
+
+The acceptance boundary is the part a user of the parser reads: a table of texts in the integration contract, each with its verdict under every profile, and
+a paragraph that names the known deviations or says there are none. `scripts/acceptance_boundary.py` puts every text of the table to the built parser, so the
+table cannot say one thing and the parser another. It names no grammar; the next family's gate calls it with its own contract:
+
+```bash
+python3 scripts/acceptance_boundary.py check json --contract docs/contracts/PGEN_JSON_PARSER_INTEGRATION_CONTRACT.md \
+  --grammar grammars/json.ebnf --ledger docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md --probe rust/target/debug/parseability_probe
+```
+
+```text
+ACCEPTANCE-BOUNDARY: OK family=json texts=40 verdicts=80 wrong=0
+```
+
 Primary sources:
 
 - **Per-parser book:** [PGEN JSON Parser — Integration Reference](../../json_parser_book/src/welcome.md)

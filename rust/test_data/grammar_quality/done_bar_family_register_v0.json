@@ -107,7 +107,7 @@
       "leg3_surface": null
     },
     "json": {
-      "claimed_status": "Mostly Done",
+      "claimed_status": "Done",
       "gate_prefixes": [
         "json_"
       ],
@@ -116,7 +116,12 @@
       ],
       "language_owner": "external-standard",
       "standard": "RFC 8259 (STD 90) and ECMA-404, 2nd edition, one syntax; RFC 4627 as the profile rfc_4627. The recognized external suite is JSONTestSuite, vendored under json_corpus_bundle/third_party/upstream.",
-      "leg3_surface": null
+      "leg3_surface": {
+        "gate": "json_conformance_gate",
+        "summary_json": "rust/target/json_conformance_gate/summary.json",
+        "pass_query": ".full_pass == true",
+        "declared": "2026-12-17, JSON-RFC8259.8: full_pass is every file of JSONTestSuite with the verdict its name gives (95 accepted, 188 refused, the choice of the 35 others pinned) and every text written from the standards right under both profiles."
+      }
     },
     "semantic_annotation": {
       "claimed_status": "Mostly Done",

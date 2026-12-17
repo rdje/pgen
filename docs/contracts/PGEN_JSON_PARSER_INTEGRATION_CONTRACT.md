@@ -13,6 +13,8 @@ book explains and gives the examples.
   - tracked under `rust/docs/EMBEDDING_API_CONTRACT.md`
 - json AST-dump schema version:
   - `1`
+- Family status:
+  - `Done` in the done-bar register since 2026-12-17, computed by `json_parser_family_status_gate` at every push
 - Grammar family and profiles:
   - `json`: `rfc_8259` (default), `rfc_4627`
 - Per-parser mdBook:
@@ -34,6 +36,27 @@ book explains and gives the examples.
    Rust string, which is UTF-8 already; a byte order mark in it is a character, and the grammar refuses it.
 4. **A text too large or too deep** gives a diagnostic, not the end of the process.
 
+## Acceptance Boundary
+What the parser accepts is what the standard accepts, no more and no less. Each text below is put to the built parser by `json_parser_family_status_gate`, under both profiles, so this
+table cannot differ from the parser.
+
+| Text | `rfc_8259` | `rfc_4627` | Why |
+| --- | --- | --- | --- |
+| `{"a": [1, 2.5e-3, "A"]}`, `{}`, `[]`, `[true, false, null]` | accepted | accepted | |
+| `42`, `"text"`, `null` | accepted | refused | RFC 4627, clause 2: a text is an object or an array |
+| `[1,]`, `{"a": 1,}`, `[,1]`, `[1 2]` | refused | refused | one comma between two values, none elsewhere |
+| `[01]`, `[+1]`, `[.5]`, `[1.]`, `[0x10]`, `[NaN]`, `[Infinity]`, `[-]` | refused | refused | clause 6 |
+| `[-0]`, `[1E400]`, `[123456789012345678901234567890]` | accepted | accepted | the size and the precision of a number have no limit; the tree keeps its spelling |
+| `["A\n\/"]`, `["\uDEAD"]` | accepted | accepted | clause 7; a lone surrogate is a text of the grammar, clause 8.2 |
+| `["\x41"]`, `["\u12"]`, `['a']`, `["a]` | refused | refused | clause 7 |
+| `{"a": 1, "a": 2}` | accepted | accepted | clause 4 asks unique names of the writer; the tree holds both members, in order |
+| `{a: 1}`, `{"a"}`, `{1: 2}` | refused | refused | clause 4 |
+| `[1] // note`, `/* note */ []`, `# note` | refused | refused | JSON has no comment |
+| `[1] [2]`, `{} x` | refused | refused | one text, then the end |
+| `[TRUE]`, `[nul]`, `[undefined]` | refused | refused | clause 3: three names, in lower case |
+
+**Known deviations**: none. An open entry of the bug ledger about a verdict of this parser would stand here, and the gate refuses a section that does not name it.
+
 ## Stable Integration Surface
 - Family entry points: `pgen::families::json::embed::{parse_json_rfc_8259, parse_json_rfc_8259_ast_dump, parse_json_rfc_4627, parse_json_rfc_4627_ast_dump}`
 - Generic entry points: `parse_grammar_profile*` with family `json` and one of the two profiles
@@ -41,6 +64,7 @@ book explains and gives the examples.
 
 ## Validation / Release Gates
 - `make -C rust SHELL=/opt/homebrew/bin/bash json_conformance_gate`: the rows written from the standards, under both profiles, and JSONTestSuite
+- `make -C rust SHELL=/opt/homebrew/bin/bash json_parser_family_status_gate`: the three legs of the done bar, beside the claimed status
 - `make -C rust SHELL=/opt/homebrew/bin/bash json_parser_book_gate`
 - certificate coverage, seeds 0, 7 and 42; interpreter and generated parser equal
 

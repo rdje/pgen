@@ -294,7 +294,8 @@ derive from that one.
 
 The audit reports; the **family-status gates enforce**. The three of them
 (`regex_parser_family_status_gate`, `sv_parser_family_status_gate` — which computes both
-SystemVerilog families — and `vhdl_parser_family_status_gate`) compute a status for their family
+SystemVerilog families —, `vhdl_parser_family_status_gate` and, since 2026-12-17,
+`json_parser_family_status_gate`) compute a status for their family
 and fail if the tracker row disagrees. Since `DONE-BAR.2a` they compute the **new** bar, through
 one shared helper (`rust/scripts/lib/parser_family_status_bar.sh`):
 
@@ -535,6 +536,15 @@ generated parsers, found nothing, and exited **0** — a perfect green over an e
 The gate therefore exits `2` (a refusal, explicitly not a pass) unless two independent
 checks agree: every required artifact is present, *and* `cargo`'s own build-script output
 confirms each one was compiled into the unit that was linted. A skip is never a pass.
+
+## The Acceptance Boundary Of A Contract
+
+A consumer asks two things before using a parser: what does it accept, and where is that wrong. The answer stands in the family's integration contract under
+`## Acceptance Boundary`: a table of texts, each with its verdict under every profile of the grammar, and a paragraph **Known deviations** that names every open ledger
+entry about a verdict, or says `none`. A heading proves nothing, so the table runs: the family's status gate puts each text to the built parser through
+`scripts/acceptance_boundary.py` and fails on the first difference, on a profile without a column, on a column that holds one verdict alone, and on an open entry that is not named.
+
+The done-bar audit refuses a `Done` label whose family has no such table held by its gate. JSON has one since 2026-12-17; the other families get theirs with their next release.
 
 ## Why Status Labels Stay Conservative
 

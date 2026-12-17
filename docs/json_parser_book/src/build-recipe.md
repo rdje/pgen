@@ -57,6 +57,20 @@ make -C rust SHELL=/bin/bash json_conformance_gate
 It reads both banks, the rows written from the standards under both profiles and JSONTestSuite under `rfc_8259`:
 [Conformance](external-corpus-characterization.md).
 
+## Status gate
+
+```bash
+make -C rust SHELL=/bin/bash json_parser_family_status_gate
+```
+
+It computes the family's status from its proofs and compares it with the claim in the done-bar register. The last lines of a green run:
+
+```text
+json_status: Done
+json_unmet_closure_criteria_count: 0
+JSON-FAMILY-STATUS: OK status='Done' unmet=0
+```
+
 ## Book gate
 
 ```bash

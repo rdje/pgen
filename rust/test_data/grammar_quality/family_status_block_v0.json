@@ -458,7 +458,7 @@
       },
       "json": {
         "class": "corpus_wired_no_census",
-        "owed_by": "JSON-RFC8259.8"
+        "owed_by": "JSON-RFC8259.9"
       }
     }
   }

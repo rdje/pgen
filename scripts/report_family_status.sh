@@ -900,7 +900,14 @@ def render_markdown(d):
     out.append(f"**Claimed status:** `{entry['claimed_status']}` · **language owner:** "
                f"`{entry['language_owner']}` · **standard:** {entry['standard']}")
     out.append("")
-    out.append(f"**Distance to `Done`: {len(unmet)} of the 3 legs are not met.**")
+    if d["entry"]["claimed_status"] == "Done":
+        # JSON-RFC8259.8: the label is the verdict of the family's status gate, which fails when the register claims another. This page is derived
+        # without that gate's outputs, so it says whose verdict the label is and what the table below can and cannot show.
+        out.append(f"**Distance to `Done`: none, by the verdict of `{d['family']}_parser_family_status_gate`,** which computes the label from the family's own "
+                   f"runs and fails when the register claims another. Every full CI run needs it. The table is what can be read in a tree without those runs: "
+                   f"{3 - len(unmet)} of the 3 legs.")
+    else:
+        out.append(f"**Distance to `Done`: {len(unmet)} of the 3 legs are not met.**")
     out.append("")
     out.append("| Leg | State | Why, derived without this machine's gate artifacts |")
     out.append("|---|---|---|")
@@ -1202,6 +1209,11 @@ def render_cross(ds):
         out.append("")
         out.append(f"**{len(met_all)} of {len(ds)} families meet the three-leg `Done` bar, and "
                    f"{legs_met} of the {3 * len(ds)} legs across the roster are met.**")
+        done = [f"`{x['family']}`" for x in ds if x["entry"]["claimed_status"] == "Done"]
+        if done:
+            out.append("")
+            out.append(f"That count is what a tree without the gates' own runs can show. The label `Done` of {', '.join(done)} is the verdict of the family's status gate, "
+                       f"which every full CI run needs and which fails when the register claims another label.")
         out.append("")
         out.append("| Family | Claimed status | Legs met | 1 | 2 | 3 | Trees owning its remaining work |")
         out.append("|---|---|---:|:-:|:-:|:-:|---:|")

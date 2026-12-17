@@ -1258,7 +1258,7 @@ for the heavy aggregate, which is a fresh billed-action decision and stays the d
      consumer-visible corruption history;
   2. `.5a` — **published version currency** — ✅ **DONE** (see below);
   3. `.5b` — **zero open ledger entries** naming the family — ✅ **DONE** (see below);
-  4. `.5d` — **documented acceptance boundary** where a consumer looks (`in-progress`; ⭐ the
+  4. `.5d` — **documented acceptance boundary** where a consumer looks (✅ **DONE** 2026-12-17, see below; ⭐ the
      `.5d`-vs-`.6` overlap is **ADJUDICATED — the split STANDS**: `.5d` is *"what will it parse and
      where does it get that wrong?"* (a leg-2 gate criterion, moves with the GRAMMAR) while `.6` is
      *"how well is that proven?"* (a disclosure task, moves with the EVIDENCE), and they are
@@ -1659,9 +1659,27 @@ one shared helper across 4 sites, and this leaf's scope was one criterion.
   (their surviving shadow logs are ~1.1 kB), they simply never turned the firehose on to compensate.
   Whatever lands here should serve any long gate stage, not just `sv_stimuli_quality_gate`.
 
-#### `.5d` — the documented acceptance boundary where a consumer looks (`in-progress`)
+#### `.5d` — the documented acceptance boundary where a consumer looks (`done` 2026-12-17, `PGEN-JSON-RFC8259-0007`)
 
-- **Status: `in-progress`** — opened 2026-07-30 session #227 (`PGEN-DONE-BAR-0021`). **The
+- **Outcome.** The gate is a criterion of the family's own status gate, `acceptance_boundary_held`, read by `scripts/acceptance_boundary.py`, which names no grammar. It takes this leaf's candidate (the section names the family's open ledger
+  entries, and says the empty case in words) and adds what makes the section more than prose: its texts are put to the parser. Adopted by JSON: `ACCEPTANCE-BOUNDARY: OK family=json texts=40 verdicts=80 wrong=0`; the release before is convicted by 13 verdicts.
+- `scripts/audit_done_bar.sh` asks it of each family that claims `Done` and fails without it. Until now the audit read the word `todo` in the heading of `.5`, printed `PROVISIONAL`, and still passed the row.
+- The census `run_acceptance_boundary_census.sh` is the measurement of 2026-07-30 and stays as it was read; its claim that no script names a boundary heading ended here.
+
+##### Acceptance Checklist (enforced) — `.5d`
+- [x] **REPRODUCE / ISSUE** — nine contracts, one with a boundary section, none read by a gate (the census below); and the audit passed a `Done` row whose verdict read `PROVISIONAL`.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE `scripts/audit_done_bar.sh`, the report loop: `failures` took a judged row only when one of the three legs was unmet. WHY: no family had reached the three legs, so the arm had never run. `git ls-files 'scripts/*boundary*'` was empty.
+- [x] **FIX** — GATE tier: one reader, one criterion, the audit's per-family question.
+- [x] **ADDRESSED (verified)** — the self-test passes 18 arms; with the criterion turned to `met=false` in the gate's summary the audit ends with 1 and names json; restored, `MEETS BAR`.
+- [x] **NO REGRESSION** — no family claimed `Done` before, so no other verdict moves; every generated parser stays byte-identical, no emission source is touched.
+
+#### `.5l` — the acceptance boundary of the other contracts (`todo`)
+
+- Opened 2026-12-17 by `.5d`. Nine contracts have no table yet. Each family writes its own with its next release, regex first: it is the one contract without a scope section at all. The status gates of regex, SystemVerilog and VHDL then carry the criterion.
+
+#### `.5d`, as it was opened
+
+- Opened 2026-07-30 session #227 (`PGEN-DONE-BAR-0021`). **The
   adjudication `.5` asked for is DONE and the surface is MEASURED**; the gate itself is scoped below
   and deliberately not built in this slice (reason stated).
 - **Charter, verbatim from this tree's own leg-4 resolution:** *"the family's acceptance boundary is
@@ -2121,7 +2139,9 @@ fails to reproduce.
 
 ## Current Frontier
 
-**`.5d`'s GATE** — the adjudication and the census are DONE (`PGEN-DONE-BAR-0021`, session #227): the
+**`.5l`** — the acceptance boundary of the nine other contracts, each with its family's next release; `.5d` is done (2026-12-17, `PGEN-JSON-RFC8259-0007`): the gate exists, and JSON carries it.
+
+The frontier before that: **`.5d`'s GATE** — the adjudication and the census are DONE (`PGEN-DONE-BAR-0021`, session #227): the
 `.5d`-vs-`.6` split **STANDS** (boundary = *what will it parse*, moves with the grammar; bar state =
 *how well is that proven*, moves with the evidence), and the surface is measured — **8 of 9** contracts
 carry `## Scope / Non-Goals`, **1 of 9** documents an acceptance boundary, **0 of 9** have it read by

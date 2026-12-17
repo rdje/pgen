@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-17 - PGEN-JSON-RFC8259-0007 (leaf JSON-RFC8259.8: a gate computes the status of the JSON family, and it is `Done`)
+
+- **JSON is the first family whose status is `Done`.** `json_parser_family_status_gate` computes it from six criteria: the generator's samples and the certificate under both profiles; the 264 texts of the standards; no open ledger entry; no placeholder in an accepted
+  tree; JSONTestSuite whole. It fails when the register claims anything else, and every full CI run needs it.
+- **The contract's acceptance boundary is a table that runs** (`DONE-BAR.5d`, done): 40 texts with their verdicts under both profiles, put to the parser by the gate through `scripts/acceptance_boundary.py`, which names no grammar.
+  The parser of the release before is convicted by 13 of the 80 verdicts. The done-bar audit asks it of every `Done` row; until now a row with its three legs met passed without it.
+- The page *Status and Distance to `Done`* of a family whose label is `Done` says whose verdict the label is. It read "3 of the 3 legs are not met" beside `Done`, because it is derived without the gates' runs.
+- `json_conformance_gate` reads its two banks through the built probe, in 11 s where it took 217 s, and writes a summary.
+- No parser, grammar or engine byte changes.
+
 ## 2026-12-17 - PGEN-MEMORY-ARCH-0026 (leaf MEMORY-ARCH.9: the resume pointer is a pointer again)
 
 - `MEMORY.md` had become a log of finished releases, 32 kB of it. It holds the next action again and is overwritten at each update. The old text stands word for word in

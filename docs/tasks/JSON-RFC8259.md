@@ -135,11 +135,27 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 
 ### `.8` — The family's status gate, and the claim `Done`
 
-- Status: `next` (opened 2026-12-17 by `.3`). JSON `1.0.0` passes an official suite whole, and no gate reads the three legs of the done bar for the family: `report_family_status.sh json` says "no family-status gate computes this
-  family's closure at all", the certificate, the sample generator and the outside suite each stand alone.
-- **To do:** `json_conformance_gate` writes a summary (files, wrong, accepted among the `i_` files); the register names it as the family's leg 3; a `json_parser_family_status_gate` reads the three legs, as regex, SystemVerilog and VHDL have one; CI invokes both.
-- **State 2026-12-17:** written and rehearsed in a clone (the gate computes `Done`, the doctrines pass), together with `DONE-BAR.5d`; lands next: `rust/target/routed_in_5/g24/j8/` (`rehearse.sh`, `msg8.txt`).
-- **Done when.** The computed status decides the label in the register, the tracker and the book, whatever it says.
+- Status: `done` (2026-12-17, `PGEN-JSON-RFC8259-0007`). **The gate computes `Done`.** JSON is the first family that reaches it.
+- `json_conformance_gate` reads the two banks through the built probe, in 11 s where the test run took 217 s, and writes a summary; the register names it as the family's leg 3. `json_parser_family_status_gate` computes
+  the status from six criteria and fails when the register claims another. `sota_exit_gate` needs it, so every full CI run computes it.
+- `scripts/acceptance_boundary.py` puts the contract's table of texts and verdicts to the parser (`DONE-BAR.5d`): 40 texts, 80 verdicts.
+- `rust/scripts/lib/family_generator_closure.py` reads leg 1 for any grammar, the profiles named by the caller: samples, coverage and certificate, and no branch that every profile closes. The next family's gate takes it as it is.
+
+#### Acceptance Checklist (enforced) — `.8`
+- [x] **REPRODUCE / ISSUE** — `bash scripts/report_family_status.sh json`: "no family-status gate computes this family's closure at all", leg 1 `UNPROVEN`, leg 2 `UNMET`, leg 3 `UNMET`, for a parser that passes the official suite whole.
+- [x] **ROOT CAUSE (WHY + WHERE)** — WHERE `done_bar_family_register_v0.json`, `leg3_surface: null`, and `rust/scripts/`: `git ls-files 'rust/scripts/*_parser_family_status_gate.sh'` lists regex, SystemVerilog and VHDL, none for JSON. WHY: the family had no
+  release before `1.0.0`. The proofs themselves hold: `CERTIFICATE-COVERAGE: grammar='json' … total=15 proof=0 witness=15 UNKNOWN=0 fully_certified=true (sample_parse_failures=0`, seeds 0, 7 and 42, both profiles.
+- [x] **FIX** — OPS tier: two gates, one reader, three registers. No grammar, engine or parser byte.
+- [x] **ADDRESSED (verified)** — the gate on today's tools: `json_status: Done`, `json_unmet_closure_criteria_count: 0`; with the parser of the release before in its place: `In Progress`, the rows and leg 3 unmet; with the old claim in the register it computes `Done` and
+  fails on the difference. `GENERATOR-CLOSURE-SELF-TEST: PASSED arms=14`, `ACCEPTANCE-BOUNDARY-SELF-TEST: PASSED arms=18`.
+- [x] **NO REGRESSION** — no emission source and no generated file is among the files changed, so every generated parser stays byte-identical; the library suite still runs both banks.
+- [x] **LOCKSTEP** — the platform book (*Roadmap and Live Status*, *Parser Families*, *Quality and Closure Model*), the JSON book, the contract, `CHANGES.md`.
+- [x] **NEUTRALITY TIER** — N/A: no engine capability. The reader of leg 1 names no grammar.
+
+### `.9` — The suite's counts on the status page
+
+- Status: `todo` (opened 2026-12-17 by `.8`). The family's status page says that a corpus is wired and shows no count, because the page's reader knows three shapes of census and JSON's is a fourth, a suite whose file names are the verdicts. The numbers stand in
+  *Conformance* of the JSON book. After `ENGINE-UNIVERSAL-SERVICES.163`.
 
 ## Acceptance Criteria (tree)
 
@@ -159,7 +175,8 @@ The ABNF rules of the four RFCs were compared by a script, rule by rule: `JSON-t
 | — | `.2` DESIGN, `.6` (`@source_encoding`) | `done` 2026-12-17 | The grammar can say that a file is UTF-8. |
 | — | `.3`, `.4`, `.5` | `done` 2026-12-17 | JSON `1.0.0`: the whole standard, held by `json_conformance_gate`. |
 | — | `.7` (time and memory of a deep text) | `done` 2026-12-17 | Both grow with the length and the depth, no longer with their square. |
-| 1 | `.8` (status gate, the claim `Done`) | `next` | The parser passes an official suite whole; the bar has to read it. |
+| — | `.8` (status gate, the claim `Done`) | `done` 2026-12-17 | Computed from six criteria, at every full CI run. |
+| 1 | `.9` (the suite's counts on the status page) | `todo` | The page says a corpus is wired and shows no count. |
 
 ## Log
 

@@ -698,6 +698,8 @@ help:
 	@echo "  vhdl_parser_family_contract_gate - Enforce combined contract for the current VHDL family proof surfaces"
 	@echo "  vhdl_formal_exhaustive_closure_gate - Compute the explicit VHDL exhaustive-closure proof surface status from family and external-corpus sidecars"
 	@echo "  vhdl_combined_telemetry_contract_gate - Enforce aggregate VHDL-family telemetry consistency against the VHDL family sidecar"
+	@echo "  json_conformance_gate - Read the JSON parser against the texts written from the standards and against JSONTestSuite"
+	@echo "  json_parser_family_status_gate - Compute the JSON family status from its three legs and verify live-tracker alignment"
 	@echo "  vhdl_parser_family_status_gate - Compute machine-checkable VHDL family status rationale and verify live-tracker alignment"
 	@echo "  vhdl_parser_family_status_contract_gate - Enforce schema/consistency contract for the VHDL family-status sidecar"
 	@echo "  vhdl_external_corpus_triage_gate - Run deterministic external VHDL corpus parse triage over tracked VHDL submodule sources"
@@ -1319,7 +1321,7 @@ silent_success_sentinel_gate:
 # ~40 s against a 5 h aggregate, so it costs nothing meaningful and runs FIRST —
 # a silent-success path invalidates every "did it parse?" verdict downstream.
 .PHONY: sota_exit_gate
-sota_exit_gate: silent_success_sentinel_gate
+sota_exit_gate: silent_success_sentinel_gate json_parser_family_status_gate
 	@echo "🏁 Running SOTA exit aggregate gate..."
 	cd $(RUST_DIR) && ./scripts/sota_exit_gate.sh
 	@echo "✅ SOTA exit aggregate gate passed."
@@ -1903,10 +1905,17 @@ return_annotation_support_gate:
 
 # JSON-RFC8259.4: the two banks of the JSON family, the rows written from the standards and JSONTestSuite.
 .PHONY: json_conformance_gate
-json_conformance_gate: focus_json
+json_conformance_gate:
 	@echo "🧾 Reading the JSON conformance banks..."
-	cd $(RUST_DIR) && cargo test --features generated_parsers --lib families::json:: -- --nocapture
+	cd $(RUST_DIR) && ./scripts/json_conformance_gate.sh
 	@echo "✅ JSON conformance gate passed."
+
+# JSON-RFC8259.8: the three legs of the done bar for JSON, beside the status the register claims.
+.PHONY: json_parser_family_status_gate
+json_parser_family_status_gate:
+	@echo "🧾 Computing the JSON family status..."
+	cd $(RUST_DIR) && ./scripts/json_parser_family_status_gate.sh
+	@echo "✅ JSON parser-family status gate passed."
 
 .PHONY: ast_shape_contract_gate
 ast_shape_contract_gate:

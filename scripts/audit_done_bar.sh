@@ -969,7 +969,13 @@ def leg3(family, report):
 # ---------------------------------------------------------------------------
 # 6. Report
 # ---------------------------------------------------------------------------
-leaf5_open = bool(re.search(r"^### `\.5`.*\(`todo`\)", read(TREE), re.MULTILINE))
+def boundary_held(family):
+    """DONE-BAR.5d: the family's own status gate put the acceptance boundary of its contract to its parser, and it held."""
+    gate = status_gate_for(family)
+    art = find_artifact(gate) if gate else None
+    return bool(art) and re.search(rf"^{family}_criterion: acceptance_boundary_held met=true\b", read(art[0]), re.MULTILINE) is not None
+
+
 
 print("=" * 78)
 print("DONE-BAR AUDIT — every `Done` claim against the three legs (all figures DERIVED this run)")
@@ -978,9 +984,7 @@ print(f"families derived from grammars/*.ebnf x the DONE-BAR register: {len(fami
       f"({len(GRAMMARS)} tracked grammars = {len(families)} families + {len(dispositions)} recorded non-families)")
 print(f"gate universe (via scripts/check_gate_reachability.sh): {len(rows)} targets")
 print(f"ground-truth controls reproduced: {CONTROL_COUNT}")
-if leaf5_open:
-    print("DONE-BAR.5 (consumer-facing disclosure gates) is OPEN ⇒ the highest attainable tier is")
-    print("  `Provisional`; no row may be promoted to `Done` on legs 1-3 alone.")
+print("a `Done` row also needs its contract's acceptance boundary held by its own status gate (DONE-BAR.5d)")
 print()
 
 json_rows = []
@@ -1004,7 +1008,11 @@ for name in sorted(families, key=lambda n: (families[n]["status"] != "Done", n))
 
     unmet = [n for n, v in (("1", v1), ("2", v2), ("3", v3)) if v != MET]
     if not unmet:
-        verdict = "PROVISIONAL (legs 1-3 met; DONE-BAR.5 open)" if leaf5_open else "MEETS BAR"
+        held = boundary_held(name)
+        print(f"  {'acceptance boundary (DONE-BAR.5d)':34s} {MET if held else UNMET}")
+        verdict = "MEETS BAR" if held else "PROVISIONAL (legs 1-3 met; no gate holds the contract's acceptance boundary)"
+        if judged and not held:
+            failures.append((name, verdict))
     else:
         verdict = f"DOES NOT MEET BAR (leg{'s' if len(unmet) > 1 else ''} {', '.join(unmet)} unmet)"
     print(f"  ⇒ {verdict}")
