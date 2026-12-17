@@ -2184,7 +2184,7 @@ For the last row, `unit.sv` is three lines, and `item.sv` may use a class, a typ
 `parseability_probe --parse systemverilog unit.sv --profile sv_2017 --preprocess --include-dir .` parses the three as one unit. A refusal still names the file it stands in: `[origin=bad.sv:2:13]`. `--unit-file types.sv` is not enough here. It carries over the macros
 of `types.sv` and drops its text, so a class or a type of that file stays unknown, and `class item extends base;` is refused at `base`.
 
-⚠️ **Six wrong readings and two misleading names through release `1.0.255`, all repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`, `SV-AST-SHAPE-FIDELITY.6`, `.7`, `.12`, `.13`). Until then, look the name up before you trust the node:
+⚠️ **Seven wrong readings and two misleading names through release `1.0.255`, all repaired in the next release** (`SV-PARSE-STRICT.6`, `.7`, `SV-AST-SHAPE-FIDELITY.6`, `.7`, `.12`, `.13`, `.16`). Until then, look the name up before you trust the node:
 
 | Text | What the tree says | What it is |
 | --- | --- | --- |
@@ -2196,6 +2196,9 @@ of `types.sv` and drops its text, so a class or a type of that file stays unknow
 | `a -> b;` in a constraint | `expression` with the operator `implies` | the implication of 18.5.6, as `a -> { b; }` is returned: `implies` with `condition` and `body` |
 | `logic [7:0] q;`, `x[7:0]`, and every other range of a dimension, a part select or a queue slice | `{lo: 7, hi: 0}` | `lo` is the bound on the left and `hi` the bound on the right, whatever their values (20.7 calls them left and right bound); a queue's `dollar_hi` is `[a:$]` |
 | `$fullskew(r, d, 4, 6);` | `limit_setup: 4, limit_hold: 6` | limit 1, how long the data event may follow the reference event, and limit 2, the other way round (31.4.3, Table 31-9) |
+| `if (e matches 1 &&& b)` | `cond_pattern` with the pattern `1 && &b` | the pattern `1`, then the clause `b`: three `&` in a row are the separator `&&&` (12.6.2) |
+
+Three texts that the standard allows are refused through `1.0.255`: `if (a ? b : c)`, `if (a ? b : c &&& d)` and `y = e matches 3 ? 1 : 0;`. A conditional in parentheses is read, `if ((a ? b : c))`. A constant pattern in front of `?` has no such way round, since `e matches (3) ? 1 : 0` is refused too; a `.v` or a `tagged` pattern is read right. One text that it does not allow is accepted: `assign y = a &&& b;`, read as `a && &b` (`SV-AST-SHAPE-FIDELITY.16`).
 <!-- ANCHOR_END: design-of-several-files -->
 
 - **Trust boundary of this section**: the pipeline's numbers are the SV parser book's, re-derived by

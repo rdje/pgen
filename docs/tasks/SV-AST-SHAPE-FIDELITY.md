@@ -914,6 +914,29 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
 - **Repair.** These rules return what they read (`-> $1`), 159 templates, and the two places where a `net_declaration` held the tag inside.
 - **The same kind of node, without a name:** 91 rules of one alternative wrap one reference as `{body: $1}`, an object with no `kind` and no other field: `limit: {body: <expression>}`, `attr_name`, which wraps an identifier twice, and 23 rules that only choose the form of one edition (`range_list := range_list_sv_2023 -> {body: $1}`). They return what they read now. A name keeps its object, `{body: "clk"}`, since a name needs a place for its source range (`.10`).
 
+### `.16` — Around `?:`, `matches` and `&&&`: three texts of the standard refused, one read wrong, one accepted that the standard refuses (`todo`, opened 2026-12-17 while writing the expression rules of `.11`)
+
+- **Reproduced 2026-12-17** on release `1.0.255` (`rust/target/routed_in_5/g24/rgx/probe_1806`), in `sv_2017` and `sv_2023` alike, each text inside `module m; initial … endmodule`:
+
+  | Text | Standard | `1.0.255` |
+  | --- | --- | --- |
+  | `if (a ? b : c) x = 1;` | valid: `cond_predicate` holds `expression_or_cond_pattern`, which is any `expression` (A.6.6, A.8.3) | **refused** |
+  | `if (a ? b : c &&& d) x = 1;` | valid, the same way | **refused** |
+  | `y = e matches 3 ? 1 : 0;` | valid: `cond_pattern ::= expression matches pattern`, and `pattern` may be a `constant_expression` (12.6) | **refused** |
+  | `if (e matches 1 &&& b) x = 1;` | valid: the pattern is `1`, then the clause `b` | accepted, **read as the pattern `1 && &b`** |
+  | `assign y = a &&& b;` | invalid: `&&&` is no operator of an expression | **accepted**, read as `a && &b` |
+
+  The standard's own examples of 12.6.2 read right, because their patterns are in parentheses.
+- **Root cause, read in the grammar.**
+  1. `cond_predicate` is built on `expression_base`, the chain without `?:`, so a conditional cannot be a predicate. `if ((a ? b : c))` is accepted.
+  2. A `pattern` that is a `constant_expression` reads as far as it can. It takes `3 ? 1 : 0`, so the `?` that the conditional needs is gone. The parser does not go back to try the shorter pattern.
+  3. Three `&` are read as `&&` and a unary `&` wherever that fits. The standard writes `&&&` as one terminal (A.6.6, A.6.7, A.7.5.1), and every reading of its examples treats it as one token.
+- **Repair, with the expression rules of `.11`.**
+  - `logical_and` does not read `&&` in front of a third `&`. Then `a && &b` still needs its space, as in every tool that cuts tokens.
+  - The predicate is read from the new `expression`, which knows `?:`. A pattern stops in front of `?` and `&&&` that belong to the conditional around it.
+  - Each text of the table becomes a row of the shape table, with its tree.
+- **Ledger:** five rows `SV-0142` onward, written after mirror run 21 (no new open row beside a mirror).
+
 ## Decisions
 
 - 2026-07-01: The corruption class is the same one the released-parser bug ledger reserves
