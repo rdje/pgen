@@ -4,6 +4,11 @@
 
 - **Logged, not adopted**: how several agents could each develop one language on one neutral engine. The tree keeps a neutral doctrine as a proposal, a draft of PGEN's own values, what the director said about it, and what is open. It starts only on the director's word.
 
+## 2026-12-17 - PGEN-OPS-MEMSAFE-0061 (leaf OPS-MEMSAFE.5: the recurring artifact cleanup)
+
+- `rust/target` goes from 184 GB to 57 GB: the compiler caches of two days (74 GB) and the scratch builds of the regex and JSON releases. The measured binaries of the releases stay.
+- No parser, grammar or engine byte changes.
+
 ## 2026-12-17 - PGEN-JSON-RFC8259-0005 (JSON 1.0.0: the whole of RFC 8259 and ECMA-404, with RFC 4627 as a second profile)
 
 - **New release, JSON `1.0.0`.** `grammars/json.ebnf` was a simplified JSON; it is the standard now: every escape, exponents, no leading zero, the four characters of white space, UTF-8 files, no extension. `rfc_8259` is the default profile; `rfc_4627`, the standard of 2006, wants an object or an array at the top.
