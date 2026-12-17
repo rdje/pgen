@@ -194,11 +194,13 @@ RULES = (
      ("regex_corpus_bundle/manifests/upstreams.lock.json",),
      "the upstream lock fetch_regex_corpora.py reads"),
     ("adopted-record", "authored",
-     ("regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv",),
-     "PCRE2's compile verdict under default options, for the patterns of the pinned test file where it is not the expected "
-     "output's: written whole by normalize_pcre2_compile_oracle.py --adopt-default-options, a command a person runs to adopt "
-     "a measurement (it needs a pcre2test that reproduces the expected output) and that no gate or chain runs; the oracle "
-     "gate's stage is --verify-default-options, which compares and writes nothing"),
+     ("regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv",
+      "regex_corpus_bundle/manifests/pcre2_thirty_inputs_verdicts.tsv"),
+     "PCRE2's compile verdicts on the patterns of its own pinned test files, as one release of PCRE2 gave them: under default "
+     "options where that is not the expected output's verdict, and on each of the thirty inputs where a mode refuses the text. "
+     "Each is written whole by a command a person runs to adopt a measurement (normalize_pcre2_compile_oracle.py "
+     "--adopt-default-options, pcre2_thirty_inputs.py adopt; both need a pcre2test that reproduces the expected output) and that "
+     "no gate or chain runs; the oracle gate's stages verify, which compares and writes nothing"),
     ("vendored-third-party", "input",
      ("json_corpus_bundle/third_party/*", "regex_corpus_bundle/third_party/*", "stimuli/sv/uvm/*"),
      "a third-party corpus or library, vendored as published"),
@@ -443,6 +445,7 @@ def self_test():
         ("regex_corpus_bundle/manifests/upstreams.lock.json", b"{}", "input", "bundle-manifest"),
         # an adopted measurement and a hand-kept table of dispositions are authored, whatever tool printed them first
         ("regex_corpus_bundle/manifests/pcre2_default_option_verdicts.tsv", b"# adopted\n", "authored", "adopted-record"),
+        ("regex_corpus_bundle/manifests/pcre2_thirty_inputs_verdicts.tsv", b"# adopted\n", "authored", "adopted-record"),
         ("rust/test_data/grammar_quality/regex_pcre2_compile_oracle_divergences_v0.tsv", b"line\tkind\n", "authored", "contract"),
         ("tests/experimental/x.pl", b"#!/usr/bin/perl\n", "authored", "code"),
         # a grammar a test script writes into its output directory is an output, whatever its extension says

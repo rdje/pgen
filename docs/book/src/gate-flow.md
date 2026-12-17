@@ -109,7 +109,8 @@ Gates compose into four layers. Each has a different job and different rules.
 
 A leaf gate proves one thing about one surface: `fixed_point_gate` (bootstrap
 determinism), `performance_gate` (benchmark thresholds), `mdbook_docs_gate` (the
-book builds), `regex_pcre2_compile_oracle_gate` (regex matches PCRE2's verdicts).
+book builds), `regex_pcre2_compile_oracle_gate` (regex matches PCRE2's
+verdicts, on the 2,309 patterns of its main test file and on all 9,310 of its thirty).
 It has no sub-gates and produces one state directory.
 
 ### Layer 2 — family aggregates

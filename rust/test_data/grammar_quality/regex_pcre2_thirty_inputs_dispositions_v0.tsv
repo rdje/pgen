@@ -1,0 +1,78 @@
+# The cells of PCRE2's thirty test inputs where the default profile accepts a text that BOTH modes of the 8-bit library refuse
+# (REGEX-PCRE2-FIDELITY ROUTED-IN-6). regex_corpus_bundle/scripts/pcre2_thirty_inputs.py check holds the observed set EQUAL to these
+# rows: a new one stops the gate, and a row that the parser no longer needs stops it too and leaves in the commit that closed it.
+# There is no table for the other direction: a refusal of a text that one mode compiles stops the gate.
+#   input, line   the pattern's first line in testdata/<input> of the pinned release
+#   class         decided by PCRE2's code (the script's CLASSES)
+#   codes         PCRE2's error codes without UTF and with UTF, 8-bit library
+#   disposition   kept_by_rule: another library of PCRE2 compiles the text, and the parser reads no width and no mode
+#                 decided_divergence: PGEN's own, the reason in `note`
+#   compiles_in   the libraries and modes that compile it (16, 16_utf, 32, 32_utf; pcre2test 10.48, 2026-12-17), `-` for none
+input	line	class	codes	disposition	compiles_in	note
+testinput2	389	code_block	111,111	decided_divergence	-	an embedded code block `(?{...})`, a published feature of this grammar (REGEX-CODE-HOOKS) that PCRE2 does not have
+testinput5	84	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput5	86	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput5	88	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput5	90	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput5	96	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput5	98	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput5	100	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput5	102	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput5	700	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput5	702	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput5	2016	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput8	62	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput9	259	mark_name_length	176,176	kept_by_rule	16,16_utf,32,32_utf	a verb name of more than 255 bytes; the 16-bit and 32-bit libraries allow 65,535 code units
+testinput9	262	mark_name_length	176,176	kept_by_rule	16,16_utf,32,32_utf	a verb name of more than 255 bytes; the 16-bit and 32-bit libraries allow 65,535 code units
+testinput9	285	mark_name_length	176,176	kept_by_rule	16,16_utf,32,32_utf	a verb name of more than 255 bytes; the 16-bit and 32-bit libraries allow 65,535 code units
+testinput10	466	mark_name_length	176,176	kept_by_rule	16,16_utf,32,32_utf	a verb name of more than 255 bytes; the 16-bit and 32-bit libraries allow 65,535 code units
+testinput10	473	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput10	497	group_name_length	142,148	kept_by_rule	16_utf,32_utf	a group name whose length in code units is inside the limit of 128 where a character above U+007F is one unit
+testinput11	222	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput11	232	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput11	242	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput11	250	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput11	258	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput11	269	mark_name_length	176,176	kept_by_rule	16,16_utf,32,32_utf	a verb name of more than 255 bytes; the 16-bit and 32-bit libraries allow 65,535 code units
+testinput11	317	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	319	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	321	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	323	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	327	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	329	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	331	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	335	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	337	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	339	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	346	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	359	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput11	392	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	412	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	421	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	424	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	427	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	439	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	445	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	452	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	458	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	465	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	471	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	483	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	490	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput11	496	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput12	117	utf_option_of_another_width	160,160	kept_by_rule	16,16_utf	`(*UTF16)` and `(*UTF32)` are start items of the library of that width
+testinput12	129	utf_option_of_another_width	160,160	kept_by_rule	16,16_utf	`(*UTF16)` and `(*UTF32)` are start items of the library of that width
+testinput12	131	utf_option_of_another_width	160,160	kept_by_rule	32,32_utf	`(*UTF16)` and `(*UTF32)` are start items of the library of that width
+testinput12	283	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput12	285	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput12	375	wide_code_point	134,173	kept_by_rule	16,32	a surrogate code point, a value of the 16-bit and 32-bit libraries without UTF
+testinput12	681	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput12	689	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput12	695	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput12	698	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput12	703	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput12	707	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput14	85	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput14	88	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput14	93	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library
+testinput14	97	wide_code_point	134,134	kept_by_rule	32	a code point above U+10FFFF, a value of the 32-bit library

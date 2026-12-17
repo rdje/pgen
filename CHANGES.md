@@ -4,6 +4,12 @@
 
 - **Logged, not adopted**: how several agents could each develop one language on one neutral engine. The tree keeps a neutral doctrine as a proposal, a draft of PGEN's own values, what the director said about it, and what is open. It starts only on the director's word.
 
+## 2026-12-17 - PGEN-REGEX-PCRE2-0104 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-6: the comparisons with PCRE2 that found the last faults are tracked tools, and one is a gate; no parser byte)
+
+- **New gate stage**: the PCRE2 compile-oracle gate reads all thirty test inputs of PCRE2, 9,310 patterns, where it read one input of the thirty. A pattern that PCRE2 compiles and the parser refuses stops it.
+- **New tools for before a release**: `pcre2_random_patterns.py` asks PCRE2 about patterns that nobody wrote, and `pcre2_tree_round_trip.py` asks whether a tree says what its pattern says, by the code PCRE2 compiles for both. The regex book shows how to run them and what they found.
+- **Read with them on `1.1.121`**: 1,600,000 random patterns and 133,928 trees, no fault.
+
 ## 2026-12-17 - PGEN-REGEX-PCRE2-0103 (regex 1.1.121 / contract 1.1.124, svpp 1.0.29 with preprocessing service 1.1.13, SystemVerilog 1.0.255, VHDL 1.0.10, rtl_const_expr 1.0.3)
 
 - **The engine knows no language, again** (director's order of 2026-12-16, `ENGINE-UNIVERSAL-SERVICES.161`). Read over its whole source, the engine held thirteen pieces of knowledge about single languages. Each is gone, or is declared by the grammar that needs it. The two a user can see: a parser skips the comments its grammar declares (`@comments:`) and no others, where it skipped `#`, `//` and `/* */` in every language; and the checker in Rust behind the regex parser is deleted. `scripts/check_engine_neutrality.sh` refuses a family's name, mark or token in the engine.

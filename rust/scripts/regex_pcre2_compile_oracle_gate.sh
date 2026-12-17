@@ -146,6 +146,38 @@ relaxed_line="$(grep -E '^REGEX-ORACLE-RELAXED: OK ' "$LOG_DIR/relaxed_superset_
     exit 1
 }
 
+# PCRE2's thirty test inputs, every pattern's text alone (ROUTED-IN-6): a text that one mode of PCRE2 compiles is accepted, with no
+# table of exceptions; an accepted text that both modes refuse is a row of the tracked table. The cells above are one input of the thirty.
+THIRTY="$BUNDLE_DIR/scripts/pcre2_thirty_inputs.py"
+THIRTY_CASES="$WORK_DIR/pcre2_thirty_inputs_cases.jsonl"
+require_file "$THIRTY"
+run_logged "thirty_inputs_self_test" \
+    python3 "$THIRTY" self-test
+run_logged "thirty_inputs_cases" \
+    python3 "$THIRTY" cases --out "$THIRTY_CASES"
+run_logged "run_regex_corpus_probe_thirty_inputs" \
+    "$PROBE_BIN" "$THIRTY_CASES" "$STATE_DIR/thirty_summary.json" "$STATE_DIR/thirty_observations.jsonl"
+run_logged "run_regex_corpus_probe_thirty_inputs_relaxed" \
+    "$PROBE_BIN" "$THIRTY_CASES" "$STATE_DIR/thirty_relaxed_summary.json" "$STATE_DIR/thirty_relaxed_observations.jsonl" --profile relaxed
+run_logged "thirty_inputs_by_case" \
+    python3 "$THIRTY" check --cases "$THIRTY_CASES" --observations "$STATE_DIR/thirty_observations.jsonl" \
+        --summary "$STATE_DIR/thirty_summary.json" \
+        --relaxed-observations "$STATE_DIR/thirty_relaxed_observations.jsonl" --relaxed-summary "$STATE_DIR/thirty_relaxed_summary.json"
+thirty_line="$(grep -E '^REGEX-THIRTY-INPUTS: OK ' "$LOG_DIR/thirty_inputs_by_case.log" | tail -n 1)"
+[[ -n "$thirty_line" ]] || {
+    echo "error: the thirty-inputs check printed no OK line (log: $LOG_DIR/thirty_inputs_by_case.log)" >&2
+    exit 1
+}
+echo "    ${thirty_line}"
+run_logged "thirty_inputs_record" \
+    python3 "$THIRTY" verify --pcre2test "${PGEN_PCRE2TEST:-pcre2test}"
+thirty_record_line="$(grep -E '^PCRE2-THIRTY-INPUTS: (VERIFIED|NOT VERIFIED HERE)' "$LOG_DIR/thirty_inputs_record.log" | tail -n 1)"
+[[ -n "$thirty_record_line" ]] || {
+    echo "error: the thirty-inputs record's verification printed no verdict line (log: $LOG_DIR/thirty_inputs_record.log)" >&2
+    exit 1
+}
+echo "    ${thirty_record_line}"
+
 # The default-option record, measured again where a pcre2test that reproduces the expected output is installed
 # (PGEN_PCRE2TEST names it; `pcre2test` in PATH otherwise). Without one the stage says so and the record stands as
 # adopted; a measurement that differs from the record stops the gate.
@@ -239,6 +271,8 @@ default_options_record_tool: $default_options_record_tool
 default_options_verification: $default_options_line
 divergences_by_case: $divergences_line
 relaxed_profile: $relaxed_line
+thirty_inputs: $thirty_line
+thirty_inputs_record: $thirty_record_line
 normalized_compiled_with_later_stage_failure: $normalize_later_stage
 expected_parse_ok_total: $expected_parse_ok_total
 expected_parse_fail_total: $expected_parse_fail_total

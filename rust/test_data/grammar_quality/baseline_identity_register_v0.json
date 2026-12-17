@@ -79,6 +79,12 @@
       "reason": "The cells where the regex parser's verdict is not PCRE2's, one row each (166 when it was written, REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 2; a row leaves in the release that closes it): a function of the regex grammar, its generated parser and the oracle (the pcre2-10.47 test file and the adopted default-option record), like the .env above it, whose false-accept and false-reject bounds are this table's row counts. When its gate runs it is held by more than an identity: regex_pcre2_compile_oracle_gate compares the observed mismatches with the rows case by case and any difference stops it, and REGEX-ORACLE-ANCHOR-SYNC holds the row counts equal to the published tuple on every commit. Between two runs of the gate nothing watches its inputs move: the carrier gap of the .env (a TSV has no identity block), owed to the same leaf. Registered deferred rather than quietly excluded."
     },
     {
+      "entry": "regex_pcre2_thirty_inputs_dispositions_v0.tsv",
+      "disposition": "deferred",
+      "owner_leaf": "SV-CORPUS-GRAD.13c.2x.2",
+      "reason": "The cells of PCRE2's thirty test inputs where the regex parser accepts a text that both modes of the 8-bit library refuse, one row each with PCRE2's codes and the libraries that compile it (67 when it was written, REGEX-PCRE2-FIDELITY ROUTED-IN-6): a function of the regex grammar, its generated parser and the adopted record regex_corpus_bundle/manifests/pcre2_thirty_inputs_verdicts.tsv, like regex_pcre2_compile_oracle_divergences_v0.tsv above. When its gate runs (regex_pcre2_compile_oracle_gate) the observed set is compared with the rows case by case, and a new cell or an idle row stops it. Between two runs of the gate nothing watches its inputs move: the carrier gap of a TSV, owed to the same leaf. Registered deferred rather than quietly excluded."
+    },
+    {
       "entry": "regex_pcre2_relaxed_optouts_v0.tsv",
       "disposition": "not-a-derived-baseline",
       "reason": "The narrowings of the regex default profile that the relaxed profile keeps open, one row per cell of the PCRE2 oracle (REGEX-PCRE2-FIDELITY ROUTED-IN-5 part 3): a promise to the consumers, written by hand in the release that narrows, with the release in each row. It is held against the tree by regex_pcre2_compile_oracle_gate (PCRE2 refuses the pattern, the default profile refuses it, relaxed accepts it), and nothing derives it: a row is a decision, and a run that disagrees with it stops the gate instead of rewriting it."

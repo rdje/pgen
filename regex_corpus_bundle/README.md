@@ -46,6 +46,16 @@ Implemented case-level normalizers now include:
 
 - PCRE2 text-safe syntax slice from `testdata/testinput*`
 - PCRE2 compile-oracle slice from `testdata/testinput2` + `testdata/testoutput2`
+- All thirty PCRE2 test inputs (`testinput1` to `testinput29` and `testinputheap`), each pattern's text alone: `scripts/pcre2_thirty_inputs.py`.
+  `cases` writes the 9,310 cells, `check` holds the parser's verdicts against PCRE2's two 8-bit modes case by case, `self-test` checks the reader and
+  every way the check can fail. PCRE2's verdicts are the adopted record `manifests/pcre2_thirty_inputs_verdicts.tsv`: `adopt --pcre2test PATH` writes it (a
+  deliberate act, run by no gate), `verify --pcre2test PATH` measures it again. The texts that the parser accepts and both modes refuse have a row each in
+  `rust/test_data/grammar_quality/regex_pcre2_thirty_inputs_dispositions_v0.tsv`.
+- Patterns that nobody wrote: `scripts/pcre2_random_patterns.py compare --kind edited|short|narrow|paired --seed N --count N` makes texts, from the thirty inputs by random edits, from
+  an alphabet of the syntax, or from the pieces of one construct or of two, and holds the parser's verdicts against PCRE2's. It needs two installed `pcre2test` programs (`--pcre2test`, the pinned 8-bit one; `--wide`, one with
+  the three widths) and a `regex_corpus_probe`, so no gate runs it: it is run before a release of the regex parser and after a change of its grammar. `self-test` needs neither.
+- Trees against PCRE2's compiled code: `scripts/pcre2_tree_round_trip.py compare --kind inputs|edited|short|narrow|paired [--profile relaxed]` writes the tree of each text back as a pattern that leaves
+  nothing to a reader and compares the code that `pcre2test` prints for the two. It sees a wrong tree behind a right verdict. The same two programs and a `parseability_probe`; run with the one above.
 
 The next normalization step is still:
 

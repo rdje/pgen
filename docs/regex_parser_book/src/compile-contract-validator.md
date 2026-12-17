@@ -48,7 +48,78 @@ extended class `(?[…])` read as PCRE2's expression, and a nested class that be
 of a group number, a name in a condition, and `\g` as no escape of its own), release `1.1.112` closed 21 (the escapes
 PCRE2 refuses and a `-` after `(?^`), and release `1.1.114` closed 37 (two groups of one name).
 
-> **The oracle reads one of PCRE2's thirty test inputs.** PCRE2 10.47 ships 30 input files for its own test
+### All thirty of PCRE2's test inputs
+
+Since 2026-12-17 the same gate also asks every pattern of PCRE2's thirty test inputs (`REGEX-PCRE2-FIDELITY` `ROUTED-IN-6`): 9,339 patterns, of which 9,310
+are UTF-8 text and are cells. The text is asked alone, and PCRE2 gives two verdicts on it, without UTF and with UTF. The parser reads no mode, so one
+compile is enough to oblige it:
+
+| What PCRE2's 8-bit library says | Cells | The parser has to | Release `1.1.121` |
+|---|---|---|---|
+| both modes compile the text | 7,858 | accept it | accepts all |
+| one mode compiles it, the other refuses | 662 | accept it | accepts all |
+| both refuse it | 790 | refuse it, or have a row in the table | refuses 723, 67 rows |
+
+Of the 67 rows, 66 compile in PCRE2's 16-bit or 32-bit library, asked of each, and one is the embedded code block, a feature of this grammar. Two
+examples: `\x{110000}` is above Unicode's last code point and is a value of the 32-bit library; `(*UTF16)a` is a start item of the 16-bit library.
+There is no table for the other direction: the first text that a mode compiles and the parser refuses stops the gate. `relaxed` refuses nothing that the
+default profile accepts and accepts 237 more.
+
+This is the check that found a fault of `1.1.121` before its release: `[\x{100}-\x{400}…\p{bidiLRI}]` in `testinput5`, a bidirectional class written as
+one word, which the candidate refused.
+
+Run it: `make -C rust regex_pcre2_compile_oracle_gate` prints one line per input in its log `thirty_inputs_by_case` and the total
+`REGEX-THIRTY-INPUTS: OK …`.
+
+### Patterns that nobody wrote
+
+PCRE2's inputs show what PCRE2's authors thought of. `regex_corpus_bundle/scripts/pcre2_random_patterns.py` makes the others: it edits a pattern of the thirty inputs at random (a token
+deleted, doubled, swapped, two patterns joined), or puts one to seven pieces of the syntax side by side. The same seed gives the same texts. Each text is asked of PCRE2 without UTF and
+with UTF; where the 8-bit library and the parser differ, the 16-bit and 32-bit libraries are asked too.
+
+```text
+$ python3 regex_corpus_bundle/scripts/pcre2_random_patterns.py compare --kind short --seed 101 --count 100000 \
+    --probe rust/target/debug/regex_corpus_probe --pcre2test PATH_TO_10.47 --wide PATH_TO_10.50
+REGEX-RANDOM-PATTERNS: OK kind=short seed=101 texts=100000 compiles=23329 agrees=100000 bytes=0 wide=0 code=0 size=0 no_digit=0 no_verdict=0 faults=0
+```
+
+The last line is the answer: `OK` with no fault, `FAIL` with the number of faults, the shortest printed above it. Five kinds of difference are decided and counted beside the faults:
+a text only the byte reading of the 8-bit library compiles, a text another width compiles, the embedded code block, a pattern whose compiled code is too large for every library (error 120, a limit of
+how the library was built), and `\N{U+ }`, a code point with no digit, which PCRE2 compiles by mistake.
+
+It found seven faults before the release of `1.1.121` that none of PCRE2's 9,339 patterns shows, among them `[[:digit:]-\d]`, which the parser had refused up to `1.1.116` and accepted
+since `1.1.117` (ledger `REGEX-0175` to `REGEX-0181`).
+
+**`--kind narrow` puts the pieces of one construct side by side**, sixteen constructs in turn: character classes, extended classes, quotes, groups, lookbehinds, verbs, quantifiers, code
+points, properties, option settings, callouts, names, conditions, lists of captures. A wide alphabet rarely writes three pieces of one construct in a row, and that is where the rules of a
+construct meet. 800,000 texts of the two other kinds passed over `[^-z-a]`, which was read a second time with the `^` as a member; 20,000 of the narrow kind showed it, and two more
+(ledger `REGEX-0184` to `REGEX-0186`). `--kind paired` adds the pieces of a second construct, and showed a comment in front of a condition's assertion, `(?(?#c)(?=a)b)`, refused (`REGEX-0187`).
+The last run before the release, 1,600,000 texts, showed one more: a group name with a letter outside ASCII needs UTF mode, where `\x{110000}` is an error, so `(?<nä>\x{110000})` compiles nowhere (a third form of `REGEX-0181`). No gate runs it, because it needs two installed programs; it is run before each release of this parser.
+
+### Is the tree right? PCRE2's compiled code answers
+
+The checks above ask for a verdict, and a tree can be wrong while the verdict is right. `regex_corpus_bundle/scripts/pcre2_tree_round_trip.py` asks about the tree. It writes the tree back as
+a pattern that leaves nothing to a reader: each literal as a code point, each quantifier as `{m,n}`, no quote, no comment, no ignored white space. PCRE2 compiles the text and that pattern, and
+`pcre2test` prints the code of both. If the tree says what the text says, the code is the same.
+
+| Text | Written from its tree | PCRE2's code |
+|---|---|---|
+| `(?x) a \Qb c\E # note` | `(?x)ab\x{20}c` | the same: the tree is right |
+| `[]a\-z]{2}` | `[]a\x{2d}z]{2,2}` | the same |
+| `\Q.\E+` in release `1.1.120` | `.{1,}` | **other code**: "any character" for a full stop |
+
+The last row is the ledger's `REGEX-0183`: every release measured, `1.1.113` to `1.1.120`, returned the tree of `.+` there, and no verdict could show it. Release `1.1.121` returns the tree of `\.+`.
+
+```text
+$ python3 regex_corpus_bundle/scripts/pcre2_tree_round_trip.py compare --kind inputs \
+    --probe rust/target/debug/parseability_probe --pcre2test PATH_TO_10.47 --wide PATH_TO_10.50
+REGEX-TREE-ROUND-TRIP: OK kind=inputs profile=pcre2 texts=5395 trees=4780 same=4779 refused=0 kept=0 code=1 large=0 faults=0
+```
+
+`trees` is how many of the texts the parser accepts. `refused` are texts that only `relaxed` accepts, so PCRE2 has no code for them; `code` is the embedded code block; `large` are patterns too large for PCRE2's 8-bit library; `kept` are the two
+escapes that `relaxed` reads as older releases did. What the method cannot see is what PCRE2 does not compile: the spelling of a `kind`, the spans.
+
+> **How this was read before the gate held it.** PCRE2 10.47 ships 30 input files for its own test
 > program (`testinput1` to `testinput29` and `testinputheap`) with 46 files of expected output. The 2,309 cells
 > above come from `testinput2` alone. On 2026-12-08 RGX asked that the oracle read all 30, case by case, with
 > nothing left out silently (task leaf `REGEX-PCRE2-FIDELITY` `ROUTED-IN-6`). A first inventory with the
