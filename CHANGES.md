@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-17 - PGEN-CORPUS-GRAD-ALL-0010 (leaves CORPUS-GRAD-ALL.2.4 and ENGINE-UNIVERSAL-SERVICES.165 opened: how much of VHDL the released parser reads)
+
+- **The released VHDL parser reads a small part of the language.** 253 texts written from the clauses of IEEE 1076-2019, each with its verdict: `1.0.10` refuses 84 of the 96 valid ones and accepts 34 of the 157 invalid ones. The contract and the VHDL book now list
+  the constructs, with an example of each; the platform book had called VHDL "a closed parser family".
+- **Decided:** the next release holds the whole syntax of the standard, with a new tree. The candidate has the standard's verdict on every text and reads 12,526 of 13,720 corpus files in the interpreter, where the release reads 4,393. Nothing of it is compiled yet.
+- **A defect of the engine**, in two released parsers: a comment directly in front of `/` is not skipped, so `1 /* c */ / 2` is refused by `rtl_const_expr` and `a /* x */ / b` by VHDL. The repair is written and goes with the next engine change.
+- The ledger entries follow right after CI mirror run 21, whose status gates read the ledger. Documents only.
+
 ## 2026-12-17 - PGEN-REGEX-PCRE2-0105 (leaf REGEX-PCRE2-FIDELITY ROUTED-IN-7, part 3: the Rust in the regex book is code that runs)
 
 - **Every Rust block of the regex book is now a piece of one source file that the tests compile and run**, `rust/src/families/regex/book_calls.rs`. 39 blocks on 21 pages had been typed by hand; some named calls and types that no longer exist.

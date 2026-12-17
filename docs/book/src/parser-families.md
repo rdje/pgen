@@ -82,8 +82,8 @@ Primary sources:
 
 ### VHDL
 
-- tracked as a closed parser family in the live status view
-- important regression sentinel for cross-family stimuli work
+- an unfinished family: its status is `Provisional (corpus pending)`. The released parser `1.0.10` reads a part of IEEE 1076-2019 and 4,393 of the 13,720 files of the corpus. What it does not read stands in the VHDL book, *Status and Distance to `Done`*, with an example of each construct
+- the next release holds the whole syntax of the standard, with a new tree (leaf `CORPUS-GRAD-ALL.2.4`)
 
 Primary sources:
 

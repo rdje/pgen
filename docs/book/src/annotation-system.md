@@ -85,6 +85,8 @@ them between two tokens, as it skips white space:
 - **Two openings that begin alike** are read longest first, whatever their order in the list.
 - **A token may share its first characters with a comment.** Where a rule asks for `/` and `//` opens a comment, the bytes belong to
   the token: no comment is skipped in front of a literal that begins as a comment does.
+  **This goes too far today** (leaf `ENGINE-UNIVERSAL-SERVICES.165`, found 2026-12-17): where a rule asks for `/`, a real comment in front of it is not skipped either, so a parser can refuse `1 /* c */ / 2`.
+  The repair is written: the token will win only if it reads the whole opening of the comment.
 - **One definition, two readers.** The emitted parser holds the declared table, and the parse-harness interpreter compiles the same
   one from the same line.
 - **A wrong payload stops generation**: an unknown key, an empty text, a text with white space, an opening given twice, or two

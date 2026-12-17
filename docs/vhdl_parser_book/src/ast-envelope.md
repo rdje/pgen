@@ -27,7 +27,7 @@ entry rule, `{content: {Json: <the tree>}, rule_name, span}`; the tree is its
 `content.Json`: the `vhdl_file` **root object** that
 this book's per-rule chapters describe. There is no `root` /
 `schema_version` / `grammar` / `profile` field on `AstDumpPayload`
-itself: the AST-dump schema version is the `2` tracked in
+itself: the AST-dump schema version is the `3` tracked in
 [Schema Versioning](schema-versioning.md); the grammar/profile are fixed
 (`vhdl` / `vhdl_1076_2019`).
 

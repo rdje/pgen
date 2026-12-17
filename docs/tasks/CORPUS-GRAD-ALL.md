@@ -425,6 +425,50 @@ the `(corpus pending)` clause the register already admits. The 29.4% below is li
   `[reject time_expression] inertial` (LRM §10.5.2.1), ~25 rows and rising as files move deeper.
   Small and self-contained; a natural `.2.4` companion to this one.
 
+### ⛔ `.2.4` — the whole syntax of IEEE 1076-2019, in one release
+
+- **Status: `in-progress`** (opened 2026-12-17, `PGEN-CORPUS-GRAD-ALL-0010`; documents, no parser byte yet). It replaces the plan "one leaf for each class of failures"; the delay mechanism, which `.2.3` set aside for a leaf of this number, is part of it.
+- **Read 2026-12-17.** 253 short texts were written from the numbered clauses 3 to 15, each with the verdict that its clause gives, and put to the released parser `1.0.10`: 96 are valid and **84 of them are refused**; 157 are invalid and **34 of them are
+  accepted**. A text can hold a dozen constructs and one unread construct refuses it whole, so this says how many parts of the language are missing, not how many files fail. Over the corpus the same release reads 4,393 of 13,720 files.
+
+  | The release refuses, valid | Clause |
+  | --- | --- |
+  | `12.0`, `1E6`, `1.0e-3`, `16#F.F#` | 15.5 |
+  | `"a""b"`, `'''`, `\a b\`, `12SX"F-"`, `D"35"` | 15.4, 15.6 to 15.8 |
+  | `byte'(a)`, `new node`, `a /* x */ / b` | 9.3.5, 9.3.7, 15.9 |
+  | attribute, alias, access, file, physical, protected, group and disconnection declarations; a shared variable | 4 to 7 |
+  | a configuration that binds a component; `for all : c use open;` | 3.4, 7.3 |
+  | `transport`, `reject … inertial`, `force`, `release`, selected assignments | 10.5, 11.6 |
+  | concurrent procedure calls, `postponed`, if-generate with `else`, case-generate | 11.4, 11.8 |
+  | a label in front of a sequential statement | 10 |
+
+  | The release accepts, invalid | Clause |
+  | --- | --- |
+  | a reserved word as a name (`signal entity : bit;`), `a_`, `a__b` | 15.4, 15.10 |
+  | `1#0#`, `17#0#`, `16 #F#`, `X"F_"` | 15.5.3, 15.8 |
+  | `a and b or c`, `a nand b nand c`, `not not a`, `(1 \| others => a)` | 9.1, 9.3.3 |
+  | `library ieee;` as a whole file, `use ieee;`, `;;`, ports in front of generics | 3.2, 13.1, 13.4 |
+  | a generate statement without a label, a configuration without a block, a signal in a package body | 3.4, 4.8, 11.8 |
+  | `a(1 to 2, 3 to 4)`, `f(a => 1, 2)`, an element or an alternative after `others` | 6.5.7.1, 8.5, 9.3.3.1, 10.9 |
+
+- **Root cause.** The grammar was a seed, as its first lines say, and grew by the failures of the corpus. Nobody had put the standard's productions beside it one by one, so what no corpus file reaches first stayed unseen, and what is accepted wrongly no corpus count shows: `.2.2` had
+  seen the reserved words and routed them out, and no leaf took them.
+- **Decided.** One candidate holds every production of clauses 3 to 11, 13 and 15, and goes out as one release with one new tree (AST-dump schema `4`). A release for each class would move the tree a dozen times under Nexsim, which reads it. The numbered clause counts; Annex C is informative, and
+  it differs from the clauses in three productions, read one by one.
+- **Not in it, and said so in the contract:** PSL (clause 11 refers to IEEE 1850, whose text is not in the repository); the tool directives of 15.11, which are refused and not skipped, until a leaf of their own; the editions before 2019; and the rules that syntax does not hold, such as a repeated name at an `end` or the digits of a base.
+- **Not checked by it, because the text of one construct does not decide it:** that an `exit` stands in a loop, a `wait` in no function, a `return` in a subprogram, and everything that needs a declaration.
+- **A flaw of the standard, read and decided.** 10.8 defines `sequential_statement_body`, declarations and a `begin` in the body of an `if`, and no production uses it; Annex C does not have it. So `if a then variable v : t; begin … end if;` has no derivation and is refused. The sequential
+  block of 10.15 does the same work.
+- **State.** Candidate grammar of 510 rules, read by the interpreter only, nothing compiled: every one of the 253 texts has the standard's verdict. Over the corpus an earlier state of it read **12,526 of 13,720 files**. 115 files that the release accepts were refused, and each was read: 80 use a
+  reserved word as the name of a unit and 16 hold another marked error, all in the suite's own list of error tests; 7 use a word that a later edition reserved (`context`, `default`, `parameter`); 4 are marked as errors by the suites of GHDL and NVC; 4 are empty; and 4 write a comparison or an `or` as a
+  choice, where the standard wants a simple expression and two tools are lenient. Then the 983 error tests of VESTS that it accepted were read too, and gave the last rules of the second table. The corpus is read again before the release.
+  It stands in `rust/target/routed_in_5/g24/vhdl/` (ignored storage: `head.ebnf`, `body.ebnf`, `make.py`, `texts.txt`), as do the pages of the new book. The texts become the table of `DONE-BAR.5l` for VHDL.
+- **Owed right after CI mirror run 21:** the ledger entries `VHDL-0011` onward, together with the family's label. `vhdl_parser_family_status_gate` computes the label from the open entries and fails when the register says another, and the running mirror reads both.
+- **Done when.** (1) The grammar is in `grammars/vhdl.ebnf` and every rule is certified. (2) Every text has the standard's verdict in the built parser, as a table the status gate runs. (3) Each corpus file it refuses is read and has its reason. (4) The contract, the manifest of shapes and the
+  VHDL book describe the new tree, and every example of the book is run. (5) The speed is read beside `1.0.10`. (6) Nexsim has the list of what moved.
+- **Schedule.** The next release of the VHDL family, after the mirror and the push it guards.
+- **Tier.** GRAMMAR.
+
 ### `.3` — Per-family graduation-gate wiring (code; per-family leaves)
 
 - **Status: `todo`** — each family's `Done` computation gains its

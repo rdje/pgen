@@ -69,6 +69,42 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash vhdl_parser_book_gate`
 
+## What release 1.0.10 does not read
+
+<!-- ANCHOR: not-read -->
+The grammar of this release is a subset of IEEE 1076-2019. Texts written from the standard's clauses show which parts are missing (leaf `CORPUS-GRAD-ALL.2.4`, read 2026-12-17). The next release reads them.
+
+**Refused, although the standard allows it:**
+
+| Construct | Example | Clause |
+| --- | --- | --- |
+| real literals, exponents | `12.0`, `1E6`, `16#F.F#` | 15.5 |
+| a quotation mark in a string, the character `'`, extended identifiers | `"a""b"`, `'''`, `\a b\` | 15.4, 15.6, 15.7 |
+| bit strings with a length, `D"…"` | `12SX"F-"`, `D"35"` | 15.8 |
+| qualified expressions and allocators | `byte'(a)`, `new node` | 9.3.5, 9.3.7 |
+| declarations of attributes, aliases, access types, files, physical types, protected types, groups, disconnections; attribute specifications; shared variables | `attribute keep : string;` | 4 to 7 |
+| configurations that bind a component | `for all : c use open;` | 3.4, 7.3 |
+| delays, `force`, `release`, selected assignments | `q <= transport a after 2 ns;` | 10.5, 11.6 |
+| concurrent procedure calls, `postponed`, generate statements with `else` or `case` | `check(a, b);` | 11.4, 11.8 |
+| a label in front of a sequential statement | `l : v := 1;` | 10 |
+| a comment in front of `/` (leaf `ENGINE-UNIVERSAL-SERVICES.165`) | `a /* x */ / b` | 15.9 |
+
+**Accepted, although the standard forbids it:**
+
+| Construct | Example | Clause |
+| --- | --- | --- |
+| a reserved word as a name; an underline at the end of a name, or two in a row | `signal entity : bit;`, `a_`, `a__b` | 15.4, 15.10 |
+| a base outside 2 to 16, white space inside a literal, a misplaced underline | `17#0#`, `16 #F#`, `X"F_"` | 15.5.3, 15.8 |
+| logical operators mixed without parentheses | `a and b or c` | 9.1 |
+| `others` beside another choice | `(1 \| others => a)` | 9.3.3 |
+| a context clause without a unit, a loose `;` | `library ieee;` as a whole file | 13.1 |
+| ports in front of generics, a generate statement without a label, a configuration without a block, a signal in a package body | | 3.2, 3.4, 4.8, 11.8 |
+| two ranges in one slice; a positional element behind a named one; anything behind `others` | `a(1 to 2, 3 to 4)`, `f(a => 1, 2)` | 6.5.7.1, 8.5, 9.3.3.1, 10.9 |
+| a function parameter of mode `out` or `inout` without `impure`; a null waveform in a concurrent assignment | `s <= null after 1 ns;` | 4.2.2.1, 11.6 |
+
+Because a reserved word can be read as a name, a wrong statement can be accepted as another one: `wait (clk);` is read as the call of a procedure named `wait`.
+<!-- ANCHOR_END: not-read -->
+
 ## Maintenance Update 2026-12-16 — an AST dump of a deep input no longer ends the host process (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; release/contract/schema versions UNCHANGED)
 
 - **What was wrong (ledger `VHDL-0009`).** A parse runs on a thread of its own and refuses what is too deep for it. Its AST dump did not:
@@ -1026,7 +1062,7 @@ wins, and this integration contract wins over the book.
 
 ## Scope / Non-Goals
 - The stable downstream contract is the host-oriented embedding API, not internal generated parser modules or internal AST types.
-- `vhdl` is still an `In Progress` family in the live tracker, so downstream integrators should treat the embedding surface as real but still pay attention to the current live blocker list in `docs/book/src/roadmap-and-live-status.md`.
+- `vhdl` is an unfinished family in the live tracker, and this release reads a part of the language only (see *What release 1.0.10 does not read*), so downstream integrators should treat the embedding surface as real but still pay attention to the current live blocker list in `docs/book/src/roadmap-and-live-status.md`.
 - When reporting downstream bugs, follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`; accepted released-parser bugs should then be logged in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`.
 
 ## Companion Documentation — VHDL Parser Integration mdBook

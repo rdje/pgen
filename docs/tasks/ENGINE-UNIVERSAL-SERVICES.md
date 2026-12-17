@@ -23775,6 +23775,24 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.165` — `todo` (ENGINE tier; opened 2026-12-17 by `CORPUS-GRAD-ALL.2.4`, `PGEN-CORPUS-GRAD-ALL-0010`) — a comment in front of a token that begins like a comment is not skipped
+
+- **Reproduced 2026-12-17** on released parsers. `rtl_const_expr` `1.0.3`:
+
+  | Text | Standard | Parser |
+  | --- | --- | --- |
+  | `1 /* c */ + 2` | valid | accepted |
+  | `1 /* c */ / 2` | valid | **refused**, at the comment |
+  | `1 // c`, then `/ 2` on the next line | valid | **refused**, at the comment |
+
+  VHDL `1.0.10` refuses `a /* x */ / b` in the same way. SystemVerilog and `rtl_frontend` accept theirs, because their rule `trivia`, which stands in front of each token, reads comments itself. All 18 other binary operators of `rtl_const_expr` take a comment in front.
+- **Root cause, read in the code.** Where a rule asks for the token `/`, the skipper of white space drops every kind of comment that begins with the same character, so that `//` is not skipped when the grammar asks for a token that *is* `//`. The test is "the two share their first character". It must be "the token reads
+  the whole opening of the comment": `/` does not read `/*`, so the comment stands.
+- **Repair, written, not compiled** (`rust/target/routed_in_5/g24/tape/comment.py`, ignored storage): a token wins over a comment only if it reads the comment's opening to its end, at the place where the two compete. The emitted parser, the interpreter and the sample generator's reader get the same test.
+- **Done when.** The three texts above and VHDL's have the standard's verdict, in the emitted parser and in the interpreter; the corpora of all families are read before and after, and each verdict that moves is explained; `annotation-system.md` describes the new rule.
+- **Schedule.** In the emission chain of `.163` and `.164`. Its ledger entry for `rtl_const_expr` goes in with those of VHDL, right after CI mirror run 21.
+- **Tier.** ENGINE.
+
 ### ⛔ `.164` — `todo` (ENGINE tier; opened 2026-12-17 by `.68`, `PGEN-REGEX-PCRE2-0103`) — a text nested far past the host's boundary is refused slowly
 
 - **Reproduced 2026-12-17** on the release probe of SystemVerilog `1.0.255`, nested casts `int'(int'(…))`, one parse each. The boundary of this host is between 7,200 and 7,218 levels, and every text below is refused

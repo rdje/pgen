@@ -93,6 +93,7 @@ The rtl_const_expr parser carries two version axes:
 
 - **What did not change.** No tree and no dump byte of a text that both releases accept; AST-dump schema `2`, 26 annotations.
 - **For a consumer:** nothing to do, unless your expressions carry `#` comments.
+- **Known defect, found 2026-12-17** (leaf `ENGINE-UNIVERSAL-SERVICES.165`): a comment directly in front of the operator `/` is not skipped, so `1 /* c */ / 2` is refused. In front of each of the 18 other binary operators it is. Until the repair, put the comment behind the operator: `1 / /* c */ 2`.
 
 ## Release 1.0.2 / Contract 1.0.2 Highlights — RTL-CE correctness fix (binop_chain / identifier / literal); schema 1 → 2
 

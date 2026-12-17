@@ -36,6 +36,10 @@ the remaining work is a week or a year. This page publishes the **distance** beh
 <!-- BEGIN DERIVED: scripts/report_family_status.sh vhdl --markdown -->
 <!-- END DERIVED -->
 
+## What release 1.0.10 does not read
+
+{{#include ../../contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md:not-read}}
+
 ## How to read this block
 
 The **corpus** line does not print a pass rate, and it says why rather than leaving a blank: a blank
