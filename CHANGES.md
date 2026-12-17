@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-17 - ENGINE-UNIVERSAL-SERVICES.164 read (a rule refused for lack of stack counts as one that does not match)
+
+- The leaf holds the readings: SystemVerilog `1.0.255` accepts four nested shapes in which up to 1,107 rule entries had been refused because the host's stack was spent. The trees are right in all four, and nothing guards that. The repair is decided: the
+  stack is spent once for the whole parse, which then ends with that diagnostic. Documents only.
+
 ## 2026-12-17 - PGEN-JSON-RFC8259-0006 (tree JSON-RFC8259: its row in the index of trees names the release)
 
 - The index `docs/TASK_TREE.md` still described the state before JSON `1.0.0`. Documents only.

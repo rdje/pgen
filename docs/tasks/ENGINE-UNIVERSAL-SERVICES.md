@@ -23785,10 +23785,24 @@ cross) and a new blocking doctrine.
   | Seconds | 0.35 | 0.35 | 0.49 | 0.99 | 2.5 | 11.6 | 19.9 | 57.4 |
 
   The release before gave no verdict on 9,000 levels in 60 s.
-- **Suspected, not proven:** the ceiling refuses one rule at one place, the parser takes that as an ordinary mismatch, and each level above tries its other alternatives, which reach the ceiling again. The answer is not kept in the memo, because a
-  refusal for depth depends on the depth. `sample` on the parse of 10,000 levels is the first step.
-- **Candidate repair:** the first time the ceiling is met, the parse as a whole ends with that diagnostic: no other alternative can accept a text that the host cannot read. It has to be shown that no accepted text loses its verdict, because a
-  speculative branch may meet the ceiling in a text that another branch reads.
+- **Cause of the slowness, read in the code:** the ceiling refuses one rule at one place, the parser takes that as an ordinary mismatch, and each level above tries its other alternatives, which reach the ceiling again. The answer is not kept in the memo, because a
+  refusal for depth depends on the depth: `.43` replays it only from a stack at least that deep, and each level up asks from a shallower one.
+- **Read 2026-12-17, and it is more than slowness.** A refusal for lack of stack is taken as "this rule does not match". So the release accepts texts in which rules had been refused that way. SystemVerilog `1.0.255`, release probe with
+  `PGEN_REPORT_MEMO_STATS=1` (the protocol graph, whose frames are larger), depth found by bisection:
+
+  | Nested | deepest reading without a refusal | last accepted | rule entries refused in it |
+  | --- | --- | --- | --- |
+  | `int'(…)` | 6,109 | 6,134 | 599 |
+  | `(…)` | 7,937 | 7,957 | 1,107 |
+  | `{…}` | 8,093 | 8,109 | 21 |
+  | `f(…)` | 7,964 | 7,967 | 42 |
+
+  The four trees are right: at each depth every level has the same chain of kinds as at depth 50. By construction nothing guards that: a negative lookahead over a rule refused for lack of stack holds, and another alternative wins a choice. The proof on a
+  grammar of five rules with `!nest` is owed with the repair.
+- **Repair, decided.** The stack is spent once, for the whole parse. `RecursionGuard` keeps the place, refuses every later rule entry at once, and `parse` and `parse_from` answer with the diagnostic whatever the alternatives left have said. The way back
+  costs one refusal for each alternative. The failures kept under a depth (`.43`) have no reader left and go, in both graphs. The preprocessor's two item loops, which call rule methods themselves, ask the parser the same question.
+- **What it costs.** The strip of the table, at most 25 levels of 6,134 (0.4 %), is refused from then on. That is the right side: there the answer hung on the host's stack and not on the grammar. `PGEN_PARSE_STACK_BYTES` buys depth.
+- **Not the interpreter.** It has no cycle guard, its ceiling is what stops a cyclic rule, so it keeps `.43`.
 - **Done when.** A refusal past the boundary takes no longer than an accepted text of the same length, on SystemVerilog, VHDL and JSON; every bank is unchanged.
 - **Schedule.** With `.163`, in the same emission chain.
 - **Tier.** ENGINE.
