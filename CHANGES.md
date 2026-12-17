@@ -1,5 +1,9 @@
 # CHANGES.md
 
+## 2026-12-17 - PGEN-JSON-RFC8259-0006 (tree JSON-RFC8259: its row in the index of trees names the release)
+
+- The index `docs/TASK_TREE.md` still described the state before JSON `1.0.0`. Documents only.
+
 ## 2026-12-17 - PGEN-PARALLEL-LANGUAGES-0001 (tree PARALLEL-LANGUAGES opened and parked; documents, nothing released)
 
 - **Logged, not adopted**: how several agents could each develop one language on one neutral engine. The tree keeps a neutral doctrine as a proposal, a draft of PGEN's own values, what the director said about it, and what is open. It starts only on the director's word.
