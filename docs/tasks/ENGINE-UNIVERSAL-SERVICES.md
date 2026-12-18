@@ -23775,6 +23775,20 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.171` — `todo` (ENGINE tier, tools; opened 2026-12-18 while RGX's four rows were measured) — the probe and the interpreter take a profile that no grammar declares, and read with none
+
+- **Found 2026-12-18.** `parseability_probe --parse regex FILE --profile nosuch` passes, and so does `--profile sv_2017` on a regex: the name is not looked at. `parseability_probe --parse systemverilog m.sv --profile nosuch` refuses `module m; endmodule` at position 0 with an ordinary parse error, and `ast_pipeline grammars/systemverilog.ebnf --interpret-parse m.sv --grammar-profile nosuch` reads `accepted=false`: every rule under a profile is dropped, and nothing says why. A misspelt profile in a reading is a wrong verdict that looks right.
+- **Who is safe.** A consumer: the embedding API resolves a name through the grammar's aliases and refuses one it does not declare (`GrammarFamily::profile`, `E_UNSUPPORTED_PROFILE`), and every contract sends consumers there. The readings of this session named declared profiles only, and the rows that only `sv_2023_tolerant` accepts show the profile was read. The tracked callers name declared spellings or aliases (`sv_2017`, `rfc_4627`, the editions by variable, `regex_default`, an alias of `pcre2`).
+- **Root cause, read in the code.**
+  1. `rust/src/bin/parseability_probe.rs`: `strip_global_flags` stores `--profile` as given, and the registry passes an unmatched name through (`PROFILE-ALIAS` D2, July 2026: "unmatched requests pass through UNCHANGED").
+  2. `rust/src/main.rs` (the profile filter of the interpreter and the generator): an unmatched spelling passes through `@profile_alias`, and the rules are filtered by it. That a grammar declares the profile is never asked, although `compile_profile_universe` gives the set.
+- **The repair.**
+  - The probe asks the embedding API when its first argument names a registered family: an unknown name exits 2 with the API's diagnostic.
+  - `main.rs` refuses a profile outside the grammar's universe, the aliases resolved first, for a grammar that declares profiles. The error names the declared ones.
+  - The registry's pass-through stays: the embedding API is the checked door, and the registry is the tools' door, which now checks first.
+  - Tests: an unknown name refused by both tools, an alias accepted (`regex_default`, `1364-2005`).
+  - Rides the engine change `.163` to `.170` (`rust/target/routed_in_5/g24/tape/profname.py`).
+
 ### ⛔ `.170` — `todo` (ENGINE tier; opened 2026-12-17 by `.168`) — the direct left-recursion pass forgets two things about the rule it rewrites
 
 - **Found 2026-12-17** writing the SystemVerilog chains of `.168`. `constraint_condition_chain` is under `@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]`, and its step opens with two lookaheads (`!implies !iff_arrow binary_operator …`). `--lint-grammar` refuses the grammar twice:

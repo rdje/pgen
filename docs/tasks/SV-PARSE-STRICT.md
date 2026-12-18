@@ -220,6 +220,12 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   - `output x = #1 1` in sv2v's `test/error/decl_delay_asgn_port.sv`: an error test.
   - `output wire out1 = 1'b1` in Verilator's `t_var_tieout.v` (bug291), which Verilator compiles and runs.
   *Ruling:* the six forms are refused under `sv_2017` and `sv_2023`. Under `sv_2023_tolerant` the initializer of an output net stays accepted, since a simulator accepts it; the other forms are refused there too. The one corpus file that moves, `t_var_tieout.v` under `sv_2017`/`sv_2023`, is named in the release's enumeration of moved verdicts.
+  *Written 2026-12-18* (`rust/target/routed_in_5/g24/sv/strict10.py`; `k.ebnf` becomes `l.ebnf`; checked through the interpreter, nothing compiled). Two facts carry what the port before says:
+  - `ansi_port_direction` is the latest direction written in the list. The list opener writes `inout`, and a port that writes none takes it.
+  - `ansi_port_header` says whether a bare port that follows may take `= value`: yes after an input or a variable output. Every declared port writes it, and a bare port's `= value` asks for it, as Verilog-2005 already does.
+  - Each declared port asks, before its header, whether it may take `= value` itself, from its direction (written or inherited) and its type (`var`, or an explicit data type without a net type).
+  - `ref` with a net type is refused, `inout` with `var` too, also when the direction is inherited.
+  - The tree does not move. Measured: 28 texts, the six forms and their legal neighbours (inheritance, explicit ports, `mh22`), right in `sv_2017`, `sv_2023` and `sv_2023_tolerant`. The examples of 23.2.2.3 give the standard's answer for every port, and `mh4` is refused (24 of 24). The 125 rows of the table of readings and 150 real files under `sv_2017`, before the step and after it: the same verdict for all 275, the same tree for the 219 read. The checks of the step before read the same after it: the punctuation census over 285, 245 and 245 texts under `sv_2017`, `sv_2023` and `verilog_2005`, and the comparison of the editions, 182 of 182 trees alike between `sv_2017` and `sv_2023`.
 
 ## Current Frontier
 

@@ -206,6 +206,14 @@ this tree builds on both; the other hits use the words about something else (a g
 - From `.1`'s ranking, refusal rules for the classes users meet most, in each grammar's EBNF, quoting its standard where it has
   one. The SystemVerilog parser first (0 rules today), where a grammar change costs the release chain.
 - **Tier.** FAMILY, per grammar.
+- **RGX asked on 2026-12-18** (after it built on `1.1.121`): when do the regex grammar's clauses come, and can a clause name PCRE2's
+  error number (115, 125, 154, …) and PCRE2's offset? *What I decided.* The regex clauses ride the regex release after the engine
+  change `ENGINE-UNIVERSAL-SERVICES.163` to `.170` and SystemVerilog `1.0.256`, with `REGEX-0188`; no date is promised. A clause
+  has a stable `code`, its sentence, the rule and the byte span it matched (`GrammarRefusal`). Where one PCRE2 error answers one
+  clause, the code names PCRE2's number. The span is the clause's own: for each code the contract says whether it is PCRE2's offset,
+  as measured against `pcre2test` 10.47, never assumed. A refusal that only a fact explains (a condition on a group that no group
+  has) needs a clause that can read the facts; whether `@refusal` can is measured first. RGX explains its refusals itself until
+  then, by a second parse under `relaxed` on the error path only.
 
 ### `.5` `todo` — POINT AT THE CAUSE
 

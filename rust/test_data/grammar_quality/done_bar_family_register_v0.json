@@ -11,7 +11,7 @@
   },
   "families": {
     "systemverilog": {
-      "claimed_status": "Provisional (corpus pending)",
+      "claimed_status": "Mostly Done",
       "gate_prefixes": [
         "systemverilog_",
         "sv_"
@@ -42,7 +42,7 @@
       "leg3_surface": null
     },
     "vhdl": {
-      "claimed_status": "Provisional (corpus pending)",
+      "claimed_status": "In Progress",
       "gate_prefixes": [
         "vhdl_"
       ],
