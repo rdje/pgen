@@ -286,6 +286,7 @@
       "ANNOT-CLOSURE": "cross-cutting",
       "ANNOTATION-COMPOSITION": "cross-cutting",
       "ANNOTATION-PLACEMENT": "cross-cutting",
+      "API-REFERENCE": "process",
       "BIN-BUILD-INTEGRITY": "process",
       "BOOK-PARAGRAPH-SHAPE": "process",
       "BOUNDED-QUANT": "cross-cutting",

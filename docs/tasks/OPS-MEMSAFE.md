@@ -83,8 +83,9 @@ and gates any heavy job.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `OPS-MEMSAFE.14` | `in progress`: the launch path exists since 2026-12-14 07:30 UTC and the guard is adapted to it (`PGEN-OPS-MEMSAFE-0049`); ONE granted run on 2026-12-14 08:09 UTC, stopped by the guard at its budget, nothing regenerated (`PGEN-OPS-MEMSAFE-0050`); the room guard takes the window's end (`PGEN-OPS-MEMSAFE-0051`); the launcher is started only in the bytes read (`PGEN-OPS-MEMSAFE-0052`); a managed mail listener holds the session's subscription (`PGEN-OPS-MEMSAFE-0053`); how to resume, and the queue blocked at its head (`PGEN-OPS-MEMSAFE-0054`); an end of session recorded in error (`PGEN-OPS-MEMSAFE-0055`) and corrected: the session stays, the request is filed again (`PGEN-OPS-MEMSAFE-0056`); regex release `1.1.117` built, read and committed in a cut-down crate under further grants, the whole crate not yet built under the coordinator (`PGEN-REGEX-PCRE2-0083`) (opened 2026-12-14, `PGEN-OPS-MEMSAFE-0048`, then held by the host) | Since 2026-12-13 the shared host is scheduled by the ReasonBraid host coordinator. Its launcher writes the ReasonBraid checkout, which this project may not do, so no build of this project runs until a host-owned launch path exists; its room is 4 to 6 GiB where a regex release's steps measured 5.9 to 10.0 GiB. The leaf holds the measurements, the cut-down build and what is asked of the coordinator. |
-| 1 | `OPS-MEMSAFE.13` | `todo` (opened 2026-12-01 by the pass of that day, `PGEN-OPS-MEMSAFE-0043`) | The §8 tool has no step for the two things that held 248 GB of this pass: the Cargo caches of `rust/target/debug` whole, and the heavy files inside old cited entries. Both were hand-written scripts, and the gate of the first refused with the check green. |
+| 1 | `OPS-MEMSAFE.4` | `todo`; new evidence 2026-12-19 (`PGEN-API-REFERENCE-0001`): the release build of SystemVerilog `1.0.256` waited 3 h 50 min for its start level of 50 % | The room guard's start level and the budget rule are derived from the resident peak, which understates a compressed compiler (its footprint is 18 GB); question 1 owes the footprint field in the marker and the level derived from it. |
+| — | `OPS-MEMSAFE.14` | `closed` 2026-12-14 (`PGEN-OPS-MEMSAFE-0057`): the ReasonBraid host coordinator is no longer used | Kept: the guard's `--same-group` mode and the room guard's deadline, each with its probe; the sizes of the builds. |
+| — | `OPS-MEMSAFE.13` | `done` 2026-12-15 (`PGEN-OPS-MEMSAFE-0059`) | The cleanup tool's `caches` and `prune` steps. |
 | — | `OPS-MEMSAFE.11` | `done` 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`; corrected `-0039`: the sweep's reach is its own dry run's, 42 profile directories) | `scripts/artifact_cleanup.py`: the §8 pass's census, gated removals, sweep and record, with a self-test that twelve mutants turn RED. The next `.5` pass runs through it. |
 | — | `OPS-MEMSAFE.9` | `done` 2026-11-06 (`PGEN-OPS-MEMSAFE-0033`) | The director's order: watch the trend. The guard's one stop is Memory Used over 90 % and still rising; a launch at 86 % is still refused. |
 | — | `OPS-MEMSAFE.8` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0032`) | The director's RAM policy, session directive §23: a launch refused at 86 %, a stop after 5 min at 86 % or 2 min at 88 %, one sample at 90 %, a restart at 80 %. |
@@ -445,6 +446,14 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
     2,352 s at a swap-out peak of 66,043 pages/s) has the same shape, a lower resident peak and a longer run under more pressure.
   - Owed when this leaf is worked, under question 1: the guard records the tree's footprint beside its resident size (the marker
     gains a field), and the room guard's level and the budget rule are derived from the footprint.
+  - **What the start level cost a release, 2026-12-18** (read 2026-12-19 from `rust/target/rel256/step_release_probe.log`
+    and the guard's marker `guard.42561`). The release build of SystemVerilog `1.0.256` (`scripts/svpp_release_ceremony.sh`,
+    `ROOM_PCT=50 step build release_probe`, a level set from the resident peak in 2026-11) waited 13,800 s, 3 h 50 min of
+    the chain's 14 h 50 min, for Memory Used to read 50 % or less. The room guard read the host 24 times, every 600 s:
+    54 % at least, 74 % at most, a median of 59 %, while other sessions' work ran beside it. Once started, the build took
+    1,449 s, with a resident peak of 10,064 MB and Memory Used peaking at 81 %. No stop, no swap-out. So on this host a
+    start level of 50 % is a wait of hours whenever a peer works. Whether a higher start level holds the guard's 90 %
+    line is what the footprint reading of question 1 decides: what this build adds to Memory Used was not read, only its peak.
 
 ### The real questions this leaf owns
 
