@@ -23775,6 +23775,21 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.183` — `todo` (ENGINE tier, contract; opened 2026-12-19 from the work for GRAMORPH) — the library API a Rust consumer calls has no contract of its own
+
+- **Found 2026-12-18**, answering GRAMORPH, the first consumer that calls the library rather than a released parser.
+  Measured by `git grep` over `docs/contracts/` (again 2026-12-19): `interpret_parse`, `InterpretOptions` and
+  `compile_and_parse` appear once, in the `.174`/`.175` entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md` (line 80). The book
+  shows their use (`docs/book/src/parse-harness.md`, from line 237). No contract states what they promise: how the entry
+  rule is chosen, how a profile is handled, and the categories of an outcome (accepted, rejected, a setup error, a resource
+  stop).
+- **The repair.** A section of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, or a contract of its own, for the library surface:
+  the entry points, what each promises, the outcome categories with `.176` (a setup error for an undeclared profile) and
+  `.177` (a resource stop for depth), and how a change to them is versioned and announced. GRAMORPH reads it first.
+- **Joins.** `API-REFERENCE` documents each item by rustdoc; this contract says what the items promise, and the reference
+  links it (`API-REFERENCE.4`).
+- **Schedule.** With `.176` and `.177`, which define two of the categories; written when they are.
+
 ### ✅ `.182` — DONE 2026-12-19 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (OPS tier, the gate `PARSE-COST-RATCHET`; opened 2026-12-19 by the emission chain's planned stop) — the parse-cost ratchet could not let a functional release through with its cost owned
 
 - **Found 2026-12-19, 00:36** (`rust/target/rel256/step_parse_cost.log`), at the chain's planned stop. The re-measure of
@@ -23985,7 +24000,35 @@ cross) and a new blocking doctrine.
   - The interpreter (`rust/src/parse_harness_interpreter.rs`, `parse_rule`) has a ceiling of `max_depth: 2000` rule entries. Past it a rule returns `ParseError::RecursionDepthExceeded { position, depth }`, counts a `recursion_block_events`, and the caller takes it as a mismatch and tries its other alternatives. The ceiling is also the interpreter's only cycle breaker (it has no cycle guard), so a block is not always a resource stop. The outcome is `ParseOutcome { accepted: false, error: Some(<text>) }`, the same as malformed syntax.
   - The generated parser stops a whole parse at the host's stack boundary since `.164`. For SystemVerilog and VHDL the embedding API answers a text nested past the bound with `E_PARSE_FAILURE`, the code of a rejection: measured by the library tests `parser_embedding_systemverilog_deep_nesting_yields_clean_diagnostic_not_process_abort` and `…_vhdl_…` (`embedding_api.rs`), which assert that code. The regex path keeps its own worker and nesting pre-check, and the other families are not measured here.
 - **Reproduced 2026-12-18** (debug build of the release candidate, `rust/target/eng171/gramorph/`): `ast_pipeline grammars/json.ebnf --interpret-parse` on `[`×N `]`×N accepts N = 50 and 400, and refuses N = 1500 with `error="Backtrack { position: 0 }"`, `furthest_position=665`. Nothing in the outcome names depth: the stop is lost as the alternatives unwind. (Told to GRAMORPH, mail `msg_01a288092bab7a93adb7dcb4b6e2236d`, correcting the claim of `msg_01a28808ed8e7b6086df40b1f5792419` that the error string names it.)
-- **To decide:** which stops are resource stops (the interpreter's ceiling on a rejected parse, `recursion_block_events > 0`, is depth-dependent but may be a cycle broken on purpose; the generated parser's boundary is a resource stop), and the shape: `InterpretError::Resource { kind: Depth, position, limit }` and a `HarnessError` counterpart, as GRAMORPH prefers, with the embedding API's own code beside `E_PARSE_FAILURE`. Tests: a text nested past the bound on both backends gives the resource error, a malformed text of the same grammar gives a rejection, and a grammar whose cycle the ceiling breaks keeps its verdicts.
+- **Design read in the code, 2026-12-18 (not yet written; not run).**
+  - The generated parsers already tell the two stops apart (`rust/src/ast_pipeline/ast_based_generator.rs`): a recursive
+    rule asks `recursion_guard.check_cycle_id(rule, position)`, and a rule entered again at the same position is a cycle
+    (`CycleType::Infinite` or `LeftRecursive`) that returns a mismatch; a whole parse that met the stack's bound has no
+    answer, `unless_the_stack_was_spent` returning `RecursionCeilingContacted { position, ceiling, events }` (`.164`).
+  - The interpreter gains the same cycle check, keyed by rule and position on its active stack, with the same
+    content-scoped taint the generated template keeps (`recursion_block_floor`). Its ceiling is then a resource bound only.
+    Measured before it lands: the interpreter's verdicts on every bank and parity population against today's, and the
+    compiled-against-interpreted parity (`.172`'s population).
+  - A whole interpreted parse that met the ceiling has no answer: `InterpretError::Resource { kind: Depth, position,
+    limit }`, as GRAMORPH asked. A trip inside an alternative of a parse that still succeeds keeps the success, as on the
+    generated side, where a derivation found stands.
+  - The harness maps the generated probe's `RecursionCeilingContacted` to `HarnessError::Resource` with the same fields,
+    so the two backends agree.
+  - The embedding API gains a code of its own beside `E_PARSE_FAILURE` for a spent stack. That changes the contract of
+    every consumer (Nexsim, RTLSyn, RGX, GRAMORPH), so each is asked before it is written; the two library tests that
+    assert `E_PARSE_FAILURE` on deep nesting change with it.
+  - The command line (`ast_pipeline --interpret-parse`): a resource stop gets an exit code of its own and a diagnostic line,
+    distinct from a rejection's 1 and a setup error's 2 (`.176`). It goes into the handoff to GRAMORPH.
+  - Tests: a text nested past the bound gives the resource error on both backends; a malformed text of the same grammar
+    gives a rejection; a grammar with a cycle (`a := a 'x' | 'y'` not normalised, and a mutual cycle) keeps its verdicts,
+    now from the cycle check, with no resource error.
+- **GRAMORPH's report** (mail `msg_01a289c502dc7dd2a21d3b75ba0440a2`, 2026-12-18): GRAMORPH revision
+  `65fb98ee5d3730490e4ddab71c5e14fa313d9879`, `upstream-bug-reports/pgen/depth-result` (`nested := "(" nested ")" | "x"`,
+  2,200 levels; at `5b86e2934` exit 1, `accepted=false furthest_position=1999 error="Backtrack…"`). Its driver grades the
+  command line only and has no success case: it exits 2 on anything but the pinned defect. So it is not this leaf's
+  acceptance. Acceptance is this leaf's tests on the three surfaces (the interpreter, the harness, the embedding API), and
+  the driver no longer reading 1. The handoff states the command line's contract for a resource stop, so that GRAMORPH can
+  add a success case. The driver writes only under the scratch directory it is given (read 2026-12-18).
 - **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`, with `.174` to `.176`.
 
 ### ⛔ `.176` — `todo` (ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
@@ -24005,6 +24048,16 @@ cross) and a new blocking doctrine.
   - harness: each of the three probe mains in `parse_harness.rs` (the parse, the driven-entry and the refusal programs) checks, after `set_grammar_profile`, that the resolved name is in the artifact's `GRAMMAR_PROFILES` (an empty list passes everything, as `.171`), prints a sentinel line with `requested` and `declared`, and exits with its own code; the host maps that exit to `HarnessError::UnknownProfile` before its generic `Run` arm;
   - `ast_pipeline`: the two `check_requested_profile` sites of `main.rs` (the profile filter and `--interpret-parse`) raise a setup error that `main` turns into exit 2; the test of `main.rs` that reads the message (`'nosuch' is not declared by this grammar`) gains the exit code;
   - the combinator case keeps its name (the alias map still passes the spelling through, D2; the refusal is the next step) and expects the same `UnknownProfile` from both backends: `compare` gains an arm for that pair, agreed when `requested` and `declared` are equal on both sides, and the case's inputs are then not read. The two books that describe the case (`docs/book/src/annotation-system.md`, `docs/ebnf_parser_book/src/semantic-annotations.md`), `docs/tasks/PROFILE-ALIAS.md` and `profile_gate_neg_lookahead/site_profile_audit.sh` name it and are read again with the change.
+- **GRAMORPH's report** (mail `msg_01a289c502dc7dd2a21d3b75ba0440a2`, 2026-12-18): GRAMORPH revision
+  `af9ff57d44840f79ed24a0ca67d95ca984ad2d7b`, `upstream-bug-reports/pgen/undeclared-profile`. Its driver wants, for
+  `--grammar-profile unknown`, exit 2, no `accepted=` line and a message naming the profile, after five controls (the
+  default, the declared profiles, an alias, a malformed text). This leaf's acceptance includes the driver exiting 0.
+- **Read on the release, 2026-12-19** (`rust/target/debug/ast_pipeline` of `PGEN-SV-AST-SHAPE-FIDELITY-0017`, sha
+  `3832253a…`; the chain's kept copy `rust/target/rel256/bin/debug/ast_pipeline` reads the same): the five controls pass;
+  for `unknown` the release prints `Error: Grammar 'profiles': profile 'unknown' is not declared by this grammar, which
+  declares extended, stable`, with no `accepted=` line, and exits 1. The driver therefore exits 2 ("unexpected outcome"):
+  the message is `.171`'s, and the exit code is this leaf's to change. Told to GRAMORPH (mail
+  `msg_01a28cfbc1cd7332a115d11a406cd6ef`).
 - **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`, with `.174` and `.175`; `.174` and `.175` may go into that release (their state lines), `.176` and `.177` follow it.
 
 ### ✅ `.175` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-18 from a question of GRAMORPH, a Rust consumer of the library) — a grammar file whose stem is not a Rust identifier makes code generation panic
@@ -24031,6 +24084,10 @@ cross) and a new blocking doctrine.
     `msg_01a28980cbd6752397db36469ffc8d91`): the full SHA and the fetch ref when pushed.
   - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
   - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
+- **GRAMORPH's driver on the release, 2026-12-19** (`upstream-bug-reports/pgen/generated-parser-filename/reproduce.sh`,
+  read before it ran: it writes only under the scratch directory it is given): exit 0, *"repair-base.ebnf emitted
+  syntactically valid Rust"*, on `rust/target/debug/ast_pipeline` of `PGEN-SV-AST-SHAPE-FIDELITY-0017` and on the chain's
+  kept copy alike. Told to GRAMORPH (mail `msg_01a28cfbc1cd7332a115d11a406cd6ef`).
 - **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`.
 
 ### ✅ `.174` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-18 from a question of GRAMORPH, a Rust consumer of the library) — the library's interpreter starts at a helper of the left-recursion pass, not at the declared entry
@@ -24054,6 +24111,12 @@ cross) and a new blocking doctrine.
     `{kind: "sub", left: {kind: "sub", left: "8", right: "3"}, right: "1"}`.
   - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
   - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
+- **GRAMORPH's driver on the release, 2026-12-19** (GRAMORPH revision `73350864fee64fd06170d1c4c1ee96677201b122`,
+  `upstream-bug-reports/pgen/declared-left-fold-entry`: a crate of its own built against `rust/` at
+  `PGEN-SV-AST-SHAPE-FIDELITY-0017`, features `normal ebnf_dual_run generated_parsers`, under the memory guard, its target in
+  ignored scratch and removed after): exit 0, *"explicit entry folded (8-3)-1; declared entry accepted=true"*. The declared
+  entry gives the same tree as the explicit one, and `8-3-` is refused under both. Build 5 min 13 s, peak 7,049 MB resident,
+  no stop. Told to GRAMORPH (mail `msg_01a28cfbc1cd7332a115d11a406cd6ef`).
 - **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`.
 
 ### ✅ `.173` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier, tools; opened 2026-12-18 before the chain of SystemVerilog `1.0.256`) — the chain's launcher passes the driver one accept, so a release whose tree moves on purpose cannot ride it

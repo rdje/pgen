@@ -455,6 +455,11 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
     1,449 s, with a resident peak of 10,064 MB and Memory Used peaking at 81 %. No stop, no swap-out. So on this host a
     start level of 50 % is a wait of hours whenever a peer works. Whether a higher start level holds the guard's 90 %
     line is what the footprint reading of question 1 decides: what this build adds to Memory Used was not read, only its peak.
+  - **And the wait gave no signal.** It showed only in the step's own log (`step_release_probe.log`, a line every 600 s);
+    the chain's own log said nothing, so the chain read as running. On 2026-12-18 I first reported one reading of 58 % as
+    the host's state; the director read 55 % on the host's own monitor and was right (six readings 5 s apart at 19:18 read
+    53 to 55 %). Owed with question 1: the room guard writes each wait to the chain's log too, and the status of a chain
+    is read from it. Until then, a step's log is read before a chain is said to run.
 
 ### The real questions this leaf owns
 
