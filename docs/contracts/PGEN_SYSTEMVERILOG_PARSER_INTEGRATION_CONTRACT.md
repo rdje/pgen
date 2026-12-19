@@ -5,6 +5,8 @@ Define the downstream integration contract for PGEN's main `systemverilog` parse
 
 This is the document downstream projects such as Nexsim should read first when deciding how to embed the PGEN systemverilog parser.
 
+> **Current-state note (2026-12-18, `SV-AST-SHAPE-FIDELITY.8` to `.18`, `SV-PARSE-STRICT.5` to `.8` and `.10`, on the engine of `ENGINE-UNIVERSAL-SERVICES.163` to `.171` — release `1.0.256`, ledger `SV-0142` to `SV-0145`, `SV-0147` to `SV-0156` and `SV-0161`, **schema `34` → `35`**, the tree changes shape for every rule; the accept set WIDENS by two shapes and NARROWS by three): the tree says what the standard writes.** A token is its text, an optional part is its value or `[]`, no node names the edition, one text gives one tree in both editions, an expression is the tree of Table 11-2 (11.3.2), the names that said the wrong thing are renamed (a range is `{left, right}`), a port says what is written, with the rules of 23.2.2.3 for whether it is a net or a variable, and a select is `{tail}` or `{bits}`, its `member_chain` gone (`[]` in every tree, `SV-0161`). Read now: a type name that an explicit import brings (26.3, `SV-0142`), a `cond_predicate` of whole expressions (A.6.6, `SV-0153`). Refused now: a port list whose first port is non-ANSI and a later one ANSI (23.2.2.3, `SV-0145`), the port forms footnote 2 of Syntax 23-4 forbids, under `sv_2023_tolerant` too (`SV-0147`), and `&&&` outside a `cond_predicate` (`SV-0153`). A walker of schema `34` finds none of the shapes it matched; read *Release 1.0.256 / Contract 1.0.256 Highlights* below before linking this release. `SV-0146` stays open; `SV-0157` to `SV-0160`, found while writing this release, are planned for `1.0.257`.
+>
 > **Current-state note (2026-12-17, `ENGINE-UNIVERSAL-SERVICES.151`, `.68` — ENGINE tier, release `1.0.255`, ledger `SV-0140`, **schema `34` unchanged**, accept set NARROWS under every profile by one shape): a type or class named `True` is not `true`.** IEEE 1800-2017 §5.6: "Identifiers shall be case sensitive." Through `1.0.254` a declared name that reads `true` or `false`, in any case, answered for every other spelling, so `typedef int True; true x;` was accepted. Now it is refused, as `typedef int Tru; tru x;` always was. No valid text was known to be refused by the defect, and none is known to be now. Proof: `docs/tasks/artifacts/sv_corpus_grad/a_name_that_reads_true_or_false/run.sh`. **The time of a deeply nested text grows with its depth, no longer with the square of its depth** (the stack section below has the figures). The parser's own source is 41 % smaller. Ordinary files cost 8.4 % fewer instructions (273 files of the corpus, every 60th, read by both releases). No tree's shape moves. Over the SystemVerilog corpus (16,336 files under `sv_2017` and `sv_2023`, 2,943 under `verilog_2005`) no verdict moves and no tree: 10,022, 10,048 and 2,548 trees are the same.
 >
 > **Current-state note (2026-11-22, `ENGINE-UNIVERSAL-SERVICES.129` — ENGINE + GRAMMAR tier, release `1.0.254`, ledger `SV-0139`, **schema `34` unchanged**, accept set WIDENS under every profile by one LEXICAL shape): a form feed is white space.** IEEE 1800-2017 §5.3 and IEEE 1364-2005 §3.2: "White space shall contain the characters for spaces, tabs, newlines, and formfeeds" (1800-2023 §5.3 adds the end of file). Through `1.0.253` the generated layout skipper took a space, a tab, a line feed and a carriage return for every grammar, so a form feed between two tokens was refused under every profile (`module m;`, a form feed, `wire a;`: `furthest_position=9`). The grammar now DECLARES its white space, as the standard lists it (`@whitespace_characters: ["space", "horizontal_tab", "line_feed", "carriage_return", "form_feed"]`, a grammar-level directive of the engine, `docs/book/src/annotation-system.md`), and the skipper is written from the declaration. A vertical tab stays refused: §5.3 does not name it. An escaped identifier ends at a form feed (§5.6.1). No tree's shape moves and no corpus tree moves (no corpus file holds a form feed). The generated parser moved by one function, `consume_optional_whitespace`. Proof: `docs/tasks/artifacts/sv_corpus_grad/a_form_feed_is_white_space/run.sh` (18 of 18 readings of this family) and the library test `the_declared_white_space_separates_tokens_and_no_other_character_does`. The preprocessor reads the form feed since svpp `1.0.28`, released with it (`SVPP-0072`).
@@ -1916,6 +1918,161 @@ This is the document downstream projects such as Nexsim should read first when d
 > UNKNOWN 0 unchanged), while `verilog_2005_conformance_gate` needed **no** re-baseline — its cert
 > census is 1122/329/779/14, unchanged, because the new rule is gated out of that profile.
 
+## Release 1.0.256 / Contract 1.0.256 Highlights — the tree says what the standard writes (`SV-AST-SHAPE-FIDELITY.8` to `.18`, `SV-PARSE-STRICT.5` to `.8` and `.10`; ledger `SV-0142` to `SV-0145`, `SV-0147` to `SV-0156`, `SV-0161`); schema 34 → 35
+
+`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18, on the engine of `ENGINE-UNIVERSAL-SERVICES.163` to `.180`. Every tree
+below is the one the release's compiled parser returns.
+
+### The tree, for every rule
+
+| Rule | Through `1.0.255` | Since `1.0.256` |
+| --- | --- | --- |
+| A token is its text (`SV-0150`) | the pair of the layout before it and the token: `"keyword": [[], "enum"]`, `"name": [["/* c */"], "$display"]` | `"keyword": "enum"`, `"name": "$display"`; a comment is never in the tree |
+| An optional part is its value or `[]` | the group as written: `[{kind: "colon"}, <name>]`, `[{kind: "assign"}, <expression>]` | the value itself; `.p` is `{kind: "named", name, value: []}`, `.p()` has `value: {expression: []}` |
+| No node names the edition | 78 rules returned `{kind: "sv_2017" \| "sv_2023", body}` | the node they read |
+| One text, one tree | the editions gave different nodes for one text (a nettype declaration, a class) | the same node; a field one edition lacks is `[]` in it |
+| An expression is a tree of Table 11-2 | `{kind: "base", body: {kind: "operand_chain", first, rest}}` in the order of the text | `{kind: "binary", op, attributes, left, right}`, `{kind: "conditional", …}`, `{kind: "inside", expression, ranges}` (see *Grouping a chain*) |
+| Names say what they hold (`SV-0152`) | `[WIDTH-1:0]` was `{lo: <WIDTH-1>, hi: <0>}`; a queue slice `q[n:$]` was `{kind: "dollar_hi", lo, hi}` (and `dollar_lo`); `$fullskew` had `limit_setup` and `limit_hold`; a tolerance range `[c +/- t]` had `tol` | `{left, right}`; `{kind: "dollar_right", left, right}` (and `dollar_left`); `limit1` and `limit2`, as 31.4.3 names them; `tolerance` |
+| A select says what it holds (`SV-0161`) | `select` and `constant_select` were `{member_chain, tail}`, `nonrange_select` `{member_chain, bits}`; `member_chain` was `[]` in all 232,278 selects of the corpus | `{tail}` and `{bits}`; a member is part of the name before the select |
+| A port says what is written (`SV-0154` to `SV-0156`) | `net_or_interface` / `variable`, by a guess | `declared`, `interface`, `inherited`, `named_dot`, with `port_type {net_type, var_keyword, data_type}` |
+
+`cycle_delay_const_range_expression` keeps `{kind: "range", lo, hi}` and `{kind: "dollar_hi", lo}`: 16.7 requires the
+first bound to be the smaller, so `lo` and `hi` say what they hold.
+
+The expression tree holds everywhere an expression stands: in a `constant_expression`, in the condition of a constraint
+implication (`SV-0151`: `mode == 1 -> len < 10` is `{kind: "implies", condition: {kind: "binary", op: {kind:
+"equal"}, …}, …}`), in the index of an element whose member follows (`a[i+1*2].b` gives the index `i + (1 * 2)`), and
+on the left of a timing-check comparison (`$setup(d, posedge clk &&& a + b * c == 1'b0, 1)` gives `{kind: "eq", lhs:
+<a + (b * c)>, rhs: {kind: "1'b0"}}`).
+
+### What is read, and what is refused
+
+```systemverilog
+package pkg; typedef int T; endpackage
+package pkg2; endpackage
+import pkg::T;
+module m (input wire load, in, output reg q);
+  import pkg2::*;
+  T x;                         // read; through 1.0.255 the module was refused here (SV-0142)
+  typedef int U;
+  U y;                         // a variable_decl; was a net, kind "alias", nettype U (SV-0143)
+  struct packed { logic a; } s;
+  wire z;
+  assign z = s.a;              // a hierarchical name; was a call of an array method `a` (SV-0148)
+  initial if (load ? in : q) q = 1;   // read; refused through 1.0.255 (SV-0153)
+endmodule
+
+module bad1 (a, input x); endmodule   // refused; accepted through 1.0.255 (SV-0145)
+module bad2 (ref wire r); endmodule   // refused; accepted through 1.0.255 (SV-0147)
+```
+
+| Text | `1.0.255` | `1.0.256` | Ledger |
+| --- | --- | --- | --- |
+| `import pkg::T; module m; T x; endmodule` | refused | read, `x` a `variable_decl` of type `T` | `SV-0142` |
+| `typedef int U; U y;` beside `import pkg2::*;` | a net, kind `alias` | a `variable_decl` | `SV-0143` |
+| `module m(a); input a; typedef int T; T x; endmodule` | `x` a port declaration | a `variable_decl` | `SV-0144` |
+| `module m(x); endmodule` | `ansi`, a port of kind `variable` | `nonansi`, the port expression `x` | `SV-0145` |
+| `module m(a, input x); endmodule` | read | refused | `SV-0145` |
+| `module m(ref wire x);` and the forms below | read | refused | `SV-0147` |
+| `typedef int T; int x[T];` | an unpacked dimension holding `T` | `{kind: "associative", body: <data type T>}` | `SV-0149` |
+| `if (a ? b : c)`, `if (a ? b : c &&& d)`, `y = e matches 3 ? 1 : 0;` | refused | read | `SV-0153` |
+| `assign y = a &&& b;` | read as `a && &b` | refused | `SV-0153` |
+
+### A port says what is written; whether it is a net or a variable follows from 23.2.2.3
+
+Each port of an ANSI list is one of four kinds:
+
+| Kind | Written | Fields |
+| --- | --- | --- |
+| `declared` | a header: a direction, a net type or `var`, a data type, any of them | `header: {direction, port_type}`, `name`, `dims`, `default` |
+| `interface` | `ifc`, `ifc.mp`, `interface` or `interface.mp` before the name | `header: {kind: "named", name, modport}` or `{kind: "interface", modport}`, `name`, `dims`, `default` |
+| `inherited` | a name alone after another port | `name`, `dims`, `default` |
+| `named_dot` | `.name(expression)` | `direction`, `name`, `expr` |
+
+A port type is `{net_type, var_keyword, data_type}` wherever one is written, the non-ANSI `input`, `output`, `inout` and `ref` declarations included. Each field is `[]` when nothing is written:
+
+| Text | `net_type` | `var_keyword` | `data_type` |
+| --- | --- | --- | --- |
+| `input wire [3:0] a` | `{kind: "wire"}` | `[]` | `{kind: "implicit", body: {signing: [], dims: [[3:0]]}}` |
+| `output reg q` | `[]` | `[]` | `{kind: "data_type", body: reg}` |
+| `output var v` | `[]` | `{kind: "var"}` | `{kind: "implicit", …}` |
+| `input interconnect ic` | `{kind: "interconnect"}` | `[]` | `{kind: "implicit", …}` |
+| `input mynet x` (a user nettype) | `{kind: "nettype", name}` | `[]` | `[]` |
+
+The parser does not say "net" or "variable": that follows from the fields and from the port before, as 1800-2017 23.2.2.3 rules:
+
+- **The first port** of an ANSI list: no direction is `inout`. No data type is `logic` (an interconnect has none). Without a net type or `var`, an `input` or `inout` is a net of the default net type; an `output` is a net when its data type is omitted or implicit, and a variable when it is an explicit data type; a `ref` is always a variable.
+- **A later port** with none of direction, net type or `var`, and data type is `inherited`: it takes all three from the port before, an interconnect included. Otherwise a missing direction is the one of the port before, and the rest follows as for the first port.
+- **An explicit port**, `.name(expression)`, takes only the direction of the port before (the first: `inout`); its data type is that of the expression. A port after it takes only its direction, and the rest follows as for the first port (`module mh22 (input wire integer p_a, .p_b(s_b), p_c);`: `p_c` is an `input wire logic`).
+- **Unpacked dimensions** are never inherited (`module mh21(ref x [5:0], y);`: `y` is a `ref var logic` without them).
+
+**Refused** (footnote 2 of Syntax 23-4; SV-PARSE-STRICT.10), under `sv_2017`, `sv_2023` and `sv_2023_tolerant`, with the direction written or taken from the port before:
+- a `ref` port with a net type: `module m(ref wire x);`, `module m(ref logic a, wire b);`;
+- an `inout` port with `var`: `module m(inout var x);`, `module m(inout a, var b);`, and `module mh4(var x);` (the first port is `inout`);
+- `= value` on a port that is neither an input nor a variable output: `module m(inout c = 1);`, `module m(ref logic r = x);`, `module m(output b = 1);` and `module m(output wire b = 1);` (an output net). After an explicit port only an input takes it: `module m(output .a(x), b = 1);` is refused.
+
+The tolerant profile is `sv_2023` plus a closed list of spellings (`docs/decisions/project_sv_opt_in_tolerance_profile.md`), and `= value` on an output net is not on it: Verilator accepts it (`output wire out1 = 1'b1`, Verilator's `t_var_tieout.v`), and whether the list takes it is the director's call, not made. Accepted and unchanged: `input a = 1`, `output reg b = 1`, `output var c = 1`, `output logic d = 0`, and a bare port after one of them (`module m(output reg b, c = 1);`).
+
+The examples of 23.2.2.3, `mh_nonansi` and `mh0` to `mh22`, are a file of the release, `rust/test_data/sv_port_kinds/lrm_23_2_2_3.json`: the text, and per port the direction, net or variable, net type, data type and unpacked dimensions that the standard gives. A test applies the rules above to the parser's tree and reaches the standard's answer for each port.
+
+The standard's own examples, as the parser returns them and as 23.2.2.3 reads them:
+
+| Text | Parser | 23.2.2.3 |
+| --- | --- | --- |
+| `module mh0 (wire x);` | `declared`, direction `[]`, net type `wire` | inout wire logic x |
+| `module mh8 (output x);` | `declared`, direction `output`, implicit type | output wire logic x |
+| `module mh11(output integer x);` | `declared`, direction `output`, data type `integer` | output var integer x |
+| `module mh19(output signed [5:0] x, integer y);` | `x` `declared`, implicit `signed [5:0]`; `y` `declared`, direction `[]`, data type `integer` | output wire logic signed [5:0] x; output var integer y |
+| `module mh20(ref [5:0] x, y);` | `x` `declared`; `y` `inherited` | ref var logic [5:0] x; ref var logic [5:0] y |
+| `nettype logic mynet; module m(input mynet x);` | `declared`, net type `{kind: "nettype", name}` | a net of the nettype `mynet` |
+
+In Verilog-2005 the same forms are returned. A later name of a list is `inherited`; 1364-2005 has no other later port without its direction.
+
+### Memory, depth and speed (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.168`, `.178`, `.179`)
+
+- **Memory.** A nested expression costs memory in line with its depth. Peak footprint of nested casts `int'(…)` in an `assign`,
+  one parse at a time: 50, 100, 200 and 400 levels took 21.9, 34.2, 59.3 and 107.9 MB in `1.0.255` and take 12.0, 16.1, 25.9
+  and 43.3 MB.
+- **Depth.** With the parse stack of a 24 GiB host (384 MiB, `parseability_probe --stack-reservation`), 7,126 nested casts are
+  accepted in 0.31 s. A deeper text is refused with `The text nests deeper than this parse can follow at position …` in 0.19 to
+  0.24 s, through `--parse` and `--parse-dump-ast` alike, however far past the boundary: `1.0.255` took 0.35 s at 7,218 levels
+  and 57.4 s at 12,000. A refusal for lack of stack ends the parse; it is no longer taken as "this rule does not match", so no
+  other alternative can win in its place (the library test `a_spent_stack_is_not_a_mismatch`: a grammar with `!nest`, 200,000
+  brackets).
+- **The dump entry's diagnostic** (`.179`): a refusal through `--parse-dump-ast` names the furthest position, as `--parse` does.
+- **Speed.** Instructions retired per parse against `1.0.255`, on 80 files of the corpus drawn with a fixed seed (47 accepted
+  by both, no verdict differs): +1.07 % (geometric mean). An expression of 1,000 or 4,000 binary operators: +3.0 % and +3.4 %; a
+  module of 1,000 plain `assign`s: +2.9 % (`ENGINE-UNIVERSAL-SERVICES.168`).
+- **Parse cost** (the 192 files of `PARSE-COST-RATCHET`, against `1.0.255`): rule entries +2.43 % (407,894,592 →
+  417,806,747), memo hits +0.29 %, committed entries −3.16 %; no file changes its verdict. The rise is deferred by the
+  director's ruling, functionality first and speed second, and is owned by `SV-SPEED.5` (`ENGINE-UNIVERSAL-SERVICES.182`).
+  The share of the left-recursion family in the corpus's rule entries is 2.844 % (was 2.618 %): the seven expression
+  chains are now left-recursive rules that the engine rewrites.
+
+### Consumers
+
+Read the new shapes before you link this release: a walker that matched an edition wrapper, an operand chain, a
+range's `lo` / `hi`, a port's `net_or_interface` or a token pair finds none. Compare the schema the library publishes
+(`ast_dump_schema_version`, now `35`) with the one your walker was written for. Under every profile a text that
+`1.0.255` read may be refused if it is one of the narrowings above; under `sv_2023_tolerant` too, which is `sv_2023`
+plus a closed list of spellings (`docs/decisions/project_sv_opt_in_tolerance_profile.md`).
+
+### Known, and planned for `1.0.257`
+
+- `SV-0146`: a type declared in another design unit is still accepted.
+- `SV-0157`: `function void f();` gives one port with nothing in it, and a declaration accepts a port without a name
+  (`function void f(int);`), which A.2.7 footnote 23 forbids outside a prototype.
+- `SV-0158`: a bare name as an index, `a[i]`, is `{kind: "method", …}`.
+- `SV-0159`: in `a[i+1].b` the name `i` reads as a constant primary (`ps_parameter`), in `e[k+1]` as `hierarchical`.
+- `SV-0160`: a call of a user's method, `obj.get(1)`, is `{kind: "built_in", body: {kind: "array_manipulation", …}}`,
+  the node of `q.sum() with (…)`: A.8.2's `array_method_name` takes any method name, and the tie goes to the built-in.
+- `SV-0162`: `obj.randomize(v, w) with (v) { … }` and `std::randomize(y) with { … }` lose their variables
+  (`args: {items: {items: "<invalid_sequence_access>"}}`), and under `sv_2023` so does `class c extends b(default);`.
+- `SV-0163`: `c::m` with `c` a class gives `{kind: "package_scope", body: {kind: "package", name: c}}`, as `pk::m` does with
+  `pk` a package: read the label as "a name before `::`".
+- `SV-AST-SHAPE-FIDELITY.25`: three lists come as a head and a tail (`for (int j = 0, k = 1; …)`, the productions of a
+  `randsequence`, a parameter port list that begins with `type`); each becomes one ordered list.
+
 ## Maintenance Update 2026-12-16 — an AST dump of a deep input no longer ends the host process (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; release/contract/schema versions UNCHANGED)
 
 - **What was wrong (ledger `SV-0141`).** A parse runs on a thread of its own and refuses what is too deep for it. Its AST dump did not:
@@ -1926,15 +2083,15 @@ This is the document downstream projects such as Nexsim should read first when d
 
 ## Contract Identity
 - Contract version:
-  - `1.0.255`
+  - `1.0.256`
 - Parser release version:
-  - `1.0.255`
-  - history: `1.0.254`; `1.0.253`; `1.0.252`; `1.0.251`; `1.0.250`; `1.0.249`; `1.0.248`; `1.0.247`; `1.0.246`; `1.0.245`; `1.0.244`; `1.0.243`; `1.0.242`; `1.0.241`; `1.0.240`; `1.0.239`; `1.0.238`; `1.0.237`; `1.0.236`; `1.0.235`; `1.0.234`; `1.0.233`; `1.0.232`; `1.0.231`; `1.0.230`; `1.0.229`; `1.0.228`; `1.0.227`; `1.0.226`; `1.0.225`; `1.0.224`; `1.0.223`; `1.0.222`; `1.0.221`; `1.0.220`; `1.0.219`; `1.0.218`; `1.0.217`; `1.0.216`; `1.0.215`; `1.0.214`; `1.0.213`; `1.0.212`; `1.0.211`; `1.0.210`; `1.0.209`; `1.0.208`; `1.0.207`; `1.0.206`; `1.0.205`; `1.0.204`; `1.0.203`; `1.0.202`; `1.0.201`; `1.0.200`; `1.0.199`; `1.0.198`; `1.0.197`; `1.0.196`; `1.0.195`; `1.0.194`; `1.0.193`; `1.0.192`; `1.0.184`-`1.0.190` were assigned together by `SV-CORPUS-GRAD.13c.2l` (2026-08-19) after this
+  - `1.0.256`
+  - history: `1.0.255`; `1.0.254`; `1.0.253`; `1.0.252`; `1.0.251`; `1.0.250`; `1.0.249`; `1.0.248`; `1.0.247`; `1.0.246`; `1.0.245`; `1.0.244`; `1.0.243`; `1.0.242`; `1.0.241`; `1.0.240`; `1.0.239`; `1.0.238`; `1.0.237`; `1.0.236`; `1.0.235`; `1.0.234`; `1.0.233`; `1.0.232`; `1.0.231`; `1.0.230`; `1.0.229`; `1.0.228`; `1.0.227`; `1.0.226`; `1.0.225`; `1.0.224`; `1.0.223`; `1.0.222`; `1.0.221`; `1.0.220`; `1.0.219`; `1.0.218`; `1.0.217`; `1.0.216`; `1.0.215`; `1.0.214`; `1.0.213`; `1.0.212`; `1.0.211`; `1.0.210`; `1.0.209`; `1.0.208`; `1.0.207`; `1.0.206`; `1.0.205`; `1.0.204`; `1.0.203`; `1.0.202`; `1.0.201`; `1.0.200`; `1.0.199`; `1.0.198`; `1.0.197`; `1.0.196`; `1.0.195`; `1.0.194`; `1.0.193`; `1.0.192`; `1.0.184`-`1.0.190` were assigned together by `SV-CORPUS-GRAD.13c.2l` (2026-08-19) after this
     document was found seven grammar revisions stale. They are numbered INDIVIDUALLY, newest-first in the
     Current-state notes above, because collapsing them would have left five of the seven owning no release
     number at all and their ledger rows pointing at a release that never described them.
 - SV grammar identity (what this contract describes, and what the `SV-CONTRACT-CURRENCY` doctrine checks):
-  - `1bbad93f176d64f7a0dc0ebcf8427ae0fea6d690f8a3a22882a4b194880c0a98` (SV grammar semantic digest — sha256 of the
+  - `d13f1fbc5320eb1208cd3a9b367f730a988ba453af3876be54ea9e1fb1304a28` (SV grammar semantic digest — sha256 of the
     EBNF frontend's own `raw_ast` envelope for `grammars/systemverilog.ebnf`, i.e. what the code generator
     consumes, from which comments are absent by construction. Every revision of that grammar carries a row in
     [`PGEN_SV_GRAMMAR_REVISION_REGISTER.tsv`](PGEN_SV_GRAMMAR_REVISION_REGISTER.tsv); `scripts/check_sv_contract_currency.sh`
@@ -1954,6 +2111,7 @@ This is the document downstream projects such as Nexsim should read first when d
   - history: `1.3.1` (backward-compatible stack-robustness fix, `SV-CORPUS-GRAD.8c.3` 2026-07-22: every SV/VHDL embedding parse runs on a dedicated 256 MiB-stack thread, so over-deep recursion returns a clean `E_PARSE_FAILURE` diagnostic — the engine's 4096-frame recursion ceiling — instead of aborting the HOST process with a stack-overflow SIGABRT; measured pre-fix, a ~400-deep parenthesized expression (≈4 KB of text) killed a release embedder at the default 8 MB main stack. See the Stack-Robustness Contract in `rust/docs/EMBEDDING_API_CONTRACT.md`. No parser release/schema bump — the generated parser artifact is unchanged.)
   - history: `1.3.0` (backward-compatible addition of the `verilog_2005` profile; see `rust/docs/EMBEDDING_API_CONTRACT.md` — the previously stated `1.2.0` here was a stale lockstep gap closed by `VERILOG-2005-PROFILE.4.3`)
 - SystemVerilog AST-dump schema version:
+  - `35` (**`1.0.256`** (`SV-AST-SHAPE-FIDELITY.8` to `.18`, `SV-PARSE-STRICT.5` to `.8` and `.10`, `PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18, ledger `SV-0142` to `SV-0145`, `SV-0147` to `SV-0156`, `SV-0161`): the tree says what the standard writes; every rule's tree moves. See *Release 1.0.256 / Contract 1.0.256 Highlights*.)
   - `34` (UNCHANGED by **`1.0.246`** (`ENGINE-UNIVERSAL-SERVICES.111` + `SV-CORPUS-GRAD.33`, `PGEN-ENGINE-UNIVERSAL-SERVICES-0163`, 2026-09-24, ledger `SV-0131`): the wildcard escapes render the known arms' existing shapes at new positions and the deleted qualifier arm's `qualifier: null` keeps its node; UNCHANGED by **`1.0.245`** (`SV-CORPUS-GRAD.32`, `PGEN-SV-CORPUS-GRAD-0414`, 2026-09-23, ledger `SV-0130`): `block_data_type`'s permissive arm `provisional_unscoped_block_class_type` deleted — it passed its child through unannotated, the same `{head, params, scope_chain}` object its typedef-excluded sibling renders, and the corpus liveness census plus the identity sweeps read no accepted tree passing through it; no kind, field or shape leaves) and BUMPED by **`1.0.244`** (`SV-CORPUS-GRAD.13c.2m`, `PGEN-SV-CORPUS-GRAD-0413`, 2026-09-23, ledger `SV-0129`): three kinds that only the LRM's own production text could produce leave the schema — `"null_class"` (`method_call_receiver_sv_2017` / `_sv_2023`), `"null_class_assign"` (`primary_sv_2017` / `_sv_2023`), `"class_qualifier"` (`primary_hier_scope_prefix`) — the extractor's weld of Annex A's nonterminal `class_qualifier` and the footnote superscripts `43` / `48`; a branch removed is a bump by the book's rule although no SystemVerilog text ever produced them, so every previously accepted tree is byte-identical; `"local_qualifier"` gains a second producer, `ps_type_identifier_scope_sv_2017` / `_sv_2023` rendering the LRM's `local ::` before a type name; `primary_hier_scope_prefix` is SV-gated)
   - `33` (UNCHANGED by **`1.0.243`** (`SV-CORPUS-GRAD.31`, `PGEN-SV-CORPUS-GRAD-0412`, 2026-09-23): a passthrough twin and one call-prefix arm rendering the `{body: {head, params, scope_chain}}` / `{head, params, scope_chain}` objects `class_scope` and `class_scoped_call_prefix` already render (measured byte-identical) — no node, kind or field new to the schema; every previously accepted tree byte-identical, a class scope whose parameterized class is unresolved under an open wildcard import gains that node where it had none) and by **`1.0.242`** (`SV-CORPUS-GRAD.30`, `PGEN-SV-CORPUS-GRAD-0411`, 2026-09-23): one sv-only `block_data_type` arm rendering the `{head, params, scope_chain}` node `known_unscoped_block_class_type` already renders (measured byte-identical) — no node, kind or field new to the schema; every previously accepted tree byte-identical, a block-local parameterized class under an open wildcard import gains that node where it had none, and a declared typedef with a parameter list under an open import loses the `class_type` tree the `.28` escape had wrongly given it) and by **`1.0.241`** (`SV-CORPUS-GRAD.29`, `PGEN-SV-CORPUS-GRAD-0410`, 2026-09-22): one sv-only prefix arm rendering the `{kind: "instance", handle}` node `instance_or_class_scope` / `variable_lvalue_scope` already render — no node, kind or field new to the schema; every previously accepted tree byte-identical, a `this.member[select]` rvalue gains a `"hierarchical"` primary tree under `sv_2017` where it had none) and by **`1.0.240`** (`SV-CORPUS-GRAD.28`, `PGEN-SV-CORPUS-GRAD-0409`, 2026-09-22): one wildcard escape arm rendering exactly the known-class arm's shape — no node, kind or field touched; every previously accepted tree byte-identical) and by **`1.0.239`** (`SV-CORPUS-GRAD.27`, `PGEN-SV-CORPUS-GRAD-0408`, 2026-09-17): two wildcard escapes rendering exactly the known rules' shapes — no node, kind or field touched; every previously accepted tree byte-identical) and by **`1.0.238`** (`SV-CORPUS-GRAD.26`, `PGEN-SV-CORPUS-GRAD-0407`, 2026-09-17): `primary` gains `{kind: "type_comparison", body: {left, op, right}}` on the SV profiles — an ADDITIVE kind, no existing node, kind or field touched; every previously accepted tree byte-identical) and by **`1.0.237`** (`SV-CORPUS-GRAD.3.69` + `ENGINE-UNIVERSAL-SERVICES.108`, `PGEN-SV-CORPUS-GRAD-0405`, 2026-09-17): a store-gated default helper rendering what the inline optional rendered, a zero-width reset — no node, kind or field touched; every accepted tree byte-identical) and by **`1.0.236`** (`SV-CORPUS-GRAD.3.68`, `PGEN-SV-CORPUS-GRAD-0404`, 2026-09-17): a `verilog_2005` net-declaration twin with the sv twin's six fields — no node, kind or field touched; every accepted tree byte-identical) and by **`1.0.235`** (`SV-CORPUS-GRAD.3.67`, `PGEN-SV-CORPUS-GRAD-0403`, 2026-09-16): a terminal re-spelled in its own slot, the `number` carrier untouched — no node, kind or field touched; every accepted tree byte-identical on every profile) and by **`1.0.234`** (`SV-CORPUS-GRAD.3.66`, `PGEN-SV-CORPUS-GRAD-0402`, 2026-09-16): profile twins with the same template fields at six declaration sites — no node, kind or field touched; every accepted tree byte-identical on every profile); UNCHANGED by **`1.0.233`** (`SV-CORPUS-GRAD.3.65`, `PGEN-SV-CORPUS-GRAD-0401`, 2026-09-16): profile twins with the same template fields — no node, kind or field touched; every accepted tree byte-identical on every profile); UNCHANGED by **`1.0.232`** (`SV-CORPUS-GRAD.3.64`, `PGEN-SV-CORPUS-GRAD-0400`, 2026-09-16): deletions only — four unreachable terminals removed, no node, kind or field touched; every accepted tree byte-identical); UNCHANGED by **`1.0.231`** (`SV-CORPUS-GRAD.3.63`, `PGEN-SV-CORPUS-GRAD-0399`, 2026-09-15): additive — `delayed_data` / `delayed_reference` emit their published `with_expr` kind for the first time, `edge_control_specifier.descriptors` is the list of descriptor nodes, `sv_dollar_width_timing_check` gains the `no_threshold` wrapper on `verilog_2005` only; no kind renamed, no field moved); **`1.0.230`** (`SV-CORPUS-GRAD.3.61`, `PGEN-SV-CORPUS-GRAD-0393`, 2026-09-10), ledger `SV-0104` / `SV-0105` / `SV-0106`: A LOOKAHEAD IS A CHILD — `type_assignment_sv_2017` / `_sv_2023` and the `_with_default` twins read `{name: $2, value: $3}` behind their leading `!kw_type` guard (`1.0.79`–`1.0.229` bound the guard as `name` (`[]`) and the identifier as `value`, so every `parameter type T = int` carried NO default type); `list_of_type_assignments` / `_with_default` read `[$1, $2::3*]` (`1.0.210`–`1.0.229` sliced the guard's comma in place of every assignment after the first); `let_` / `property_` / `sequence_list_of_arguments` `mixed` read `ordered_tail: [$2::3*]` (`1.0.191`–`1.0.229` took the `!dot` guard, every further positional `[]`); `mixed_string_parameter_port_list` reads `type_tail: [$3::3*]`, `decl_tail: [$7::2*]` (raw guard-carrying envelopes before). **Migration:** a `type_assignment` reader takes the identifier from `name` and the optional `[{kind: "assign"}, <data_type>]` envelope from `value`; a type-list reader sees every assignment; an instance's `ordered_tail` carries its further positionals. Measured two-sided: the movers are 196 accepted files on `sv_2017` and 204 on `sv_2023`, every one a `.3.61` shape and nothing else (`rust/target/s360/classify_movers.py`, every mover's two trees diffed node by node: 193 / 201 files carry a `type_assignment` whose `name` and `value` are now bound — 822 / 838 nodes — 9 / 9 carry a type list whose second and later assignments replace a `comma` node — 26 / 26 elements — and 3 / 3 carry a property or sequence instance's `ordered_tail` — 19 / 19 arguments; 0 unclassified), the other 9 651 / 9 668 accepted trees byte-identical, `verilog_2005` untouched (2 313 identical); the corpus AST identity sweeps read `ast_moved=196 verdict_moved=0` on `sv_2017`, `204 / 0` on `sv_2023` and `0 / 0` on `verilog_2005` — every mover a `.3.61` shape (type assignments, type lists, ordered tails), the other 9 651 / 9 668 / 2 313 accepted trees byte-identical. The same release's `.3.60` widening (`SV-0103`) adds five rules and touches no accepted tree's shape.)
   - `32` (UNCHANGED by **`1.0.229`** — `SV-CORPUS-GRAD.3.59`, `PGEN-SV-CORPUS-GRAD-0392`, 2026-09-10, ledger `SV-0102`: `hierarchical_index_operand` gains `{kind: "dollar"}` (a `$` inside a chain's select) and the two `sv_2023` range rules gain `{kind: "relative_tolerance"}` (`[A +%- B]`) — ADDITIVE kinds; no node the earlier releases emitted changes shape)
@@ -4733,7 +4891,7 @@ Helper-rule extraction pattern is now used in **12 places total**:
 
 ### Field semantics
 
-- `select.member_chain`: the optional `.foo.bar.baz` member dereference chain, with each segment optionally followed by a bit_select. The `!lparen` negative lookahead distinguishes member access from function call.
+- (Through `1.0.255`; gone since `1.0.256`, ledger `SV-0161`: the name before a select reads every member, so the field was `[]` in every tree.) `select.member_chain`: the optional `.foo.bar.baz` member dereference chain, with each segment optionally followed by a bit_select. The `!lparen` negative lookahead distinguishes member access from function call.
 - `select.tail`: the optional bracket-index portion (`[N]` / `[N:M]` / `bit_select[N:M]` per LRM A.8.5).
 - `constant_range`: the LRM `[lo:hi]` part-range form.
 
@@ -5092,7 +5250,8 @@ unary_operator := /* 11 kinds bare {kind}: plus / minus / bang / tilde / bitwise
 ### Field semantics
 
 - `expression_base.kind == "operand_chain"`: the standard binary-operator chain `op1 OP op2 OP op3 ...`. `first` is the leading operand, `rest` is the iteration of `[binary_operator, attribute_instance*, operand]` tuples.
-  The order of the operators is not applied: see *Grouping a chain* below.
+  The order of the operators is not applied: see *Grouping a chain* below. (Through `1.0.255`; since `1.0.256` the
+  parser returns the tree, and `expression_base` is gone.)
 - `expression_base.kind == "paren_op_assign"`: parenthesized operator-assignment expression (e.g., `(a += 1)` as an expression).
 - `expression_operand.kind == "unary"`: `op operand` form with optional inline attributes.
 - `inside_expression`: `expr inside { range_list }` form per LRM A.6.7.1.
@@ -5103,51 +5262,39 @@ unary_operator := /* 11 kinds bare {kind}: plus / minus / bang / tilde / bitwise
 ### Grouping a chain
 
 <!-- ANCHOR: grouping-a-chain -->
-`errors + q * 2 - 1 << 1` is one chain: `first` is `errors`, and `rest` holds the steps `+ q`, `* 2`, `- 1` and `<< 1`. The chain says what stands in the text, and **until the parser groups it itself (`SV-AST-SHAPE-FIDELITY.11`), the consumer applies the order of the operators**. The order is the one of Table 11-2, the same in both editions of IEEE 1800. This function does it:
+Since `1.0.256` (schema `35`, `SV-AST-SHAPE-FIDELITY.11`) the parser groups the operators itself, by the order of
+Table 11-2 (IEEE 1800-2017 11.3.2), the same in both editions. An expression is a tree of `{kind: "binary", op,
+attributes, left, right}`, `{kind: "conditional", predicate, attributes, then_expr, else_expr}` and `{kind: "inside",
+expression, ranges}` nodes over its operands, `{kind: "primary" | "unary" | "inc_or_dec", …}`. An operator groups from
+the left, except `->`, `<->` and `?:`, which group from the right; `?:` stands between `||` and `->`, and `inside` on
+the relational row. The same tree is returned for a `constant_expression`, for the index of an element whose member
+follows (`a[i + 1].b`), for the left of a timing-check comparison, and for the condition of a constraint implication.
 
-```python
-LEVELS = [                      # Table 11-2, the weakest first
-    ["implies", "iff_arrow"],   # the only row that groups from the right
-    ["logical_or"], ["logical_and"], ["bitwise_or"],
-    ["bitwise_xor", "reduction_xnor", "reduction_xnor_alt"], ["bitwise_and"],
-    ["equal", "not_equal", "case_equal", "case_not_equal", "wildcard_equal", "wildcard_not_equal"],
-    ["less_than", "less_equal", "greater_than", "greater_equal"],       # and the step `inside`
-    ["shift_left", "shift_right", "arithmetic_shift_left", "arithmetic_shift_right"],
-    ["plus", "minus"], ["star", "slash", "percent"], ["power"],
-]
-RANK = {kind: rank for rank, row in enumerate(LEVELS) for kind in row}
-
-def group(chain):
-    """The chain {first, rest} as a tree of (operator, left, right)."""
-    steps = list(chain["rest"])
-
-    def climb(left, weakest):
-        while steps:
-            step = steps[0]
-            inside = isinstance(step, dict)
-            rank = 7 if inside else RANK[step[0]["kind"]]
-            if rank < weakest:
-                return left
-            steps.pop(0)
-            if inside:
-                left = ("inside", left, step["body"]["ranges"])
-                continue
-            right = climb(step[2], rank if rank == 0 else rank + 1)
-            left = (step[0]["kind"], left, right)
-        return left
-
-    return climb(chain["first"], 0)
-```
-
-| Text | Grouped |
+| Text | Tree |
 | --- | --- |
 | `e + q * 2 - 1 << 1` | `((e + (q * 2)) - 1) << 1` |
 | `a & b == c` | `a & (b == c)` |
 | `a == b inside {1}` | `a == (b inside {1})` |
+| `b & a inside {1}` | `b & (a inside {1})` |
 | `a ** b ** c` | `(a ** b) ** c`: the power groups from the left, unlike in many languages |
 | `a -> b -> c` | `a -> (b -> c)` |
+| `a -> b ? c : d` | `a -> (b ? c : d)` |
+| `a ? b : c -> d` | `(a ? b : c) -> d` |
+| `a ? b : c ? d : e` | `a ? b : (c ? d : e)` |
+| `-a + b` | `(-a) + b` |
+| `a \|\| b && c` | `a \|\| (b && c)` |
 
-⚠️ **One case that the function does not repair.** The conditional operator `?:` stands in the table between `||` and `->`, and the parser returns it as a node of its own, around whole chains. So `a -> b ? c : d` comes back with `a -> b` as its condition, and `a ? b : c -> d` with `c -> d` as its last part. By the table they are `a -> (b ? c : d)` and `(a ? b : c) -> d`. Write the parentheses, or regroup where a chain next to a `?:` holds `implies` or `iff_arrow`.
+`y = a + b;` gives the value
+
+```json
+{"kind": "binary", "op": {"kind": "plus"}, "attributes": [],
+ "left": {"kind": "primary", "body": {"kind": "hierarchical", "name": {"name": {"body": "a"}, …}, …}},
+ "right": {"kind": "primary", "body": {"kind": "hierarchical", "name": {"name": {"body": "b"}, …}, …}}}
+```
+
+Through `1.0.255` an expression came back as a chain, `{kind: "base", body: {kind: "operand_chain", first, rest}}`,
+in the order of the text, and the consumer applied Table 11-2 itself; the conditional operator came back around whole
+chains, so `a -> b ? c : d` had `a -> b` as its condition. A consumer of `1.0.256` reads the tree as it is.
 <!-- ANCHOR_END: grouping-a-chain -->
 
 ### Annotation inventory

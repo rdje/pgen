@@ -54,7 +54,7 @@ fn the_minimal_module_example_reads_the_tree_it_shows() {
     // The AST-dump schema version this code was written for (the contract's
     // Schema Versioning table). It is not a field of AstDumpPayload: the
     // library publishes the one its parser writes, compared below.
-    const SV_AST_SCHEMA_VERSION: u32 = 34;
+    const SV_AST_SCHEMA_VERSION: u32 = 35;
 
     match outcome.status {
         ParseStatus::Success => {
@@ -97,7 +97,7 @@ fn the_schema_pin_pattern_reads_the_tree() {
     fn read(outcome: NamedGrammarAstDumpOutcome) -> Result<(), Box<dyn std::error::Error>> {
         // BOOK-SNIPPET-BEGIN schema-pin
         // The AST-dump schema version this walker was written for (from the contract):
-        const SV_AST_SCHEMA_VERSION: u32 = 34;
+        const SV_AST_SCHEMA_VERSION: u32 = 35;
 
         // The linked library publishes the schema its parser writes (embedding API
         // 2.4.0). A walker written for another schema must not run.
@@ -157,9 +157,8 @@ fn kinds(node: &serde_json::Value, out: &mut Vec<String>) {
 // BOOK-SNIPPET-END walk-generic
 
 // BOOK-SNIPPET-BEGIN walk-wrappers
-/// Follow `body` through the wrappers (`description`, `package_item`, `declaration`, and the
-/// edition a rule was read under, such as `sv_2017`) to the first shape whose kind ends in
-/// `_declaration`.
+/// Follow `body` through the wrappers (`description`, `package_item`, `declaration`) to the first
+/// shape whose kind ends in `_declaration`.
 fn declared(mut node: &serde_json::Value) -> Option<&serde_json::Value> {
     loop {
         if node["kind"].as_str().is_some_and(|kind| kind.ends_with("_declaration")) {
@@ -273,8 +272,12 @@ fn the_walker_reads_the_design_units() {
     assert_eq!(tags, ["systemverilog_file"], "the root is the only object tagged `type`");
     let mut seen = Vec::new();
     kinds(root, &mut seen);
-    for wrapper in ["description", "package_item", "declaration", "sv_2017"] {
+    for wrapper in ["description", "package_item", "declaration"] {
         assert!(seen.iter().any(|kind| kind == wrapper), "the tree holds the wrapper `{wrapper}`");
+    }
+    // Since release 1.0.256 (schema 35) no node records the edition it was read under.
+    for edition in ["sv_2017", "sv_2023", "verilog_2005"] {
+        assert!(!seen.iter().any(|kind| kind == edition), "the tree holds no edition wrapper `{edition}`");
     }
 }
 

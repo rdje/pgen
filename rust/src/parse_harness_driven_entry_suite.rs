@@ -331,3 +331,75 @@ fn a_second_whole_parse_on_one_parser_is_refused_by_name() {
     let _ = std::fs::remove_dir_all(&work);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// A text of balanced brackets is refused by `!nest`, however deep it is; `(()` is none and is accepted.
+const BALANCED_BRACKETS: Case = Case {
+    name: "driven_balanced_brackets",
+    grammar: "@entry: true\n\
+              start := !nest rest\n\
+              nest := open nest close | open close\n\
+              open := \"(\"\n\
+              close := \")\"\n\
+              rest := /[()]+/\n",
+    entry: "start",
+    accepted: "(()",
+    input: "(())",
+    failing: "start",
+    matching: "nest",
+    direct_residue: Residue { cursor: 0, facts: 0 },
+};
+
+/// `ENGINE-UNIVERSAL-SERVICES.180`: what a positive lookahead reads is no part of the accepted parse. `typed` is read only
+/// inside `&( … )`, so with coverage on it is not among the rules the parse committed; `name`, which the parse reads, is.
+/// A lookahead that held kept its rules counted until the engine of SystemVerilog `1.0.256`.
+#[test]
+fn a_lookahead_that_holds_commits_nothing() {
+    let case = Case {
+        name: "lookahead_commits_nothing",
+        grammar: "@entry: true\n\
+                  decl := &( typed ) name \":\" name\n\
+                  typed := name \":\"\n\
+                  name := /[a-z]+/\n",
+        entry: "decl",
+        accepted: "a:b",
+        input: "a:",
+        failing: "decl",
+        matching: "name",
+        direct_residue: Residue { cursor: 0, facts: 0 },
+    };
+    let work = workdir("lookahead_commits_nothing");
+    let grammar = write_grammar(&case, &work);
+    let read = drive_text(&grammar, &case, case.accepted, &work, ("coverage", false, true), vec![DrivenEntry::whole_parse()]).remove(0);
+    let _ = std::fs::remove_dir_all(&work);
+    println!("LOOKAHEAD-COVERAGE: span={:?} covered={:?}", read.span, read.covered);
+    assert_eq!(read.span, Some((0, 3)), "{read:?}");
+    assert!(read.covered.iter().any(|rule| rule == "name"), "the parse reads `name`: {read:?}");
+    assert!(!read.covered.iter().any(|rule| rule == "typed"), "only the lookahead reads `typed`: {read:?}");
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.164`: a rule refused for lack of stack is no rule that does not match. Deeper than the stack goes,
+/// `nest` cannot be read to its end; a parser that took that for a mismatch let `!nest` hold and accepted the text.
+#[test]
+fn a_spent_stack_is_not_a_mismatch() {
+    let case = &BALANCED_BRACKETS;
+    let work = workdir("spent_stack");
+    let grammar = write_grammar(case, &work);
+    let balanced = |levels: usize| format!("{}{}", "(".repeat(levels), ")".repeat(levels));
+    let mut failures = Vec::new();
+    for &mode in MODES {
+        for (text, levels, spent) in [
+            (case.accepted.to_string(), 0, None),
+            (balanced(20), 20, Some(false)),
+            (balanced(200_000), 200_000, Some(true)),
+        ] {
+            let read = drive_text(&grammar, case, &text, &work, mode, vec![DrivenEntry::whole_parse()]).remove(0);
+            let named = read.error.as_ref().map(|error| error.contains("parse stack ran out"));
+            println!("SPENT-STACK: [{}] levels={levels} span={:?} names_the_stack={named:?}", mode.0, read.span);
+            if named != spent {
+                failures.push(format!("[{}] {levels} levels: {:?} / {:?}", mode.0, read.span, read.error));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&work);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

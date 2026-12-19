@@ -232,8 +232,13 @@ systemverilog_file := trivia source_text trivia
 A requested profile spelling is looked up **case-insensitively**; a declared spelling resolves to
 its canonical target everywhere (the generated parser resolves it inside `set_grammar_profile`, the
 registry's profile oracle, generation-side profile filtering, and the parse-harness interpreter all
-derive from the same compiled declaration). An **undeclared** spelling passes through un-coerced —
-it simply matches no `@profiles` list.
+derive from the same compiled declaration). An **undeclared** spelling is never coerced to a
+declared profile. The two command-line tools refuse it by name (since 2026-12-18,
+`ENGINE-UNIVERSAL-SERVICES.171`): `ast_pipeline … --grammar-profile nosuch` stops with *"profile
+'nosuch' is not declared by this grammar, which declares …"*, and `parseability_probe … --profile
+nosuch` exits 2 with `E_UNSUPPORTED_PROFILE`. The library's interpreter, the parse harness and the
+generated parser's `set_grammar_profile` still take it as given: it matches no `@profiles` list, and
+every rule under a profile is dropped (`ENGINE-UNIVERSAL-SERVICES.176` makes that a setup error).
 
 Keys may be quoted (needed for spellings like `"1364-2005"`) or bare identifier-shaped; targets are
 identifier-shaped canonical profile names.

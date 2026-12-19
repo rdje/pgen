@@ -1,0 +1,72 @@
+{
+  "purpose": "SV-AST-SHAPE-FIDELITY.18: the examples of IEEE 1800-2017 23.2.2.3 (identical in 1800-2023), with what the standard says of each port. Hand-written from docs/systemverilog/2017/md/section-23-modules-and-hierarchy.md. A test reads each text, checks the fields of the tree and applies the contract's rules to them; Nexsim runs its own derivation on the same rows.",
+  "default_nettype": "wire",
+  "fields": {
+    "direction": "input, output, inout or ref, after the rules",
+    "kind": "net or variable after the rules; null for an explicit port (.name(expression)), whose data type is that of the expression",
+    "net_type": "the net type of a net, null for a variable",
+    "data_type": "the data type with its packed dimensions, as the standard's comment writes it; null for an explicit port",
+    "unpacked": "the unpacked dimensions of the port, as written; never inherited",
+    "standard": "the standard's comment, verbatim"
+  },
+  "examples": [
+    {"name": "mh_nonansi", "text": "module mh_nonansi(x, y);\ninput wire x;\noutput tri0 y;\nendmodule", "style": "non_ansi", "ports": [
+      {"port": "x", "direction": "input", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "Declarations must follow the port list because the first port does not have a direction, kind, or type specified"},
+      {"port": "y", "direction": "output", "kind": "net", "net_type": "tri0", "data_type": "logic", "unpacked": "", "standard": "Declarations must follow the port list because the first port does not have a direction, kind, or type specified"}]},
+    {"name": "mh0", "text": "module mh0 (wire x);\nendmodule", "ports": [
+      {"port": "x", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "inout wire logic x"}]},
+    {"name": "mh1", "text": "module mh1 (integer x);\nendmodule", "ports": [
+      {"port": "x", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "integer", "unpacked": "", "standard": "inout wire integer x"}]},
+    {"name": "mh2", "text": "module mh2 (inout integer x);\nendmodule", "ports": [
+      {"port": "x", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "integer", "unpacked": "", "standard": "inout wire integer x"}]},
+    {"name": "mh3", "text": "module mh3 ([5:0] x);\nendmodule", "ports": [
+      {"port": "x", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "logic [5:0]", "unpacked": "", "standard": "inout wire logic [5:0] x"}]},
+    {"name": "mh4", "text": "module mh4 (var x);\nendmodule", "error": "direction defaults to inout, which cannot be var", "ports": []},
+    {"name": "mh5", "text": "module mh5 (input x);\nendmodule", "ports": [
+      {"port": "x", "direction": "input", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "input wire logic x"}]},
+    {"name": "mh6", "text": "module mh6 (input var x);\nendmodule", "ports": [
+      {"port": "x", "direction": "input", "kind": "variable", "net_type": null, "data_type": "logic", "unpacked": "", "standard": "input var logic x"}]},
+    {"name": "mh7", "text": "module mh7 (input var integer x);\nendmodule", "ports": [
+      {"port": "x", "direction": "input", "kind": "variable", "net_type": null, "data_type": "integer", "unpacked": "", "standard": "input var integer x"}]},
+    {"name": "mh8", "text": "module mh8 (output x);\nendmodule", "ports": [
+      {"port": "x", "direction": "output", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "output wire logic x"}]},
+    {"name": "mh9", "text": "module mh9 (output var x);\nendmodule", "ports": [
+      {"port": "x", "direction": "output", "kind": "variable", "net_type": null, "data_type": "logic", "unpacked": "", "standard": "output var logic x"}]},
+    {"name": "mh10", "text": "module mh10(output signed [5:0] x);\nendmodule", "ports": [
+      {"port": "x", "direction": "output", "kind": "net", "net_type": "wire", "data_type": "logic signed [5:0]", "unpacked": "", "standard": "output wire logic signed [5:0] x"}]},
+    {"name": "mh11", "text": "module mh11(output integer x);\nendmodule", "ports": [
+      {"port": "x", "direction": "output", "kind": "variable", "net_type": null, "data_type": "integer", "unpacked": "", "standard": "output var integer x"}]},
+    {"name": "mh12", "text": "module mh12(ref [5:0] x);\nendmodule", "ports": [
+      {"port": "x", "direction": "ref", "kind": "variable", "net_type": null, "data_type": "logic [5:0]", "unpacked": "", "standard": "ref var logic [5:0] x"}]},
+    {"name": "mh13", "text": "module mh13(ref x [5:0]);\nendmodule", "ports": [
+      {"port": "x", "direction": "ref", "kind": "variable", "net_type": null, "data_type": "logic", "unpacked": "[5:0]", "standard": "ref var logic x [5:0]"}]},
+    {"name": "mh14", "text": "module mh14(wire x, y[7:0]);\nendmodule", "ports": [
+      {"port": "x", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "inout wire logic x"},
+      {"port": "y", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "[7:0]", "standard": "inout wire logic y[7:0]"}]},
+    {"name": "mh15", "text": "module mh15(integer x, signed [5:0] y);\nendmodule", "ports": [
+      {"port": "x", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "integer", "unpacked": "", "standard": "inout wire integer x"},
+      {"port": "y", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "logic signed [5:0]", "unpacked": "", "standard": "inout wire logic signed [5:0] y"}]},
+    {"name": "mh16", "text": "module mh16([5:0] x, wire y);\nendmodule", "ports": [
+      {"port": "x", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "logic [5:0]", "unpacked": "", "standard": "inout wire logic [5:0] x"},
+      {"port": "y", "direction": "inout", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "inout wire logic y"}]},
+    {"name": "mh17", "text": "module mh17(input var integer x, wire y);\nendmodule", "ports": [
+      {"port": "x", "direction": "input", "kind": "variable", "net_type": null, "data_type": "integer", "unpacked": "", "standard": "input var integer x"},
+      {"port": "y", "direction": "input", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "input wire logic y"}]},
+    {"name": "mh18", "text": "module mh18(output var x, input y);\nendmodule", "ports": [
+      {"port": "x", "direction": "output", "kind": "variable", "net_type": null, "data_type": "logic", "unpacked": "", "standard": "output var logic x"},
+      {"port": "y", "direction": "input", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "input wire logic y"}]},
+    {"name": "mh19", "text": "module mh19(output signed [5:0] x, integer y);\nendmodule", "ports": [
+      {"port": "x", "direction": "output", "kind": "net", "net_type": "wire", "data_type": "logic signed [5:0]", "unpacked": "", "standard": "output wire logic signed [5:0] x"},
+      {"port": "y", "direction": "output", "kind": "variable", "net_type": null, "data_type": "integer", "unpacked": "", "standard": "output var integer y"}]},
+    {"name": "mh20", "text": "module mh20(ref [5:0] x, y);\nendmodule", "ports": [
+      {"port": "x", "direction": "ref", "kind": "variable", "net_type": null, "data_type": "logic [5:0]", "unpacked": "", "standard": "ref var logic [5:0] x"},
+      {"port": "y", "direction": "ref", "kind": "variable", "net_type": null, "data_type": "logic [5:0]", "unpacked": "", "standard": "ref var logic [5:0] y"}]},
+    {"name": "mh21", "text": "module mh21(ref x [5:0], y);\nendmodule", "ports": [
+      {"port": "x", "direction": "ref", "kind": "variable", "net_type": null, "data_type": "logic", "unpacked": "[5:0]", "standard": "ref var logic x [5:0]"},
+      {"port": "y", "direction": "ref", "kind": "variable", "net_type": null, "data_type": "logic", "unpacked": "", "standard": "ref var logic y"}]},
+    {"name": "mh22", "text": "module mh22 (input wire integer p_a, .p_b(s_b), p_c);\nlogic [5:0] s_b;\nendmodule", "ports": [
+      {"port": "p_a", "direction": "input", "kind": "net", "net_type": "wire", "data_type": "integer", "unpacked": "", "standard": "port p_a is fully declared"},
+      {"port": "p_b", "direction": "input", "kind": null, "net_type": null, "data_type": null, "unpacked": "", "standard": "p_b is an explicitly named port that inherits only the direction input from port p_a. Its data type is that of s_b."},
+      {"port": "p_c", "direction": "input", "kind": "net", "net_type": "wire", "data_type": "logic", "unpacked": "", "standard": "Port p_c inherits only the direction from p_b, and defaults to the net port kind and to the logic data type."}]}
+  ]
+}

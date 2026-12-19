@@ -6,15 +6,15 @@ This chapter explains how the PGEN rtl_const_expr parser's AST shape is versione
 
 The rtl_const_expr parser carries **two** version numbers:
 
-1. **Parser release version** — currently `1.0.3`. Tracks the parser library's release identity. Bumped on every functional change to the parser, including bug fixes, perf work, and grammar changes.
+1. **Parser release version** — currently `1.0.4`. Tracks the parser library's release identity. Bumped on every functional change to the parser, including bug fixes, perf work, and grammar changes.
 2. **AST-dump schema version** — currently `2`. Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
 
 A single parser release can carry the same schema version as the previous release (no shape change) or a bumped schema version (shape changed). The two numbers move independently.
 
 These numbers are taken from the integration contract's "Contract Identity" section, which records:
 
-- Contract version: `1.0.3`
-- Parser release version: `1.0.3`
+- Contract version: `1.0.4`
+- Parser release version: `1.0.4`
 - rtl_const_expr AST-dump schema version: `2`
 - Annotation count: **26** (RTL-CE-Slice-1's full expression hierarchy plus the `1.0.2` correctness fix; on 18 distinct rules — 19 `return_object` + 7 `return_scalar`)
 
@@ -59,7 +59,7 @@ This table mirrors the "Schema Versioning" table in `docs/contracts/PGEN_RTL_CON
 
 ## How to pin to a known shape
 
-1. **Record the parser-release version** your downstream code was written against — `1.0.3` as of this writing. It is recorded in `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity".
+1. **Record the parser-release version** your downstream code was written against — `1.0.4` as of this writing. It is recorded in `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity".
 2. **Pin the AST-dump schema version you built against** — currently `2`, from `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md` § "Contract Identity". This is a *compile-time constant in your consumer*, **not** a field of `AstDumpPayload` (that struct exposes only `dump_json`/`truncated`/`full_bytes`/`emitted_bytes`). Check `truncated`, parse `dump_json`, then walk against the schema you pinned; re-validate the pin against the contract whenever you bump PGEN:
 
    ```rust

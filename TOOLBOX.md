@@ -543,7 +543,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   ```
   (on reject the same line carries `accepted=false` + `error=…`, printed on **stdout before** the rc-1 exit, so the measurement is greppable in both directions).
 - ⛔⛔ **AUTHORITATIVE BY VERIFICATION, NOT BY CONSTRUCTION — AND THE VERIFICATION HAS A MEASURED HOLE.** This is the interpreter, whose credibility comes from 1.6/1.7 pinning it byte-identical to the real generated parser. On an **un-eliminated left-recursive cycle** that pinning does not hold: `ENGINE-UNIVERSAL-SERVICES.13` measured it disagreeing with the generated parser **in both directions** on a six-rule indirect-LR synthetic (`t'(n)` gen=accept/interp=reject; `n'(n)` gen=reject/interp=accept), because the generated parsers block on `check_cycle_id` while the interpreter has no cycle guard at all — only a whole-stack depth ceiling. Tracked as `ENGINE-UNIVERSAL-SERVICES.14`. ⇒ **If `--lint-grammar` reports `left_recursion_unhandled>0` for your grammar, cross-check every verdict against 1.3 or 1.4 before quoting it.** Elsewhere on the certified structural + return-annotation surface it is the fast, trustworthy rung; store-gated `@predicate` outcomes are outside it either way.
-- ⭐ Runs on the UNFILTERED grammar with `--grammar-profile` applied as the interpreter's runtime profile — the same posture `--lint-grammar` uses, so a `@profiles`-gated rule is gated the way the generated parser gates it rather than stripped at load.
+- ⭐ Runs on the UNFILTERED grammar with `--grammar-profile` applied as the interpreter's runtime profile — the same posture `--lint-grammar` uses, so a `@profiles`-gated rule is gated the way the generated parser gates it rather than stripped at load. A profile the grammar does not declare is refused by name before the input is read (`ENGINE-UNIVERSAL-SERVICES.171`); it used to read as `accepted=false` at position 0.
 
 ### 1.5c The grammar-candidate pre-screen — will this grammar edit move a pin or a corpus row? (before generating)
 - **WHAT:** two tracked, parametric instruments under `docs/tasks/artifacts/sv_corpus_grad/prescreen/` that run 1.5b
@@ -2037,6 +2037,14 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   subset (the day, the instrument's command, the two probes by fingerprint), with its row in
   `docs/tasks/artifacts/HAND_KEPT.tsv`. Once a later baseline is adopted the row's `from` and `to` can no longer be met
   and the subset is read by nothing.
+- ⭐ **`deferred_by_functionality_first` (`ENGINE-UNIVERSAL-SERVICES.182`, release `1.0.256`) — the arm for a rise the
+  release does not wait for.** The director's ruling (`docs/decisions/feedback_correctness_before_speed.md`) is that a
+  refused speed gate does not hold a functional release. This invariant gives that outcome a form and keeps it gated.
+  A row holds only while its leaf is an OPEN leaf of its tree (`- ID:` / `Status:` form) whose text names the metric and
+  both integers; a closed leaf or a missing number refuses. It explains nothing: the per-rule reading it prints (rules
+  new and retired, pre-existing rises and falls, the rise outside the sub-graph that the new rules reach) is for the
+  owning leaf (`SV-SPEED.5` for release `1.0.256`) and decides nothing. Controls: two positives, six refusals, the leaf
+  reader. The same leaf fixed `_net_of_retired_work_verdict`, which raised `KeyError` on a rule a change retired.
 - ⭐⭐ **TIER 1 IS FIVE ARMS, NOT ONE.** (1) baseline identity; (2) `--verify-families` — every
   generated parser's declared `_lr` names are classified (0.1 s); (3) `--verify-family-share` — the
   published corpus share is re-hashed against its canonical derivation (~1 s); (4) co-publication —
@@ -2086,7 +2094,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   `cascade_match_casting_type_lr_suffix` and friends — tick nothing. And a counter counts **events**:
   a rise in the cost PER event is invisible to it on any graph. That limit is a property of the
   metric, so unlike a measured bound it cannot go stale.
-  **Live LR-family share `2.618`** (corpus-entry share %) — the LR-elimination family's share of all
+  **Live LR-family share `2.844`** (corpus-entry share %) — the LR-elimination family's share of all
   corpus rule entries. ⭐ **GATED, not quoted** since `.21` acceptance (f): `PARSE-COST-RATCHET`'s
   every-run tier re-hashes the four inputs it is a function of (grammar, generated parser,
   classifier, corpus) against

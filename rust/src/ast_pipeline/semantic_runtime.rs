@@ -598,6 +598,50 @@ pub(crate) fn parse_default_profile_payload(ast: &UnifiedSemanticAST) -> Result<
 /// The normalized directive name recognized by [`compile_entry_rule`].
 pub const ENTRY_RULE_DIRECTIVE_NAME: &str = "entry";
 
+/// `QUANT-PLUS-ITER.2`: put the declared entry rule (`@entry: true`) at index 0 of `rule_order`, where every consumer
+/// reads the entry (code generation, the linter's roots, the interpreter), and refuse a grammar that declares none (the
+/// director, 2026-07-26: *"A main EBNF file shall contain one and only one `@entry: true` attached to the proper rule"*).
+/// The rest keeps its order; a grammar whose entry is already first is left as it is.
+///
+/// `ENGINE-UNIVERSAL-SERVICES.174`: this lived in `main.rs`, so only the command line did it. The library's interpreter
+/// took `rule_order[0]`, and the left-recursion pass puts its helpers in front of the author's rules: a left-recursive
+/// entry rule was read from its helper (`8-3-1` refused, `8` read and `-3-1` left). Every loader calls this now.
+/// `first_written` is the first rule the author wrote, for the refusal's example; `rule_order[0]` may be a helper of
+/// the pass (`expr_lr_base`), which is no rule to put `@entry: true` on.
+pub fn order_declared_entry_first(
+    grammar_name: &str,
+    rule_order: &mut Vec<String>,
+    annotations: Option<&Annotations>,
+    first_written: Option<&str>,
+) -> Result<(), String> {
+    let declared = annotations
+        .map(|annotations| compile_entry_rule(annotations).map_err(|err| format!("grammar '{grammar_name}': {err}")))
+        .transpose()?
+        .flatten();
+    let Some(declared) = declared else {
+        return Err(format!(
+            "grammar '{grammar_name}': no entry rule is declared. A main EBNF file must contain one and only \
+             one `@entry: true`, written directly above the rule where parsing starts:\n\
+             \n    @entry: true\n    {} := …\n\n\
+             (The first rule defined is no longer assumed to be the entry — relying on file \
+             order silently changes the accepted language when rules are reordered.)",
+            first_written.or(rule_order.first().map(String::as_str)).unwrap_or("<your entry rule>")
+        ));
+    };
+    // Not reachable through the normal path: `compile_entry_rule` returns an ATTACHMENT key, so the rule exists. A
+    // named error rather than an `unwrap`, so a caller that synthesizes annotations gets a diagnosis.
+    let Some(index) = rule_order.iter().position(|rule| *rule == declared) else {
+        return Err(format!(
+            "grammar '{grammar_name}': '@entry: true' is attached to '{declared}', which is not in the grammar's rule set"
+        ));
+    };
+    if index > 0 {
+        let rule = rule_order.remove(index);
+        rule_order.insert(0, rule);
+    }
+    Ok(())
+}
+
 /// `QUANT-PLUS-ITER.2`: scan a grammar's semantic annotations for the
 /// `@entry: true` directive and return **the name of the rule it is attached
 /// to** — the grammar's declared start symbol. Returns `Ok(None)` when no rule
@@ -946,6 +990,30 @@ pub fn compile_profile_universe(annotations: &Annotations) -> Result<Vec<String>
     Ok(declared_profile_universe(annotations)?.into_iter().collect())
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.171`: the profile a tool was asked for, resolved through the grammar's own
+/// `@profile_alias` and lowercased, or refused when the grammar declares profiles and not this one. A
+/// grammar that declares none filters nothing, so the name passes through. Without this check a
+/// misspelt profile dropped every rule under a profile and the reading looked like a verdict.
+pub fn check_requested_profile(
+    annotations: &Annotations,
+    requested: &str,
+) -> Result<String, String> {
+    let requested = requested.trim();
+    let resolved = compile_profile_aliases(annotations)?
+        .and_then(|aliases| aliases.get(&requested.to_ascii_lowercase()).cloned())
+        .unwrap_or_else(|| requested.to_string())
+        .to_ascii_lowercase();
+    let universe = declared_profile_universe(annotations)?;
+    if universe.is_empty() || universe.contains(&resolved) {
+        return Ok(resolved);
+    }
+    Err(format!(
+        "profile '{}' is not declared by this grammar, which declares {}",
+        requested,
+        universe.into_iter().collect::<Vec<_>>().join(", ")
+    ))
+}
+
 fn declared_profile_universe(annotations: &Annotations) -> Result<BTreeSet<String>, String> {
     use super::semantic_directive_registry::{
         parse_semantic_string_list, semantic_directive_name_payload,
@@ -1122,7 +1190,7 @@ fn check_late_choices(
 
 /// Parses one `@tree_measure:` payload. `pub(crate)` so the annotation validator lints the payload with the parser
 /// codegen compiles it with.
-pub(crate) fn parse_tree_measure_payload(ast: &UnifiedSemanticAST) -> Result<TreeMeasure, String> {
+pub(crate) fn parse_tree_measure_payload(ast: &UnifiedSemanticAST) -> Result<tree_measure::DeclaredMeasure, String> {
     ast.structured_value()
         .ok_or_else(|| "the payload is not a structured value".to_string())
         .and_then(tree_measure::Payload::read)
@@ -1137,19 +1205,24 @@ fn compile_tree_measures<'a>(
     annotations: &Annotations,
     directives: impl Iterator<Item = (&'a str, &'a SemanticRuntimeDirective)>,
 ) -> Result<Vec<TreeMeasure>, String> {
-    let mut measures: Vec<TreeMeasure> = Vec::new();
+    let mut declared: Vec<tree_measure::DeclaredMeasure> = Vec::new();
     let rule_level = annotations.semantic_annotations.values().flat_map(|list| list.iter());
     let branch_level =
         annotations.branch_semantic_annotations.values().flat_map(|branches| branches.iter().flat_map(|list| list.iter()));
     for annotation in rule_level.chain(branch_level) {
         if annotation.name().is_some_and(|name| name.trim().eq_ignore_ascii_case(TREE_MEASURE_DIRECTIVE_NAME)) {
             let measure = parse_tree_measure_payload(annotation.ast())?;
-            if measures.iter().any(|other| other.name == measure.name) {
-                return Err(format!("@{TREE_MEASURE_DIRECTIVE_NAME}: `{}` is declared twice", measure.name));
+            if declared.iter().any(|other| other.name() == measure.name()) {
+                return Err(format!("@{TREE_MEASURE_DIRECTIVE_NAME}: `{}` is declared twice", measure.name()));
             }
-            measures.push(measure);
+            declared.push(measure);
         }
     }
+    let mut measures = declared
+        .iter()
+        .map(|measure| measure.table(&declared))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|err| format!("@{TREE_MEASURE_DIRECTIVE_NAME}: {err}"))?;
     measures.sort_by(|a, b| a.name.cmp(&b.name));
     let mut asked = std::collections::BTreeSet::new();
     let mut emitted = std::collections::BTreeSet::new();
@@ -12919,6 +12992,39 @@ mod tests {
     }
 
     #[test]
+    fn a_requested_profile_is_declared_or_refused() {
+        // `ENGINE-UNIVERSAL-SERVICES.171`.
+        use super::check_requested_profile;
+        let annotations = annotations_with_profile_alias(
+            vec![object(vec![("1364-2005", ident_val("verilog_2005"))])],
+            vec![r#"["sv_2017", "verilog_2005"]"#],
+        );
+        assert_eq!(
+            check_requested_profile(&annotations, "sv_2017"),
+            Ok("sv_2017".to_string())
+        );
+        assert_eq!(
+            check_requested_profile(&annotations, " SV_2017 "),
+            Ok("sv_2017".to_string())
+        );
+        assert_eq!(
+            check_requested_profile(&annotations, "1364-2005"),
+            Ok("verilog_2005".to_string())
+        );
+        let err =
+            check_requested_profile(&annotations, "nosuch").expect_err("an undeclared profile");
+        assert!(
+            err.contains("'nosuch'") && err.contains("sv_2017, verilog_2005"),
+            "{err}"
+        );
+        // A grammar that declares no profile filters nothing: the name passes through.
+        assert_eq!(
+            check_requested_profile(&Annotations::default(), "nosuch"),
+            Ok("nosuch".to_string())
+        );
+    }
+
+    #[test]
     fn profile_alias_identical_duplicate_declarations_are_allowed() {
         let annotations = annotations_with_profile_alias(
             vec![
@@ -13269,6 +13375,7 @@ mod tests {
             .structured_value()
             .expect("structured"),
         )
+        .and_then(|declared| declared.table(&[]))
         .expect("the table is well formed");
         let question = |name: &str, argument: &str| SemanticPredicateSpec {
             name: name.to_string(),

@@ -359,6 +359,34 @@ person := name address -> {
 
 ---
 
+## Operators and their levels (`@operator_levels`)
+
+A rule may be written as a standard writes its operators, left-recursive, with the levels declared once
+(`ENGINE-UNIVERSAL-SERVICES.168`):
+
+```ebnf
+@operator_levels: ["left: power", "left: star slash", "left: plus minus", "right: conditional", "right: implies"]
+expr := expr op expr                -> {kind: "binary", op: $2, left: $1, right: $3}
+      | expr "?" expr ":" expr      -> {kind: "conditional", condition: $1, then_expr: $3, else_expr: $5}
+      | num                         -> $1
+op := "**" -> {kind: "power"} | "*" -> {kind: "star"} | "/" -> {kind: "slash"}
+    | "+" -> {kind: "plus"} | "-" -> {kind: "minus"} | "->" -> {kind: "implies"}
+```
+
+`1 + 2 * 3` gives `{kind: "binary", op: {kind: "plus"}, left: "1", right: {kind: "binary", op: {kind: "star"}, …}}`, and
+`1 -> 2 ? 3 : 4` gives `1 -> (2 ? 3 : 4)`.
+
+- The first level binds tightest. `left` groups `a - b - c` as `(a - b) - c`, `right` groups `a -> b -> c` as `a -> (b -> c)`.
+- A rule may name another rule instead of a list, `@operator_levels: expr`, and groups by its table. Several chains of one
+  language, an expression and a constant expression for example, then keep one table.
+- An alternative finds its level by the `kind` its own template writes (`conditional` above), or else by the `kind` its
+  first part after the rule returns (`op`). Every `kind` that part can return must stand on one level; the generator
+  refuses the grammar otherwise, and names the kind.
+- An alternative that ends in the rule, `expr op expr`, takes as its right operand what the grouping gives it. One that
+  does not, `expr "!"`, is a postfix operator of its level.
+- The rule is read as `operand step*`, as every left-recursive rule is, so this costs no more than a chain. A rule
+  without the directive is folded from the left as before.
+
 ## Quantified Groups and Extraction
 
 This is where return annotations become incredibly powerful.
@@ -395,11 +423,27 @@ items := item (sep meta data)* -> [$1, $2::last*]
 
 #### How It Works
 
+On a repeated group (`*`, `+`, `{m,n}`):
+
 - `$2::1` - Extract first element from each repetition (array index 0)
 - `$2::2` - Extract second element from each repetition (array index 1)
 - `$2::1*` - Extract first element and spread into parent array
 - `$2::first` - Extract first element from each repetition
 - `$2::last` - Extract last element from each repetition
+
+On an optional group (`?`) there is at most one occurrence, so the result is the element itself and no list:
+
+```ebnf
+declaration := name ( '=' value )? -> {name: $1, value: $2::2}
+# Input: "a = 5"   Result: {name: "a", value: "5"}
+# Input: "a"       Result: {name: "a", value: []}
+```
+
+A group without a quantifier, `( '=' value )`, gives the element in the same way. `[]` is what `$2` alone gives for an absent group too. ⚠️ If the element may be empty itself, as in `( '(' args? ')' )?`, then an absent
+group and an empty one look alike. Put such a group into a rule of its own, with a named field: `arguments := '(' args? ')' -> {items: $2}`.
+
+`::` needs a group of several parts without alternatives. Anything else, such as `name::2` on a rule, is refused by `--lint-grammar`
+(`slice_base`). Until `ENGINE-UNIVERSAL-SERVICES.167` an optional group, and a group without a quantifier, put the text `<not_quantified>` into the tree.
 
 ### Extraction Examples
 

@@ -83,10 +83,21 @@ them between two tokens, as it skips white space:
   language has no such thing. JSON is the example: the standard has no comment, and `grammars/json.ebnf` declares none.
 - **A comment that never closes is no comment.** The parser stops in front of it, so a file that ends inside one is refused.
 - **Two openings that begin alike** are read longest first, whatever their order in the list.
-- **A token may share its first characters with a comment.** Where a rule asks for `/` and `//` opens a comment, the bytes belong to
-  the token: no comment is skipped in front of a literal that begins as a comment does.
-  **This goes too far today** (leaf `ENGINE-UNIVERSAL-SERVICES.165`, found 2026-12-17): where a rule asks for `/`, a real comment in front of it is not skipped either, so a parser can refuse `1 /* c */ / 2`.
-  The repair is written: the token will win only if it reads the whole opening of the comment.
+- **A token may share its first characters with a comment.** Where a comment's opening stands and a rule asks for a token, the
+  token takes the bytes only if it reads the **whole opening**; a shorter token is only the beginning of the comment, and the
+  comment is skipped. A literal `//` takes the opening `//`; a literal `/` does not take `/*` or `//`; a pattern takes the
+  opening when its match is at least as long. So a language reads its longest lexical element: in `a /* x */ / b` the
+  division is the second `/`. Measured on 2026-12-18 (leaf `ENGINE-UNIVERSAL-SERVICES.165`), on `rtl_const_expr`, in the
+  emitted parser and in the interpreter:
+
+  | Text | Before `.165` | Since |
+  | --- | --- | --- |
+  | `1 /* c */ + 2` | accepted | accepted |
+  | `1 /* c */ / 2` | refused, at the comment | accepted |
+  | `1 // c`, then `/ 2` on the next line | refused, at the comment | accepted |
+
+  VHDL's `constant k : integer := 4 /* x */ / 2;` moved the same way. Until `.165` the test was "the two share their first
+  character", and a comment in front of `/` was not skipped.
 - **One definition, two readers.** The emitted parser holds the declared table, and the parse-harness interpreter compiles the same
   one from the same line.
 - **A wrong payload stops generation**: an unknown key, an empty text, a text with white space, an opening given twice, or two
@@ -173,7 +184,7 @@ A grammar that gates rules by dialect profile (`@profiles`) can declare what an 
 
 #### Grammar-level profile request aliases: `@profile_alias` (PROFILE-ALIAS)
 
-A profiled grammar can also declare which request **spellings** resolve to its canonical profile names, with the grammar-level `@profile_alias: { "<spelling>": <canonical>, … }` map directive. `grammars/systemverilog.ebnf` declares `2017`/`ieee1800-2017`/`ieee_1800_2017` → `sv_2017` (plus the `2023` and `1364-2005` groups), which is why `--profile 2017` works everywhere. Multiple declarations **merge** (an alias table is naturally written in groups); re-declaring a spelling with a different target is a hard error. Every alias target must be a profile the grammar actually declares (the union of its `@profiles` lists and its `@default_profile`), and a spelling may not shadow a canonical name — so typos and alias-chains are compile errors, linted early as `W_SEM_INVALID_PROFILE_ALIAS_PAYLOAD`. The map is carried by the artifact itself — the generated parser embeds a sorted `GRAMMAR_PROFILE_ALIASES` constant and resolves spellings case-insensitively inside `set_grammar_profile` — and the registry's profile oracle, the generation-side profile filter, and the parse-harness interpreter resolve from the same compiled declaration. An undeclared spelling passes through un-coerced (it simply matches no `@profiles` list). This replaced the historical engine alias tables (a `"systemverilog"`-name-gated match in the parser registry and a global spelling table on the generation side) — any grammar can now declare its own request spellings. Grammar-author reference: the ebnf parser book's *Semantic Annotations* chapter (Profile aliases section); proof cases: the structural combinator suite's `profile_alias_resolves` / `profile_alias_unknown_passthrough` pair.
+A profiled grammar can also declare which request **spellings** resolve to its canonical profile names, with the grammar-level `@profile_alias: { "<spelling>": <canonical>, … }` map directive. `grammars/systemverilog.ebnf` declares `2017`/`ieee1800-2017`/`ieee_1800_2017` → `sv_2017` (plus the `2023` and `1364-2005` groups), which is why `--profile 2017` works everywhere. Multiple declarations **merge** (an alias table is naturally written in groups); re-declaring a spelling with a different target is a hard error. Every alias target must be a profile the grammar actually declares (the union of its `@profiles` lists and its `@default_profile`), and a spelling may not shadow a canonical name — so typos and alias-chains are compile errors, linted early as `W_SEM_INVALID_PROFILE_ALIAS_PAYLOAD`. The map is carried by the artifact itself — the generated parser embeds a sorted `GRAMMAR_PROFILE_ALIASES` constant and resolves spellings case-insensitively inside `set_grammar_profile` — and the registry's profile oracle, the generation-side profile filter, and the parse-harness interpreter resolve from the same compiled declaration. A spelling that resolves to no declared profile is never coerced to one. Since 2026-12-18 (`ENGINE-UNIVERSAL-SERVICES.171`) the two command-line tools refuse it by name: `ast_pipeline grammars/json.ebnf … --grammar-profile nosuch`, in every mode that reads a profile (the generator, the certificate, the lint, `--interpret-parse`), stops with *"Grammar 'json': profile 'nosuch' is not declared by this grammar, which declares rfc_4627, rfc_8259"*, and `parseability_probe … --profile nosuch` exits 2 with the embedding API's `E_UNSUPPORTED_PROFILE`. A grammar that declares no profile filters nothing, so any name passes there. The library's interpreter (`interpret_parse`), the parse harness (`compile_and_parse`) and the generated parser's `set_grammar_profile` still take an undeclared spelling as given: it matches no `@profiles` list, every rule under a profile is dropped, and the text reads as refused. `ENGINE-UNIVERSAL-SERVICES.176` makes it a setup error on both backends; until then a library caller names a declared profile, or asks `GrammarFamily::profile`, which refuses with `E_UNSUPPORTED_PROFILE`. This replaced the historical engine alias tables (a `"systemverilog"`-name-gated match in the parser registry and a global spelling table on the generation side) — any grammar can now declare its own request spellings. Grammar-author reference: the ebnf parser book's *Semantic Annotations* chapter (Profile aliases section); proof cases: the structural combinator suite's `profile_alias_resolves` / `profile_alias_unknown_passthrough` pair.
 
 #### One profile that accepts everything another accepts: `@profile_includes` (`ENGINE-UNIVERSAL-SERVICES.149`)
 
@@ -264,6 +275,7 @@ Worth knowing before you write one:
 - **Write `"no"`, `"on"` and `"yes"` in quotes.** A bare `no` in a payload is read as `false`, so a field of that name would never be found; the table is refused instead.
 - **The order of the fields in a row is the order of the text.** The finished tree keeps its fields sorted by name.
 - **A grammar may declare several tables, and each question names one.** So a bound can hold under a condition: the rule that reads the condition asks, and where it did not match nobody does. `grammars/regex.ebnf` has a second table, with a stricter row for one escape, that the rules of two start options ask.
+- **A table may stand on another one.** `@tree_measure: { name: width_in_mode, like: width, rows: [ … ] }` has the rows written here and behind them those of `width`, and everything else of `width`. The first row that fits counts, so a row written here overrules one of `width`. `like` names a table written out whole, and stands beside `name` and `rows` alone.
 - A malformed table, a measure nobody asks about, a question about an unknown measure and a fact kind no rule emits are all generation errors.
 
 The table is data in the generated parser of a grammar that declares one; every other parser keeps its bytes. The evaluator follows references without recursion, so a chain of them, however long, does not depend on the stack of the thread that parses. The first grammar to declare one is `grammars/regex.ebnf`; the isolating case of the semantic suite is `sem_tree_measure`.
@@ -338,7 +350,9 @@ that.
 
 ⚠️ **One case remains vacuous and cannot be helped by any static rule: a requested profile the
 grammar never declares.** `set_grammar_profile` passes an unknown spelling through un-coerced, and in
-that state every `@profiles`-gated rule is absent. The engine treats such a profile as maximally
+that state every `@profiles`-gated rule is absent. The command-line tools refuse such a profile by name
+before any reading (`ENGINE-UNIVERSAL-SERVICES.171`); the library's interpreter and the generated parser
+do not yet (`.176`). The engine treats such a profile as maximally
 narrow — a `!X` whose body is unsatisfiable there is bypassed too — but a grammar author should
 request a declared profile.
 
@@ -610,6 +624,37 @@ emitting an AST that does not match your declaration.
 > leaked identically. *Two implementations agreeing is not evidence either one is right.* The gate
 > that closes it is negative space: a value carrying an engine-reserved `_pgen_` discriminator now
 > fails the annotation-shape gate outright.
+
+### Operators by levels: `@operator_levels` (since 2026-12-18)
+
+A standard writes its operators as one table of levels (IEEE 1800-2017 Table 11-2, for example). Write the rule that way,
+left-recursive, and declare the levels once; the fold groups the chain by them (`ENGINE-UNIVERSAL-SERVICES.168`):
+
+```ebnf
+@operator_levels: ["left: power", "left: star slash", "left: plus minus", "right: conditional", "right: implies"]
+@entry: true
+expr := expr op expr                -> {kind: "binary", op: $2, left: $1, right: $3}
+      | expr "?" expr ":" expr      -> {kind: "conditional", condition: $1, then_expr: $3, else_expr: $5}
+      | num                         -> $1
+op := "**" -> {kind: "power"} | "*" -> {kind: "star"} | "/" -> {kind: "slash"}
+    | "+" -> {kind: "plus"} | "-" -> {kind: "minus"} | "->" -> {kind: "implies"}
+num := /[0-9]+/ -> $0
+```
+
+Read with `ast_pipeline g.ebnf --interpret-parse t.txt --interpret-parse-ast-json t.json`:
+
+| Text | Tree |
+| --- | --- |
+| `1+2*3` | `{kind: "binary", op: {kind: "plus"}, left: "1", right: {kind: "binary", op: {kind: "star"}, left: "2", right: "3"}}` |
+| `1-2-3` | `{kind: "binary", op: {kind: "minus"}, left: {kind: "binary", op: {kind: "minus"}, left: "1", right: "2"}, right: "3"}` |
+| `1->2?3:4` | `{kind: "binary", op: {kind: "implies"}, left: "1", right: {kind: "conditional", condition: "2", then_expr: "3", else_expr: "4"}}` |
+
+The first level binds tightest; `left` groups from the left, `right` from the right. An alternative finds its level by the
+`kind` its own template writes, or else by the `kind` its operator returns, and the generator refuses a grammar where a
+`kind` the operator can return stands on no level or on two. A rule may name another rule's table, `@operator_levels: expr`.
+Without the directive a left-recursive rule folds from the left, as above. The SystemVerilog grammar declares the table of
+Table 11-2 since release `1.0.256`; the rules in full are in `docs/RETURN_ANNOTATIONS_REFERENCE.md`, *Operators and their
+levels*.
 
 ## Proof Expectations
 

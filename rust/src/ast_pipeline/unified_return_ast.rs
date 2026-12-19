@@ -180,6 +180,41 @@ pub struct LrChainWrapperSpec {
     pub alt_index: usize,
     pub original_body_length: usize,
     pub annotation_template: UnifiedReturnAST,
+    /// `ENGINE-UNIVERSAL-SERVICES.168`: where the rule declares `@operator_levels`, the operator this alternative is and its
+    /// level. Absent otherwise, and then left out of the JSON, so the specs of every other rule stay as they were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operator: Option<ChainOperator>,
+}
+
+/// One alternative of a chain whose rule declares `@operator_levels` (`ENGINE-UNIVERSAL-SERVICES.168`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChainOperator {
+    /// The alternative ends in an operand of the chain (`e op e`, `e ? e : e`). Otherwise it is a postfix (`e inside { … }`).
+    pub binary: bool,
+    /// The level, when the alternative's own template names a `kind` of the table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<ChainLevel>,
+    /// Otherwise the level is read from the `kind` of the operator's capture, in this table.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub table: Vec<ChainLevelEntry>,
+    /// The capture that holds the operator: the first part of the step that is no lookahead (`$2` is capture 0).
+    #[serde(default)]
+    pub operator_at: usize,
+}
+
+/// A level of `@operator_levels`: 0 binds tightest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChainLevel {
+    pub level: usize,
+    pub right: bool,
+}
+
+/// One `kind` of `@operator_levels`, with its level.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChainLevelEntry {
+    pub kind: String,
+    pub level: usize,
+    pub right: bool,
 }
 
 impl UnifiedReturnAST {
@@ -671,6 +706,12 @@ impl UnifiedReturnAST {
                     )
                 })?;
 
+            if spec.operator.is_some() {
+                return Err(format!(
+                    "_pgen_lr_chain suffix[{suffix_index}]: a chain with `@operator_levels` is grouped by \
+                     `lr_chain_fold::fold_lr_chain`, not by this reader (ENGINE-UNIVERSAL-SERVICES.168)"
+                ));
+            }
             running_value = Self::substitute_chain_template_to_typed_json(
                 &spec.annotation_template,
                 &running_value,
@@ -3180,6 +3221,7 @@ mod tests {
                     annotation_template: UnifiedReturnAST::Object {
                         properties: [("base".to_string(), pos1())].into_iter().collect(),
                     },
+                    operator: None,
                 }],
             },
         ]
@@ -3447,11 +3489,13 @@ mod tests {
                 alt_index: 0,
                 original_body_length: 3,
                 annotation_template: prop_template,
+                operator: None,
             },
             LrChainWrapperSpec {
                 alt_index: 1,
                 original_body_length: 4,
                 annotation_template: array_template,
+                operator: None,
             },
         ];
         let wrapper_specs_str = serde_json::to_string(&wrapper_specs).unwrap();
@@ -3526,6 +3570,7 @@ mod tests {
             alt_index: 0,
             original_body_length: 3,
             annotation_template: prop_template,
+            operator: None,
         }];
         let wrapper_specs_str = serde_json::to_string(&wrapper_specs).unwrap();
 
@@ -3579,6 +3624,7 @@ mod tests {
             alt_index: 0,
             original_body_length: 3,
             annotation_template: UnifiedReturnAST::PositionalRef { index: 1 },
+            operator: None,
         }];
         let wrapper_specs_str = serde_json::to_string(&wrapper_specs).unwrap();
 

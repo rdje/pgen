@@ -649,11 +649,7 @@ impl AstBasedGenerator {
                         // both graphs, so the fused and protocol paths cannot
                         // disagree about where the ceiling is.
                         CycleType::MutualRecursive { depth, .. } => {
-                            // ENGINE-UNIVERSAL-SERVICES.43 — the depth ceiling
-                            // names no blocking frame, so it is counted on its
-                            // own channel rather than tainting the frame floor
-                            // to `0`. Mirrored one-for-one from the protocol
-                            // guard; see `ast_based_generator.rs`.
+                            // The stack is spent: no frame is to blame, and the parse ends with this (`.164`).
                             parser.recursion_depth_block_events += 1;
                             return Err(CascadeControlError::RecursionDepthExceeded {
                                 position,
@@ -693,7 +689,11 @@ impl AstBasedGenerator {
                                     // Disjoint-field borrows: `thin_entries`
                                     // is shared-borrowed while the tape vec is
                                     // mutably borrowed — distinct places.
-                                    parser.deriv_tape.extend_from_slice(__pgen_thin_seg);
+                                    if __pgen_thin_seg.len() < crate::ast_pipeline::SEGMENT_BY_REFERENCE_WORDS {
+                                        parser.deriv_tape.extend_from_slice(__pgen_thin_seg);
+                                    } else {
+                                        TapeWord::push_segment_reference(&mut parser.deriv_tape, __pgen_thin_idx);
+                                    }
                                     parser.position = *__pgen_thin_end;
                                     return Ok(());
                                 }
@@ -709,26 +709,6 @@ impl AstBasedGenerator {
                         // entry stays as bounded garbage (bounded by the same
                         // store-epoch churn that bounded the map's remove).
                         parser.thin_scratch.clear(__pgen_thin_slot);
-                    }
-                    // ⭐ ENGINE-UNIVERSAL-SERVICES.43 — DEPTH-GATED failure replay,
-                    // the fused graph's mirror of the protocol memo's probe. Runs
-                    // only once the whole-stack depth ceiling has fired at least
-                    // once in this parse, so every ordinary parse pays a single
-                    // predictable integer compare and never touches the map. The
-                    // bare frame is pushed BELOW this point, so the depth this
-                    // attempt would run at is `len() + 1` — the stamp was taken
-                    // with the frame already pushed.
-                    if parser.recursion_depth_block_events != 0 {
-                        if let Some(&__pgen_thin_min_depth) = parser
-                            .thin_fail_depth_gated
-                            .get(&(Self::#rule_const, position))
-                        {
-                            if parser.recursion_guard.rule_id_stack.len() + 1
-                                >= __pgen_thin_min_depth as usize
-                            {
-                                return Err(CascadeControlError::Backtrack { position });
-                            }
-                        }
                     }
                     let __pgen_thin_preds = parser.semantic_runtime_state.store_dependence();
                     let __pgen_thin_mark = parser.deriv_tape.len();
@@ -746,10 +726,6 @@ impl AstBasedGenerator {
                     let __pgen_thin_saved_floor = parser.recursion_block_floor;
                     parser.recursion_block_floor = usize::MAX;
                     let __pgen_thin_entry_depth = parser.recursion_guard.rule_id_stack.len();
-                    // ENGINE-UNIVERSAL-SERVICES.43 — the DEPTH channel is a
-                    // monotone counter, so it needs no save/restore scope: "did
-                    // the body trip the ceiling" is a compare against entry.
-                    let __pgen_thin_depth_events = parser.recursion_depth_block_events;
                     let __pgen_thin_result: CascadeResult<()> =
                         (|parser: &mut Self| -> CascadeResult<()> {
                             #parse_logic
@@ -790,36 +766,8 @@ impl AstBasedGenerator {
                     let __pgen_thin_recursion_tainted = __pgen_thin_result.is_err()
                         && __pgen_thin_recursion_floor
                             < __pgen_thin_entry_depth.saturating_sub(1);
-                    // ⭐ ENGINE-UNIVERSAL-SERVICES.43 — the DEPTH-scoped half of the
-                    // recursion taint, mirroring the protocol memo. It keeps the
-                    // failure OUT of the plain thin memo (which carries no depth
-                    // condition, so replaying it from a shallower stack could
-                    // refuse a parse the ceiling would have allowed) and files it
-                    // in the depth-stamped side map instead. Discarding it is what
-                    // turned the ceiling from a BOUND into an exponential search.
-                    let __pgen_thin_depth_tainted = __pgen_thin_result.is_err()
-                        && parser.recursion_depth_block_events != __pgen_thin_depth_events;
-                    // ⛔ PURE bodies only, mirroring the protocol memo's
-                    // `!memo_store_tainted`. A store-MUTATING body is never cached
-                    // at all; a store-READ one is cached in the thin memo under a
-                    // validatable epoch STAMP, and this side map carries a depth
-                    // condition and no stamp — so composing the two here would
-                    // drop the store condition on the floor and could replay a
-                    // stale store-dependent refusal. The store axis keeps its own
-                    // validation; this one keeps its own.
-                    if __pgen_thin_depth_tainted
-                        && !__pgen_thin_mutated
-                        && parser.semantic_runtime_state.store_dependence()
-                            == __pgen_thin_preds
-                    {
-                        parser.thin_fail_depth_gated.insert(
-                            (Self::#rule_const, position),
-                            __pgen_thin_entry_depth as u32,
-                        );
-                    }
                     if !__pgen_thin_mutated
                         && !__pgen_thin_recursion_tainted
-                        && !__pgen_thin_depth_tainted
                     {
                         let __pgen_thin_stamp =
                             if parser.semantic_runtime_state.store_dependence()
@@ -849,6 +797,13 @@ impl AstBasedGenerator {
                                     let __pgen_thin_seg = smallvec::SmallVec::from_slice(
                                         &parser.deriv_tape[__pgen_thin_mark..],
                                     );
+                                    // A long segment is stored here and nowhere else: the
+                                    // tape keeps a reference, so no rule above copies it.
+                                    if __pgen_thin_seg.len() >= crate::ast_pipeline::SEGMENT_BY_REFERENCE_WORDS {
+                                        parser.deriv_tape.truncate(__pgen_thin_mark);
+                                        TapeWord::push_segment_reference(&mut parser.deriv_tape, __pgen_thin_idx);
+                                        parser.deriv_tape_has_references = true;
+                                    }
                                     parser.thin_entries.push(
                                         crate::ast_pipeline::ThinTapeMemoEntry {
                                             stamp: __pgen_thin_stamp,
@@ -1845,6 +1800,7 @@ impl AstBasedGenerator {
                 return Ok(quote! {
                     fn #build_fn(&mut self) -> ParseNode<'input> {
                         let parser = self;
+                        parser.recursion_guard.build_may_descend();
                         let start_pos = parser.deriv_pos;
                         let result = #inplace;
                         let end_pos = parser.deriv_pos;
@@ -1895,9 +1851,11 @@ impl AstBasedGenerator {
             }
         };
 
+        // `ENGINE-UNIVERSAL-SERVICES.178`: each build spends no more stack than the match was allowed (both forms).
         Ok(quote! {
             fn #build_fn(&mut self) -> ParseNode<'input> {
                 let parser = self;
+                parser.recursion_guard.build_may_descend();
                 let start_pos = parser.deriv_pos;
                 #build_logic
                 #post_parse_transform_tokens
@@ -2335,6 +2293,16 @@ impl AstBasedGenerator {
         let cascade_fn = format_ident!("cascade_{}", rule_name);
         let match_fn = format_ident!("cascade_match_{}", rule_name);
         let build_fn = format_ident!("cascade_build_{}", rule_name);
+        // Only a memoized segment can be referenced.
+        let resolve = if self.cascade_thin_memo_active() {
+            quote! {
+                if parser.deriv_tape_has_references {
+                    TapeWord::resolve_segment_references(&mut parser.deriv_tape, __pgen_orch_mark, &parser.thin_entries);
+                }
+            }
+        } else {
+            quote! {}
+        };
         quote! {
             fn #cascade_fn(&mut self) -> ParseResult<ParseNode<'input>> {
                 let parser = self;
@@ -2343,9 +2311,27 @@ impl AstBasedGenerator {
                 match parser.#match_fn() {
                     Ok(()) => {
                         let __pgen_match_end = parser.position;
+                        #resolve
                         parser.deriv_cursor = __pgen_orch_mark;
                         parser.deriv_pos = __pgen_orch_start;
-                        let __pgen_node = parser.#build_fn();
+                        // `ENGINE-UNIVERSAL-SERVICES.178`: a build that runs out of the stack the match was
+                        // allowed stops the whole parse where it stood, as a rule entry does (`.164`).
+                        // Until the match has sampled the stack no floor is known, the build stays as shallow as the
+                        // match, and it runs bare: an ordinary parse pays nothing.
+                        let __pgen_node = if parser.recursion_guard.build_may_run_out() {
+                            match crate::ast_pipeline::build_within_the_stack(|| parser.#build_fn()) {
+                                Some(__pgen_node) => __pgen_node,
+                                None => {
+                                    parser.deriv_tape.truncate(__pgen_orch_mark);
+                                    let __pgen_stop = parser.deriv_pos;
+                                    let depth = parser.recursion_guard.spent_in_a_build(__pgen_stop);
+                                    parser.recursion_depth_block_events += 1;
+                                    return Err(ParseError::RecursionDepthExceeded { position: __pgen_stop, depth });
+                                }
+                            }
+                        } else {
+                            parser.#build_fn()
+                        };
                         // The end-parity drift tripwires: the built winner must
                         // land exactly on the recorded match end with the tape
                         // segment fully consumed.
@@ -2394,6 +2380,15 @@ mod tests {
     };
     use super::super::AstBasedGenerator;
     use std::collections::HashMap;
+
+    /// Does this emitted text open or close a frame of the recursion guard? The fused graph never does: the protocol frame
+    /// around it protects every entry. `ENGINE-UNIVERSAL-SERVICES.178`: a build still READS the guard's stack floor
+    /// (`build_may_descend`), and an orchestrator asks whether a build may run out (`build_may_run_out`); neither is a frame.
+    fn guard_frame(rendered: &str) -> bool {
+        ["recursion_guard . check_cycle_id", "recursion_guard . enter_id", "recursion_guard . exit"]
+            .iter()
+            .any(|operation| rendered.contains(operation))
+    }
 
     /// A rule-level matched-text `@transform` — cascade-INELIGIBLE at the shared
     /// gate without exercising the runtime-directive compiler (the census test
@@ -2531,8 +2526,13 @@ mod tests {
             "an internal reference must not fall back to the protocol method, got: {rendered}"
         );
         assert!(
-            !rendered.contains("memoized_call") && !rendered.contains("recursion_guard"),
+            !rendered.contains("memoized_call") && !guard_frame(&rendered),
             "the fused graph carries no protocol frame, got: {rendered}"
+        );
+        assert_eq!(
+            rendered.matches("recursion_guard . build_may_descend ()").count(),
+            rendered.matches("fn cascade_build_").count(),
+            "`.178`: every build checks the stack floor once, at its entry, got: {rendered}"
         );
         // The orchestrator shape: marks, match→build, the end-parity drift
         // tripwires, truncation on both arms.
@@ -2827,6 +2827,17 @@ mod tests {
             cyc_body.contains("__pgen_thin_mark") && cyc_body.contains("from_slice"),
             "a thin-memo insert captures the body's tape segment (RGX-0078.5.i.14/C3: inline-small SmallVec), got: {cyc_body}"
         );
+        // `ENGINE-UNIVERSAL-SERVICES.163`: a long segment stands in one place, whether it was just read or comes from the memo. A copy at each
+        // level of nesting costs the square of the depth.
+        assert_eq!(
+            cyc_body.matches("push_segment_reference").count(),
+            2,
+            "the insert and the hit of a long segment put a reference on the tape, got: {cyc_body}"
+        );
+        assert!(
+            rendered.contains("resolve_segment_references"),
+            "the orchestrator puts the referenced segments back before the build, got: {rendered}"
+        );
         assert!(
             cyc_body.contains("cascade_match_cyc ()"),
             "the cyclic self-reference is a direct recursive match call, got: {cyc_body}"
@@ -2841,8 +2852,12 @@ mod tests {
                 .map(|off| cyc_build_start + 1 + off)
                 .unwrap_or(rendered.len())];
         assert!(
-            !cyc_build_body.contains("recursion_guard") && !cyc_build_body.contains("thin_scratch"),
-            "the build fn walks the committed tape with no guard/memo, got: {cyc_build_body}"
+            !guard_frame(cyc_build_body) && !cyc_build_body.contains("thin_scratch"),
+            "the build fn walks the committed tape with no guard frame and no memo, got: {cyc_build_body}"
+        );
+        assert!(
+            cyc_build_body.contains("recursion_guard . build_may_descend ()"),
+            "`.178`: the build of a cyclic rule checks the stack floor, got: {cyc_build_body}"
         );
         // The acyclic match fn keeps the frame-free shape.
         let leaf_body = &rendered[leaf_fn_start
@@ -2913,8 +2928,8 @@ mod tests {
             "the cyclic sub-root gets the orchestrator + its match/build pair, got: {rendered}"
         );
         assert!(
-            !rendered.contains("recursion_guard") && !rendered.contains("thin_scratch"),
-            "the cyclic sub-root's fused fns carry neither guard nor thin memo (its protocol frame protects every bare-path entry), got: {rendered}"
+            !guard_frame(&rendered) && !rendered.contains("thin_scratch"),
+            "the cyclic sub-root's fused fns carry neither guard frame nor thin memo (its protocol frame protects every bare-path entry), got: {rendered}"
         );
         assert!(
             rendered.contains("parse_entry ()"),

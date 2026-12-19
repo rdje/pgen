@@ -733,33 +733,12 @@ pub enum ParseError {
         rule_stack: Vec<&'static str>,
         input_context: String,
     },
-    /// `ENGINE-UNIVERSAL-SERVICES.61`(a) — the parse FAILED, and while it ran the
-    /// recursion depth guard refused at least one rule entry at its frame capacity.
+    /// `ENGINE-UNIVERSAL-SERVICES.61`(a), `.164` — the text nests deeper than this host's parse stack can follow, and the
+    /// parse ended there. It is no statement about the text: neither the grammar nor the standard behind it was asked to
+    /// the end.
     ///
-    /// ⛔ This variant exists because the alternative is a diagnostic that names the
-    /// WRONG CAUSE. An over-ceiling input is syntactically well-formed — neither IEEE
-    /// 1800 nor IEEE 1076 bounds expression nesting depth — but a ceiling refusal is
-    /// backtracked away like any other failing alternative, so the parse surfaced as an
-    /// ordinary `InvalidSyntax { "Parser did not consume full input" }` at the START of
-    /// the construct. Measured on both released families: grepping that shipped message
-    /// for `depth|ceiling|limit|nest|recursion` returned **0 of 5** terms, so a consumer
-    /// was told "syntax error near the start of your file" about a file that is
-    /// syntactically correct. The true statement existed only behind
-    /// `PGEN_REPORT_MEMO_STATS`, a debugging surface rather than the error an embedder
-    /// receives.
-    ///
-    /// `surface` is the diagnostic the parse would have reported without this label,
-    /// already rendered — the label WRAPS the original error, it never replaces it, so
-    /// no position or message an existing consumer parses out of it moves. `events` is
-    /// the number of rule entries the guard refused DURING THIS PARSE (a per-parse
-    /// delta, so a reused parser cannot inherit an earlier parse's contact), and
-    /// `ceiling` is the guard's frame capacity.
-    ///
-    /// ⚠️ **It is a CONTACT report, not a causal proof.** A refusal on a branch that
-    /// was abandoned for an unrelated reason also counts, so the rendered wording is
-    /// conditional ("if the input is syntactically valid…") rather than an assertion
-    /// that the ceiling caused the rejection. Whether the ceiling's LOCATION is
-    /// defensible at all is `.61`(b), not this variant.
+    /// `surface` is the sentence in front of the label, `position` the byte at which the stack was spent, `ceiling` the
+    /// parser frames that were live then, and `events` the rule entries refused, the first one and those of the way back.
     RecursionCeilingContacted {
         surface: String,
         position: usize,
@@ -853,9 +832,8 @@ impl std::fmt::Display for ParseError {
                      level of a nested construct costs several frames — and it is \
                      derived from the parse thread's stack rather than compiled in, so \
                      raising PGEN_PARSE_STACK_BYTES buys proportionally more depth on a \
-                     host that can afford it. If the input is syntactically valid it \
-                     exceeds this parser's nesting capacity ON THIS HOST — not a syntax \
-                     error at position {}]",
+                     host that can afford it. The input exceeds this parser's nesting \
+                     capacity ON THIS HOST — not a syntax error at position {}]",
                     surface, ceiling, events, position
                 )
             }
@@ -1917,6 +1895,46 @@ impl<'input> ParseContent<'input> {
     }
 }
 
+/// Which child of a group the return annotation `$N::K` reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupChild {
+    /// Child `K`, counted from zero here (`$N::2` is `At(1)`).
+    At(usize),
+    /// `$N::last`.
+    Last,
+}
+
+impl<'input> ParseContent<'input> {
+    /// `$N::K`, for the generated parsers and for the interpreter (`ENGINE-UNIVERSAL-SERVICES.167`).
+    ///
+    /// On a repeated group, the list of child `K` of every repetition. On an optional group, child `K` itself, and the
+    /// empty list where the group is absent, as `$N` alone gives for an absent group. On a group that stands once,
+    /// child `K`. Until `.167` the last two put the text `<not_quantified>` into the tree. A base that is no group of several parts is refused by the lint
+    /// (`slice_base`), so the last arm has no grammar behind it.
+    pub fn group_child(&self, child: GroupChild) -> ParseContent<'input> {
+        let pick = |children: &[&'input ParseNode<'input>]| match child {
+            GroupChild::At(index) => children.get(index).copied(),
+            GroupChild::Last => children.last().copied(),
+        };
+        match self {
+            ParseContent::Quantified(repetitions, _) => ParseContent::Sequence(
+                repetitions
+                    .iter()
+                    .filter_map(|repetition| match &repetition.content {
+                        ParseContent::Sequence(children) => pick(children),
+                        _ => None,
+                    })
+                    .collect(),
+            ),
+            ParseContent::Sequence(children) => match pick(children) {
+                Some(node) => node.content.clone(),
+                None => ParseContent::Sequence(Vec::new()),
+            },
+            _ => ParseContent::Sequence(Vec::new()),
+        }
+    }
+}
+
 /// The committed-result span — a `Copy` 8-byte `{start, end}` byte-offset
 /// pair (RGX-0078.5.j.4 `-0212` RESULT-CARRIER SLIMMING; was `Range<usize>`,
 /// 16 B). Serializes exactly like serde's `Range` impl (a `{"start","end"}`
@@ -2185,6 +2203,8 @@ impl<'input> TapeWord<'input> {
     const WIDE_QUANT_COUNT: usize = 1;
     const WIDE_TOK_START: usize = 2;
     const WIDE_TOK_END: usize = 3;
+    /// Not an event: the raw word behind the header is the index of the memo entry whose segment stands here.
+    const WIDE_SEGMENT: usize = 4;
 
     #[inline]
     fn from_bits(bits: usize) -> Self {
@@ -2322,7 +2342,64 @@ impl<'input> TapeWord<'input> {
             _ => unreachable!("derivation-tape drift: boundary word read as an event"),
         }
     }
+
+    /// Put a reference to the segment of `entries[index]` on the tape, in place of its words.
+    /// A memo entry is added behind the others and never written again (a stale one is followed by a new one), so the index
+    /// names the same words until the parse ends.
+    #[inline]
+    pub fn push_segment_reference(tape: &mut Vec<TapeWord<'input>>, index: u32) {
+        tape.push(Self::from_bits((Self::WIDE_SEGMENT << 3) | Self::TAG_WIDE));
+        tape.push(Self::from_bits(index as usize));
+    }
+
+    /// Put every referenced segment back in its place, from `mark` to the end: the build reads the words that the match
+    /// committed. Segments nest as deep as the text does, so they are followed with a stack of their own.
+    pub fn resolve_segment_references(
+        tape: &mut Vec<TapeWord<'input>>,
+        mark: usize,
+        entries: &[ThinTapeMemoEntry<'input>],
+    ) {
+        if Self::next_segment_reference(tape, mark).1.is_none() {
+            return;
+        }
+        let matched = tape.split_off(mark);
+        let mut open: Vec<(&[TapeWord<'input>], usize)> = vec![(matched.as_slice(), 0)];
+        while let Some((words, at)) = open.last_mut() {
+            let words = *words;
+            let (end, reference) = Self::next_segment_reference(words, *at);
+            tape.extend_from_slice(&words[*at..end]);
+            let Some(index) = reference else {
+                open.pop();
+                continue;
+            };
+            *at = end + 2;
+            match &entries[index].outcome {
+                Some((_, segment)) => open.push((segment.as_slice(), 0)),
+                None => unreachable!("derivation-tape drift: a reference to a memoized failure"),
+            }
+        }
+    }
+
+    /// The first reference at or behind `from`: its place and the entry it names, or the end of the words and `None`.
+    fn next_segment_reference(words: &[TapeWord<'input>], from: usize) -> (usize, Option<usize>) {
+        let mut at = from;
+        while let Some(word) = words.get(at) {
+            if word.bits() & Self::TAG_MASK != Self::TAG_WIDE {
+                at += 1;
+            } else if word.bits() >> 3 == Self::WIDE_SEGMENT {
+                return (at, Some(words[at + 1].bits()));
+            } else {
+                at += 2;
+            }
+        }
+        (at, None)
+    }
 }
+
+/// A memoized segment of at least this many words is not copied for the rule above it: it stays in its memo entry, and the
+/// tape holds a reference of two words. Every level of nesting copied the whole of what it held before, so the memory of a
+/// parse grew with the square of the depth. Below this length the copy is the cheaper of the two.
+pub const SEGMENT_BY_REFERENCE_WORDS: usize = 64;
 
 /// RGX-0078.5.i.7 (D2-B + MTB-B) / RGX-0078.5.i.14 (C3) / RGX-0078.5.j.4
 /// (`-0203` carrier core) — one entry of the fused cascade graph's THIN memo:
@@ -2337,7 +2414,8 @@ impl<'input> TapeWord<'input> {
 /// `ThinDerivSegMemoEntry` (retired by `-0203` when the two tape lanes merged).
 ///
 /// A valid HIT splices the cached `(end, tape-segment)` onto the live tape
-/// with one `extend_from_slice` and jumps the position; the build pass
+/// with one `extend_from_slice`, or a reference to it when it is long
+/// ([`SEGMENT_BY_REFERENCE_WORDS`]), and jumps the position; the build pass
 /// constructs the value ONCE from the spliced words — so a memoized
 /// sub-derivation on a DOOMED path is truncated un-built. Tape records are
 /// tape-index-free (input positions / counts / branch indices / arena
@@ -2837,6 +2915,14 @@ pub struct RecursionGuard {
     /// strictly than before: the diagnostic reads the depth the guard actually
     /// stopped at, from the guard that stopped it.
     pub last_ceiling_depth: usize,
+    /// `ENGINE-UNIVERSAL-SERVICES.164` — where in the text the host's stack was spent, `None` until it is. From then on
+    /// this parse has no answer of its own. A rule refused for lack of stack is no rule that does not match: a negative
+    /// lookahead over it would hold, and another alternative would win. So every later entry is refused at once, and the
+    /// parse ends with this place as its diagnostic.
+    pub ceiling_position: Option<usize>,
+    /// `ENGINE-UNIVERSAL-SERVICES.178` — the deepest frame depth at which the match sampled the stack. A build that runs out
+    /// reports it: a build has no frames of the guard's own, and it descends as deep as the match that recorded it.
+    deepest_sampled_depth: usize,
 }
 
 /// `ENGINE-UNIVERSAL-SERVICES.65` — the share of a dedicated parse thread's
@@ -2893,8 +2979,84 @@ impl RecursionGuard {
             cycle_cache: HashMap::new(),
             last_block_frame: usize::MAX,
             last_ceiling_depth: 0,
+            ceiling_position: None,
+            deepest_sampled_depth: 0,
             stack_floor: 0,
         }
+    }
+
+    /// The depth test of a rule entry has struck: either the sample point moves out, or the stack is spent, once and for
+    /// the whole parse (`ceiling_position`). The sample depth becomes 0 then, so every later entry comes here, at any
+    /// depth, and the way back costs one refusal for each alternative left and no second descent.
+    #[cold]
+    #[inline(never)]
+    fn at_the_sample_depth(&mut self, depth: usize, position: usize) -> CycleType {
+        if self.ceiling_position.is_none() {
+            if self.extend_depth_probe(depth) {
+                return CycleType::None;
+            }
+            self.last_ceiling_depth = depth;
+            self.ceiling_position = Some(position);
+            self.max_depth = 0;
+            let rules = self.parse_stack.iter().map(|(rule, _)| *rule).collect();
+            return CycleType::MutualRecursive { depth, rules };
+        }
+        CycleType::MutualRecursive { depth: self.last_ceiling_depth, rules: Vec::new() }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.178` — the build that follows a match spends the stack the match was allowed, and no
+    /// more. Called at the entry of every `cascade_build_*`: below the floor the build unwinds to its orchestrator
+    /// ([`build_within_the_stack`]), which ends the parse with the diagnostic of `.164`. One compare. The floor is `0`
+    /// (unknown) until the match has sampled the stack, and a match that never came near the first sample leaves a build
+    /// far from the end of the stack.
+    ///
+    /// ⛔ Why the build needs it: it recurses once per level of the derivation, after the match, on the same thread. For
+    /// VHDL a level of the build costs a little more stack than a level of the match, so a text the match just accepted
+    /// (151,599 nested parentheses on a 384 MiB stack) ended the process in the build (`.178`).
+    /// `ENGINE-UNIVERSAL-SERVICES.178` — can a build of this parse reach the floor? Not before the match has sampled the stack:
+    /// until then the floor is unknown (`0`) and no build is deeper than the match that recorded it.
+    #[inline(always)]
+    pub fn build_may_run_out(&self) -> bool {
+        self.stack_floor != 0
+    }
+
+    #[inline(always)]
+    pub fn build_may_descend(&self) {
+        if self.stack_floor_breached() {
+            self.build_stops_here();
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn build_stops_here(&self) -> ! {
+        use crate::dedicated_parse_stack::{record_stack_probe_refusal, StackProbeObservation, StackProbeRefusal};
+        if let Some((base, reservation)) = crate::dedicated_parse_stack::current_parse_stack_extent() {
+            let used = base.saturating_sub(crate::dedicated_parse_stack::approximate_stack_pointer());
+            record_stack_probe_refusal(StackProbeObservation {
+                cause: StackProbeRefusal::BudgetExhausted,
+                depth: self.deepest_sampled_depth.max(self.rule_id_stack.len()),
+                used_bytes: used,
+                reservation_bytes: reservation,
+                budget_bytes: reservation - reservation / STACK_HEADROOM_RESERVE_DIVISOR,
+                // A build frame is no parser frame: the build's cost per frame is not measured.
+                bytes_per_frame: 0,
+            });
+        }
+        std::panic::resume_unwind(Box::new(BuildStackSpent))
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.178` — a build ran out of stack at `position`: the stack is spent for the whole parse, as
+    /// when a rule entry finds it spent ([`Self::at_the_sample_depth`]). Returns the depth the diagnostic names.
+    #[cold]
+    #[inline(never)]
+    pub fn spent_in_a_build(&mut self, position: usize) -> usize {
+        if self.ceiling_position.is_none() {
+            self.last_ceiling_depth = self.deepest_sampled_depth.max(self.rule_id_stack.len());
+            self.ceiling_position = Some(position);
+            self.max_depth = 0;
+        }
+        self.last_ceiling_depth
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.85` — has this parse spent its stack budget?
@@ -2950,6 +3112,7 @@ impl RecursionGuard {
     #[cold]
     #[inline(never)]
     fn extend_depth_probe(&mut self, depth: usize) -> bool {
+        self.deepest_sampled_depth = self.deepest_sampled_depth.max(depth);
         use crate::dedicated_parse_stack::{
             record_stack_probe_refusal, StackProbeObservation, StackProbeRefusal,
         };
@@ -3033,19 +3196,8 @@ impl RecursionGuard {
             }
         }
         if self.parse_stack.len() >= self.max_depth || self.stack_floor_breached() {
-            // `ENGINE-UNIVERSAL-SERVICES.65` — the threshold is a SAMPLE POINT,
-            // not the ceiling: ask the host stack first, and only refuse when it
-            // is really out of headroom.
-            // `.85` — and the SAMPLE POINT is no longer only a predicted depth: a
-            // parse that has spent its budget is caught here whatever the
-            // prediction said, which is what bounds the overshoot to one frame.
-            let depth = self.parse_stack.len();
-            if self.extend_depth_probe(depth) {
-                return CycleType::None;
-            }
-            self.last_ceiling_depth = depth;
-            let rules: Vec<&'static str> = self.parse_stack.iter().map(|(r, _)| *r).collect();
-            return CycleType::MutualRecursive { depth, rules };
+            // The threshold is where the guard SAMPLES the host's stack (`.65`); the floor is what it OBSERVES (`.85`).
+            return self.at_the_sample_depth(self.parse_stack.len(), position);
         }
         CycleType::None
     }
@@ -3093,17 +3245,8 @@ impl RecursionGuard {
             return if start == position { CycleType::Infinite } else { CycleType::LeftRecursive };
         }
         if self.rule_id_stack.len() >= self.max_depth || self.stack_floor_breached() {
-            // `ENGINE-UNIVERSAL-SERVICES.65` — see `check_cycle`: the threshold
-            // is where the guard SAMPLES the host stack, and the host decides.
-            // `.85` — the depth half is a PREDICTION and the address half is an
-            // OBSERVATION; the observation is what makes the bound sound.
-            let depth = self.rule_id_stack.len();
-            if self.extend_depth_probe(depth) {
-                return CycleType::None;
-            }
-            self.last_ceiling_depth = depth;
-            let rules: Vec<&'static str> = self.parse_stack.iter().map(|(r, _)| *r).collect();
-            return CycleType::MutualRecursive { depth, rules };
+            // The threshold is where the guard SAMPLES the host's stack (`.65`); the floor is what it OBSERVES (`.85`).
+            return self.at_the_sample_depth(self.rule_id_stack.len(), position);
         }
         CycleType::None
     }
@@ -3378,6 +3521,48 @@ mod cascade_control_error_tests {
     }
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.178` — what a build unwinds with when the stack the match was allowed is spent. It carries
+/// nothing, and `resume_unwind` prints nothing: the parse answers with the diagnostic of `.164`.
+pub struct BuildStackSpent;
+
+/// `ENGINE-UNIVERSAL-SERVICES.178` — run a build; `None` when it ran out of stack ([`RecursionGuard::build_may_descend`]).
+/// Any other unwind goes on as it came.
+#[inline]
+pub fn build_within_the_stack<T>(build: impl FnOnce() -> T) -> Option<T> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(build)) {
+        Ok(value) => Some(value),
+        Err(payload) if payload.is::<BuildStackSpent>() => None,
+        Err(payload) => std::panic::resume_unwind(payload),
+    }
+}
+
+#[cfg(test)]
+mod build_stack_tests {
+    use super::{build_within_the_stack, RecursionGuard};
+
+    /// `ENGINE-UNIVERSAL-SERVICES.178`: below the floor a build stops, and its orchestrator learns it; with no floor
+    /// known, or above it, the build runs; an unwind that is not a build's goes on.
+    #[test]
+    fn a_build_below_the_floor_stops_and_says_so() {
+        let mut guard = RecursionGuard::new(4096);
+        assert!(!guard.build_may_run_out());
+        assert_eq!(build_within_the_stack(|| { guard.build_may_descend(); 7 }), Some(7), "no floor known yet");
+        guard.stack_floor = 1;
+        assert!(guard.build_may_run_out());
+        assert_eq!(build_within_the_stack(|| { guard.build_may_descend(); 7 }), Some(7), "far above the floor");
+        guard.stack_floor = crate::dedicated_parse_stack::approximate_stack_pointer() + (1 << 20);
+        assert_eq!(build_within_the_stack(|| { guard.build_may_descend(); 7 }), None, "below the floor");
+        assert_eq!(guard.ceiling_position, None, "the guard is told by the orchestrator, not by the build");
+        guard.deepest_sampled_depth = 5000;
+        assert_eq!(guard.spent_in_a_build(41), 5000, "the depth the match had reached");
+        assert_eq!(guard.ceiling_position, Some(41));
+        assert_eq!(guard.spent_in_a_build(99), 5000);
+        assert_eq!(guard.ceiling_position, Some(41), "the first place stays");
+        let other = std::panic::catch_unwind(|| build_within_the_stack(|| -> u8 { std::panic::resume_unwind(Box::new(5u8)) }));
+        assert_eq!(other.err().and_then(|p| p.downcast::<u8>().ok()).map(|b| *b), Some(5), "another unwind passes through");
+    }
+}
+
 #[cfg(test)]
 mod tape_word_tests {
     use super::{DerivEvent, NodeArena, ParseContent, ParseNode, TapeWord};
@@ -3477,6 +3662,46 @@ mod tape_word_tests {
         assert!(std::ptr::eq(node, restored), "boundary identity must survive the tag");
         assert_eq!(*restored.rule_name, "tape_word_pin");
         assert_eq!(restored.span, crate::ast_pipeline::Span::new(0, 1));
+    }
+
+    /// Segments that hold references to segments, as a nested text leaves them, with a wide event beside each so that a
+    /// payload is never taken for a header. The nesting is deeper than a recursion could follow.
+    #[test]
+    fn referenced_segments_come_back_in_their_places() {
+        const DEPTH: usize = 200_000;
+        let header = (TapeWord::WIDE_SEGMENT << 3) | TapeWord::TAG_WIDE;
+        let mut entries = Vec::new();
+        let mut expected_tail: Vec<TapeWord<'static>> = Vec::new();
+        for level in 0..DEPTH {
+            let mut words: Vec<TapeWord<'static>> = vec![TapeWord::narrow_event(DerivEvent::OrWinner(level))];
+            if level > 0 {
+                TapeWord::push_segment_reference(&mut words, level as u32 - 1);
+            }
+            TapeWord::push_event(&mut words, DerivEvent::TokEnd(usize::MAX - level));
+            entries.push(super::ThinTapeMemoEntry { stamp: None, outcome: Some((level, smallvec::SmallVec::from_slice(&words))) });
+        }
+        for level in (0..DEPTH).rev() {
+            expected_tail.push(TapeWord::narrow_event(DerivEvent::OrWinner(level)));
+        }
+        for level in 0..DEPTH {
+            TapeWord::push_event(&mut expected_tail, DerivEvent::TokEnd(usize::MAX - level));
+        }
+        // What stands before the mark is not read: a raw word there looks like a header.
+        let mut tape = vec![TapeWord::from_bits(header)];
+        TapeWord::push_segment_reference(&mut tape, DEPTH as u32 - 1);
+        TapeWord::resolve_segment_references(&mut tape, 1, &entries);
+        assert_eq!(tape[0].bits(), header);
+        assert!(tape[1..] == expected_tail[..], "{} words, expected {}", tape.len() - 1, expected_tail.len());
+    }
+
+    #[test]
+    fn a_tape_without_a_reference_is_left_as_it_is() {
+        let mut tape: Vec<TapeWord<'static>> = Vec::new();
+        TapeWord::push_event(&mut tape, DerivEvent::TokStart((TapeWord::WIDE_SEGMENT << 3) | TapeWord::TAG_WIDE));
+        TapeWord::push_event(&mut tape, DerivEvent::TokEnd(usize::MAX));
+        let before = tape.clone();
+        TapeWord::resolve_segment_references(&mut tape, 0, &[]);
+        assert!(tape == before);
     }
 
     #[test]
@@ -3902,6 +4127,19 @@ pub struct RustASTPipeline {
     /// across threads" is compiler-enforced here rather than assumed — the workspace (including the
     /// large-stack worker threads in the harness suites) builds under exactly that constraint.
     left_recursion_elimination: std::cell::RefCell<LeftRecursionEliminationOutcome>,
+}
+
+/// The first rule a raw AST declares, in the order the author wrote them (`ENGINE-UNIVERSAL-SERVICES.174`): a rule is an
+/// array whose first element is `["rule", <name>]`. The left-recursion pass puts its helpers in front of the author's rules
+/// in `rule_order`, so a message that suggests a rule takes this one.
+pub fn first_rule_written(raw_ast: &[serde_json::Value]) -> Option<String> {
+    raw_ast.iter().find_map(|rule| {
+        let declaration = rule.as_array()?.first()?.as_array()?;
+        match (declaration.first()?.as_str()?, declaration.get(1)?.as_str()?) {
+            ("rule", name) => Some(name.to_string()),
+            _ => None,
+        }
+    })
 }
 
 /// GRAMMAR-WELLFORMED.A2.6 — the OUTCOME of the left-recursion elimination pass, as opposed to a
@@ -4646,6 +4884,23 @@ impl RustASTPipeline {
         rule_order: &mut Vec<String>,
         annotations: Option<&mut Annotations>,
     ) {
+        // `ENGINE-UNIVERSAL-SERVICES.168`: with `@operator_levels`, an alternative that ends in the rule ends in its
+        // operand rule instead, so the steps stay one flat list for the fold to group.
+        let levels: Option<Vec<unified_return_ast::ChainLevelEntry>> = match annotations
+            .as_deref()
+            .and_then(|annotations| lr_chain_fold::declared_operator_levels(annotations, &plan.base_rule))
+        {
+            Some(Ok(table)) => Some(table),
+            Some(Err(refusal)) => panic!("{refusal}"),
+            None => None,
+        };
+        let flat_plan;
+        let plan = if levels.is_some() {
+            flat_plan = Self::with_operand_ends(plan);
+            &flat_plan
+        } else {
+            plan
+        };
         let helper_base_ref = Self::make_rule_reference_node(&plan.helper_base_rule);
 
         // Strategy 3a only kicks in when annotations are in scope. When they
@@ -4737,10 +4992,18 @@ impl RustASTPipeline {
         }
 
         if let Some(annotations) = annotations {
+            // `ENGINE-UNIVERSAL-SERVICES.170`: the rules written here exist where the rule exists.
+            let made: Vec<&str> = [plan.helper_base_rule.as_str(), plan.helper_suffix_rule.as_str()]
+                .into_iter()
+                .chain(plan.wrapper_rules.iter().map(|(_, name, _)| name.as_str()))
+                .filter(|name| !name.is_empty())
+                .collect();
+            Self::copy_rule_profiles(annotations, &plan.base_rule, &made);
             self.rewrite_lr_chain_annotations(
                 plan,
                 &wrapper_original_body_lengths,
                 annotations,
+                levels.as_deref(),
             );
         }
     }
@@ -4769,6 +5032,7 @@ impl RustASTPipeline {
         plan: &LeftRecursiveChainPlan,
         wrapper_original_body_lengths: &[usize],
         annotations: &mut Annotations,
+        levels: Option<&[unified_return_ast::ChainLevelEntry]>,
     ) {
         // ---- 1. Migrate base_rule's per-branch annotations to helper_base_rule.
         // The base rule's branch_return_annotations Vec was indexed against
@@ -4827,11 +5091,70 @@ impl RustASTPipeline {
                 ASTNode::Sequence { elements } => vec![elements.len()],
                 _ => vec![1],
             };
-            for elem_count in &branch_element_counts {
+            let branch_bodies: Vec<&ASTNode> = match wrapper_suffix {
+                ASTNode::Or { alternatives } => alternatives.iter().collect(),
+                other => vec![other],
+            };
+            for (elem_count, branch_body) in branch_element_counts.iter().zip(branch_bodies) {
+                let operator = match levels {
+                    None => None,
+                    Some(table) => {
+                        let elements: &[ASTNode] = match branch_body {
+                            ASTNode::Sequence { elements } => elements,
+                            other => std::slice::from_ref(other),
+                        };
+                        let binary = elements
+                            .last()
+                            .and_then(Self::extract_rule_reference_name)
+                            .is_some_and(|name| name == plan.helper_base_rule);
+                        let own_kind = match &wrapper_branch_annotation {
+                            UnifiedReturnAST::Object { properties } => match properties.get("kind").map(|value| value.as_ref()) {
+                                Some(UnifiedReturnAST::StringLiteral { value }) => Some(value.as_str()),
+                                _ => None,
+                            },
+                            _ => None,
+                        };
+                        let operator_at = elements
+                            .iter()
+                            .position(|element| !matches!(element, ASTNode::Lookahead { .. }))
+                            .unwrap_or(0);
+                        let operator_kinds: Option<Vec<String>> = elements
+                            .get(operator_at)
+                            .and_then(Self::extract_rule_reference_name)
+                            .and_then(|name| annotations.branch_return_annotations.get(&name))
+                            .and_then(|branches| {
+                                branches
+                                    .iter()
+                                    .map(|branch| match branch.as_ref().and_then(|branch| branch.parsed_ast.as_ref()) {
+                                        Some(UnifiedReturnAST::Object { properties }) => {
+                                            match properties.get("kind").map(|value| value.as_ref()) {
+                                                Some(UnifiedReturnAST::StringLiteral { value }) => Some(value.clone()),
+                                                _ => None,
+                                            }
+                                        }
+                                        _ => None,
+                                    })
+                                    .collect()
+                            });
+                        match lr_chain_fold::chain_operator(
+                            &plan.base_rule,
+                            alt_index_cursor,
+                            binary,
+                            operator_at,
+                            own_kind,
+                            operator_kinds.as_deref(),
+                            table,
+                        ) {
+                            Ok(operator) => Some(operator),
+                            Err(refusal) => panic!("{refusal}"),
+                        }
+                    }
+                };
                 wrapper_specs.push(unified_return_ast::LrChainWrapperSpec {
                     alt_index: alt_index_cursor,
                     original_body_length: *wrapper_body_len,
                     annotation_template: wrapper_branch_annotation.clone(),
+                    operator,
                 });
                 suffix_branch_metadata.push(*elem_count);
                 alt_index_cursor += 1;
@@ -4960,6 +5283,61 @@ impl RustASTPipeline {
             annotations
                 .branch_return_annotations
                 .insert(plan.helper_suffix_rule.clone(), suffix_branch_annotations);
+        }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.168`: the plan with each step's last part, where it is the rule itself, read as the operand
+    /// rule (`<rule>_lr_base`). The steps then stay one flat list, and the fold groups them by the declared levels.
+    fn with_operand_ends(plan: &LeftRecursiveChainPlan) -> LeftRecursiveChainPlan {
+        let operand = Self::make_rule_reference_node(&plan.helper_base_rule);
+        let end = |node: &ASTNode| -> ASTNode {
+            let swap = |elements: &[ASTNode]| -> Vec<ASTNode> {
+                let mut elements = elements.to_vec();
+                if let Some(last) = elements.last_mut()
+                    && Self::extract_rule_reference_name(last).is_some_and(|name| name == plan.base_rule)
+                {
+                    *last = operand.clone();
+                }
+                elements
+            };
+            // a step is a sequence, or one part alone (`e := e e` leaves the bare `e`)
+            let step = |node: &ASTNode| -> ASTNode {
+                match node {
+                    ASTNode::Sequence { elements } => ASTNode::Sequence { elements: swap(elements) },
+                    other => swap(std::slice::from_ref(other)).remove(0),
+                }
+            };
+            match node {
+                ASTNode::Or { alternatives } => ASTNode::Or { alternatives: alternatives.iter().map(step).collect() },
+                other => step(other),
+            }
+        };
+        let mut flat = plan.clone();
+        for (_, _, suffix) in flat.wrapper_rules.iter_mut() {
+            *suffix = end(suffix);
+        }
+        flat.suffix_alternative = Self::build_or_node(flat.wrapper_rules.iter().map(|(_, _, suffix)| suffix.clone()).collect());
+        flat
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.170`: the `@profiles` of `from`, copied as written onto each rule of `to` that declares none.
+    fn copy_rule_profiles(annotations: &mut Annotations, from: &str, to: &[&str]) {
+        let gates: Vec<SemanticAnnotation> = annotations
+            .semantic_annotations
+            .get(from)
+            .into_iter()
+            .flatten()
+            .filter(|entry| indirect_lr_elimination::is_profiles_annotation(entry))
+            .cloned()
+            .collect();
+        if gates.is_empty() {
+            return;
+        }
+        for rule in to {
+            let entries = annotations.semantic_annotations.entry((*rule).to_string()).or_default();
+            if !entries.iter().any(indirect_lr_elimination::is_profiles_annotation) {
+                entries.extend(gates.iter().cloned());
+            }
         }
     }
 
@@ -6962,8 +7340,14 @@ mod tests {
             CycleType::MutualRecursive { depth, .. } => assert_eq!(depth, 4),
             other => panic!("an unknown host stack must keep the compiled floor, got {other:?}"),
         }
-        assert_eq!(unknown_host.max_depth, 4, "the floor must not move");
-        assert_eq!(unknown_host.last_ceiling_depth, 4);
+        assert_eq!((unknown_host.last_ceiling_depth, unknown_host.ceiling_position), (4, Some(99)));
+        // `.164`: the stack is spent once, for the whole parse. An entry at any depth is refused, and the place stays.
+        while !unknown_host.rule_id_stack.is_empty() {
+            unknown_host.exit();
+            let verdict = unknown_host.check_cycle_id(9, 7);
+            assert_eq!(verdict, CycleType::MutualRecursive { depth: 4, rules: Vec::new() });
+        }
+        assert_eq!(unknown_host.ceiling_position, Some(99));
 
         // ARM 2 (the derived path): on a dedicated parse thread the same guard
         // measures headroom instead, extends the sample point, and does not
@@ -8048,7 +8432,7 @@ pub use semantic_runtime::{
     SemanticPredicateContentView, SemanticPredicatePhase, SemanticPredicateSpec,
     SemanticRuntimeCheckpoint, SemanticRuntimeDelta, SemanticRuntimeDirective,
     SemanticRuntimeState, SemanticRuntimeTransaction, SemanticRuntimeValue, SemanticScopeFrame,
-    SemanticScopeKind, SemanticScopeSpec, SemanticStoreCounters, compile_default_profile, compile_profile_universe,
+    SemanticScopeKind, SemanticScopeSpec, SemanticStoreCounters, check_requested_profile, compile_default_profile, compile_profile_universe,
     compile_layout_sensitivity, compile_layout_whitespace, compile_profile_aliases,
     TREE_MEASURE_DIRECTIVE_NAME, compile_profile_includes, profile_included_for, read_with_profile_inclusion,
     compile_rule_semantic_runtime_directives, compile_semantic_runtime_annotations,

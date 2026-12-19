@@ -730,7 +730,7 @@ fn main() {{
     let input_path = args
         .get(1)
         .expect("usage: probe <input_file> [unused] [requested_profile]");
-    let profile: Option<&str> = args.get(3).map(|s| s.as_str()).filter(|s| !s.is_empty());
+    let profile: Option<String> = args.get(3).filter(|s| !s.is_empty()).cloned();
     // `JSON-RFC8259.6`: with the encodings this parser's grammar allows its files.
     let asked_arena = pgen::NodeArena::new();
     let asked = generated::{struct_name}::new("", &asked_arena, Box::new(pgen::NoOpLogger));
@@ -739,13 +739,18 @@ fn main() {{
         .expect("read input file")
         .text;
 
+    // `ENGINE-UNIVERSAL-SERVICES.164`: on the parse stack every host gives its parser, so a deep text meets the
+    // recursion guard and not the end of `main`'s stack.
+    let driven = pgen::dedicated_parse_stack::run_cli_main_on_dedicated_parse_stack("pgen-driven-probe", move || {{
     let node_arena = pgen::NodeArena::new();
     let mut parser = generated::{struct_name}::new(&input, &node_arena, Box::new(pgen::NoOpLogger));
-    if let Some(requested) = profile {{
+    if let Some(requested) = profile.as_deref() {{
         parser.set_grammar_profile(Some(requested));
     }}
 {setup}    let mut driven: Vec<serde_json::Value> = Vec::new();
 {calls}
+    driven
+    }});
     println!("{begin}");
     println!("{{}}", serde_json::to_string(&driven).expect("serialize the driven entries"));
     println!("{end}");

@@ -94,6 +94,14 @@ pub(super) fn parse_items<'input>(
     let mut at = 0usize;
     while at < content.len() {
         match parser.parse_pp_item() {
+            Ok(_) if parser.spent_stack_position().is_some() => {
+                return Err(ParseFailure {
+                    items,
+                    at,
+                    furthest: parser.furthest_position(),
+                    message: "the item nests deeper than this parse can follow".to_string(),
+                });
+            }
             Ok(node) => {
                 let start = node.span.start as usize;
                 let end = node.span.end as usize;

@@ -142,14 +142,17 @@
   "2026-05-17 POST-SV-AUDIT.2.4b (PGEN-POST-SV-AUDIT-0006): 11 structured-per-iteration Cat-A rules fixed by factoring the repeated multi-field unit into named record rules (interface/port/variable/tf_variable/variable_port _identifier_decl; let/property/sequence _named_arg; assignment_pattern_entry) + extraction-spread; list_of_* now clean flat [{name,dims[,init]}] / {kind,items:[...]} record lists; *_list_of_arguments mixed head + [$2::2*]/[$3::2*] tails & named_only items:[...]; parameter_port_list type_only items:[$4,$5::3*]; assignment_pattern named entries:[$3,$4::2*]. Probe-verified reachable list_of_*_identifiers path: clean {name,dims,init} record list, 0 invalid_sequence_access, 0 raw separator-envelope, no leftover {first,rest} structured envelope. Inventory 2290->2299 / 999->1008 (+9 annotated record rules — count CHANGES, documented; unlike pure Cat-A). Schema 2->3, release/contract 1.0.116->1.0.117. NOT bug-ledger (Cat-A structured, no <invalid_sequence_access> corruption). Unreachable-via-SV-root rules (let/property/sequence args, parameter_port_list type_only, assignment_pattern named) carry the same honest defensive-disposition as .2.4a number rules (proven idiom + clean regen + shape-contract lock). structured_decls sample added.",
   "2026-09-07 SV-CORPUS-GRAD.3.45 (PGEN-SV-CORPUS-GRAD-0374, release 1.0.219, ledger SV-0092, schema 30 -> 31): sixteen samples, one per newly typed alternative of the partial-typing residue (assignment_pattern structure / array / replication; block_data_type integer_atom / struct_union / enum / virtual_interface; case_statement matches / inside; clocking_declaration global; clocking_event_sv_2017 expression; list_of_path_delay_expressions two / three / six / twelve; property_case_item default), each parsed AS its rule through a new test-only dispatch arm (seven arms). The nettype alias form (net_type_declaration_sv_2017's alias alternative, typed in 1.0.219 and winning its tie through a negative lookahead on the data-type alternative) takes NO sample: its `net_type_identifier` is store-gated on a declared nettype and a standalone parse has no store, so the alias shape is held by the pins control_nettype_alias_sv2017.sv / _sv2023.sv (arms net_type>nettype / nettype>nettype) and the corpus AST identity sweep. 40 -> 56 samples.",
   "2026-09-07 SV-CORPUS-GRAD.3.46 (PGEN-SV-CORPUS-GRAD-0375, release 1.0.220, ledger SV-0093, schema 31 -> 32): one sample, block_data_type alternative 1 (`logic [7:0]`), locking data_type's own `kind: \"integer_vector\"` on the block-scoped integer-vector declaration — the one integer-vector shape the grammar still emitted without a kind after 1.0.219. A REPLACEMENT of the {base, signing, dims} node's key set; consumers discriminate the block_data body by `kind` on every alternative from this schema on. The nettype alias-head guard change of the same release adds no sample: it moves no accepted tree (only an LRM-illegal `nettype <nettype> x with f;` stops parsing).",
-  "2026-09-30 ENGINE-UNIVERSAL-SERVICES.97 (PGEN-ENGINE-UNIVERSAL-SERVICES-0187; no release, no schema move): the contract gains two ENGINE-UNIVERSAL sample fields — `expected_json_pointer_values` (RFC 6901 pointer -> exact JSON value on the rule's whole typed JSON) and `expected_json_pointer_absent` (pointers that must not resolve) — and three SV samples (57 -> 60) pin the lifted `this .` prefix as the PAIR `[{kind: \"this\"}, {kind: \"dot\"}]` at ps_or_hierarchical_array_identifier, nonrange_variable_lvalue and constraint_primary (SV-CORPUS-GRAD.3.42, release 1.0.215). Every kind-keyed claim held on the 1.0.214 corruption too (`scope: {name: {kind: \"dot\"}, scope: {kind: \"this\"}, select: \"<invalid_sequence_access>\"}`); these fail on it (docs/tasks/artifacts/engine_universal_services/eus97_json_pointer_pins/probe.sh: RED on the 1.0.214 grammar through the interpreter, GREEN on HEAD) and hold here. The SV test's fallback dispatch arm now parses an unmatched rule_under_test AS that rule through parse_full_from (the --entry-rule dump's path); the root still resolves to the canonical entry. No existing sample changed."
+  "2026-09-30 ENGINE-UNIVERSAL-SERVICES.97 (PGEN-ENGINE-UNIVERSAL-SERVICES-0187; no release, no schema move): the contract gains two ENGINE-UNIVERSAL sample fields — `expected_json_pointer_values` (RFC 6901 pointer -> exact JSON value on the rule's whole typed JSON) and `expected_json_pointer_absent` (pointers that must not resolve) — and three SV samples (57 -> 60) pin the lifted `this .` prefix as the PAIR `[{kind: \"this\"}, {kind: \"dot\"}]` at ps_or_hierarchical_array_identifier, nonrange_variable_lvalue and constraint_primary (SV-CORPUS-GRAD.3.42, release 1.0.215). Every kind-keyed claim held on the 1.0.214 corruption too (`scope: {name: {kind: \"dot\"}, scope: {kind: \"this\"}, select: \"<invalid_sequence_access>\"}`); these fail on it (docs/tasks/artifacts/engine_universal_services/eus97_json_pointer_pins/probe.sh: RED on the 1.0.214 grammar through the interpreter, GREEN on HEAD) and hold here. The SV test's fallback dispatch arm now parses an unmatched rule_under_test AS that rule through parse_full_from (the --entry-rule dump's path); the root still resolves to the canonical entry. No existing sample changed.",
+  "2026-12-18 SV release 1.0.256 (schema 34 -> 35; SV-AST-SHAPE-FIDELITY.8 to .18, SV-PARSE-STRICT.5 to .8 and .10, ENGINE-UNIVERSAL-SERVICES.163 to .171): seven samples re-derived from the release's compiled parser, 60 kept. ansi_port_header_typed reads net_port_header on `input wire [7:0]` (the pass-through ansi_port_header is gone; a header alone ends before the name `data_type` looks ahead for, so `input logic` is none). forward_typedef_keyword is a terminal, \"enum\". use_clause_hash_named_override is {kind: \"parameters\", parameters, config}. ansi_port_typed is kind `declared` with port_type {net_type, var_keyword, data_type}. The three eus97 samples pin `this .` as {kind: \"this\"} and lose the `_pair` suffix; constraint_primary has no edition wrapper. Found by the release's first lib-test run (3 regression-lock and 4 aligned-assertion failures); every other sample held unchanged.",
+  "2026-12-18 SV release 1.0.256, second step (after exprtail.py and closedlist.py): scalar_timing_check_compare_lhs_base pins `a + b * c` as a binary tree (its name kept, ledger SV-0030 cites it); ansi_port_header_typed pins the range `{left, right}` (SV-0152); two samples added, system_tf_name_is_its_text (SV-0150) and hierarchical_index_is_a_tree (.11). 62 samples.",
+  "2026-12-18 SV release 1.0.256, third step (after memberpath.py and witness.py): select_holds_no_member_path added (SV-0161: a select is {tail}, member_chain gone). 63 samples."
  ],
  "samples": [
   {
    "name": "ansi_port_header_typed",
-   "input": "input logic",
-   "rule_under_test": "ansi_port_header",
-   "declared_annotation": "(un-annotated pass-through of net_port_header -> {direction: $1, port_type: $2} | interface_port_header)",
+   "input": "input wire [7:0]",
+   "rule_under_test": "net_port_header",
+   "declared_annotation": "net_port_header := !( kw_ref ansi_written_net_type_sv ) ansi_port_direction_sv net_port_type -> {direction: $2, port_type: $3} | … net_port_type -> {direction: [], port_type: $3}",
    "expected_content_kind": "json_object",
    "expected_json_object_keys_present": [
     "direction",
@@ -158,13 +161,26 @@
    "expected_json_object_string_values": {},
    "current_content_kind": "json_object",
    "drift_status": "aligned",
-   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0001 / SV-AST-SHAPE-FIDELITY.1: the corruption-site lock. Parses \"input logic\" AS the non-root named rule ansi_port_header (added by the fix) via the SV test's rule_under_test dispatch; the un-annotated alternation passes net_port_header's clean {direction, port_type} shape through. If the fix is reverted (inline alt restored, ansi_port_header rule removed) the callback's parse_ansi_port_header() fails to compile; if the rule survives but the corruption recurs, the {direction,port_type} keys are replaced by the corrupted {kind,header,default,dims,name} and the key-presence assertion trips. Guards the inline-alternation-$N corruption class (SVPP-0001 / RTL-FE-0002 family) for ANSI ports."
+   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0001 / SV-AST-SHAPE-FIDELITY.1: the corruption-site lock. Parses \"input logic\" AS the non-root named rule ansi_port_header (added by the fix) via the SV test's rule_under_test dispatch; the un-annotated alternation passes net_port_header's clean {direction, port_type} shape through. If the fix is reverted (inline alt restored, ansi_port_header rule removed) the callback's parse_ansi_port_header() fails to compile; if the rule survives but the corruption recurs, the {direction,port_type} keys are replaced by the corrupted {kind,header,default,dims,name} and the key-presence assertion trips. Guards the inline-alternation-$N corruption class (SVPP-0001 / RTL-FE-0002 family) for ANSI ports. Since release 1.0.256 (SV-AST-SHAPE-FIDELITY.18) the header of a declared port is net_port_header or variable_port_header itself: the pass-through rule ansi_port_header is gone, and the lock reads net_port_header (the callback's parse_net_port_header()). A header ends where the port's name would follow, and `data_type` looks ahead for that name, so `input logic` alone is no header; the sample is the implicit header `input wire [7:0]`, and the pointers hold the typed port_type {net_type, var_keyword, data_type}. The range `[7:0]` pins SV-0152 (SV-AST-SHAPE-FIDELITY.13): a constant range is `{left, right}` since 1.0.256, `{lo, hi}` through 1.0.255, which read `[WIDTH-1:0]` as lo WIDTH-1 and hi 0.",
+   "expected_json_pointer_values": {
+    "/direction/kind": "input",
+    "/port_type/net_type/kind": "wire",
+    "/port_type/var_keyword": [],
+    "/port_type/data_type/kind": "implicit",
+    "/port_type/data_type/body/dims/0/kind": "range",
+    "/port_type/data_type/body/dims/0/body/left/kind": "primary",
+    "/port_type/data_type/body/dims/0/body/right/kind": "primary"
+   },
+   "expected_json_pointer_absent": [
+    "/port_type/data_type/body/dims/0/body/lo",
+    "/port_type/data_type/body/dims/0/body/hi"
+   ]
   },
   {
    "name": "ansi_port_typed",
    "input": "input logic a",
    "rule_under_test": "ansi_port_declaration",
-   "declared_annotation": "{kind: \"net_or_interface\", header: $1, name: $2, dims: $3, default: $4}",
+   "declared_annotation": "{kind: \"declared\", header: $1, name: $2, dims: $3, default: $4} (1.0.256)",
    "expected_content_kind": "json_object",
    "expected_json_object_keys_present": [
     "kind",
@@ -174,23 +190,30 @@
     "default"
    ],
    "expected_json_object_string_values": {
-    "kind": "net_or_interface"
+    "kind": "declared"
    },
    "current_content_kind": "json_object",
    "drift_status": "aligned",
-   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0001 / SV-AST-SHAPE-FIDELITY.1: the port-declaration root lock. Parses \"input logic a\" AS the non-root rule ansi_port_declaration; realizes the typed {kind:net_or_interface, header, name, dims, default} port shape (header now the clean net_port_header, formerly corrupted). The most common SV construct (a typed module port) was previously uncovered by any shape-contract sample (minimal_module has no ports), which is why the ansi_port_declaration inline-alt-$1 corruption went uncaught."
+   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0001 / SV-AST-SHAPE-FIDELITY.1: the port-declaration root lock. Parses \"input logic a\" AS the non-root rule ansi_port_declaration; realizes the typed {kind:net_or_interface, header, name, dims, default} port shape (header now the clean net_port_header, formerly corrupted). The most common SV construct (a typed module port) was previously uncovered by any shape-contract sample (minimal_module has no ports), which is why the ansi_port_declaration inline-alt-$1 corruption went uncaught. Since release 1.0.256 (SV-AST-SHAPE-FIDELITY.18) a port says what is written: kind `declared` (was `net_or_interface`), and the header's port_type is {net_type, var_keyword, data_type}, each `[]` where the text writes none.",
+   "expected_json_pointer_values": {
+    "/header/direction/kind": "input",
+    "/header/port_type/net_type": [],
+    "/header/port_type/var_keyword": [],
+    "/header/port_type/data_type/kind": "data_type",
+    "/name/body": "a"
+   }
   },
   {
    "name": "forward_typedef_keyword",
    "input": "enum",
    "rule_under_test": "forward_type_keyword",
-   "declared_annotation": "(un-annotated named lift of ( kw_enum | kw_struct | kw_union ); each branch is a single fused keyword atom trivia /kw\\b/)",
-   "expected_content_kind": "sequence",
+   "declared_annotation": "(un-annotated named lift of ( kw_enum | kw_struct | kw_union ); a token is its text since 1.0.256)",
+   "expected_content_kind": "terminal",
    "expected_json_object_keys_present": [],
    "expected_json_object_string_values": {},
-   "current_content_kind": "sequence",
+   "current_content_kind": "terminal",
    "drift_status": "aligned",
-   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0002 / SV-AST-SHAPE-FIDELITY.2.1: the forward-typedef keyword corruption-site + compile-time revert guard. Parses \"enum\" AS the named rule forward_type_keyword (added by the fix) — the raw fused-token [trivia, \"enum\"] sequence the grammar uses for direct keyword fields. If the fix is reverted (the inline alternation ( kw_enum | kw_struct | kw_union ) restored and forward_type_keyword removed) the callback's parse_forward_type_keyword() fails to compile. Guards the inline-alternation-$N corruption class (SVPP-0001 / RTL-FE-0002 / SV-AST-SHAPE-FIDELITY.1 family) for the forward-typedef keyword shared by both type_declaration_sv_2017 and type_declaration_sv_2023 br6."
+   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0002 / SV-AST-SHAPE-FIDELITY.2.1: the forward-typedef keyword corruption-site + compile-time revert guard. Parses \"enum\" AS the named rule forward_type_keyword (added by the fix) — the raw fused-token [trivia, \"enum\"] sequence the grammar uses for direct keyword fields. If the fix is reverted (the inline alternation ( kw_enum | kw_struct | kw_union ) restored and forward_type_keyword removed) the callback's parse_forward_type_keyword() fails to compile. Guards the inline-alternation-$N corruption class (SVPP-0001 / RTL-FE-0002 / SV-AST-SHAPE-FIDELITY.1 family) for the forward-typedef keyword shared by both type_declaration_sv_2017 and type_declaration_sv_2023 br6. Since release 1.0.256 (SV-AST-SHAPE-FIDELITY.9, schema 35) a token is its text: the rule gives \"enum\", a terminal, where it gave the fused-token sequence [trivia, \"enum\"] through 1.0.255."
   },
   {
    "name": "forward_typedef_enum",
@@ -527,20 +550,28 @@
   },
   {
    "name": "scalar_timing_check_compare_lhs_base",
-   "input": "e",
+   "input": "a + b * c",
    "rule_under_test": "scalar_timing_check_compare_lhs",
    "declared_annotation": "{kind: \"base\", body: $1} over scalar_timing_check_compare_chain -> {kind: \"operand_chain\", first: $1, rest: $2}",
    "expected_content_kind": "json_object",
    "expected_json_object_keys_present": [
+    "attributes",
     "kind",
-    "body"
+    "left",
+    "op",
+    "right"
    ],
    "expected_json_object_string_values": {
-    "kind": "base"
+    "kind": "binary"
    },
    "current_content_kind": "json_object",
    "drift_status": "aligned",
-   "drift_tracked_in": "PGEN-SV-DOLLAR-LRM-FIDELITY-0003 / SV-DOLLAR-LRM-FIDELITY.3: the compare-lhs shape lock. Parses \"e\" AS scalar_timing_check_compare_lhs; realizes {kind:\"base\", body:{kind:\"operand_chain\",...}} — deliberately byte-shape-identical to the expression rule's base alternative so eq-consumers can treat lhs as an expression node. The chain's operator tier is binary_operator_above_equality (IEEE 1800-2017 Table 11-2 rows 3-7 only), which is what makes the eq branches reachable at all in PEG (a full-expression lhs greedily consumes the == itself) while `a & b == 1'b0` (== binds tighter than &) still falls back to the precedence-correct flat parse."
+   "drift_tracked_in": "PGEN-SV-DOLLAR-LRM-FIDELITY-0003 / SV-DOLLAR-LRM-FIDELITY.3: the compare-lhs shape lock. Parses \"e\" AS scalar_timing_check_compare_lhs; realizes {kind:\"base\", body:{kind:\"operand_chain\",...}} — deliberately byte-shape-identical to the expression rule's base alternative so eq-consumers can treat lhs as an expression node. The chain's operator tier is binary_operator_above_equality (IEEE 1800-2017 Table 11-2 rows 3-7 only), which is what makes the eq branches reachable at all in PEG (a full-expression lhs greedily consumes the == itself) while `a & b == 1'b0` (== binds tighter than &) still falls back to the precedence-correct flat parse. Since release 1.0.256 (SV-AST-SHAPE-FIDELITY.11, schema 35) the lhs is the tree an expression gives, grouped by Table 11-2: `a + b * c` is `{kind: \"binary\", op: {kind: \"plus\"}, left: a, right: {kind: \"binary\", op: {kind: \"star\"}}}`. Through 1.0.255 it was `{kind: \"base\", body: {kind: \"operand_chain\", first, rest}}`, the old shape of every expression, pinned on the input `e`. The name stays: ledger row SV-0030 cites it.",
+   "expected_json_pointer_values": {
+    "/op/kind": "plus",
+    "/right/kind": "binary",
+    "/right/op/kind": "star"
+   }
   },
   {
    "name": "package_scope_dollar_unit",
@@ -664,13 +695,23 @@
    "name": "use_clause_hash_named_override",
    "input": "use #(.P(1))",
    "rule_under_test": "use_clause",
-   "declared_annotation": "(un-annotated alternative: `kw_use hash lparen ( named_parameter_assignment ( comma named_parameter_assignment )* )? rparen ( colon kw_config )?`; the `-> {library, name, config}` object stays on the rule's LAST, brace-less alternative)",
-   "expected_content_kind": "sequence",
-   "expected_json_object_keys_present": [],
-   "expected_json_object_string_values": {},
-   "current_content_kind": "sequence",
+   "declared_annotation": "kw_use hash lparen ( named_parameter_assignment ( comma named_parameter_assignment )* )? rparen ( colon kw_config )? -> {kind: \"parameters\", parameters, config} (1.0.256)",
+   "expected_content_kind": "json_object",
+   "expected_json_object_keys_present": [
+    "kind",
+    "parameters",
+    "config"
+   ],
+   "expected_json_object_string_values": {
+    "kind": "parameters"
+   },
+   "current_content_kind": "json_object",
    "drift_status": "aligned",
-   "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0037 / SV-CORPUS-GRAD.3.19, ledger SV-0050, schema UNCHANGED at 20: the config use-clause parameter-override lock. IEEE 1800 CONTRADICTS ITSELF on this rule, identically in 2017 and 2023 - Annex A / Syntax 33-4 writes `use named_parameter_assignment { , ... }` with no `#`, while clause 33.4.3's own normative examples write `instance top use #(.WIDTH(32));` SEVEN times per revision (2017 :365/:366/:382/:383/:412/:423/:462). Annex A's preamble subordinates itself (\"the normative text description contained within the clauses ... provide additional details on the syntax\"), and the BNF-only reading makes 33.4.3 :333 (\"Configurations may not use positional parameter notation\") VACUOUS, since positional notation is not expressible under the brace-less alternatives at all - so the rule now carries the UNION of the two normative surfaces. Schema does NOT move: this construct was 100% unparseable before, and every already-parsing case in the leaf's repro matrix dumps a BYTE-IDENTICAL AST across the fix (10/10). Two things this sample guards. (1) The list is named_parameter_assignment, NOT list_of_parameter_assignments - the latter would admit ordered_parameter_assignment and accept `use #(32)`, exactly what :333 forbids. (2) This is the rule where a COLUMN-0 comment silently deleted TWO alternatives during the leaf, invisible to --lint-grammar, to defined_rule_count (1477 unchanged) and to --dump-rule-profiles (byte-identical); a shape lock is the only instrument in this repo that would have gone red, and SV-CORPUS-GRAD.3.20 is about to SPLIT this rule into a @profiles-gated sibling, which this sample makes gate-visible."
+   "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0037 / SV-CORPUS-GRAD.3.19, ledger SV-0050, schema UNCHANGED at 20: the config use-clause parameter-override lock. IEEE 1800 CONTRADICTS ITSELF on this rule, identically in 2017 and 2023 - Annex A / Syntax 33-4 writes `use named_parameter_assignment { , ... }` with no `#`, while clause 33.4.3's own normative examples write `instance top use #(.WIDTH(32));` SEVEN times per revision (2017 :365/:366/:382/:383/:412/:423/:462). Annex A's preamble subordinates itself (\"the normative text description contained within the clauses ... provide additional details on the syntax\"), and the BNF-only reading makes 33.4.3 :333 (\"Configurations may not use positional parameter notation\") VACUOUS, since positional notation is not expressible under the brace-less alternatives at all - so the rule now carries the UNION of the two normative surfaces. Schema does NOT move: this construct was 100% unparseable before, and every already-parsing case in the leaf's repro matrix dumps a BYTE-IDENTICAL AST across the fix (10/10). Two things this sample guards. (1) The list is named_parameter_assignment, NOT list_of_parameter_assignments - the latter would admit ordered_parameter_assignment and accept `use #(32)`, exactly what :333 forbids. (2) This is the rule where a COLUMN-0 comment silently deleted TWO alternatives during the leaf, invisible to --lint-grammar, to defined_rule_count (1477 unchanged) and to --dump-rule-profiles (byte-identical); a shape lock is the only instrument in this repo that would have gone red, and SV-CORPUS-GRAD.3.20 is about to SPLIT this rule into a @profiles-gated sibling, which this sample makes gate-visible. Since release 1.0.256 (schema 35) the clause is typed: `use #(.P(1))` and the brace-less `use .P(1)` give the same {kind: \"parameters\", parameters, config} node, where through 1.0.255 the braced form was the raw token sequence that this sample locked as `sequence`.",
+   "expected_json_pointer_values": {
+    "/parameters/0/name/body": "P",
+    "/config": []
+   }
   },
   {
    "name": "select_condition_intersect_braced_list",
@@ -1131,7 +1172,7 @@
    "drift_tracked_in": "PGEN-SV-CORPUS-GRAD-0374 / SV-CORPUS-GRAD.3.45, ledger SV-0092, schema 30 -> 31: the partial-typing residue. After release 1.0.218 the grammar still carried eight rules typed on some alternatives and not others whose untyped alternatives emitted the raw positional Sequence envelope (PARTIAL-TYPING-CENSUS: PARTIAL=38 partial_untyped_alternatives=64 passthrough=45 RAW_ENVELOPE=19). The corpus census on the 1.0.218 probe (RAW-ENVELOPE-CENSUS, every lane row, TOOLBOX §1.5h) read 2 319 raw envelopes in 1 088 accepting files on sv_2017 (1 779 / 819 on sv_2023, 217 / 120 on the 1364-2005 lane). Release 1.0.219 types every one of them; each sample below pins one newly typed alternative, parsed AS its rule, locking its key set and its `kind`. The typed sibling of every rule keeps its shipped shape byte-identically (`kind` absent), so a consumer discriminates the new forms by `kind`. On the 1.0.218 grammar each of these inputs reads Sequence, so a reverted template trips the content-kind lock."
   },
   {
-   "name": "eus97_this_prefix_array_identifier_pair",
+   "name": "eus97_this_prefix_array_identifier",
    "input": "this.arr",
    "rule_under_test": "ps_or_hierarchical_array_identifier",
    "declared_annotation": "{scope: $1, name: $2} over the lifted this-prefix helper (SV-CORPUS-GRAD.3.42, release 1.0.215)",
@@ -1142,20 +1183,20 @@
    ],
    "expected_json_object_string_values": {},
    "expected_json_pointer_values": {
-    "/scope/0/kind": "this",
-    "/scope/1/kind": "dot",
+    "/scope/kind": "this",
     "/name/name/body": "arr"
    },
    "expected_json_pointer_absent": [
     "/scope/select",
-    "/scope/name"
+    "/scope/name",
+    "/scope/0"
    ],
    "current_content_kind": "json_object",
    "drift_status": "aligned",
-   "drift_tracked_in": "ENGINE-UNIVERSAL-SERVICES.97 (PGEN-ENGINE-UNIVERSAL-SERVICES-0187): the NESTED shape pin. Until release 1.0.214 `foreach (this.arr[i])`'s scope carried the host's template wrapped around `this .` — `{name: {kind: \"dot\"}, scope: {kind: \"this\"}}` — and every kind-keyed claim held on it; since 1.0.215 (SV-CORPUS-GRAD.3.42) scope is the pair `[{kind: \"this\"}, {kind: \"dot\"}]`. The pointer claims fail on the 1.0.214 tree (eus97_json_pointer_pins/probe.sh, RED forever) and hold here."
+   "drift_tracked_in": "ENGINE-UNIVERSAL-SERVICES.97 (PGEN-ENGINE-UNIVERSAL-SERVICES-0187): the NESTED shape pin. Until release 1.0.214 `foreach (this.arr[i])`'s scope carried the host's template wrapped around `this .` — `{name: {kind: \"dot\"}, scope: {kind: \"this\"}}` — and every kind-keyed claim held on it; since 1.0.215 (SV-CORPUS-GRAD.3.42) scope is the pair `[{kind: \"this\"}, {kind: \"dot\"}]`. The pointer claims fail on the 1.0.214 tree (eus97_json_pointer_pins/probe.sh, RED forever) and hold here. Since release 1.0.256 (SV-AST-SHAPE-FIDELITY.9, schema 35) `this .` is `{kind: \"this\"}`, where 1.0.215 to 1.0.255 gave the pair `[{kind: \"this\"}, {kind: \"dot\"}]` (the sample was named `…_pair`); the pointers pin the node and that no pair remains."
   },
   {
-   "name": "eus97_this_prefix_nonrange_lvalue_pair",
+   "name": "eus97_this_prefix_nonrange_lvalue",
    "input": "this.arr",
    "rule_under_test": "nonrange_variable_lvalue",
    "declared_annotation": "{scope: $1, name: $2, select: $3} over the lifted this-prefix helper (SV-CORPUS-GRAD.3.42, release 1.0.215)",
@@ -1167,42 +1208,124 @@
    ],
    "expected_json_object_string_values": {},
    "expected_json_pointer_values": {
-    "/scope/0/kind": "this",
-    "/scope/1/kind": "dot"
+    "/scope/kind": "this"
    },
    "expected_json_pointer_absent": [
     "/scope/select",
-    "/scope/name"
+    "/scope/name",
+    "/scope/0"
    ],
    "current_content_kind": "json_object",
    "drift_status": "aligned",
-   "drift_tracked_in": "ENGINE-UNIVERSAL-SERVICES.97: `this.arr = new[4];` — the 1.0.214 tree carried `scope: {…, select: \"<invalid_sequence_access>\"}` in an ACCEPTING file; the root key set {scope, name, select} is the SAME on both trees (the corruption sits one level down), which is why only a pointer pin sees it."
+   "drift_tracked_in": "ENGINE-UNIVERSAL-SERVICES.97: `this.arr = new[4];` — the 1.0.214 tree carried `scope: {…, select: \"<invalid_sequence_access>\"}` in an ACCEPTING file; the root key set {scope, name, select} is the SAME on both trees (the corruption sits one level down), which is why only a pointer pin sees it. Since release 1.0.256 (SV-AST-SHAPE-FIDELITY.9, schema 35) `this .` is `{kind: \"this\"}`, where 1.0.215 to 1.0.255 gave the pair `[{kind: \"this\"}, {kind: \"dot\"}]` (the sample was named `…_pair`); the pointers pin the node and that no pair remains."
   },
   {
-   "name": "eus97_this_prefix_constraint_primary_pair",
+   "name": "eus97_this_prefix_constraint_primary",
    "input": "this.x",
    "rule_under_test": "constraint_primary",
-   "declared_annotation": "{kind: \"sv_2017\", body: $1} over the lifted this-prefix helper (SV-CORPUS-GRAD.3.42, release 1.0.215)",
+   "declared_annotation": "{scope, name, select, call} over the this-prefix helper (no edition wrapper since 1.0.256)",
+   "expected_content_kind": "json_object",
+   "expected_json_object_keys_present": [
+    "scope",
+    "name",
+    "select",
+    "call"
+   ],
+   "expected_json_object_string_values": {},
+   "expected_json_pointer_values": {
+    "/scope/kind": "this",
+    "/name/name/body": "x"
+   },
+   "expected_json_pointer_absent": [
+    "/scope/select",
+    "/scope/name",
+    "/scope/0",
+    "/kind",
+    "/body"
+   ],
+   "current_content_kind": "json_object",
+   "drift_status": "aligned",
+   "drift_tracked_in": "ENGINE-UNIVERSAL-SERVICES.97: `solve this.x before this.y;` / `disable soft this.x;` — the corruption two levels down (`/body/scope`), where the root-key claim and the `kind: \"sv_2017\"` string claim both hold on the 1.0.214 tree. Since release 1.0.256 (SV-AST-SHAPE-FIDELITY.9, schema 35) `this .` is `{kind: \"this\"}`, where 1.0.215 to 1.0.255 gave the pair `[{kind: \"this\"}, {kind: \"dot\"}]` (the sample was named `…_pair`); the pointers pin the node and that no pair remains. The `{kind: \"sv_2017\", body}` edition wrapper is gone too, so the claims sit at the root, and `/kind` and `/body` must not resolve."
+  },
+  {
+   "name": "system_tf_name_is_its_text",
+   "input": "/* c */ $clog2(x)",
+   "rule_under_test": "expression_or_dist",
+   "declared_annotation": "expression_or_dist := expression ( kw_dist … )? -> {expr: $1, dist: $2}; system_tf_identifier := trivia /\\$[a-zA-Z0-9_$]+/ -> $2",
+   "expected_content_kind": "json_object",
+   "expected_json_object_keys_present": [
+    "dist",
+    "expr"
+   ],
+   "expected_json_object_string_values": {},
+   "current_content_kind": "json_object",
+   "drift_status": "aligned",
+   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0017 / SV-AST-SHAPE-FIDELITY.9, ledger SV-0150: a token is its text. The system name after a comment is \"$clog2\"; through 1.0.255 it was the fused token [[\"/* c */\"], \"$clog2\"], the comment in the name's slot.",
+   "expected_json_pointer_values": {
+    "/expr/kind": "primary",
+    "/expr/body/kind": "call",
+    "/expr/body/body/kind": "system_tf",
+    "/expr/body/body/body/kind": "args",
+    "/expr/body/body/body/name": "$clog2"
+   },
+   "expected_json_pointer_absent": [
+    "/expr/body/body/body/name/0"
+   ]
+  },
+  {
+   "name": "hierarchical_index_is_a_tree",
+   "input": "a[i+1*2].b",
+   "rule_under_test": "hierarchical_identifier",
+   "declared_annotation": "hierarchical_index_expression := hierarchical_index_expression binary_operator attribute_instance* hierarchical_index_expression -> {kind: \"binary\", op: $2, attributes: $3, left: $1, right: $4} | … | hierarchical_index_operand -> $1 (@operator_levels: expression)",
+   "expected_content_kind": "json_object",
+   "expected_json_object_keys_present": [
+    "name",
+    "root",
+    "scope"
+   ],
+   "expected_json_object_string_values": {},
+   "current_content_kind": "json_object",
+   "drift_status": "aligned",
+   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0017 / SV-AST-SHAPE-FIDELITY.11: the index of an element whose member follows is the tree of Table 11-2, as every expression is since 1.0.256: `i+1*2` is `i + (1 * 2)`. Through 1.0.255 it was `{first, rest, ternary}` in the order of the text; the first build of 1.0.256 still gave that, and the adjudication arms' audit found it (exprtail.py).",
+   "expected_json_pointer_values": {
+    "/name/body": "b",
+    "/scope/0/name/body": "a",
+    "/scope/0/select/bits/0/kind": "binary",
+    "/scope/0/select/bits/0/op/kind": "plus",
+    "/scope/0/select/bits/0/right/kind": "binary",
+    "/scope/0/select/bits/0/right/op/kind": "star"
+   },
+   "expected_json_pointer_absent": [
+    "/scope/0/select/bits/0/first",
+    "/scope/0/select/bits/0/rest"
+   ]
+  },
+  {
+   "name": "select_holds_no_member_path",
+   "input": "a[3][1:0]",
+   "rule_under_test": "primary",
+   "declared_annotation": "select := select_tail -> {tail: $1}; primary_sv_2017 := … ( primary_hier_scope_prefix )? hierarchical_identifier select -> {kind: \"hierarchical\", scope: $1, name: $2, select: $3}",
    "expected_content_kind": "json_object",
    "expected_json_object_keys_present": [
     "kind",
-    "body"
+    "name",
+    "scope",
+    "select"
    ],
    "expected_json_object_string_values": {
-    "kind": "sv_2017"
+    "kind": "hierarchical"
    },
-   "expected_json_pointer_values": {
-    "/body/scope/0/kind": "this",
-    "/body/scope/1/kind": "dot",
-    "/body/name/name/body": "x"
-   },
-   "expected_json_pointer_absent": [
-    "/body/scope/select",
-    "/body/scope/name"
-   ],
    "current_content_kind": "json_object",
    "drift_status": "aligned",
-   "drift_tracked_in": "ENGINE-UNIVERSAL-SERVICES.97: `solve this.x before this.y;` / `disable soft this.x;` — the corruption two levels down (`/body/scope`), where the root-key claim and the `kind: \"sv_2017\"` string claim both hold on the 1.0.214 tree."
+   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0017 / SV-AST-SHAPE-FIDELITY.14, ledger SV-0161: a select is `{tail}`. Through 1.0.255 it was `{member_chain, tail}`, and `member_chain`, the member path of IEEE 1800-2017 A.8.4, was `[]` in all 232,278 selects of the corpus: the name before a select reads every member.",
+   "expected_json_pointer_values": {
+    "/select/tail/kind": "bit_select",
+    "/select/tail/range/kind": "range",
+    "/select/tail/range/body/left/kind": "primary"
+   },
+   "expected_json_pointer_absent": [
+    "/select/member_chain"
+   ]
   }
  ]
 }

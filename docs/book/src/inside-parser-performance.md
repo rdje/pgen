@@ -516,7 +516,7 @@ the **exact** from/to integers, plus an `invariant` that is **code in the gate**
 re-evaluated against the fresh measurement. A row therefore cannot cover a different rise, cannot
 cover a rise of a different shape without a code change, and cannot outlive its own justification.
 
-Three of the fifteen coded invariants are exact arithmetic identities over the three binding totals —
+Three of the sixteen coded invariants are exact arithmetic identities over the three binding totals —
 rule entries, memo hits, committed entries. The other ten are per-rule or per-file predicates that read
 the measured grammar's own reference graph: a rise confined to an introduced sub-graph, a profile
 split that only moves work, a host rule's memo eviction, a rule split by caller, a rise on files that
@@ -637,6 +637,48 @@ Three design points are worth stealing:
 Containment says the rise is *confined* to the construct that caused it. It does **not** say the
 rise was *unavoidable* — the table above is itself the proof that a contained-looking cost can still
 have a strictly cheaper spelling. Only another arm can settle that.
+
+### A sixth habit: a rise the release does not wait for still has an owner
+
+The five habits above end in one of two places: the cost goes away, or a coded invariant explains
+it. A functional release can end in neither, and the director's ruling says it must not wait:
+functionality first, then speed with functionality locked
+(`docs/decisions/feedback_correctness_before_speed.md`).
+
+SystemVerilog `1.0.256` is the first such case. It reads the expression as the standard writes it,
+and it spells ports, hierarchical paths and class types the way the standard does. On the gate's 192
+sampled files:
+
+| Counter | `1.0.255` | `1.0.256` | Change |
+| --- | --- | --- | --- |
+| `entries` | 407,894,592 | 417,806,747 | +2.43 % |
+| `memo_hits` | 174,739,392 | 175,248,748 | +0.29 % |
+| `committed` | 7,129,342 | 6,904,353 | −3.16 % |
+
+No sampled file changes its verdict. The rise has no single shape: 90 rules are new to the
+measurement, 6 are retired, and the rules that were already there move both ways.
+
+The sixteenth invariant, `deferred_by_functionality_first` (`ENGINE-UNIVERSAL-SERVICES.182`), gives
+that outcome a form without turning the gate into a waiver. A row under it holds only while:
+
+- the row names the exact from/to integers, as every row does;
+- the row's leaf is an **open** leaf of its task tree (here `SV-SPEED.5`), so the cost has an owner;
+- that leaf's own text records the metric and both integers, so the tree, and not only the gate's
+  file, says which rise waits on it.
+
+When the leaf closes while the row is still live, the row refuses: the owner went away and the cost
+stayed. The gate also prints a per-rule reading for the owner, and the reading decides nothing:
+
+```text
+owned by an open leaf (`pending`) that records `entries` 407,894,592 -> 417,806,747; the reading for
+the leaf: 90 rule(s) new to the measurement (+9,520,101), 6 retired (-2,102,572), pre-existing rules
++6,685,637 up and -4,191,011 down, of the rise +2,313 on 22 rule(s) outside the sub-graph the new
+rules reach
+```
+
+⚠️ **The honest bound:** this invariant explains nothing about the rise. It records who owns it. The
+owning leaf still has to attribute the rise to the changes that caused it, then remove it, prove it
+irreducible under a coded invariant, or show it is the price of the language.
 
 ---
 

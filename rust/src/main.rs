@@ -2378,6 +2378,11 @@ fn load_grammar_bundle_from_json_value(
     pipeline: &mut RustASTPipeline,
 ) -> Result<LoadedGrammar> {
     let json_value = normalize_legacy_generation_ast_dump(json_value);
+    // `ENGINE-UNIVERSAL-SERVICES.174`: the refusal of a grammar with no entry suggests a rule the author wrote.
+    let first_written = json_value
+        .get("raw_ast")
+        .and_then(|raw_ast| raw_ast.as_array())
+        .and_then(|raw_ast| pgen::ast_pipeline::first_rule_written(raw_ast));
     let grammar = if let Some(raw_ast) = json_value.get("raw_ast") {
         let raw_ast_array = raw_ast
             .as_array()
@@ -2418,7 +2423,7 @@ fn load_grammar_bundle_from_json_value(
     // the linter's reachability roots see the same entry codegen will. Placed at this
     // chokepoint deliberately — see `apply_declared_entry_rule`.
     let mut grammar = grammar;
-    apply_declared_entry_rule(&mut grammar)?;
+    apply_declared_entry_rule(&mut grammar, first_written.as_deref())?;
 
     // PARSE-SOTA.8.1 (A1): the SINGLE grammar-load chokepoint every build path goes
     // through (--generate-parser/-stimuli, `make focus_*`, --lint-grammar). Reject a
@@ -2449,53 +2454,20 @@ fn load_grammar_bundle_from_json_value(
 /// is a SET of productions, so rule order should carry no meaning).
 ///
 /// A grammar that declares nothing is untouched: no reorder, byte-identical output.
-fn apply_declared_entry_rule(grammar: &mut LoadedGrammar) -> anyhow::Result<()> {
-    let declared = grammar
-        .annotations
-        .as_ref()
-        .map(|annotations| {
-            pgen::ast_pipeline::semantic_runtime::compile_entry_rule(annotations)
-                .map_err(|err| anyhow::anyhow!("grammar '{}': {}", grammar.grammar_name, err))
-        })
-        .transpose()?
-        .flatten();
-
-    // QUANT-PLUS-ITER.2 step C — director requirement (2026-07-26, verbatim): *"A main
-    // EBNF file shall contain one and only one `@entry: true` attached to the proper
-    // rule."* The "only one" half is enforced by `compile_entry_rule`; this is the
-    // "at least one" half. Declaring the start symbol is not optional, because the
-    // positional fallback is precisely the silent-re-rooting hazard this leaf exists
-    // to remove.
-    let Some(declared) = declared else {
-        return Err(anyhow::anyhow!(
-            "grammar '{}': no entry rule is declared. A main EBNF file must contain one and only \
-             one `@entry: true`, written directly above the rule where parsing starts:\n\
-             \n    @entry: true\n    {} := …\n\n\
-             (The first rule defined is no longer assumed to be the entry — relying on file \
-             order silently changes the accepted language when rules are reordered.)",
-            grammar.grammar_name,
-            grammar
-                .rule_order
-                .first()
-                .map(String::as_str)
-                .unwrap_or("<your entry rule>")
-        ));
-    };
-
-    let Some(index) = grammar.rule_order.iter().position(|r| *r == declared) else {
-        // Not reachable through the normal path — `compile_entry_rule` returns an
-        // ATTACHMENT key, so the rule necessarily exists. Kept as a named error
-        // rather than an `unwrap`, so a future caller that synthesizes annotations
-        // gets a diagnosis instead of a panic.
-        return Err(anyhow::anyhow!(
-            "grammar '{}': '@entry: true' is attached to '{}', which is not in the grammar's rule set",
-            grammar.grammar_name,
-            declared
-        ));
-    };
-
-    reorder_entry_first(&mut grammar.rule_order, index);
-    Ok(())
+///
+/// QUANT-PLUS-ITER.2 step C — director requirement (2026-07-26, verbatim): *"A main EBNF file shall contain one and only
+/// one `@entry: true` attached to the proper rule."* The "only one" half is enforced by `compile_entry_rule`, the "at
+/// least one" half by the library function this calls. `ENGINE-UNIVERSAL-SERVICES.174`: the normalization is the
+/// library's (`semantic_runtime::order_declared_entry_first`), so the interpreter's loader does the same; the CLI keeps
+/// this wrapper for its error type.
+fn apply_declared_entry_rule(grammar: &mut LoadedGrammar, first_written: Option<&str>) -> anyhow::Result<()> {
+    pgen::ast_pipeline::semantic_runtime::order_declared_entry_first(
+        &grammar.grammar_name,
+        &mut grammar.rule_order,
+        grammar.annotations.as_ref(),
+        first_written,
+    )
+    .map_err(|err| anyhow::anyhow!(err))
 }
 
 /// Move `rule_order[index]` to the front, preserving the relative order of the rest.
@@ -2802,6 +2774,10 @@ fn apply_grammar_profile_filter_resolved(
     let Some(annotations) = grammar.annotations.as_ref() else {
         return Ok((grammar, resolved_profile));
     };
+    // `ENGINE-UNIVERSAL-SERVICES.171`: a profile this grammar does not declare is refused here, as the
+    // embedding API refuses it; it used to drop every rule under a profile without a word.
+    pgen::ast_pipeline::check_requested_profile(annotations, requested_profile)
+        .map_err(|err| anyhow::anyhow!("Grammar '{}': {}", grammar.grammar_name, err))?;
 
     let retained_rule_order = grammar
         .rule_order
@@ -4769,6 +4745,14 @@ fn run_interpret_parse(
     entry_rule: Option<&str>,
     ast_json_out: Option<&str>,
 ) -> Result<()> {
+    // `ENGINE-UNIVERSAL-SERVICES.171`: this path reads the UNFILTERED grammar, so the check the profile filter
+    // makes for every other path is made here, before the input is read: a profile the grammar does not
+    // declare is refused by name, never read as the text's rejection at position 0.
+    if let (Some(requested), Some(annotations)) = (profile, grammar.annotations.as_ref()) {
+        pgen::ast_pipeline::check_requested_profile(annotations, requested)
+            .map_err(|err| anyhow::anyhow!("Grammar '{}': {}", grammar.grammar_name, err))?;
+    }
+
     // The shared source decoder, so a Latin-1 corpus row reaches the interpreter the same way it
     // reaches the generated parser (SV-CORPUS-GRAD.12c.1) instead of failing the whole run.
     // `JSON-RFC8259.6`: with the encodings the grammar allows its files.
@@ -7170,6 +7154,22 @@ mod tests {
             super::apply_grammar_profile_filter_resolved(fixture(false), None).expect("no directive");
         assert_eq!(profile, None, "no directive and none asked: no profile");
         assert_eq!(grammar.rule_order.len(), 2, "and the grammar is untouched");
+
+        // `ENGINE-UNIVERSAL-SERVICES.171`: a profile the grammar does not declare is refused by name, by the
+        // filter and by `--interpret-parse`, which reads the unfiltered grammar. The input path does not
+        // exist: the refusal comes before the input is read.
+        let refused = super::apply_grammar_profile_filter_resolved(fixture(true), Some("nosuch"))
+            .err()
+            .expect("an undeclared profile is refused by the filter")
+            .to_string();
+        assert!(refused.contains("'nosuch' is not declared by this grammar"), "{refused}");
+        let refused = super::run_interpret_parse(&fixture(true), "/nonexistent/pgen_171.txt", Some("nosuch"), None, None)
+            .expect_err("an undeclared profile is refused by --interpret-parse")
+            .to_string();
+        assert!(
+            refused.contains("'nosuch' is not declared by this grammar, which declares loose, strict"),
+            "{refused}"
+        );
     }
 
     /// A fixture's annotations with `@entry: true` on `rule`: what every grammar must declare.

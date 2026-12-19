@@ -180,7 +180,9 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
   shared runtime crate), the typed public API, the AST types and their serialization, naming, `no_std` (RGX's `rgx-core` has a
   `std` feature: read what it needs). Reads `rtl_frontend` first. Tier: ENGINE.
 - `.2` **The packaging pipeline**: grammar to crate, the generated code included in the package (never in Git), the size
-  checked, `cargo package` run in CI. Tier: ENGINE / OPS.
+  checked, `cargo package` run in CI. Each crate's package carries the text of the Apache License 2.0 (decision 4; `LICENSE`
+  section 4(a)): measured 2026-12-18, `cargo package --list` in `rtl_const_expr/` lists only the files of that directory, so
+  the root `LICENSE` is in no package until the pipeline puts a copy there. Tier: ENGINE / OPS.
 - `.3` **Hardening**: coverage-guided INPUT fuzzing of the crate's parse API (`cargo-fuzz` / libFuzzer, sanitizers on), seeded
   with the grammar's own stimuli samples and the family's corpus (for regex the PCRE2 oracle; PCRE2 ships its own libFuzzer
   harness under `testdata/fuzzing/`, prior art); the properties: no panic, no abort, no stack overflow on adversarial nesting
@@ -207,7 +209,15 @@ release number recorded in its changelog, and reaches `1.0` after a consumer has
 1. The crate names, and who owns the registry account and its publishing token.
 2. The PR policy above.
 3. Who answers public issues.
-4. The license (MIT today; MIT or Apache-2.0 is the Rust norm).
+4. ~~The license~~ — **answered** (the director, 2026-12-18: *"Let's apply your recommendation and let's GRAMORPH know"*):
+   **Apache-2.0, in every crate** (`docs/decisions/project_pgen_license_is_apache_2_0.md`). Every manifest declares
+   `license = "Apache-2.0"`; `LICENSE` and `README.md` already said it; the doctrine `LICENSE-AGREEMENT` holds the three
+   together on every commit; GRAMORPH was told that day. Before it, **the files disagreed** (read 2026-12-18, when GRAMORPH asked which
+   license applies to the crate it links, mail `msg_01a288568b3375f1a6b6821ef557a6fb`): the root `LICENSE` was the text of the
+   Apache License 2.0 (since the first commit, `2295bdfc0`) and `README.md` said Apache-2.0, while `rust/Cargo.toml` declared
+   `license = "MIT"` (since `2baa468f0`, 2025-09-02); `rtl_frontend`, `rtl_const_expr`, `tools/generators` and
+   `test_parsers/json_test` declared none, and there was no `NOTICE`. No decision record named the license. RGX and Nexsim
+   are told with the commit that changes the manifests.
 5. ~~Whether RGX stays internal~~ — **answered** (2026-11-20): crates.io, the regex crate first; RGX publishes later, on its own
    requirements.
 6. **Speed and the gate** (logged by the agent, 2026-12-07, `PGEN-PARSER-PUBLISH-0005`: two records disagree). The row of `RGX-0078` in

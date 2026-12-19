@@ -44,7 +44,8 @@ feed, a no-break space or a comment is refused.
   UTF-8 is refused before the parse, with the place of the first one. A byte order mark in front is refused too: the standard forbids
   it in a text that is sent, and lets a parser choose.
 - **Depth** has no limit of the grammar's. The parse runs on a stack sized from the host's memory, and a text too deep for it is
-  refused with a diagnostic that says so; the process goes on. On a machine with 24 GB a debug build reads 11,000 arrays and 10,000 objects
-  inside each other; `PGEN_PARSE_STACK_BYTES` raises the limit in proportion.
+  refused with a diagnostic that says so; the process goes on. On a machine with 24 GB the release build of `1.0.1` reads 66,820 arrays
+  and 64,446 objects inside each other, and refuses a deeper text in under 0.1 s; `PGEN_PARSE_STACK_BYTES` raises the limit in proportion.
+  Memory grows in line with the depth: 4,000 nested arrays take 38.8 MB.
 - **Length** has no limit of the grammar's either, and time and memory grow in proportion to it: 1.76 MB, an array of 160,000 numbers, takes
   0.65 s and 250 MB in a debug build.

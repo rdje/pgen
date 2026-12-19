@@ -263,10 +263,13 @@ RULES = (
       "rust/test_data/grammar_quality/*_realistic_corpus_v0.json",
       "rust/test_data/grammar_quality/*_external_corpus_triage_v0.json",
       "rust/test_data/grammar_quality/systemverilog_preprocessor_curated_differential_corpus.json",
-      "rust/test_data/grammar_quality/systemverilog_preprocessor_curated/*.expected.diag.json"),
+      "rust/test_data/grammar_quality/systemverilog_preprocessor_curated/*.expected.diag.json",
+      "rust/test_data/json_conformance/*.tsv", "rust/test_data/sv_port_kinds/*.json"),
      "a list of cases a gate feeds to a parser, each with the expectation a hand wrote for it; the gates read them "
      "(test_runner, the family quality and triage gates, sv_preprocessor_curated_differential_gate.sh) and none has a mode "
-     "that writes one"),
+     "that writes one. The last two since 2026-12-19: the texts of RFC 8259 / ECMA-404 / RFC 4627 with each standard's "
+     "verdict (rust/src/families/json.rs and json_conformance_gate.sh read it) and the examples of 1800-2017 23.2.2.3 with "
+     "each port's reading (rust/src/families/systemverilog/port_kinds.rs reads it), both written by hand"),
     ("contract", "authored",
      ("rust/test_data/ast_shape_contract/*.json", "rust/test_data/differential_baseline/*.json",
       "rust/test_data/grammar_quality/*.json", "rust/test_data/grammar_quality/*.env",

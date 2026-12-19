@@ -860,7 +860,7 @@ def self_test() -> int:
     # RED arm 2 — remove the terminals too: the strongest signal.  Every branch that names them goes
     # with them, in whichever rule (a terminal removed under a branch that still names it is another
     # defect than the one replayed here).
-    terminal_re = re.compile(r"^kw_tri[01]\s*:=\s*trivia\s*/tri[01]\\b/\s*\n", re.MULTILINE)
+    terminal_re = re.compile(r"^kw_tri[01]\s*:=\s*trivia\s*/tri[01]\\b/\s*(?:->\s*\$2\s*)?\n", re.MULTILINE)
     without_branches = branch_re.sub("", src)
     mutated2 = terminal_re.sub("", without_branches)
     if mutated2 == without_branches:

@@ -31848,21 +31848,32 @@ mod tests {
         generator.clear_reach_plan();
 
         // (2) THE INTRA-RULE HALF, on a class-B site the grammar still spells inline — the
-        // `.7.4.6.8` shape, an OR whose OWN node path crosses a `/q`. Read from the gap report of
-        // the 1.0.246 grammar (`--gap-report-json`: 15 branch targets under a `/q` in 6 rules, 48
-        // before the lift): `randomize_call`'s
-        // `( lparen ( variable_identifier_list | kw_null )? rparen )?` — IEEE 1800-2017 A.6.7.1 /
-        // §18.7's `randomize( null )` — is an OR under TWO nested `?`. Its own-rule plan (the
-        // witness pass's first attempt, `entry_rule == target_rule`) must force both.
+        // `.7.4.6.8` shape, an OR whose OWN node path crosses a `/q`: IEEE 1800-2017 A.6.7.1 /
+        // §18.7's `randomize( null )`, `( variable_identifier_list | kw_null )?`. Through 1.0.255
+        // `randomize_call` wrote it under TWO nested `?`. Since 1.0.256 the outer group is the rule
+        // `parenthesized_variable_identifier_list_kw_null_2be88ca4` (an absent group is `[]`), so the
+        // OR sits under one `?` of that rule and the outer `?` is `randomize_call@root/s2`, around a
+        // rule reference; no rule of 1.0.256 writes an OR under two nested `?` (a scan of the
+        // normalized tree, 2026-12-18). Its own-rule plan (the witness pass's first attempt,
+        // `entry_rule == target_rule`) forces the one `?` ...
+        let lifted = "parenthesized_variable_identifier_list_kw_null_2be88ca4";
         assert!(
-            generator.set_reach_plan_forcing_quantifiers(
-                "randomize_call",
-                "randomize_call",
-                "root/s2/q/s1/q",
-                1,
-                16
-            ),
-            "the real class-B target randomize_call@root/s2/q/s1/q#1 must still resolve to a reach path"
+            generator.set_reach_plan_forcing_quantifiers(lifted, lifted, "root/s1/q", 1, 16),
+            "the real class-B target {lifted}@root/s1/q#1 must resolve to a reach path"
+        );
+        let forced = forced_sites(&generator);
+        assert_eq!(
+            forced.get(&(lifted.to_string(), "root/s1".to_string())).copied(),
+            Some(1),
+            "the `( variable_identifier_list | kw_null )?` at root/s1 must be forced to expand — \
+             that expansion is the whole class-B fix"
+        );
+        assert_eq!(forced.len(), 1, "exactly the one optional is forced: {forced:?}");
+        generator.clear_reach_plan();
+        // ... and the plan from `randomize_call` forces both optionals, the outer one as a hop.
+        assert!(
+            generator.set_reach_plan_forcing_quantifiers("randomize_call", lifted, "root/s1/q", 1, 16),
+            "the class-B target {lifted}@root/s1/q#1 must resolve to a reach path from randomize_call"
         );
         let forced = forced_sites(&generator);
         assert_eq!(
@@ -31870,15 +31881,12 @@ mod tests {
                 .get(&("randomize_call".to_string(), "root/s2".to_string()))
                 .copied(),
             Some(1),
-            "the outer `( lparen … rparen )?` at root/s2 must be forced to expand"
+            "the outer `( lparen … rparen )?`, now `{lifted}?` at randomize_call@root/s2, must be forced"
         );
         assert_eq!(
-            forced
-                .get(&("randomize_call".to_string(), "root/s2/q/s1".to_string()))
-                .copied(),
+            forced.get(&(lifted.to_string(), "root/s1".to_string())).copied(),
             Some(1),
-            "the inner `( variable_identifier_list | kw_null )?` at root/s2/q/s1 must be forced to \
-             expand — that expansion is the whole class-B fix"
+            "the inner `( variable_identifier_list | kw_null )?` at {lifted}@root/s1 must be forced"
         );
         assert_eq!(
             forced.len(),
@@ -31913,10 +31921,21 @@ mod tests {
     #[test]
     fn raised_branch_plan_arms_the_prelude_on_the_real_systemverilog_subject() {
         // SV-EXH-PROOF.7.4.6.14: the same assertion against the REAL grammar and the REAL target
-        // that re-opens under `.7.4.6.13`'s backstop — `branch::net_declaration_sv_2017::root#2`,
-        // the `wildcard_escape_nettype_identifier` alternative. The synthetic controls above pin
-        // the mechanism; this pins the SUBJECT, so a grammar restructure that moves the gate out
-        // of that alternative fails here rather than silently in a 10-minute gate stage.
+        // that re-opens under `.7.4.6.13`'s backstop. The synthetic controls above pin the
+        // mechanism; this pins the SUBJECT, so a grammar restructure that moves the gate out of
+        // that alternative fails here rather than silently in a 10-minute gate stage.
+        //
+        // Through 1.0.255 the subject was `branch::net_declaration_sv_2017::root#2`, the
+        // `wildcard_escape_nettype_identifier` alternative. Since 1.0.256 (SV-PARSE-STRICT.6) a net
+        // type that the text does not declare is read by `unresolved_net_declaration_sv_2017`, whose
+        // name is `unresolved_nettype_identifier := wildcard_escape_nettype_identifier |
+        // imported_nettype_identifier`. The gate moved one rule down with its alternative, and the
+        // subject with it: alternative 0 of that Or. The whole-rule count descent still cannot see
+        // the gate, because the sibling `imported_nettype_identifier` holds no count gate (it holds
+        // `has_fact(imported_name, $body)`), so the targeted-alternative leg is the one that arms.
+        // (A plan for the outer alternative, `package_or_generate_item_declaration_sv_2017::root#14`,
+        // carries no prelude, measured 2026-12-18; the certificate witnesses that branch on seeds
+        // 0, 7 and 42 all the same.)
         use crate::ast_pipeline::{PipelineConfig, RustASTPipeline};
         use crate::ebnf_frontend::parse_ebnf_file_to_raw_ast_envelope;
 
@@ -31944,7 +31963,7 @@ mod tests {
         );
 
         let (entry, rule, node_path, branch_index) =
-            ("systemverilog_file", "net_declaration_sv_2017", "root", 2);
+            ("systemverilog_file", "unresolved_nettype_identifier", "root", 0);
         assert!(
             generator.set_reach_plan_forcing_quantifiers_with_prelude(
                 entry,
@@ -31966,7 +31985,8 @@ mod tests {
             prelude.gated_rule, "wildcard_escape_nettype_identifier",
             "the prelude must arm on the `fact_count_at_least(wildcard_import_open, 1)` gate \
              inside the TARGETED alternative — the whole-rule descent cannot see it, because \
-             `net_declaration_sv_2017`'s root Or leads with the ungated `wire a;` alternative"
+             `unresolved_nettype_identifier`'s Or has the sibling `imported_nettype_identifier`, \
+             which no count gate holds"
         );
     }
 

@@ -118,45 +118,8 @@
 # Release 1.1.121 (ledger REGEX-0182): THE SAME TABLE WITH ONE MORE ROW, its first. In UTF-8 and UTF-16 a `\C`, one code unit, has no
 # length in characters, and PCRE2 refuses it in a lookbehind (error 136). `directive_option_utf8` and `directive_option_utf16` ask this
 # table of the finished tree, so that a call is followed, `(*UTF8)(?<=(?1))(\C)`, and a lookahead or a text after `(*ACCEPT)` is not
-# counted, as PCRE2 does. A pattern with neither option asks nothing of it. A change of one table is a change of both.
-@tree_measure: {
-  name: lookbehind_length_in_utf, at: pattern, otherwise: 1,
-  longest: 65535, longest_if_varies: 255, alternatives_read: 2001,
-  numbered_by: regex_capture_group, unnumbered_by: regex_uncounted_group, signs: { back: "-", ahead: "+" },
-  rows: [
-    { when: { type: escape, kind: single_byte }, length: unlimited },
-    { when: { type: piece, "atom.kind": [lookahead, non_atomic_lookahead, scan_substring_group, posix_word_start] }, items: atom },
-    { when: { type: piece, "atom.kind": alpha_lookaround, "atom.name": [pla, positive_lookahead, nla, negative_lookahead, napla, non_atomic_positive_lookahead] }, items: atom },
-    { when: { type: piece }, repeat: atom, least: quantifier.min, most: quantifier.max },
-    { when: { kind: capturing_group }, alternatives: body, target: true },
-    { when: { kind: [named_group, python_named_group] }, alternatives: body, target: true, named: name },
-    { when: { kind: branch_reset_group }, alternatives: body, renumbers: true },
-    { when: { kind: [noncapturing_group, atomic_group, script_run_group, scoped_inline_modifiers] }, alternatives: body },
-    { when: { kind: [lookbehind, non_atomic_lookbehind] }, alternatives: body, bounded: true },
-    { when: { kind: alpha_lookaround, name: [plb, positive_lookbehind, nlb, negative_lookbehind, naplb, non_atomic_positive_lookbehind] }, alternatives: body, bounded: true },
-    { when: { kind: [lookahead, non_atomic_lookahead, alpha_lookaround, scan_substring_group] }, alternatives: body, apart: true },
-    { when: { kind: conditional, "condition.kind": define }, length: 0, within: yes_branch },
-    { when: { kind: conditional, "condition.kind": [lookahead, lookbehind, non_atomic_lookahead, non_atomic_lookbehind, alpha_lookaround] }, branches: [[condition, yes_branch], no_branch] },
-    { when: { kind: conditional, "condition.kind": callout_assertion }, branches: [["condition.assertion", yes_branch], no_branch] },
-    { when: { kind: conditional }, branches: [yes_branch, no_branch] },
-    { when: { type: backreference, kind: numeric }, refers_to_number: index, one_target: true },
-    { when: { type: backreference, kind: numeric_backreference }, refers_to_number: ref.value, sign: ref.sign, one_target: true },
-    { when: { type: backreference, kind: [named, named_braced, python_named] }, refers_to_name: ref, one_target: true },
-    { when: { type: backreference, kind: subroutine_numeric }, refers_to_number: ref.value, sign: ref.sign },
-    { when: { type: backreference, kind: subroutine_named }, refers_to_name: ref },
-    { when: { kind: subroutine_call, "target.kind": numeric }, refers_to_number: target.value, sign: target.sign },
-    { when: { kind: subroutine_call, "target.kind": [named, python_named] }, refers_to_name: target.name },
-    { when: { kind: subroutine_call }, length: unlimited },
-    { when: { kind: directive_verb, "body.name": [ACCEPT, FAIL, F] }, ends: true },
-    { when: { kind: directive_verb, "body.kind": [accept, fail] }, ends: true },
-    { when: { kind: [directive_verb, comment, callout, inline_modifiers, mark, code_block] }, length: 0 },
-    { when: { kind: quoted_literal }, count: body },
-    { when: { type: anchor }, length: 0 },
-    { when: { type: escape, kind: shorthand, char: X }, length: unlimited },
-    { when: { type: escape, kind: shorthand, char: R }, length: [1, 2] },
-    { when: { type: escape, kind: shorthand, char: [E, b, B, A, Z, z, G, K] }, length: 0 }
-  ]
-}
+# counted, as PCRE2 does. A pattern with neither option asks nothing of it.
+@tree_measure: { name: lookbehind_length_in_utf, like: lookbehind_length, rows: [ { when: { type: escape, kind: single_byte }, length: unlimited } ] }
 # `relaxed` ACCEPTS EVERY TEXT THE DEFAULT PROFILE ACCEPTS (release 1.1.118, ledger REGEX-0157,
 # ENGINE-UNIVERSAL-SERVICES.149). The two profiles are two selections of rules; where the default profile was given
 # PCRE2's reading of an escape, `relaxed` kept the older reading of the same text and lost patterns the default profile

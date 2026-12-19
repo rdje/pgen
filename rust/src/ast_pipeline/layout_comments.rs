@@ -66,16 +66,21 @@ pub fn comment_form_at<'f, S: AsRef<str>>(forms: &'f [CommentForm<S>], rest: &[u
         .find(|form| rest.starts_with(form.open.as_ref().as_bytes()))
 }
 
-/// Does the literal terminal `expected` begin as a declared comment does, or is it the beginning of one? Then the
-/// bytes at a comment's opening are that terminal's to match, and no comment is skipped in front of it: a division
-/// sign must not be sought behind a `//` comment, nor `//` itself.
+/// Where the opening of `form` stands, does a token that matches `length` bytes there take them, or does the comment?
+///
+/// The token, if it reads the whole opening; a shorter one is only the beginning of the comment. A language reads its
+/// longest lexical element: no minus sign stands in `a -- note`, and in `a /* note */ / b` the division is the second
+/// `/` (`ENGINE-UNIVERSAL-SERVICES.165`; before it the shorter token won, and that text was refused). `None`: the token
+/// does not match there.
 #[inline]
-pub fn terminal_shares_a_comment_opening<S: AsRef<str>>(forms: &[CommentForm<S>], expected: &str) -> bool {
-    !expected.is_empty()
-        && forms.iter().any(|form| {
-            let open = form.open.as_ref();
-            expected.starts_with(open) || open.starts_with(expected)
-        })
+pub fn token_takes_the_opening<S: AsRef<str>>(form: &CommentForm<S>, length: Option<usize>) -> bool {
+    length.is_some_and(|length| length >= form.open.as_ref().len())
+}
+
+/// The same question for a literal terminal, which matches its own text or nothing.
+#[inline]
+pub fn literal_takes_the_opening<S: AsRef<str>>(form: &CommentForm<S>, expected: &str) -> bool {
+    expected.starts_with(form.open.as_ref())
 }
 
 /// Would `right`, appended to `left`, open a comment across the joint? The sample generator puts a blank there.
@@ -255,13 +260,14 @@ mod tests {
     }
 
     #[test]
-    fn a_terminal_that_shares_an_opening_keeps_its_bytes() {
-        let verilog = forms(&[&[("open", "//")], &[("open", "/*"), ("close", "*/")]]);
-        for (terminal, shares) in [("/", true), ("//", true), ("///", true), ("/*", true), ("/=", false), ("#", false), ("*", false), ("", false)] {
-            assert_eq!(terminal_shares_a_comment_opening(&verilog, terminal), shares, "{terminal:?}");
+    fn a_token_takes_the_opening_if_it_reads_all_of_it() {
+        let line = CommentForm { open: "//", close: None };
+        for (terminal, takes) in [("/", false), ("//", true), ("///", true), ("/*", false), ("/=", false), ("", false)] {
+            assert_eq!(literal_takes_the_opening(&line, terminal), takes, "{terminal:?}");
         }
-        let none: [CommentForm<&str>; 0] = [];
-        assert!(!terminal_shares_a_comment_opening(&none, "/"));
+        for (length, takes) in [(None, false), (Some(0), false), (Some(1), false), (Some(2), true), (Some(9), true)] {
+            assert_eq!(token_takes_the_opening(&line, length), takes, "{length:?}");
+        }
     }
 
     #[test]

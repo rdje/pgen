@@ -970,6 +970,45 @@ sooner than it should. That footprint is tracked as `ENGINE-UNIVERSAL-SERVICES.6
 ceiling removed (`.65`, above) and the cycle check no longer reading the whole stack (`.68`), it is what
 actually bounds ingestion today.
 
+### Since 2026-12-18: a text deeper than the stack is refused, and never ends the process
+
+`ENGINE-UNIVERSAL-SERVICES.163`, `.164` and `.178`, released with SystemVerilog `1.0.256`, the preprocessor `1.0.30`, VHDL
+`1.0.11`, regex `1.1.122`, JSON `1.0.1`, `rtl_frontend` `1.0.6` and `rtl_const_expr` `1.0.4`. Three things hold for every
+family:
+
+- **Memory grows in line with the depth.** It grew with its square: VHDL took 302 GB after a minute on 40,000 nested
+  parentheses. Now 3,200 levels take 27 MB.
+- **A text deeper than the stack can follow is refused, with this diagnostic, and the process goes on:**
+
+  ```text
+  The text nests deeper than this parse can follow at position 142161
+  ```
+
+  Through `--parse` and `--parse-dump-ast` alike. The embedding API answers such a text with `E_PARSE_FAILURE`, the code of a
+  rejection (its library tests read that code for SystemVerilog and VHDL); a code of its own for a stop by depth is
+  `ENGINE-UNIVERSAL-SERVICES.177`. A rule refused
+  for lack of stack ends the parse: it is never taken as "this rule does not match", so no other alternative can win in its
+  place and the refusal does not grow with the depth past the boundary. Before this release a VHDL text of about 150,000
+  levels could end the process (exit code `134`, a stack overflow) while its tree was built.
+- **The deepest text accepted** is set by the parse stack, which is derived from the host (see [the glossary](glossary.md#the-parse-stack)). On a 24 GiB host
+  (384 MiB), one parse at a time:
+
+  | Family | Text | Deepest accepted | Refused past it |
+  | --- | --- | ---: | --- |
+  | `systemverilog` | nested casts `int'(…)` in an `assign` | 7,126 | 0.19 to 0.24 s, however deep |
+  | `systemverilog_preprocessor` | nested `` `ifdef `` | 105,301 | 0.8 to 1.0 s |
+  | `vhdl` | nested parentheses in a constant | 142,094 | 1.8 s up to about 159,400 levels, then 0.1 s |
+  | `json` | nested arrays / objects | 66,820 / 64,446 | 0.05 to 0.10 s |
+  | `rtl_frontend` | nested parentheses | 62,236 | 1.8 s, at every reading up to 70,236 levels |
+  | `rtl_const_expr` | nested parentheses | 79,689 | 1.9 s just past it, 0.08 s further |
+  | `regex` | nested groups | 250, PCRE2's own limit | the limit's sentence |
+
+  The 1.8 s of VHDL, `rtl_frontend` and `rtl_const_expr` just past the boundary is the time the tree's build takes to give
+  the stack back: the match accepts the text and the build cannot follow it. The verdict is right; making it fast is
+  `ENGINE-UNIVERSAL-SERVICES.181`, after this release.
+
+`PGEN_PARSE_STACK_BYTES` buys depth: the boundary moves with the stack.
+
 ## Driving A Generated Parser Rule By Rule
 
 A consumer does not have to parse a whole text through the grammar's entry rule. Every rule of a grammar is a public

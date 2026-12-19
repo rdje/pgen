@@ -523,7 +523,7 @@
             "\"*\""
           ]
         },
-        "snake_to_pascal": {
+        "pascal": {
           "message": [
             "'_'"
           ]
@@ -643,7 +643,18 @@
         }
       },
       "rust/src/ast_pipeline/library.rs": {},
-      "rust/src/ast_pipeline/lr_chain_fold.rs": {},
+      "rust/src/ast_pipeline/lr_chain_fold.rs": {
+        "is_rule_name": {
+          "notation": [
+            "'_'"
+          ]
+        },
+        "parse_operator_levels": {
+          "notation": [
+            "':'"
+          ]
+        }
+      },
       "rust/src/ast_pipeline/mutual_recursion_handler.rs": {},
       "rust/src/ast_pipeline/pgen_value.rs": {},
       "rust/src/ast_pipeline/semantic_runtime.rs": {

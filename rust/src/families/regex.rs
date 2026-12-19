@@ -31,8 +31,8 @@ pub const CALLER_STACK_BYTES_PER_OPENING: usize = if cfg!(debug_assertions) { 12
 
 /// This family's downstream contract identity (`docs/contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md`
 /// carries the same pair; the ledger drift test holds them equal).
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.1.124";
-pub const PARSER_RELEASE_VERSION: &str = "1.1.121";
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.1.125";
+pub const PARSER_RELEASE_VERSION: &str = "1.1.122";
 pub const AST_DUMP_SCHEMA_VERSION: u32 = 1;
 
 pub fn contract() -> Option<FamilyContract> {

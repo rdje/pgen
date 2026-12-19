@@ -41,14 +41,14 @@ Measured at seed 0, `--count 40`, against the generated parsers in the tree.
 | grammar | certified | coverage | notes |
 |---|---|---|---|
 | `json` | ✅ **yes** | 15 rules · 15 witness · 0 proof · 0 unknown | every rule proven or witnessed |
-| `regex` | ✅ **yes** | 599 rules · 461 witness · 138 proof · 0 unknown | every rule proven or witnessed; 74 rule(s) have a text the grammar declares (`@witness`) as their only witness: the parser reaches them, the sample generator does not (56 of 56 declared texts hold) |
+| `regex` | ✅ **yes** | 599 rules · 461 witness · 138 proof · 0 unknown | every rule proven or witnessed; 75 rule(s) have a text the grammar declares (`@witness`) as their only witness: the parser reaches them, the sample generator does not (56 of 56 declared texts hold) |
 | `return_annotation` | ⛔ **no** | 35 rules · 33 witness · 0 proof · 2 unknown | **2 rule(s) UNKNOWN** — no generated sample reaches them and no proof covers them |
 | `rtl_const_expr` | ✅ **yes** | 48 rules · 48 witness · 0 proof · 0 unknown | every rule proven or witnessed |
 | `rtl_frontend` | ✅ **yes** | 169 rules · 168 witness · 1 proof · 0 unknown | every rule proven or witnessed |
 | `semantic_annotation` | ⛔ **no** | 126 rules · 94 witness · 0 proof · 32 unknown | **32 rule(s) UNKNOWN** — no generated sample reaches them and no proof covers them |
 | `systemverilog_preprocessor` | ✅ **yes** | 276 rules · 258 witness · 18 proof · 0 unknown | every rule proven or witnessed |
 | `vhdl` | ✅ **yes** | 225 rules · 225 witness · 0 proof · 0 unknown | every rule proven or witnessed |
-| `systemverilog` | ⚠️ **unverified** | 1533 rules · 1520 witness · 13 proof · 0 unknown (canonical unknown 14) | from the tracked union contract, **not re-measured here** (~2 min/seed × 3 seeds × 4 configs). Proof freshness vs the parser in the tree: **STALE** |
+| `systemverilog` | ⚠️ **unverified** | 1654 rules · 1630 witness · 24 proof · 0 unknown (canonical unknown 15) | from the tracked union contract, **not re-measured here** (~2 min/seed × 3 seeds × 4 configs). Proof freshness vs the parser in the tree: **fresh** |
 
 **6 of 9 shipped grammars are certified** — every rule proven or witnessed, UNKNOWN=0.
 

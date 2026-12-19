@@ -34,6 +34,89 @@ This book is **live** and tracks current main HEAD. Versioning summary:
 
 - The most recent release is the first entry below; the contract's *Contract Identity* section holds its number.
 
+### 1.0.256 / Contract 1.0.256 — SV-AST-SHAPE-FIDELITY.8 to .18, SV-PARSE-STRICT.5 to .8 and .10, on ENGINE-UNIVERSAL-SERVICES.163 to .180 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18), ledger `SV-0142` to `SV-0145`, `SV-0147` to `SV-0156` and `SV-0161` (`Released`), **schema 34 → 35**: the tree says what the standard writes
+
+**The tree changes shape.** [Schema Versioning](schema-versioning.md) row 35 lists every change, the
+[Json Carrier](json-carrier.md#schema-35-release-10256-what-changed-in-every-row-below) writes the seven that hold for
+every rule, and the contract's release notes give each before and after. Three of them, on this text:
+
+```systemverilog
+module m;
+  logic [WIDTH-1:0] q;
+  initial /* c */ $display("x");
+  initial y = errors + q * 2 - 1 << 1;
+endmodule
+```
+
+| What | `1.0.255` | `1.0.256` |
+|---|---|---|
+| the system task's name | `"name": [["/* c */"], "$display"]`: the comment before it, then the name | `"name": "$display"` |
+| the range `[WIDTH-1:0]` | `{lo: <WIDTH-1>, hi: <0>}`: the left bound under the name `lo` | `{left: <WIDTH-1>, right: <0>}` |
+| `errors + q * 2` | `{kind: "operand_chain", first: <errors>, rest: [[{kind: "plus"}, [], <q>], [{kind: "star"}, [], <2>], …]}`, each operand under `{kind: "sv_2017"}` | `{kind: "binary", op: {kind: "plus"}, left: <errors>, right: {kind: "binary", op: {kind: "star"}, left: <q>, right: <2>}}`, inside `((errors + q * 2) - 1) << 1` |
+
+The tree of Table 11-2 holds wherever an expression stands: in a `constant_expression`, in the condition of a
+constraint implication, in the index of an element whose member follows (`a[i+1*2].b` gives the index `i + (1 * 2)`;
+through `1.0.255` it was `{first, rest, ternary}`), and on the left of a timing-check comparison
+(`$setup(d, posedge clk &&& a + b * c == 1'b0, 1)` gives `{kind: "eq", lhs: <a + (b * c)>, rhs: {kind: "1'b0"}}`;
+through `1.0.255` the left was `{kind: "base", body: {kind: "operand_chain", …}}`).
+
+**What is read now, and what is refused.**
+
+```systemverilog
+package pkg; typedef int T; endpackage
+package pkg2; endpackage
+import pkg::T;
+module m (input wire load, in, output reg q);
+  import pkg2::*;
+  T x;                         // read; through 1.0.255 the module was refused here (SV-0142)
+  typedef int U;
+  U y;                         // a variable_decl; was a net, kind "alias", nettype U (SV-0143)
+  struct packed { logic a; } s;
+  wire z;
+  assign z = s.a;              // a hierarchical name; was a call of an array method `a` (SV-0148)
+  initial if (load ? in : q) q = 1;   // read; refused through 1.0.255 (SV-0153)
+endmodule
+
+module bad1 (a, input x); endmodule   // refused; accepted through 1.0.255 (SV-0145)
+module bad2 (ref wire r); endmodule   // refused; accepted through 1.0.255 (SV-0147)
+```
+
+The port refusals hold under `sv_2023_tolerant` too. That profile is `sv_2023` plus a closed list of spellings
+([Tool tolerance](glossary.md#tool-tolerance)), and `= value` on an output net, which Verilator accepts (`output wire out1 =
+1'b1` in its `t_var_tieout.v`), is not on the list.
+
+The ports of `m` are `load`: `{kind: "declared", header: {direction: {kind: "input"}, port_type: {net_type: {kind:
+"wire"}, var_keyword: [], data_type: {kind: "implicit", …}}}, …}`, `in`: `{kind: "inherited", name, dims, default}`
+(it takes `load`'s direction and type, IEEE 1800-2017 23.2.2.3), and `q`: `declared` with `net_type: []` and
+`data_type` `reg`. Through `1.0.255` they were `net_or_interface`, `variable` and `net_or_interface`, and `in`'s kind
+said a variable where the standard makes a net.
+
+**Consumers.** Read the new shapes before you link this release: a walker that matched an edition wrapper, an operand
+chain, a range's `lo` / `hi`, a port's `net_or_interface`, a select's `member_chain` or a token pair finds none. A
+select is `{tail}` or `{bits}`: a member, `s.a`, is part of the name before it, and `member_chain` was `[]` in every
+select of the corpus (`SV-0161`). Compare the schema the library
+publishes (`ast_dump_schema_version`, now `35`) with the one your walker was written for, as
+[Walking the AST](walking-the-ast.md#schema-version-aware-walking) shows. `SV-0146` stays open: a type declared in
+another design unit is still accepted.
+
+**Found while writing this release, planned for `1.0.257`.** `SV-0157`: `function void f();` gives one port with
+nothing in it, and `function void f(int); endfunction` is accepted, a port without a name outside a prototype, which
+A.2.7 footnote 23 forbids. `SV-0158`: a bare name as an index, `a[i]`, is `{kind: "method", …}`. `SV-0159`: in
+`a[i+1].b` the name `i` is read as a constant primary (`ps_parameter`), in `e[k+1]` as `hierarchical`. `SV-0160`: a
+call of a user's method, `obj.get(1)`, is returned as a built-in array method (`array_manipulation`).
+Found the same day, reading the trees of classes, scopes and processes for a consumer: `SV-0162`, `obj.randomize(v, w)
+with (v) { … }` and `std::randomize(y) with { … }` lose their variables (`args: {items: {items:
+"<invalid_sequence_access>"}}`), and under `sv_2023` so does `class c extends b(default);`; `SV-0163`, `c::m` with `c` a
+class reads `{kind: "package_scope", body: {kind: "package", name: c}}`, as `pk::m` does with `pk` a package; and three
+lists come as a head and a tail (`for (int j = 0, k = 1; …)`, the productions of a `randsequence`, a parameter port list
+that begins with `type`), each to become one ordered list (`SV-AST-SHAPE-FIDELITY.25`).
+
+**Memory, depth and speed** (the engine of this release, every family alike). Nested casts `int'(…)` in an `assign`, 400
+levels, took 107.9 MB at the peak and take 43.3 MB. With the parse stack of a 24 GiB host, 7,126 levels parse in 0.31 s; a
+deeper text is refused with `The text nests deeper than this parse can follow at position …` in about 0.2 s, where
+`1.0.255` took 57.4 s at 12,000 levels. Instructions per parse, against `1.0.255`, on 80 files of the corpus drawn with a
+fixed seed: +1.07 % (geometric mean).
+
 ### 1.0.255 / Contract 1.0.255 — ENGINE-UNIVERSAL-SERVICES.151, .68 (`PGEN-REGEX-PCRE2-0103`, 2026-12-17), ledger `SV-0140` (`Released`), **schema 34 unchanged**: names keep their case, and depth costs time in proportion
 
 **A type named `True` is not `true`.** IEEE 1800-2017 §5.6: "Identifiers shall be case sensitive."

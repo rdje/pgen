@@ -15,11 +15,31 @@ When investigating "what changed and why," start with the contract document, dro
 
 ## Why this index is short by design
 
-The SystemVerilog parser's changelog index is long because its return-annotation campaign landed rule-by-rule across 115 slices, each bumping the schema version and getting its own row. **The rtl_const_expr grammar is different: it is a small grammar (constant expressions only) that was typed in a single comprehensive slice — RTL-CE-Slice-1 — followed by one correctness fix — RTL-CE-Slice-2 — so the rtl_const_expr schema timeline has exactly three entries.** (Release `1.0.3` moves no shape, so it has no row in that timeline.) This is the intended state, not an incomplete index. Subsequent shape-affecting slices, if any, will each add a contract Highlights section, a [Schema Versioning](schema-versioning.md) row, and an entry below.
+The SystemVerilog parser's changelog index is long because its return-annotation campaign landed rule-by-rule across 115 slices, each bumping the schema version and getting its own row. **The rtl_const_expr grammar is different: it is a small grammar (constant expressions only) that was typed in a single comprehensive slice — RTL-CE-Slice-1 — followed by one correctness fix — RTL-CE-Slice-2 — so the rtl_const_expr schema timeline has exactly three entries.** (Releases `1.0.3` and `1.0.4` move no shape, so they have no row in that timeline.) This is the intended state, not an incomplete index. Subsequent shape-affecting slices, if any, will each add a contract Highlights section, a [Schema Versioning](schema-versioning.md) row, and an entry below.
 
 ## Releases relevant to this book
 
 This book is **live** and tracks current main HEAD. The entries below mirror the release sections and the "Schema Versioning" table in `docs/contracts/PGEN_RTL_CONST_EXPR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
+
+### 1.0.4 / Contract 1.0.4 — ENGINE-UNIVERSAL-SERVICES.163 and .165 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18), ledger `RTL-CE-0003` — a comment in front of `/`, and memory in line with the depth
+
+A comment in front of the operator `/` was not skipped: where a rule asked for the token `/`, the parser skipped no comment
+that begins with `/`. Now a token takes the bytes where a comment opens only if it reads the comment's whole opening, and `/`
+does not read `/*` or `//`.
+
+| Text | `1.0.3` | `1.0.4` |
+|---|---|---|
+| `1 /* c */ + 2` | accepted | accepted |
+| `1 /* c */ / 2` | **refused** | accepted |
+| `1 // c`, then `/ 2` on the next line | **refused** | accepted |
+
+A nested expression costs memory in line with its depth: `((…(1)…))` at depth 50, 100, 200 and 400 took 9.7, 19.7, 56.4 and
+204.7 MB at its peak and takes 3.6, 4.2, 5.7 and 8.1 MB (measured on the release candidate, one parse at a time). With the parse
+stack of a 24 GiB host, 79,689 nested parentheses parse in 0.23 s; a deeper text is refused with `The text nests deeper than this parse
+can follow at position …` and never ends the process.
+
+**Consumers.** Nothing to change. The 92 texts of the curated list and the shape contract give the same verdicts and the
+same trees in both releases; AST-dump schema `2` and the 26 annotations are unchanged.
 
 ### 1.0.3 / Contract 1.0.3 — ENGINE-UNIVERSAL-SERVICES.161 (`PGEN-REGEX-PCRE2-0103`, 2026-12-17), ledger `RTL-CE-0002` — the comments are SystemVerilog's
 
@@ -70,7 +90,7 @@ The pre-typing baseline.
 
 ## Bug ledger status
 
-`docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md` is the canonical per-bug tracker. It carries one rtl_const_expr row, `RTL-CE-0002` (release `1.0.3`) — the three defects corrected in release `1.0.2` were caught internally by a worked-example pass before any downstream report, so they are tracked as the RTL-CE-Slice-2 contract Highlights section rather than as ledger rows. When a downstream rtl_const_expr bug is accepted, it gets a ledger row recording the reproducer bundle, root cause, fix proof, and the parser release it was fixed in; this index will then point at the relevant contract Highlights section for any accompanying shape change. Reports follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`.
+`docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md` is the canonical per-bug tracker. It carries two rtl_const_expr rows, `RTL-CE-0002` (release `1.0.3`) and `RTL-CE-0003` (release `1.0.4`) — the three defects corrected in release `1.0.2` were caught internally by a worked-example pass before any downstream report, so they are tracked as the RTL-CE-Slice-2 contract Highlights section rather than as ledger rows. When a downstream rtl_const_expr bug is accepted, it gets a ledger row recording the reproducer bundle, root cause, fix proof, and the parser release it was fixed in; this index will then point at the relevant contract Highlights section for any accompanying shape change. Reports follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`.
 
 ## How to follow per-slice changes
 

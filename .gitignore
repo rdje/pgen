@@ -654,3 +654,6 @@ docs/tasks/artifacts/sv_corpus_grad/dark_chained_only/adjudication.md
 /tests/hierarchical_test.txt
 /tests/inputs/final_test_inputs.txt
 /tests/inputs/generated_test_inputs.txt
+# the default outputs of two tools run from the repository root: parseability_probe --parse-dump-ast GRAMMAR FILE writes
+# <grammar>_ast.json, ast_pipeline --dump-gen-ast writes gen_ast.json (a stray regex_ast.json, 2026-12-18)
+/*_ast.json

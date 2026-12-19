@@ -7,7 +7,7 @@
 - Read `MEMORY_ARCHITECTURE.md`, `README.md` and `TOOLBOX.md`, then the leaf below. Commits follow `COMMIT.md`. Decisions: `docs/decisions/INDEX.md`, first [[project_north_star]] and [[project_standing_tripwires]].
 
 ## Current state (OVERWRITE this block each update — do not append)
-- **active_work_unit**: `ENGINE-UNIVERSAL-SERVICES` `.163` to `.171` (`docs/tasks/ENGINE-UNIVERSAL-SERVICES.md`), then SystemVerilog `1.0.256` (`SV-AST-SHAPE-FIDELITY`, `SV-PARSE-STRICT`).
-- **next_action**: the engine change by `scripts/emission_chain.sh` (about 4.75 h), from `rust/target/routed_in_5/g24/tape/fresh.sh` (steps `apply like ceiling proof comment extract rank lrprof profname`); RGX's 3-to-5-minute C ABI build runs first, on my word, and ends with its "done". Then SystemVerilog `1.0.256` from `rust/target/routed_in_5/g24/sv/l.ebnf`, and the regex release with `REGEX-0188` (the 8-bit library's name limits under the default profile, decided 2026-12-18).
+- **active_work_unit**: `PGEN-SV-AST-SHAPE-FIDELITY-0017` is committed (SystemVerilog `1.0.256`, svpp `1.0.30`, VHDL `1.0.11`, regex `1.1.122`, JSON `1.0.1`, rtl_frontend `1.0.6`, rtl_const_expr `1.0.4`; the engine leaves `.163` to `.182`; Apache-2.0); not pushed.
+- **next_action**: tell Nexsim, RGX and GRAMORPH the commit; then the CI mirror and `bash scripts/replay_doctrines_fresh_clone.sh HEAD`, then the push (RGX moves its pin to `1.1.122`). Beside the mirror, documents only: the API reference decision (`rust/target/eng171/api_reference_plan.md`). Then `.176`/`.177` (GRAMORPH), REGEX-0188 (`1.1.123`), SV `1.0.257` (`SV-AST-SHAPE-FIDELITY.19` to `.25`), `SV-SPEED.5`.
 - **in_flight_uncommitted**: none.
 - **blockers**: none.

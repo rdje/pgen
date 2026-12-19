@@ -2841,6 +2841,20 @@ EXTRA_PINNED[("Surelog", "tests/PragmaProtect/top.sv")] = ("must_reject",
     "golden log PragmaProtect.log, which completes and records what Surelog tolerates (SV-CORPUS-GRAD.57 had read "
     "it as testimony that the unit parses)")
 
+# SV-PARSE-STRICT.10 (SystemVerilog 1.0.256): the one corpus file that writes a form footnote 2 of Syntax 23-4 forbids
+# and that its suite expects to pass. The key read Verilator's driver; the standard decides.
+EXTRA_PINNED[("verilator", "test_regress/t/t_var_tieout.v")] = ("must_reject",
+    "pinned SV-PARSE-STRICT.10: line 40 `output wire out1 = 1'b1,` initialises an output port of a NET type. IEEE "
+    "1800-2017 23.2.2, footnote 2 of Syntax 23-4 (docs/systemverilog/2017/md/section-23-modules-and-hierarchy.md:403-404; "
+    "Annex A footnote 2, docs/systemverilog/2017/md/section-41-data-read-api.md:3465-3467), the same in IEEE 1800-2023 "
+    "(docs/systemverilog/2023/md/section-23-modules-and-hierarchy.md:404-405): 'It shall be illegal to initialize a port "
+    "that is not a variable output port'. Lines 41 to 43 (`output integer`, `output var`, `output var logic`) are "
+    "variable outputs and legal. Reproducer on the release probe of 1.0.256, sv_2017 and sv_2023: "
+    "`module m(output wire b = 1); endmodule` REFUSED and `module m(output var b = 1); endmodule` ACCEPTED; the bank "
+    "rows stimuli/sv/adjudication_repros/invalid_output_wire_port_default.sv and invalid_output_net_port_default.sv. "
+    "Verilator compiles the file (its driver t_var_tieout.py expects success): a tool's tolerance, not a derivation. "
+    "Whether sv_2023_tolerant takes the spelling is the director's open call (SV-PARSE-STRICT.10)")
+
 
 class VerilatorIndex:
     """Answer key from t/*.py driver conventions + t/*.out goldens."""

@@ -7,9 +7,9 @@ This is the document downstream projects such as RGX should read first when deci
 
 ## Contract Identity
 - Contract version:
-  - `1.1.124`
+  - `1.1.125`
 - Parser release version:
-  - `1.1.121`
+  - `1.1.122`
 - Embedding API contract baseline:
   - `1.2.0`
 - Regex AST-dump schema version:
@@ -19,7 +19,7 @@ This is the document downstream projects such as RGX should read first when deci
 - Current stable host profile:
   - `regex_default`
 - Current live status:
-  - `In Progress` in the done-bar register since 2026-11-30: the released-parser bug ledger holds open entries of the family. After release `1.1.121` it is one: `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong); the section *The current PCRE2-conformance snapshot* names it with its way around. `REGEX-0168` (this contract and the books named fields that embedding API `2.0.0` had moved) is closed since 2026-12-17: the Rust that the regex book shows is code that a test compiles and runs. Release `1.1.121` released `REGEX-0133`, `REGEX-0136`, `REGEX-0151`, `REGEX-0152`, `REGEX-0161`, `REGEX-0166`, `REGEX-0170`, `REGEX-0171`, `REGEX-0172` and the last form of `REGEX-0163` (its section below). Release `1.1.119` released `REGEX-0125`, `REGEX-0153`, `REGEX-0164`, `REGEX-0165` and three of the four open forms of `REGEX-0163`. Release `1.1.118` released `REGEX-0129`, `REGEX-0143`, `REGEX-0157`, `REGEX-0158`, `REGEX-0162` and most of `REGEX-0163`. Release `1.1.117` released `REGEX-0137`, `REGEX-0140`, `REGEX-0141`, `REGEX-0142`, `REGEX-0144`, `REGEX-0145`, `REGEX-0147`, `REGEX-0148`, `REGEX-0149`, `REGEX-0150`, `REGEX-0154`, `REGEX-0155`, `REGEX-0156` and the first part of `REGEX-0153` (its section below); `REGEX-0128` is released in `1.1.113`, `REGEX-0131`, `REGEX-0132`, `REGEX-0134` and `REGEX-0135` in `1.1.115`, `REGEX-0138` and `REGEX-0139` in `1.1.116`. The platform book's roadmap page publishes the status and how it is derived. (This line read `Done` until release `1.1.112`; the register had not said so since 2026-07-29.)
+  - `In Progress` in the done-bar register since 2026-11-30: the released-parser bug ledger holds open entries of the family. After release `1.1.122` it is two: `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong), whose way around the section *The current PCRE2-conformance snapshot* names, and `REGEX-0188` (a verb name of 65,536 characters or more is accepted; planned for `1.1.123`). Release `1.1.122` released `REGEX-0189`. `REGEX-0168` (this contract and the books named fields that embedding API `2.0.0` had moved) is closed since 2026-12-17: the Rust that the regex book shows is code that a test compiles and runs. Release `1.1.121` released `REGEX-0133`, `REGEX-0136`, `REGEX-0151`, `REGEX-0152`, `REGEX-0161`, `REGEX-0166`, `REGEX-0170`, `REGEX-0171`, `REGEX-0172` and the last form of `REGEX-0163` (its section below). Release `1.1.119` released `REGEX-0125`, `REGEX-0153`, `REGEX-0164`, `REGEX-0165` and three of the four open forms of `REGEX-0163`. Release `1.1.118` released `REGEX-0129`, `REGEX-0143`, `REGEX-0157`, `REGEX-0158`, `REGEX-0162` and most of `REGEX-0163`. Release `1.1.117` released `REGEX-0137`, `REGEX-0140`, `REGEX-0141`, `REGEX-0142`, `REGEX-0144`, `REGEX-0145`, `REGEX-0147`, `REGEX-0148`, `REGEX-0149`, `REGEX-0150`, `REGEX-0154`, `REGEX-0155`, `REGEX-0156` and the first part of `REGEX-0153` (its section below); `REGEX-0128` is released in `1.1.113`, `REGEX-0131`, `REGEX-0132`, `REGEX-0134` and `REGEX-0135` in `1.1.115`, `REGEX-0138` and `REGEX-0139` in `1.1.116`. The platform book's roadmap page publishes the status and how it is derived. (This line read `Done` until release `1.1.112`; the register had not said so since 2026-07-29.)
 
 ## Current Trust Statement
 - PGEN currently treats the published regex flavor, when consumed through the stable `pgen::embedding_api` host surface, as closure-grade and fit for downstream parser consumption.
@@ -31,6 +31,22 @@ This is the document downstream projects such as RGX should read first when deci
 - The book documents: cold-clone build recipe, public API, the full AST envelope, every annotated/un-annotated rule shape, worked examples for every regex feature, migration from the pre-1.1.30 recursive envelope, schema versioning, glossary, and a release-by-release index.
 - Build it with `make regex_parser_book_gate` (uses `mdbook build docs/regex_parser_book`).
 - Where the book and this contract disagree, **the contract wins** for compliance — but please report the disagreement as a documentation bug.
+
+## Maintenance Update 2026-12-18 — RGX verified the repairs of release `1.1.121` that it reported, and found `REGEX-0189` (DOCUMENTS ONLY; release/contract/schema versions UNCHANGED)
+
+RGX's readings, on its pin of `1.1.121` (`30723736d`), against PCRE2 10.48, as RGX reported them:
+
+| Ledger | RGX's reference | What RGX read |
+| --- | --- | --- |
+| `REGEX-0136` (a letter escape at an end of a class range) | `PGEN-RGX-0098` | 84 generated rows agree on every engine; RGX's own converter had read the new `\b` node at a range end as a word boundary, repaired on RGX's side |
+| `REGEX-0174` (verbs in lookbehinds) | `PGEN-RGX-0099` | 892 generated rows agree in verdict and match |
+| `REGEX-0183`, with `REGEX-0176`, `REGEX-0181`, `REGEX-0184` (a repeat behind `\Q…\E`) | — | 13,214 rows agree |
+| `REGEX-0170` (the exact count of open groups) | — | 62 generated rows agree in verdict and match: 25 kinds of opening at 250 and 251 levels; nine lookalikes of 2,000 brackets each in a comment, a class, a quote, `\c(`, a verb name, a callout string, a POSIX class or a `(?x)` comment; siblings past the limit; a chain of conditions. RGX dropped its own scan of the text |
+
+RGX closed its reports. Beside `REGEX-0170` it found that the AST-dump entries say less in a refusal than the verdict entries:
+`parse_regex_default_ast_dump` gives "generated regex parse failed: Parser did not consume full input at position 0" and location byte 0 for
+251 nested groups, where `parse_regex_default` names the limit and byte 251. That is ledger `REGEX-0189`, measured here on the release
+probe and repaired for `1.1.122` (`ENGINE-UNIVERSAL-SERVICES.179`); RGX tracks it as `PGEN-RGX-0100`.
 
 ## Maintenance Update 2026-12-16 — no pattern ends the host process any more, and the stack a call may use is stated (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; ledger `REGEX-0169`; release/contract/schema versions UNCHANGED)
 
@@ -694,6 +710,33 @@ A number that no field can hold, `\19999999999999999999`, changes too (the secti
 <!-- ANCHOR: bare-atom -->
 **A bare string in a piece's `atom` is one character.** When the field `atom` of a piece is a string and not an object, the string is exactly one character. `"."` is the only one with a meaning of its own: it reads any character. Every other one stands for itself, also the characters that mean something in a pattern: `\Q^\E+` has the atom `"^"` and `\Q$\E+` the atom `"$"`, while the anchors are the objects `{"type":"anchor","kind":"start_of_line"}` and `{"type":"anchor","kind":"end_of_line"}`. A full stop that stands for itself is always an object, the one of `\.`. Under the option `x`, the white space and the comments that PCRE2 skips give no atom. This holds for `atom` only: among the members of a class, `"."` is a full stop. The 12,957 texts of the comparison have 392 different bare atoms and no exception.
 <!-- ANCHOR_END: bare-atom -->
+
+## Release 1.1.122 / Contract 1.1.125 Highlights — REGEX-0189 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18): the AST-dump entries say what the verdict entries say, and memory in line with the depth
+
+**What downstream consumers must do.** Nothing. No verdict, no tree and no dump of an accepted pattern moves; schema `1`.
+
+- **`REGEX-0189`** (`ENGINE-UNIVERSAL-SERVICES.179`; RGX's `PGEN-RGX-0100`). A refusal on the AST-dump path now carries what the
+  verdict path says. 251 nested groups around `a`, on the release candidate:
+
+  | Entry | `1.1.121` | `1.1.122` |
+  | --- | --- | --- |
+  | `--parse`, `parse_regex_default` | `… at position 0 [furthest_position=251, +251 bytes deeper than surface position]; nested too deeply: the limit of 250 open` `` `regex_group` `` `was met at position 251` | the same |
+  | `--parse-dump-ast`, `parse_regex_default_ast_dump` | `Parser did not consume full input at position 0`, location byte 0 | the same text as `--parse`, location byte 251 |
+
+- **Memory** (`ENGINE-UNIVERSAL-SERVICES.163`). Peak footprint of 50, 100 and 200 nested groups: 9.7, 14.3 and 26.6 MB in `1.1.121`,
+  4.8, 6.6 and 13.1 MB now. The limit of 250 open groups is PCRE2's and stays.
+- **What did not change.** The 46 tracked lists, PCRE2's 2,309 test patterns and the shape contract, 4,682 patterns, 2,909
+  accepted under `regex_default` and 3,910 under `relaxed`: no verdict and no tree moves (`.165`'s sweep, the release candidate
+  against `1.1.121`). A table that names another (`like:`, `ENGINE-UNIVERSAL-SERVICES.163`) now carries the lookbehind
+  lengths of `REGEX-0182`; the data in the parser is the same.
+- **Speed.** Instructions retired per parse against `1.1.121`: −0.20 % on the oracle's patterns without a backslash and −0.24 % on
+  those with one; the eleven small patterns from −0.42 % to +0.24 % (`perf_ab/instructions.py`, 300 + 30 parses each, the lowest
+  of 3 runs). Against `1.1.116`: +62.1 % and +60.8 %, so the bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`;
+  functionality comes first, speed is a later step).
+- **Still open:** `REGEX-0160` and `REGEX-0188`, planned for `1.1.123`.
+- **RGX, asked before the push (2026-12-18):** it needs no other fix in `1.1.122`. It moves its pin when the push is
+  announced and checks `REGEX-0189` on the pushed version (its `PGEN-RGX-0100`). The refusal clauses it waits for
+  (`PARSE-DIAGNOSTICS.4`) come with `1.1.123`, no date promised.
 
 ## Release 1.1.121 / Contract 1.1.124 Highlights — REGEX-0133, REGEX-0136, REGEX-0151, REGEX-0152, REGEX-0161, REGEX-0163, REGEX-0166, REGEX-0170, REGEX-0171, REGEX-0172, REGEX-0173, REGEX-0174, REGEX-0175, REGEX-0176, REGEX-0177, REGEX-0178, REGEX-0179, REGEX-0180, REGEX-0181, REGEX-0182, REGEX-0183, REGEX-0184, REGEX-0185, REGEX-0186, REGEX-0187: the last defects that PCRE2's own patterns show, and the grammar alone decides (`PGEN-REGEX-PCRE2-0103`, 2026-12-17)
 

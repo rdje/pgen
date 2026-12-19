@@ -49,6 +49,39 @@ pub struct TreeMeasure {
     pub rows: Vec<TreeMeasureRow>,
 }
 
+/// What one `@tree_measure:` directive declares: a table, or rows that stand before those of another table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum DeclaredMeasure {
+    Whole(TreeMeasure),
+    Like { name: String, like: String, rows: Vec<TreeMeasureRow> },
+}
+
+impl DeclaredMeasure {
+    pub(crate) fn name(&self) -> &str {
+        match self {
+            DeclaredMeasure::Whole(TreeMeasure { name, .. }) | DeclaredMeasure::Like { name, .. } => name,
+        }
+    }
+
+    /// The table. `declared` are all the directives of the grammar; one that stands `like` another names a whole one, so
+    /// no chain has to be followed and none can close.
+    pub(crate) fn table(&self, declared: &[DeclaredMeasure]) -> Result<TreeMeasure, String> {
+        let (name, like, rows) = match self {
+            DeclaredMeasure::Whole(measure) => return Ok(measure.clone()),
+            DeclaredMeasure::Like { name, like, rows } => (name, like, rows),
+        };
+        let base = declared
+            .iter()
+            .find_map(|other| match other {
+                DeclaredMeasure::Whole(measure) if measure.name == *like => Some(measure),
+                _ => None,
+            })
+            .ok_or_else(|| format!("`{name}` is like `{like}`, and no table of its own has that name"))?;
+        let rows = rows.iter().chain(&base.rows).cloned().collect();
+        Payload::checked(TreeMeasure { name: name.clone(), rows, ..base.clone() })
+    }
+}
+
 /// One row: which nodes it fits, how long they are, and what else they are.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TreeMeasureRow {
@@ -666,6 +699,7 @@ pub(crate) struct Payload;
 impl Payload {
     const TABLE_KEYS: &'static [&'static str] = &[
         "name", "at", "otherwise", "longest", "longest_if_varies", "alternatives_read", "numbered_by", "unnumbered_by", "signs", "rows",
+        "like",
     ];
     /// The keys that say how long a node is: a row has one of them.
     const SIZE_KEYS: &'static [&'static str] =
@@ -673,7 +707,7 @@ impl Payload {
     const OTHER_ROW_KEYS: &'static [&'static str] =
         &["when", "least", "most", "sign", "one_target", "apart", "bounded", "target", "named", "renumbers", "within"];
 
-    pub(crate) fn read(payload: &UnifiedSemanticValue) -> Result<TreeMeasure, String> {
+    pub(crate) fn read(payload: &UnifiedSemanticValue) -> Result<DeclaredMeasure, String> {
         let table = Self::object(payload, "the table")?;
         for (key, _) in &table {
             if !Self::TABLE_KEYS.contains(key) {
@@ -692,7 +726,17 @@ impl Payload {
             .enumerate()
             .map(|(index, row)| Self::row(row).map_err(|err| format!("row {} of `{name}`: {err}", index + 1)))
             .collect::<Result<Vec<_>, _>>()?;
-        let measure = TreeMeasure {
+        if let Some(like) = get("like") {
+            let like = Self::text(like, "like")?;
+            if table.len() != 3 {
+                return Err(format!("`{name}` is like `{like}`, so it has `name`, `like` and `rows` and nothing else"));
+            }
+            if rows.is_empty() {
+                return Err(format!("`{name}` is like `{like}` and has no row of its own, so it is that table"));
+            }
+            return Ok(DeclaredMeasure::Like { name, like, rows });
+        }
+        Self::checked(TreeMeasure {
             at: Self::path(get("at").ok_or(format!("`{name}` has no `at`"))?, "at")?,
             otherwise: number("otherwise")?,
             longest: number("longest")?,
@@ -713,7 +757,12 @@ impl Payload {
                 .transpose()?,
             rows,
             name,
-        };
+        })
+        .map(DeclaredMeasure::Whole)
+    }
+
+    /// What has to be true of a table as a whole.
+    fn checked(measure: TreeMeasure) -> Result<TreeMeasure, String> {
         let any = |test: fn(&TreeMeasureRow) -> bool| measure.rows.iter().any(test);
         if !any(|row| row.apart == TreeMeasureApart::Bounded) {
             return Err(format!("no row of `{}` is `bounded`, so it could never be broken", measure.name));
@@ -924,7 +973,7 @@ mod tests {
 
     fn payload(text: &str) -> Result<TreeMeasure, String> {
         let ast = UnifiedSemanticAST::from_named_payload("tree_measure", text);
-        Payload::read(ast.structured_value().ok_or("no structured value")?)
+        Payload::read(ast.structured_value().ok_or("no structured value")?)?.table(&[])
     }
 
     fn measure() -> TreeMeasure {
@@ -1185,6 +1234,40 @@ mod tests {
         ] {
             let err = payload(&table).expect_err(&table);
             assert!(err.contains(said), "{table}: {err}");
+        }
+    }
+
+    /// The rows of the derived table come first, so one of them overrules a row of the other, and the rest is the other's.
+    #[test]
+    fn a_table_like_another_has_its_rows_before_those_of_the_other() {
+        let read = |text: &str| {
+            let ast = UnifiedSemanticAST::from_named_payload("tree_measure", text);
+            Payload::read(ast.structured_value().expect("structured"))
+        };
+        let base = "{ name: w, at: body, otherwise: 1, longest: 9, longest_if_varies: 4, alternatives_read: 9, \
+                      rows: [{ when: { kind: b }, alternatives: body, bounded: true }, { when: { kind: a }, length: 2 }] }";
+        let like = "{ name: v, like: w, rows: [{ when: { kind: a }, length: unlimited }] }";
+        let declared = [read(like).expect("like"), read(base).expect("base")];
+        let (v, w) = (declared[0].table(&declared).expect("v"), declared[1].table(&declared).expect("w"));
+        assert_eq!((v.name.as_str(), v.rows.len(), w.rows.len()), ("v", 3, 2));
+        assert_eq!((&v.rows[0].size, &v.rows[1..]), (&TreeMeasureSize::Unlimited, &w.rows[..]));
+        assert_eq!(TreeMeasure { name: w.name.clone(), rows: w.rows.clone(), ..v.clone() }, w);
+        for (text, said) in [
+            ("{ name: v, like: w, at: body, rows: [{ when: { kind: a }, length: 1 }] }", "and nothing else"),
+            ("{ name: v, like: w, rows: [] }", "no row of its own"),
+            ("{ name: v, like: w }", "has no `rows`"),
+        ] {
+            let err = read(text).expect_err(text);
+            assert!(err.contains(said), "{text}: {err}");
+        }
+        for (text, said) in [
+            ("{ name: v, like: x, rows: [{ when: { kind: a }, length: 1 }] }", "no table of its own has that name"),
+            ("{ name: v, like: v, rows: [{ when: { kind: a }, length: 1 }] }", "no table of its own has that name"),
+            ("{ name: v, like: w, rows: [{ when: { kind: a }, refers_to_number: n, sign: s }] }", "needs `signs:"),
+        ] {
+            let derived = read(text).expect("it reads");
+            let err = derived.table(&[derived.clone(), declared[1].clone()]).expect_err(text);
+            assert!(err.contains(said), "{text}: {err}");
         }
     }
 

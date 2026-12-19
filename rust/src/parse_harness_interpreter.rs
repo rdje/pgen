@@ -72,7 +72,7 @@ use crate::ast_pipeline::stimuli_generator::BranchSelectionLogEntry;
 use crate::ast_pipeline::unified_return_ast::{ExtractionTarget, UnifiedReturnAST};
 use crate::ast_pipeline::pgen_value::insert_object_pair;
 use crate::ast_pipeline::{
-    late_choice, ASTNode, ASTValue, Annotations, BranchAnnotation, CompiledSemanticRuntimeAnnotations, NodeArena,
+    late_choice, ASTNode, ASTValue, Annotations, BranchAnnotation, CompiledSemanticRuntimeAnnotations, GroupChild, NodeArena,
     ParseContent, ParseError, ParseNode, ParseResult, PgenValue, SemanticAnnotation, SemanticCloseScopeSpec,
     SemanticFactSpec, SemanticPredicateContentView, SemanticPredicatePhase, SemanticPredicateSpec,
     SemanticRuntimeDelta, SemanticRuntimeDirective, SemanticRuntimeState, SemanticRuntimeTransaction,
@@ -122,8 +122,8 @@ impl std::error::Error for InterpretError {}
 /// Knobs for [`interpret_parse`]. All optional; [`Default`] mirrors the canonical entry + standard tree.
 #[derive(Debug, Clone, Default)]
 pub struct InterpretOptions {
-    /// Parse from an alternate start symbol; `None` = the grammar's canonical entry (`rule_order[0]`,
-    /// unless the loader recorded an explicit entry). Entry-rule-agnostic, exactly like the scratch
+    /// Parse from an alternate start symbol; `None` = the grammar's canonical entry: the rule `@entry: true` is attached
+    /// to, which the loader puts at `rule_order[0]` (`ENGINE-UNIVERSAL-SERVICES.174`). Entry-rule-agnostic, exactly like the scratch
     /// slot and the compile-and-run harness.
     pub entry_rule: Option<String>,
     /// The requested dialect profile to gate `@profiles` rules against (PARSE-HARNESS.5.1) — e.g.
@@ -226,7 +226,7 @@ pub(crate) fn load_normalized_gen_ast_for_interpret(
         .ok_or_else(|| InterpretError::Load("EBNF envelope has no `raw_ast` array".to_string()))?;
     let pipeline =
         crate::ast_pipeline::RustASTPipeline::new(crate::ast_pipeline::PipelineConfig::default());
-    let (grammar_tree, rule_order, annotations) = pipeline
+    let (grammar_tree, mut rule_order, annotations) = pipeline
         .transform_from_raw_ast(raw_ast)
         .map_err(|e| InterpretError::Load(format!("normalization: {e}")))?;
     let grammar_name = grammar_ebnf
@@ -234,6 +234,15 @@ pub(crate) fn load_normalized_gen_ast_for_interpret(
         .and_then(|s| s.to_str())
         .unwrap_or("")
         .to_string();
+    // `ENGINE-UNIVERSAL-SERVICES.174`: the declared entry first, as the command line's loader does; a grammar that declares
+    // none is refused here as there. Without it a left-recursive entry rule was read from the pass's helper.
+    crate::ast_pipeline::semantic_runtime::order_declared_entry_first(
+        &grammar_name,
+        &mut rule_order,
+        annotations.as_ref(),
+        crate::ast_pipeline::first_rule_written(raw_ast).as_deref(),
+    )
+    .map_err(InterpretError::Load)?;
     Ok((grammar_tree, rule_order, annotations, grammar_name))
 }
 
@@ -3333,7 +3342,7 @@ impl<'g, 'i> Interp<'g, 'i> {
             let Some(form) = layout_comments::comment_form_at(&self.comment_forms, rest) else {
                 break;
             };
-            if layout_comments::terminal_shares_a_comment_opening(&self.comment_forms, expected) {
+            if layout_comments::literal_takes_the_opening(form, expected) {
                 break;
             }
             let Some(length) = form.length_at(rest) else {
@@ -3354,8 +3363,8 @@ impl<'g, 'i> Interp<'g, 'i> {
             let Some(form) = layout_comments::comment_form_at(&self.comment_forms, rest) else {
                 break;
             };
-            // A token that itself begins as a comment does wins over the comment (H.11.3).
-            if self.regex_token_matches_at_cursor(pattern) {
+            // A token that reads the comment's whole opening wins over the comment (H.11.3, `.165`).
+            if layout_comments::token_takes_the_opening(form, self.regex_token_length_at_cursor(pattern)) {
                 break;
             }
             let Some(length) = form.length_at(rest) else {
@@ -3365,12 +3374,9 @@ impl<'g, 'i> Interp<'g, 'i> {
         }
     }
 
-    fn regex_token_matches_at_cursor(&self, pattern: &str) -> bool {
-        let Some(haystack) = self.input.get(self.position..) else {
-            return false;
-        };
-        with_anchored_regex(pattern, |re| re.find(haystack).map(|m| m.start() == 0).unwrap_or(false))
-            .unwrap_or(false)
+    fn regex_token_length_at_cursor(&self, pattern: &str) -> Option<usize> {
+        let haystack = self.input.get(self.position..)?;
+        with_anchored_regex(pattern, |re| re.find(haystack).map(|found| found.end())).ok().flatten()
     }
 
     // ── Return-annotation fold (a faithful runtime mirror of `AstReturnTransformer`) ─────────────────
@@ -3650,33 +3656,11 @@ impl<'g, 'i> Interp<'g, 'i> {
             }
             _ => return ParseContent::Terminal(intern("<invalid_extraction_base>")),
         };
-        let extraction_idx = match target {
-            ExtractionTarget::Index(idx) => *idx,
-            ExtractionTarget::First => 0,
-            ExtractionTarget::Last => {
-                return match &base_expr {
-                    ParseContent::Quantified(elements, _) if !elements.is_empty() => {
-                        elements.last().unwrap().content.clone()
-                    }
-                    _ => ParseContent::Terminal(intern("<no_last_element>")),
-                };
-            }
-        };
-        match &base_expr {
-            ParseContent::Quantified(elements, _) => {
-                let extracted: Vec<&'i ParseNode<'i>> = elements
-                    .iter()
-                    .filter_map(|node| match &node.content {
-                        ParseContent::Sequence(subelems) if subelems.len() > extraction_idx => {
-                            Some(subelems[extraction_idx])
-                        }
-                        _ => None,
-                    })
-                    .collect();
-                ParseContent::Sequence(extracted)
-            }
-            _ => ParseContent::Terminal(intern("<not_quantified>")),
-        }
+        base_expr.group_child(match target {
+            ExtractionTarget::Index(index) => GroupChild::At(*index),
+            ExtractionTarget::First => GroupChild::At(0),
+            ExtractionTarget::Last => GroupChild::Last,
+        })
     }
 
     // ── Per-rule policy resolution ───────────────────────────────────────────────────────────────────
@@ -4156,6 +4140,192 @@ mod tests {
             selections.is_empty(),
             "a reject yields no derivation log; got {selections:?}"
         );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.170`: a left-recursive rule under `@profiles`, whose step opens with a lookahead, is read
+    /// under its profile and is absent under another; the lint finds no orphan and no lookahead bound.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn a_gated_left_recursive_rule_with_a_lookahead_step() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test_scratch/gated_lr");
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let grammar = dir.join("gated.ebnf");
+        std::fs::write(
+            &grammar,
+            concat!(
+                "@entry: true\n",
+                "start := e -> $1 | n -> $1\n",
+                "@profiles: [\"full\"]\n",
+                "e := e !arrow op n -> {op: $3, left: $1, right: $4} | n -> $1\n",
+                "op := \"-\" -> \"minus\" | \"+\" -> \"plus\"\n",
+                "arrow := \"->\"\n",
+                "@profiles: [\"full\", \"bare\"]\n",
+                "n := /[0-9]+/ -> $1\n",
+            ),
+        )
+        .expect("write grammar");
+        // the typed tree inside the node envelope `{content: {Json | Alternative: …}, rule_name, span}`
+        fn typed_tree(mut node: &serde_json::Value) -> &serde_json::Value {
+            loop {
+                let content = &node["content"];
+                if let Some(json) = content.get("Json") {
+                    return json;
+                }
+                match content.get("Alternative") {
+                    Some(inner) => node = inner,
+                    None => return node,
+                }
+            }
+        }
+        let read = |profile: &str, input: &str| {
+            let options = InterpretOptions { profile: Some(profile.to_string()), ..InterpretOptions::default() };
+            interpret_parse(&grammar, input, &options).expect("interpret")
+        };
+        let full = read("full", "1+2-3");
+        assert!(full.accepted, "{full:?}");
+        assert_eq!(
+            serde_json::to_string(typed_tree(full.ast_json.as_ref().expect("a tree"))).expect("serialize"),
+            r#"{"left":{"left":"1","op":"plus","right":"2"},"op":"minus","right":"3"}"#
+        );
+        assert!(!read("full", "1->2").accepted, "the lookahead keeps `->` out of the step");
+        assert!(!read("bare", "1+2").accepted, "the rule and the rules made of it are absent under another profile");
+        assert!(read("bare", "1").accepted);
+        let (tree, order, annotations, _) = load_normalized_gen_ast_for_interpret(&grammar).expect("load");
+        let issues = crate::ast_pipeline::grammar_wellformedness::detect_lookahead_slot_templates(&tree, &order, annotations.as_ref());
+        assert!(issues.is_empty(), "{issues:?}");
+        let made = annotations.as_ref().and_then(|annotations| annotations.semantic_annotations.get("e_lr_suffix")).map(Vec::len);
+        assert_eq!(made, Some(1), "e_lr_suffix carries the gate of e");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.174`: the path-level interpreter starts where the grammar says, as the command line does.
+    /// The left-recursion pass puts `expr_lr_base` in front of `expr`; read from it, `8-3-1` was refused. A grammar that
+    /// declares no entry is refused, and the refusal suggests a rule the author wrote. `.175` in the same place: a file
+    /// whose stem is no Rust identifier generates a parser, and its registered name stays the stem.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn the_interpreter_starts_at_the_declared_entry() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test_scratch/declared_entry");
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let write = |name: &str, text: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, text).expect("write the grammar");
+            path
+        };
+        let left = write("repair-base.ebnf", "@entry: true\nexpr := expr \"-\" num | num\nnum := /[0-9]+/\n");
+        let later = write("later.ebnf", "num := /[0-9]+/\n@entry: true\nexpr := expr \"-\" num | num\n");
+        let none = write("none.ebnf", "expr := expr \"-\" num | num\nnum := /[0-9]+/\n");
+        let explicit = InterpretOptions { entry_rule: Some("expr".to_string()), ..InterpretOptions::default() };
+        for grammar in [&left, &later] {
+            for options in [&InterpretOptions::default(), &explicit] {
+                let read = interpret_parse(grammar, "8-3-1", options).expect("interpret");
+                assert!(read.accepted, "{} {:?}: {read:?}", grammar.display(), options.entry_rule);
+            }
+            let (_, order, _, _) = load_normalized_gen_ast_for_interpret(grammar).expect("load");
+            assert_eq!(order.first().map(String::as_str), Some("expr"), "{order:?}");
+        }
+        let refused = interpret_parse(&none, "8-3-1", &InterpretOptions::default()).expect_err("no entry is declared");
+        let InterpretError::Load(message) = &refused else { panic!("a setup error: {refused:?}") };
+        assert!(message.contains("no entry rule is declared"), "{message}");
+        assert!(message.contains("    expr := …") && !message.contains("_lr_"), "the example names a rule the author wrote: {message}");
+
+        let (tree, order, annotations, name) = load_normalized_gen_ast_for_interpret(&left).expect("load");
+        assert_eq!(name, "repair-base");
+        let source = crate::ast_pipeline::ast_generator_direct::generate_parser_ast_based(
+            &name, &tree, &order, annotations.as_ref(), "repair-base_parser.rs", false,
+        )
+        .expect("a parser is generated for a stem that is no identifier");
+        assert!(source.contains("RepairBaseParser"), "the type name");
+        assert!(!source.contains("Repair-base"), "no type name holds the hyphen");
+        assert!(source.contains("\"repair-base\""), "the registered name stays the stem");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.168`: a rule written as the standard writes its operators, with its levels declared once,
+    /// returns the grouped tree; `?:` is one operator of its own level, between `+` and `->`.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn declared_operator_levels_group_the_tree() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test_scratch/operator_levels");
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let grammar = dir.join("calc.ebnf");
+        std::fs::write(
+            &grammar,
+            concat!(
+                "@entry: true\n",
+                "start := expr -> $1 | \"#\" other -> $2\n",
+                "@operator_levels: [\"left: bang\", \"left: power\", \"left: star slash\", \"left: plus minus\", \"right: conditional\", \"right: implies\"]\n",
+                "expr := expr op expr -> {kind: \"binary\", op: $2, left: $1, right: $3}\n",
+                "      | expr \"?\" expr \":\" expr -> {kind: \"conditional\", condition: $1, then_expr: $3, else_expr: $5}\n",
+                "      | expr \"!\" -> {kind: \"bang\", body: $1}\n",
+                "      | num -> $1\n",
+                "op := \"**\" -> {kind: \"power\"} | \"*\" -> {kind: \"star\"} | \"/\" -> {kind: \"slash\"} | \"+\" -> {kind: \"plus\"} | \"->\" -> {kind: \"implies\"} | \"-\" -> {kind: \"minus\"}\n",
+                "num := /[0-9]+/ -> $1\n",
+                "@operator_levels: expr\n",
+                "other := other op other -> {kind: \"binary\", op: $2, left: $1, right: $3} | num -> $1\n",
+            ),
+        )
+        .expect("write grammar");
+        // the tree as an s-expression, to read the grouping: `(op left right)`, `(? c t e)`, `(! e)`
+        fn sexp(value: &serde_json::Value) -> String {
+            let field = |name: &str| value.get(name).map(sexp).unwrap_or_else(|| format!("<no {name}>"));
+            match value.get("kind").and_then(|kind| kind.as_str()) {
+                Some("binary") => format!(
+                    "({} {} {})",
+                    value.get("op").and_then(|op| op.get("kind")).and_then(|kind| kind.as_str()).unwrap_or("<no op>"),
+                    field("left"),
+                    field("right")
+                ),
+                Some("conditional") => format!("(? {} {} {})", field("condition"), field("then_expr"), field("else_expr")),
+                Some("bang") => format!("(! {})", field("body")),
+                _ => match value.as_str() {
+                    Some(text) => text.to_string(),
+                    None => value.to_string(),
+                },
+            }
+        }
+        // the typed tree inside the node envelope `{content: {Json | Alternative: …}, rule_name, span}`
+        fn typed_tree(mut node: &serde_json::Value) -> &serde_json::Value {
+            loop {
+                let content = &node["content"];
+                if let Some(json) = content.get("Json") {
+                    return json;
+                }
+                match content.get("Alternative") {
+                    Some(inner) => node = inner,
+                    None => return node,
+                }
+            }
+        }
+        let tree = |input: &str| -> String {
+            let outcome = interpret_parse(&grammar, input, &InterpretOptions::default()).expect("interpret");
+            assert!(outcome.accepted, "{input} must be accepted: {outcome:?}");
+            sexp(typed_tree(outcome.ast_json.as_ref().expect("a tree")))
+        };
+        let cases = [
+            ("1+2*3", "(plus 1 (star 2 3))"),
+            ("1-2-3", "(minus (minus 1 2) 3)"),
+            ("2**3**2", "(power (power 2 3) 2)"),
+            ("1*2+3*4", "(plus (star 1 2) (star 3 4))"),
+            ("1?2:3?4:5", "(? 1 2 (? 3 4 5))"),
+            ("1->2?3:4", "(implies 1 (? 2 3 4))"),
+            ("1?2:3->4", "(implies (? 1 2 3) 4)"),
+            ("1->2->3", "(implies 1 (implies 2 3))"),
+            ("2*3!", "(star 2 (! 3))"),
+            ("7", "7"),
+        ];
+        // a second chain that names the first one's table, read from its own entry
+        let other = tree("#1+2*3");
+        assert_eq!(other, "(plus 1 (star 2 3))", "a rule that names another rule's levels groups by them");
+        let mut wrong = Vec::new();
+        for (input, expected) in cases {
+            let got = tree(input);
+            if got != expected {
+                wrong.push(format!("{input}: {got}"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     }
 
     // ── Differential integration tests (the `.4` acceptance oracle) ──────────────────────────────────

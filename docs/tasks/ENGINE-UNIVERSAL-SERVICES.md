@@ -23775,7 +23775,312 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
-### ⛔ `.171` — `todo` (ENGINE tier, tools; opened 2026-12-18 while RGX's four rows were measured) — the probe and the interpreter take a profile that no grammar declares, and read with none
+### ✅ `.182` — DONE 2026-12-19 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (OPS tier, the gate `PARSE-COST-RATCHET`; opened 2026-12-19 by the emission chain's planned stop) — the parse-cost ratchet could not let a functional release through with its cost owned
+
+- **Found 2026-12-19, 00:36** (`rust/target/rel256/step_parse_cost.log`), at the chain's planned stop. The re-measure of
+  the pinned sample on the release probe of SystemVerilog `1.0.256` refused five times:
+  - the baseline's identity is stale (expected: the rebaseline re-keys it);
+  - the LR classifier: "the SystemVerilog parser now declares 46 LR rule names, but SV_DECLARED_LR_RULES pins 32";
+  - the published family share no longer describes the tree;
+  - `entries` rose 407,894,592 → 417,806,747 (+2.43 %);
+  - `memo_hits` rose 174,739,392 → 175,248,748 (+0.29 %).
+
+  The launcher's rebaseline then stopped at `family_share`: the census derives 2.844 % and the carried constant says
+  2.618 %.
+- **Root cause (WHY + WHERE).**
+  1. The gate had no outcome for a rise that the director defers. Its coded invariants each explain one shape of rise. A
+     release that moves a hundred rules at once has none. The release brought 90 rules new to the measurement and
+     retired 6, and the pre-existing rules moved +6,685,637 up and −4,191,011 down. The director's ruling
+     (`docs/decisions/feedback_correctness_before_speed.md`: "a refusal does not stop the release") had no form here,
+     so the only outcomes left were to hold a functional release for its cost or to skip a registered doctrine.
+  2. `_net_of_retired_work_verdict` (`scripts/check_parse_cost_ratchet.sh`) looked every pre-existing rule up in the
+     new table, and the instrument writes only the rules a run entered. Its first evaluation on a release that
+     retires a rule outright raised `KeyError('expression_chain_step')`. On HEAD's code the control below raises
+     `KeyError('lifetime')`. The lookup came in with `e0a324964` (`git log -S`, 2026-09-04, `SV-CORPUS-GRAD.3.37`).
+     The verdict's own control kept a retired rule in the table at 0 entries, so it never met the case.
+- **Repair.**
+  - The invariant `deferred_by_functionality_first`. A row holds only while:
+    - its leaf is an open leaf of its tree;
+    - that leaf's text names the metric and both integers.
+
+    A leaf closed while the row is live refuses. The gate prints a per-rule reading (rules introduced and retired, the
+    pre-existing rises and falls, the rise outside the sub-graph that the new rules reach), and the reading decides
+    nothing. The ruling and why it is not a waiver are written above `_leaf_block`.
+  - The verdict reads a retired rule as 0, a fall.
+  - Controls: two positives and six refusals for the deferral, one for the leaf reader, one for the retired rule.
+  - The release's two rows name `SV-SPEED.5`, which owns the cost. `SV_DECLARED_LR_RULES` 32 → 46 and
+    `CORPUS_FAMILY_SHARE_PCT` 2.618 → 2.844 are adopted, with their provenance, in `stimuli/sv/corpus_parse_cost.py`.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — the step log above; the launcher's `EMISSION-CHAIN-STOPPED: rebaseline: family_share: rc=2`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY + WHERE: no coded outcome for a deferred rise in `check_parse_cost_ratchet.sh`;
+    a direct lookup of a retired rule in `_net_of_retired_work_verdict`, introduced by `e0a324964` (`git log -S`).
+  - [x] **FIX** — OPS: the invariant `deferred_by_functionality_first` and the retired-rule read. Why no lower tier: the
+    acceptance is the gate's.
+  - [x] **ADDRESSED (verified)** — evaluated on the chain's measurement before the rebaseline: both rows hold and print
+    the reading that `SV-SPEED.5` records. A leaf without the numbers refuses: "the owning leaf does not name the metric
+    `memo_hits`". `--verify-families`: "SV declared LR rule names = 46, matching the pinned constant". `--verify-family-share`:
+    "family share 2.844 % … identity fresh".
+  - [x] **NO REGRESSION** — `self_check()` holds on HEAD's gate and on this one; the diff of the gate removes two lines,
+    the lookup and the context line that now passes the metric, and every earlier control is byte-identical in text; the
+    79 earlier rows of `accepted_rises.tsv` are unchanged (the diff removes none).
+  - [x] **LOCKSTEP** — *Inside the Parser: Performance* (the sixteenth invariant), `TOOLBOX.md`, the three anchors of
+    the live share, `SV-SPEED.5`, `CHANGES.md`.
+- **Tier.** OPS.
+
+### ⛔ `.181` — `todo` (ENGINE tier; opened 2026-12-18 by `.164`'s reading) — a text the match accepts and the build cannot follow is refused in 1.8 s (VHDL, `rtl_frontend`, `rtl_const_expr`)
+
+- **The three families**, `rust/target/eng171/depth178.py` on the same probe, `--parse`: VHDL refuses 142,095 to 150,094 levels in
+  1.74 to 1.78 s; `rtl_frontend` 62,237 to 70,236 in 1.76 to 1.83 s; `rtl_const_expr` 79,690 to 83,689 in 1.88 to 1.95 s and
+  87,689 in 0.08 s. `/usr/bin/sample` names the build's unwind for VHDL and for `rtl_const_expr` (80,689 levels); for
+  `rtl_frontend` the times have the same shape, not sampled. SystemVerilog, JSON and the preprocessor refuse in the match.
+- **Measured 2026-12-18** (`.164`): VHDL nested parentheses from about 142,100 to about 159,400 levels are refused in 1.77 to
+  1.89 s and about 33 G instructions; above that band the match refuses, in 0.11 s. The verdict and the diagnostic are right.
+- **Cause, read with `/usr/bin/sample`.** `.178` ends a build that runs out of stack with `resume_unwind(BuildStackSpent)`
+  (`rust/src/ast_pipeline/mod.rs`, `build_stops_here`), caught by `build_within_the_stack`. The unwind crosses about five build
+  frames per level, and `libunwind` looks up each frame's unwind table through `dyld`.
+- **Why it is not quick.** The build replays the derivation tape; a build that returned early would leave its parent reading
+  the child's events (`derivation-tape drift`). Two ways to weigh, read in the code, not measured: the match keeps back the stack
+  a build of its depth needs, so that the build never runs out (the build's cost per level against the match's, measured per
+  parser); or a spent build skips its stretch of the tape and returns a value of no meaning, the parse answering with the
+  diagnostic whatever was built.
+- **Done when** a VHDL text in the band is refused in no more time than an accepted flat text of the same length, every bank
+  unchanged. **Schedule.** With the next engine emission after release `1.0.256`; it holds no release.
+
+### ✅ `.180` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-18 by the doctrine `SV-RULE-FIRE-PARTITION` on SystemVerilog grammar s) — what a positive lookahead reads counts as committed
+
+- **Found 2026-12-18** (`rust/target/eng171/gates_s.sh`, step `rule_fire`): `make -C rust sv_rule_fire_partition` stops with
+  "⛔ CONTRADICTION: 4 rule(s) carry a certificate PROOF of unreachability AND commit in an accepted corpus file":
+  `ansi_header_takes_default_sv`, `ansi_inherits_input_sv`, `ansi_inherits_output_sv`, `ansi_variable_type_sv`. The corpus
+  counts them fired in 2,067, 307, 5 and 970 files; the certificate proves that no parse commits them.
+- **Measured: what the four share.** The syntax closure gate lists 21 rules reached only inside a lookahead. The corpus counts 0 fires
+  for 16 of them, and the certificate gives 20 a proof (the 21st, `reserved_non_keyword_identifier_v2005`, is outside `sv_2017`). The four that contradict are those read under
+  `&( ansi_header_takes_default_sv )`, a POSITIVE lookahead, written by this release's port leaves
+  (`SV-AST-SHAPE-FIDELITY.18`), that holds on ordinary ANSI ports.
+- **Root cause, read in the code.** The emitted positive lookahead runs its body in `try_parse`, which discards the rule entries
+  recorded in a speculation that FAILED (`GRAMMAR-WELLFORMED.G.4.6`). One that held kept them: the position goes back, the
+  coverage does not. So `rule_committed_counts` (`--dump-rule-outcome-counts-json`) and `exercised_rule_names` count a rule read
+  only by a lookahead as part of the accepted parse, against their own definition. The certificate's witness reads the same record
+  (`parse_and_cover`).
+- **Repair.** The positive lookahead cuts the coverage back where it cuts the position back. Emitted at 64 sites of regex, 46 of SystemVerilog,
+  12 of the preprocessor and 8 of rtl_frontend, none elsewhere (`"👀"` counted in `generated/`); a negative lookahead already discards both. Neutral: the protocol graph's template.
+  Test `a_lookahead_that_holds_commits_nothing` (driven-entry suite): `decl := &( typed ) name ":" name` on `a:b`, with coverage on,
+  commits `name` and not `typed`; to be read red on the generator before the change (`rust/target/eng171/ast_pipeline_pre180`).
+- **What it moves.** Only readings taken with coverage on: the four rules become `GAP`, and a rule that a sample commits only
+  inside a positive lookahead loses that witness. The certificate union and Verilog-2005 gates read it, so they run again on the build.
+  No verdict, tree or dump changes; with coverage off the stack is empty and the cut does nothing.
+- **State 2026-12-18:** written as `rust/target/eng171/apply180.py`, applied at 11:22 and every parser regenerated.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — `SV-RULE-FIRE-PARTITION`: four rules with a certificate proof of unreachability fired in
+    accepted corpus files.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: a positive lookahead that held kept the rule entries of its speculation, so the
+    coverage (`--dump-rule-outcome-counts-json`, the witness of `CERTIFICATE-COVERAGE:`) counted them as committed. WHERE:
+    the emitted positive lookahead's `try_parse`.
+  - [x] **FIX** — ENGINE (emission of the protocol graph): the positive lookahead cuts the coverage back where it cuts the
+    position back.
+  - [x] **ADDRESSED (verified)** — the test `a_lookahead_that_holds_commits_nothing` fails on the generator before the change
+    (`rust/target/eng171/p/red180.log`: 0 passed, 1 failed) and passes after; `sv-rule-fire-partition: OK (… 125 never-fired
+    rules, 0 unadjudicated …)`.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
+- **Tier.** ENGINE (emission of the protocol graph).
+
+### ✅ `.179` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-18 from RGX's verification of `REGEX-0170`, ledger `REGEX-0189`) — a refusal on the AST-dump path says less than the same refusal on the verdict path
+
+- **Measured 2026-12-18** on the `1.1.121` release probe (`rust/target/rel121r/bin/release/parseability_probe`):
+
+  | Text | `--parse` says | `--parse-dump-ast` says |
+  | --- | --- | --- |
+  | 251 nested groups around `a`, regex | `… at position 0 [furthest_position=251, +251 bytes deeper than surface position]; nested too deeply: the limit of 250 open` `` `regex_group` `` `was met at position 251` | `Parser did not consume full input at position 0` |
+  | `x <= (1 +;` in a VHDL architecture | `… at position 24 [furthest_position=62, +38 bytes deeper than surface position]` | `Parser did not consume full input at position 24` |
+
+  The embedding API's AST-dump entries (`parse_regex_default_ast_dump`, `parse_grammar_profile_ast_dump*`) build their diagnostic from
+  that text and read `location.byte_offset` from its last "at position": 0 for the regex text, where the verdict entries say 251 (read in
+  the code; RGX, which reads that entry, saw 0).
+- **Root cause, read in the code.** `ast_tree` in `rust/src/parser_registry.rs` maps a refusal with `err.to_string()`. The verdict path
+  sends it through `augment_error_with_furthest_position`, and `.156` added the limit's sentence there, so the dump path never had either.
+- **Repair.** `ast_tree` takes the same helper. Neutral: one template for every family. Written 2026-12-18 as
+  `rust/target/eng171/apply179.py`, with the unit test `the_dump_entry_refuses_as_the_verdict_entry_does`; applied at 11:22. Read on the
+  debug probe built at 11:34: both rows of the table give the same refusal on both commands, with the furthest place and, for the
+  regex text, the limit's sentence.
+- **Done when.** The two texts of the table give the same refusal on both commands, and the AST-dump entry of the embedding API reports
+  byte 251 for the regex text (a unit test); nothing else of a dump moves.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — the table above: `--parse` names `furthest_position=251` and the limit, `--parse-dump-ast`
+    position 0.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY + WHERE: `ast_tree` in `parser_registry.rs` mapped a refusal with
+    `err.to_string()`; the verdict path sends it through `augment_error_with_furthest_position`.
+  - [x] **FIX** — ENGINE (the registry): `ast_tree` takes the same helper, one template for every family.
+  - [x] **ADDRESSED (verified)** — on the candidate both texts give the same refusal on both commands, the furthest place and
+    the limit's sentence (`REGEX-0189`); the test `the_dump_entry_refuses_as_the_verdict_entry_does` passes.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
+- **Tier.** ENGINE (the registry).
+
+### ✅ `.178` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-18 while `.164` was measured) — the work after the match is not bounded by the stack, and a deep text ends the process
+
+- **Found 2026-12-18** on the release candidate (the release probe of 07:55, `rust/target/eng171/after_probe_5013c2ce`), reading
+  `.164`'s Done-when with `rust/target/eng171/depth164.py` (each parse alone under the memory guard). VHDL, the text
+  `constant c : integer := ((…(1)…));` in an architecture:
+
+  | Levels | Exit | What |
+  | --- | --- | --- |
+  | 151,598 | 0 | accepted, 0.28 s, 1,074 MB |
+  | 151,599 to 156,398 (nine readings) | **134** | `thread 'pgen-parseability-probe' has overflowed its stack`, `fatal runtime error: stack overflow, aborting` |
+  | 160,000 | 1 | refused: `The text nests deeper than this parse can follow at position 159443`, `stack_probe: cause=NoFrameAffordable … bytes_per_frame=338` |
+
+  `--parse-dump-ast` aborts the same way at 100,000 and at 150,000 levels, the two depths read, which `--parse` accepts.
+  SystemVerilog (boundary 7,137 nested casts) and JSON (67,009 nested arrays) refuse cleanly at every reading past their boundary.
+- **Root cause, read in the crash reports** (`lldb` cannot attach in this session; macOS wrote one report per abort):
+  (a) `--parse`: the frames repeat `cascade_build_primary`, `cascade_build_expression`, `cascade_build_relation`,
+  `cascade_build_simple_expression`, `cascade_build_term`, `cascade_build_factor`. The fused graph matches, then builds the
+  values from the tape, and the build recurses once per level of the derivation. The recursion guard bounds the match only:
+  for VHDL a level of the build costs a little more stack than a level of the match, so a text that the match just
+  accepts overflows in the build. (b) `--parse-dump-ast`: `canonicalize_json_value` in `parseability_probe`, one call per
+  level of the JSON tree; serde_json's map here is the sorted `BTreeMap` (no `preserve_order` in `Cargo.lock`), so that
+  pass sorts what is sorted.
+- **Why it shows now.** Before `.163` the memory of a parse grew with the square of the depth: 3,200 levels of the same text
+  took 3.4 GB, so 150,000 were out of reach. Now they cost about 1 GB, and a file of 300 kB ends the process, the
+  embedder's too.
+- **Repair.** (a) The build spends the stack the match spends. Each `cascade_build_*` compares the stack pointer with a floor
+  set once per parse, the match's own budget; below it the build unwinds (`resume_unwind`, no panic message), and the
+  parse answers with the depth diagnostic of `.164`. Emitted once, in the template of every generated parser. (b) The
+  probe's dump is walked without recursion: no canonicalization pass over a sorted map, and an iterative writer and drop.
+- **Done when.** The VHDL texts of the table give exit 0 or 1, never 134, in `--parse` and `--parse-dump-ast`; the same
+  ladder on SystemVerilog and JSON is unchanged; every dump of the book examples and the shape contracts is byte-identical;
+  a unit test drives a build past its floor and reads the diagnostic.
+- **State 2026-12-18:** written as `rust/target/eng171/apply178.py`, applied to the tree at 11:22 and every parser regenerated:
+  each of the 11 generated files calls `build_may_descend` (from 2 calls in `scratch_parser.rs` to 888 in `systemverilog_parser.rs`);
+  the probe's own tests pass (14 of 14), with the writer's. The library's tests read 1,618 passed and 3 failed: three tests of
+  `cascade.rs` held that the fused graph never names `recursion_guard`, to say that it opens no guard frame. A build now reads the
+  guard's floor, which is no frame; the three name the frame's operations (`check_cycle_id`, `enter_id`, `exit`) instead, and one
+  more assertion requires one `build_may_descend` per build; the 12 tests of `cascade.rs` then pass (12:00). The
+  orchestrator catches the unwind only once the match has sampled the stack (before that no floor is known, and no build is
+  deeper than its match), so a parse that never comes near the end of the stack runs as before. The diagnostic reports the deepest
+  depth at which the match sampled the stack: a build has no frames of the guard's own.
+- **Measured 2026-12-18** on the release probe built at 13:42 from this tree (`rust/target/eng171/after178_release_probe`),
+  `rust/target/eng171/depth178.py`, one parse at a time under the memory guard: seven families, each with `--parse` and
+  `--parse-dump-ast`, the boundary by doubling and bisection, then +1, +1,000, +4,000 and +8,000 levels past it. 230 texts: 96
+  exit 0, 107 exit 1, **none exit 134**. The deepest accepted, `--parse`: SystemVerilog 7,126 casts, VHDL 142,094 parentheses,
+  JSON 66,820 arrays and 64,446 objects, `rtl_frontend` 62,236, `rtl_const_expr` 79,689, the preprocessor 105,301 nested
+  `` `ifdef ``s; `--parse-dump-ast` accepts the same depth in each. The VHDL texts of the table (151,599 to 156,398) are
+  refused with the diagnostic, in 1.8 s: the build's unwind, `.181`.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — the table above: VHDL texts of 151,599 to 156,398 levels exit 134; `--parse-dump-ast` aborts at
+    100,000 and 150,000.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the recursion guard bounds the match only, and the build recurses once per level
+    of the derivation, a little deeper per level than the match for VHDL. WHERE: the `cascade_build_*` functions of the
+    generated parser (the crash reports' frames) and `canonicalize_json_value` in the probe's `--parse-dump-ast`.
+  - [x] **FIX** — ENGINE (the emitted build and the probe): each build compares the stack pointer with the match's floor and
+    unwinds below it to the depth diagnostic; the probe's dump is written and dropped without recursion.
+  - [x] **ADDRESSED (verified)** — 230 texts past seven families' boundaries: 96 exit 0, 107 exit 1, none 134. The tests
+    `a_build_below_the_floor_stops_and_says_so` and `the_dump_writer_is_serde_json_sorted_and_does_not_recurse` pass.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
+- **Tier.** ENGINE (the emitted build and the probe). The interpreter has its own ceiling (`.43`) and does not build this way.
+
+### ⛔ `.177` — `todo` (ENGINE tier; opened 2026-12-18 from GRAMORPH's answer) — a parse stopped by depth reads as a rejection of the text
+
+- **Asked for 2026-12-18** by GRAMORPH (mail `msg_01a2880815cd72b1bfd82ce3f0d83799`): a parse that runs out of depth must not read as a definitive rejection. It treats one as an inconclusive, retryable observation, and wants a typed resource error with a matchable kind `Depth` and, where known, the position and the configured limit. Ordinary malformed syntax stays a completed rejection; an unknown profile stays a setup error (`.176`). A typed status in `ParseOutcome` would do as well if the contract makes a resource stop unambiguous.
+- **What the code does today, read 2026-12-18.**
+  - The interpreter (`rust/src/parse_harness_interpreter.rs`, `parse_rule`) has a ceiling of `max_depth: 2000` rule entries. Past it a rule returns `ParseError::RecursionDepthExceeded { position, depth }`, counts a `recursion_block_events`, and the caller takes it as a mismatch and tries its other alternatives. The ceiling is also the interpreter's only cycle breaker (it has no cycle guard), so a block is not always a resource stop. The outcome is `ParseOutcome { accepted: false, error: Some(<text>) }`, the same as malformed syntax.
+  - The generated parser stops a whole parse at the host's stack boundary since `.164`. For SystemVerilog and VHDL the embedding API answers a text nested past the bound with `E_PARSE_FAILURE`, the code of a rejection: measured by the library tests `parser_embedding_systemverilog_deep_nesting_yields_clean_diagnostic_not_process_abort` and `…_vhdl_…` (`embedding_api.rs`), which assert that code. The regex path keeps its own worker and nesting pre-check, and the other families are not measured here.
+- **Reproduced 2026-12-18** (debug build of the release candidate, `rust/target/eng171/gramorph/`): `ast_pipeline grammars/json.ebnf --interpret-parse` on `[`×N `]`×N accepts N = 50 and 400, and refuses N = 1500 with `error="Backtrack { position: 0 }"`, `furthest_position=665`. Nothing in the outcome names depth: the stop is lost as the alternatives unwind. (Told to GRAMORPH, mail `msg_01a288092bab7a93adb7dcb4b6e2236d`, correcting the claim of `msg_01a28808ed8e7b6086df40b1f5792419` that the error string names it.)
+- **To decide:** which stops are resource stops (the interpreter's ceiling on a rejected parse, `recursion_block_events > 0`, is depth-dependent but may be a cycle broken on purpose; the generated parser's boundary is a resource stop), and the shape: `InterpretError::Resource { kind: Depth, position, limit }` and a `HarnessError` counterpart, as GRAMORPH prefers, with the embedding API's own code beside `E_PARSE_FAILURE`. Tests: a text nested past the bound on both backends gives the resource error, a malformed text of the same grammar gives a rejection, and a grammar whose cycle the ceiling breaks keeps its verdicts.
+- **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`, with `.174` to `.176`.
+
+### ⛔ `.176` — `todo` (ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
+
+- **Found 2026-12-18**, checking what `.171` promises a library consumer. `.171` refuses an undeclared profile in the two command-line tools: `main.rs` through `check_requested_profile`, and `parseability_probe` through the embedding API. The library paths a Rust consumer calls do not refuse it. `parse_harness_interpreter::interpret_parse` and the prepared interpreter resolve the spelling through `resolve_profile_alias` (`interpret_parse_gen_ast_once`), which passes an unmatched name through. The throwaway probe of `parse_harness::compile_and_parse` calls the generated `set_grammar_profile`, which does the same. Every rule under `@profiles` is then dropped, and the reading is `accepted=false` at position 0, a wrong verdict that looks like a rejection. Measured: `ast_pipeline grammars/json.ebnf --interpret-parse` with `--grammar-profile rfc_9999` on `[1, 2]` reads `Backtrack { position: 0 }`, on this build and on `rel121r` (the CLI half of `.171` is not yet released).
+- **A decided behaviour stands in the way.** The combinator suite pins the pass-through on purpose: case `profile_alias_unknown_passthrough` (`rust/src/parse_harness_combinator_suite.rs`) asks for `unknown` and expects the gated branch refused, citing `PROFILE-ALIAS` D2 ("unmatched requests pass through UNCHANGED"). D2 is about the alias map, and it holds: an unmatched spelling is not coerced to another profile. What changes is the next step, the check that the grammar declares the result. The case moves from "refused text" to "setup error on both backends", with the D2 line and this leaf cited.
+- **The repair, to shape with GRAMORPH's answers** (asked 2026-12-18, mail `msg_01a287f70f837921a424b6beab0c767f`: whether it matches `InterpretError` exhaustively, and how it wants a depth refusal told apart from a rejection):
+  - the interpreter calls `check_requested_profile` before the first reading, and an undeclared name is an `InterpretError` naming the declared profiles, a setup error and never a `ParseOutcome`;
+  - the harness checks the generated parser's `GRAMMAR_PROFILES` (`ENGINE-UNIVERSAL-SERVICES.112`) in its probe main, the aliases resolved first, and reports the same refusal as a `HarnessError`, so both backends agree on the same request;
+  - an unprofiled grammar keeps the pass-through, as `.171` does;
+  - tests: the combinator case above on both backends, an alias accepted, an unprofiled grammar unchanged.
+- **GRAMORPH's answer, 2026-12-18** (mail `msg_01a2880815cd72b1bfd82ce3f0d83799`): it does not match `InterpretError` exhaustively; its probe matches `UnknownEntryRule` and propagates the rest, so a typed variant for an unknown profile, a setup error of its own, suits it. Its fixture `profiles.ebnf` pins today's `accepted=false` for an undeclared profile and moves to a setup-error assertion when this leaf lands. Decided: `InterpretError::UnknownProfile { requested, declared }`, and its counterpart in `HarnessError`.
+- **Told to GRAMORPH 2026-12-18** (mail `msg_01a287fa0b5a7841a12c4404aacefa1e`, correcting the claim of `msg_01a287f70f837921a424b6beab0c767f` that this release covers the library): until it lands, name only a profile the grammar declares; `GrammarFamily::profile` is the checked door for the shipped families.
+- **The command line's exit code** (GRAMORPH, mail `msg_01a2884210f5782290d7d891a4196089`, 2026-12-18: `ast_pipeline grammars/vhdl.ebnf --interpret-entry-rule vhdl_file --grammar-profile vhdl_1076_2008 --interpret-parse entity.vhdl` at `5b86e2934` reads `accepted=false`, `Backtrack` at 0). Measured on the release candidate: `.171` refuses it, *"Grammar 'vhdl': profile 'vhdl_1076_2008' is not declared by this grammar, which declares vhdl_1076_2019"*, with no `INTERPRET-PARSE:` line, but the exit code is 1, a rejection's; `parseability_probe --profile vhdl_1076_2008` exits 2 (`E_UNSUPPORTED_PROFILE`). Part of this leaf: `ast_pipeline` exits 2 on a setup error, as the probe does, with a test.
+- **Design read in the code, 2026-12-18 (not yet written):**
+  - interpreter: the check at the top of `interpret_parse_gen_ast_core`, the one door of every gen-AST entry point (`compile_profile_universe` for `declared`, `check_requested_profile` for the verdict), so the refusal comes before any reading;
+  - harness: each of the three probe mains in `parse_harness.rs` (the parse, the driven-entry and the refusal programs) checks, after `set_grammar_profile`, that the resolved name is in the artifact's `GRAMMAR_PROFILES` (an empty list passes everything, as `.171`), prints a sentinel line with `requested` and `declared`, and exits with its own code; the host maps that exit to `HarnessError::UnknownProfile` before its generic `Run` arm;
+  - `ast_pipeline`: the two `check_requested_profile` sites of `main.rs` (the profile filter and `--interpret-parse`) raise a setup error that `main` turns into exit 2; the test of `main.rs` that reads the message (`'nosuch' is not declared by this grammar`) gains the exit code;
+  - the combinator case keeps its name (the alias map still passes the spelling through, D2; the refusal is the next step) and expects the same `UnknownProfile` from both backends: `compare` gains an arm for that pair, agreed when `requested` and `declared` are equal on both sides, and the case's inputs are then not read. The two books that describe the case (`docs/book/src/annotation-system.md`, `docs/ebnf_parser_book/src/semantic-annotations.md`), `docs/tasks/PROFILE-ALIAS.md` and `profile_gate_neg_lookahead/site_profile_audit.sh` name it and are read again with the change.
+- **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`, with `.174` and `.175`; `.174` and `.175` may go into that release (their state lines), `.176` and `.177` follow it.
+
+### ✅ `.175` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-18 from a question of GRAMORPH, a Rust consumer of the library) — a grammar file whose stem is not a Rust identifier makes code generation panic
+
+- **Reported 2026-12-18** by GRAMORPH (a new project of the director's that generates EBNF for PGEN; ReasonBraid mail `msg_01a287ef225d…`): `repair_base.ebnf` generates, the same grammar as `repair-base.ebnf` panics.
+- **Reproduced 2026-12-18** (the debug build of the release candidate, `rust/target/eng171/gramorph/`): `ast_pipeline repair-base.ebnf --generate-parser` exits 101, *"`Repair-baseParser` is not a valid Ident"*, raised by `quote` under `AstBasedGenerator::generate_parser_tokens` (`rust/src/ast_pipeline/ast_based_generator.rs:771`, `format_ident!("{}Parser", …)`). The grammar's name is the file stem (`load_normalized_gen_ast_for_interpret`, `load_grammar_bundle`), and nothing checks that it can stand in a Rust identifier before code generation builds names from it. The same code at `5b86e2934`.
+- **To decide, with GRAMORPH's answer:** read such a stem (a name mapped to an identifier, the same in every name built from it) or refuse it at load with a diagnostic naming the file and the rule for a stem. Never a panic. Either way a test with a hyphenated stem.
+- **Decided 2026-12-18: read it.** A file's name is no grammar content, and GRAMORPH asks to retest the hyphenated name (mail `msg_01a288f4794470438493c2f57efae873`). Read in the code: the one identifier built from the stem is the parser's type name, through `snake_to_pascal` (`ast_generator_direct.rs`), which both constructors call; `GRAMMAR_NAME`, the diagnostics' label and the throwaway harness use the stem as a string or find the type name in the emitted source. `snake_to_pascal` takes the first of three readings that makes `<Stem>Parser` an identifier (checked with `syn`): words split at `_` as before, so every stem that generated a parser keeps its type name byte for byte; words split at every character that is neither a letter nor a digit (`repair-base` → `RepairBase`); the ASCII letters and digits behind `Grammar` (`2023-sv` → `Grammar2023Sv`, a stem with neither → `Grammar`). Found beside it: the generator re-capitalized the name with `&name[1..]`, a byte slice that panics on a name beginning with a letter of two bytes (`École`); it works on characters now.
+- **State 2026-12-18:** written with `.174` as `rust/target/eng171/apply174_175.py` (unit test `every_grammar_stem_names_a_parser_type`, 13 stems; the end-to-end half is in `.174`'s test: a parser generated from `repair-base.ebnf` is `RepairBaseParser` with `GRAMMAR_NAME` `"repair-base"`); applied to the tree at 14:00, compiled and tested from 14:50. The generated parsers stay byte-identical with it, so it goes into the release of SystemVerilog `1.0.256`.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — `ast_pipeline repair-base.ebnf --generate-parser` exited 101: *"`Repair-baseParser` is not a
+    valid Ident"*.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the parser's type name was built from the stem by splitting at `_` only, and
+    `quote` panics on a name that is no identifier; beside it a byte slice `&name[1..]`. WHERE: `snake_to_pascal`
+    (`ast_generator_direct.rs`) and the generator's re-capitalization.
+  - [x] **FIX** — ENGINE: the first of three readings that makes `<Stem>Parser` an identifier, checked with `syn`; characters,
+    not bytes.
+  - [x] **ADDRESSED (verified)** — the test `every_grammar_stem_names_a_parser_type` (13 stems) passes; on the debug build of
+    14:56 `ast_pipeline repair-base.ebnf --generate-parser` exits 0 and writes `pub struct RepairBaseParser`. The 11
+    generated parsers are byte-identical to those of 11:31 (`rust/target/eng171/p174/generated.diff` empty).
+    GRAMORPH's own reproduction (`upstream-bug-reports/pgen/generated-parser-filename/reproduce.sh` of its commit `ba52c4e4`,
+    read only): exit 1, the panic reproduced, on the generator of regex `1.1.121`; exit 0, *"repair-base.ebnf emitted
+    syntactically valid Rust"*, on the debug build of 14:56. Told to GRAMORPH the same day (mail
+    `msg_01a28980cbd6752397db36469ffc8d91`): the full SHA and the fetch ref when pushed.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
+- **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`.
+
+### ✅ `.174` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-18 from a question of GRAMORPH, a Rust consumer of the library) — the library's interpreter starts at a helper of the left-recursion pass, not at the declared entry
+
+- **Reported 2026-12-18** by GRAMORPH (ReasonBraid mail `msg_01a287ef225d…`): on its left-recursive subtraction fixture the path-based `parse_harness_interpreter::interpret_parse` refuses `8-3-1`, while its own normalization followed by the prepared interpreter agrees with the generated parser.
+- **Root cause, read and measured 2026-12-18.** The elimination pass runs in the library (`PipelineConfig::default()` has it on; `transform_from_raw_ast`) and prepends `<rule>_lr_base` and `_lr_suffix` to `rule_order`. Moving the `@entry: true` rule back to index 0 is `apply_declared_entry_rule`, and it lives in `rust/src/main.rs`, the CLI's loader; the library's `load_normalized_gen_ast_for_interpret` never calls it, and `interpret_parse_gen_ast_core` takes `rule_order[0]` when no entry is given. So a left-recursive entry rule is parsed from its helper, which reads `8` and leaves `-3-1`. The CLI, on `expr := expr "-" num | num` with `@entry: true`, reads `8-3-1` as `((8-3)-1)`. The second half: a grammar without `@entry: true` is refused by the CLI (the director's rule of 2026-07-26: one and only one) and parsed by the library from `rule_order[0]`. And the CLI's refusal suggests the wrong name: its example reads `expr_lr_base := …`, the pass's helper, where the author's rule is `expr`. All three in `5b86e2934` and HEAD.
+- **Repair:** the declared-entry normalization moves into the library, at the one loader every path uses (the CLI's and the interpreter's), with the refusal of a grammar that declares no entry; the refusal names a rule the author wrote. A test through `interpret_parse` on a left-recursive entry rule.
+- **Workaround told to GRAMORPH:** `InterpretOptions { entry_rule: Some(…) }`.
+- **State 2026-12-18:** written as `rust/target/eng171/apply174_175.py`, applied to the tree at 14:00, compiled and tested from 14:50 (`rust/target/eng171/post174.sh`, logs `rust/target/eng171/p174/`): the 11 generated parsers byte-identical to those of 11:31, so it goes into the release of SystemVerilog `1.0.256`. The normalization is the library's, `semantic_runtime::order_declared_entry_first`; the CLI's `apply_declared_entry_rule` and the interpreter's `load_normalized_gen_ast_for_interpret` both call it, and the refusal's example names the first rule of the raw AST (`ast_pipeline::first_rule_written`), never a helper of the pass. A grammar that declares no entry is `InterpretError::Load` in the library, a setup error as GRAMORPH propagates it. Test `the_interpreter_starts_at_the_declared_entry`: `8-3-1` accepted with the default and with the explicit entry, on a grammar whose entry is first and one whose entry is second; the refusal of a grammar with none names `expr`. Read in the code beforehand: every suite that runs a grammar on both backends already declares `@entry: true`, since the CLI half refuses one that does not. GRAMORPH retests this one first (mail `msg_01a288f4794470438493c2f57efae873`).
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — GRAMORPH: the library's `interpret_parse` refused `8-3-1` on its left-recursive fixture,
+    while the command line reads it.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the declared entry was put back first by the command line's loader only. WHERE:
+    `apply_declared_entry_rule` in `main.rs`; `load_normalized_gen_ast_for_interpret` never called it and
+    `interpret_parse_gen_ast_core` took `rule_order[0]`, the pass's `expr_lr_base` (`ast_pipeline --interpret-parse` reads
+    `((8-3)-1)`).
+  - [x] **FIX** — ENGINE: `semantic_runtime::order_declared_entry_first` at the one loader both paths use; a grammar without an
+    entry is `InterpretError::Load`, and the message's example names a rule the author wrote.
+  - [x] **ADDRESSED (verified)** — the test `the_interpreter_starts_at_the_declared_entry` passes (`8-3-1` with the default
+    and the explicit entry, the entry first and second); `ast_pipeline repair-base.ebnf --interpret-parse` on `8-3-1` gives
+    `{kind: "sub", left: {kind: "sub", left: "8", right: "3"}, right: "1"}`.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
+- **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`.
+
+### ✅ `.173` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier, tools; opened 2026-12-18 before the chain of SystemVerilog `1.0.256`) — the chain's launcher passes the driver one accept, so a release whose tree moves on purpose cannot ride it
+
+- **Found 2026-12-18** reading the chain's step list (`svpp_release_ceremony.sh steps`). The re-key holds `AST-IDENTITY-SWEEP: … ast_moved=0 verdict_moved=0` on three profiles and `REKEY-MOVERS: IDENTICAL|VERDICTS-IDENTICAL`; `scripts/emission_chain.sh` handed the driver `--accept sv_parser_unchanged=…` and nothing else. SystemVerilog `1.0.256` moves every tree (schema `34` to `35`) and some verdicts: the chain would stop at each sweep with no way through the tracked launcher. The driver has had `--accept STEP=REASON` and `--declared-movers TABLE` since svpp `1.0.13`.
+- **Written 2026-12-18** (`rust/target/routed_in_5/g24/sv/chain_accept.py`). `run` and `resume` take `--accept STEP=REASON` (repeated) and `--declared-movers TABLE`, and pass them to both of the driver's legs after `sv_parser_unchanged`, in the order given. `--accept` without a reason is refused, and so is `--accept sv_parser_unchanged`, which is `--reason`. The self-test: `EMISSION-CHAIN-SELF-TEST: pass=65 fail=0`, four checks new.
+- **Two gates no release ran, found the same morning.** `sv_cert_recognized_union_gate` and `verilog_2005_conformance_gate` are replayed by no mirror job (`CI-PARITY-GATE-ROT.4(c)`, open since 2026-10-20) and by no step of the ceremony. Their contracts were last re-derived on 2026-10-18 (`dbca8d5a`); releases `1.0.254` and `1.0.255` passed without reading them. HEAD still met the union contract (`1533/13/1506/14`, union `1520/0`, HEAD's grammar on HEAD's binary), and the first build of `1.0.256` read 12 rules UNKNOWN. Both are now family gates of `scripts/svpp_release_ceremony.sh` (`FAMILY_GATES`), after `ebnf_stimuli_quality_gate`: a grammar release that does not keep their contracts stops there. `SVPP-RELEASE-CEREMONY-SELF-TEST: pass=29 fail=0`; `steps` lists `fam_sv_cert_recognized_union_gate` and `fam_verilog_2005_conformance_gate`. About 50 minutes more a chain.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — `git cat-file -p HEAD:scripts/emission_chain.sh`: both legs hand the driver
+    `--accept "sv_parser_unchanged=$REASON"` and nothing else (lines 224 and 226).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the launcher was written for a release whose tree does not move, and the two
+    gates that read the certificate were in no step. WHERE: `scripts/emission_chain.sh` (`run`, `resume`) and
+    `FAMILY_GATES` of `scripts/svpp_release_ceremony.sh` (read with `git cat-file`).
+  - [x] **FIX** — OPS: `--accept STEP=REASON` (repeated) and `--declared-movers`, passed to both legs;
+    `sv_cert_recognized_union_gate` and `verilog_2005_conformance_gate` are family gates of the ceremony.
+  - [x] **ADDRESSED (verified)** — `EMISSION-CHAIN-SELF-TEST: pass=65 fail=0`; `FAMILY_GATES` names both gates; both are
+    green on grammar `s` (`SV-AST-SHAPE-FIDELITY`'s verification entry).
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
+
+### ⛔ `.172` — `todo` (ENGINE tier, tools; opened 2026-12-18 by the parity of SystemVerilog `1.0.256`) — `--interpret-parse` reads no family preload
+
+- **Found 2026-12-18** (`rust/target/routed_in_5/g24/sv/parity.py`, `sv_2017`, 150 files, seed 31): the compiled parser and the interpreter gave the same tree for 219 of 219 texts both read, and one verdict differed, Verilator's `t_mailbox_concurrent.v`. `module t; mailbox #(int) m; endmodule` is accepted by the compiled parser and refused by the interpreter at 28 ("did not consume full input"), on HEAD's grammar and interpreter as on the release's.
+- **Root cause.** The compiled SystemVerilog parser pushes the standard library's facts (`process`, `semaphore`, `mailbox`, LRM G.2; `preload_systemverilog_stdlib` in the parser registry) before a parse. `ast_pipeline --interpret-parse` reads the grammar alone. A parity gate between the two execution graphs cannot read such a file.
+- **Repair, planned.** The interpreter asks the family registry for the same preload, by the family the grammar names; a grammar without a family reads none. In the next engine slice.
+
+### ✅ `.171` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier, tools; opened 2026-12-18 while RGX's four rows were measured) — the probe and the interpreter take a profile that no grammar declares, and read with none
 
 - **Found 2026-12-18.** `parseability_probe --parse regex FILE --profile nosuch` passes, and so does `--profile sv_2017` on a regex: the name is not looked at. `parseability_probe --parse systemverilog m.sv --profile nosuch` refuses `module m; endmodule` at position 0 with an ordinary parse error, and `ast_pipeline grammars/systemverilog.ebnf --interpret-parse m.sv --grammar-profile nosuch` reads `accepted=false`: every rule under a profile is dropped, and nothing says why. A misspelt profile in a reading is a wrong verdict that looks right.
 - **Who is safe.** A consumer: the embedding API resolves a name through the grammar's aliases and refuses one it does not declare (`GrammarFamily::profile`, `E_UNSUPPORTED_PROFILE`), and every contract sends consumers there. The readings of this session named declared profiles only, and the rows that only `sv_2023_tolerant` accepts show the profile was read. The tracked callers name declared spellings or aliases (`sv_2017`, `rfc_4627`, the editions by variable, `regex_default`, an alias of `pcre2`).
@@ -23788,8 +24093,25 @@ cross) and a new blocking doctrine.
   - The registry's pass-through stays: the embedding API is the checked door, and the registry is the tools' door, which now checks first.
   - Tests: an unknown name refused by both tools, an alias accepted (`regex_default`, `1364-2005`).
   - Rides the engine change `.163` to `.170` (`rust/target/routed_in_5/g24/tape/profname.py`).
+- **Found 2026-12-18, on the release candidate, before the chain: the repair missed the path the leaf was opened on.** Measured on the debug build of grammar r: `parseability_probe --parse regex a.txt --profile nosuch` exits 2 with `E_UNSUPPORTED_PROFILE: profile 'nosuch' is not supported for grammar 'regex'`, and `ast_pipeline grammars/json.ebnf --generate-stimuli --grammar-profile nosuch` refuses with *"profile 'nosuch' is not declared by this grammar, which declares rfc_4627, rfc_8259"*. But `ast_pipeline grammars/json.ebnf --interpret-parse j.txt --grammar-profile nosuch` still read `accepted=false` at position 0. **Why:** `--interpret-parse` reads the unfiltered grammar (the profile is the interpreter's runtime setting, `ENGINE-UNIVERSAL-SERVICES.13`), so it never passes through `apply_grammar_profile_filter_resolved`, where the check was put. Of the paths that read `--grammar-profile`, it is the only one that runs unfiltered (read in `main.rs`: the lint, the certificate, the generator, the k-path and directed-generation readings all filter first). **Repair:** `run_interpret_parse` makes the same check first, before the input is read; the test `the_profile_filter_returns_the_profile_it_filtered_by` asks both the filter and `run_interpret_parse` for `nosuch`, with an input path that does not exist.
+- **What `.171` does not cover:** the library's `interpret_parse`, the prepared interpreter and `compile_and_parse` still read an undeclared profile as a rejection: `.176`.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — `parseability_probe --parse regex FILE --profile nosuch` passed; SystemVerilog with
+    `--profile nosuch` refused `module m; endmodule` at position 0 with an ordinary message.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY + WHERE: `strip_global_flags` (`parseability_probe.rs`) stored the name as given and
+    the registry passes an unmatched name through; `main.rs` filtered by it without asking whether the grammar declares it,
+    and `--interpret-parse` reads the unfiltered grammar.
+  - [x] **FIX** — ENGINE (the tools): the probe asks the embedding API; `main.rs` checks the name at the filter and in
+    `run_interpret_parse`. Why no lower tier: both tools are the engine's.
+  - [x] **ADDRESSED (verified)** — on the debug build of 14:56, `ast_pipeline grammars/json.ebnf --interpret-parse j.txt
+    --grammar-profile nosuch` exits 1 with *"profile 'nosuch' is not declared by this grammar, which declares rfc_4627,
+    rfc_8259"*; the probe exits 2 with `E_UNSUPPORTED_PROFILE`. The tests
+    `the_profile_filter_returns_the_profile_it_filtered_by` (45 of 45 of the binary) and
+    `a_requested_profile_is_declared_or_refused` pass.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
 
-### ⛔ `.170` — `todo` (ENGINE tier; opened 2026-12-17 by `.168`) — the direct left-recursion pass forgets two things about the rule it rewrites
+### ✅ `.170` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-17 by `.168`) — the direct left-recursion pass forgets two things about the rule it rewrites
 
 - **Found 2026-12-17** writing the SystemVerilog chains of `.168`. `constraint_condition_chain` is under `@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]`, and its step opens with two lookaheads (`!implies !iff_arrow binary_operator …`). `--lint-grammar` refuses the grammar twice:
   - `constraint_condition_chain_lr_suffix` is "present under profile 'verilog_2005' but NOT satisfiable there" (a profile orphan).
@@ -23803,6 +24125,18 @@ cross) and a new blocking doctrine.
   - The lint skips the records of type `_pgen_lr_chain_synthetic`.
   - A test reads a gated left-recursive rule whose step opens with a lookahead, under its profile and under another, and lints it clean.
 - **Schedule.** In the emission chain of `.163` to `.169`.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — `--lint-grammar` refused the SystemVerilog candidate: `constraint_condition_chain_lr_suffix` a
+    profile orphan, and the rule's branch binding a lookahead child twice.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY + WHERE: `apply_left_recursive_chain_plan` (`mod.rs`) wrote the rules of the pass
+    without the rule's `@profiles`; `detect_lookahead_slot_templates` judged the pass's record of a step as an author's
+    template (`--lint-grammar`).
+  - [x] **FIX** — ENGINE: the rules of the pass take the rule's `@profiles`; the lint skips the records of type
+    `_pgen_lr_chain_synthetic`. Why no lower tier: both are the engine's.
+  - [x] **ADDRESSED (verified)** — the test `a_gated_left_recursive_rule_with_a_lookahead_step` passes; SystemVerilog
+    grammar `s` lints with `lint orphans=0` (the Verilog-2005 conformance gate).
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
 - **Tier.** ENGINE.
 
 ### ⛔ `.169` — `todo` (ENGINE tier; opened 2026-12-17 by `.168`) — a rule directive that no part of the engine reads passes without a word
@@ -23817,10 +24151,12 @@ cross) and a new blocking doctrine.
   2. The lint, the interpreter's loader and the generator refuse a rule directive that is not on it, and name the nearest name that is.
   3. The 42 lines of `regex.ebnf` go, or become comments where they explain something. RGX is told, with the measurement that no verdict, tree or generated byte moves because of them.
   4. A test: `@brnach_policy` is refused by all three and the refusal names `branch_policy`.
-- **Schedule.** In the emission chain of `.163` to `.168`, since the regex grammar must lose its 42 lines in the release that starts refusing them.
+- **Census of 2026-12-18, wider:** every tracked `.ebnf`, the grammars written inside Rust sources, and the SystemVerilog candidate. Beyond the leaf's count it finds `@grammar_name` (five grammars of `parse_harness_semantic_suite.rs` and eight copies under `docs/tasks/artifacts/memo_store_soundness/hit_taint/`) and `@profiles_declared` (six grammars of `parse_harness_refusal_suite.rs`). Nothing reads either. The fixtures under `tests/bootstrap_tests/semantic_annotation/` hold such names on purpose, and nothing loads them. `@operator_levels` (`.168`) is registered by its own step.
+- **Measured 2026-12-18: the 42 lines are not decorative to the generator.** The generator of `1.1.121` (`rust/target/rel121r/bin/debug/ast_pipeline`) rebuilds `generated/regex_parser.rs` byte for byte from HEAD's grammar (the control). From the grammar without the 42 lines it writes 23,616 lines differently, in 722 places, for 15 rules. Such a rule is emitted inside a semantic transaction (`with_semantic_runtime_rule_transaction`, a checkpoint of the facts); without its directives it takes the lighter path (`push_rule_context_static`). The leaf's claim that no generated byte moves was not measured, and it is withdrawn. Whether a verdict or a tree moves is for the regex battery to say: the oracle's 2,309 patterns, the bank, and the random patterns against PCRE2. That a rule carrying any directive, read or not, gets a transaction also bears on the regex speed (`REGEX-0160`); it is measured there, not assumed.
+- **Schedule, decided 2026-12-18.** Not in the emission chain of `.163` to `.171`. The check at the door writes no code, so only the regex parser moves with the 42 lines. They ride the regex release after that chain, with `REGEX-0188`, under that release's chain. The step is written: `rust/target/routed_in_5/g24/tape/directive.py`, applied on a fresh clone with the other steps, and the census after it finds only the fixtures.
 - **Tier.** ENGINE.
 
-### ⛔ `.168` — `todo` (ENGINE tier; opened 2026-12-17 by `SV-AST-SHAPE-FIDELITY.11`) — an expression comes as a flat chain, and every consumer has to know the precedence
+### ✅ `.168` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-17 by `SV-AST-SHAPE-FIDELITY.11`) — an expression comes as a flat chain, and every consumer has to know the precedence
 
 - **What.** A grammar of a language with operators reads `a + b * c` as one chain, `first` and a list of steps, because a rule for each level of the standard's table would be slow (`rtl_const_expr`'s 16 levels, `PARSE-HARNESS.5.5`). The grouping is then left to each consumer. The capability audit lists it as **P2-6, a declared precedence ladder**, without an owner (`LANG-CAPABILITY-AUDIT`); this leaf owns it now.
 - **What the engine has already.** A rule that is left-recursive in its own alternatives, `e := e "+" e | n`, is rewritten into `e_lr_base e_lr_suffix*`, and `lr_chain_fold::fold_lr_chain` builds the author's tree back from the steps, with each alternative's own template (`.8`). The fold is one function, which the generated parsers and the interpreter all call. It folds from the left, and the right operand of a step is the whole rule again, so `e "+" e` reads everything behind the `+` as one operand today.
@@ -23851,9 +24187,42 @@ cross) and a new blocking doctrine.
     - A rule may name another rule instead of a list, `@operator_levels: expression`, and shares its table. SystemVerilog has five chains with one table: `expression`, `constant_expression`, the two that stop in front of `?`, and the condition of a constraint.
     - The operator is the first part of a step that is no lookahead (`ChainOperator::operator_at`), so a step may open with `!implies !iff_arrow`. Both have a test.
   - **The grammar side is written** (`SV-AST-SHAPE-FIDELITY.11`, `rust/target/routed_in_5/g24/sv/ops.py`). It needs `.170` too.
+- **Measured 2026-12-18, the instructions** (`rust/target/eng171/ops168/count.py`: instructions retired by `/usr/bin/time -l`, the
+  lowest of five runs; before, the release probe of SystemVerilog `1.0.255`, `rust/target/rel121r/bin/release/parseability_probe`;
+  after, the candidate `rust/target/eng171/after178_release_probe`). One `assign` whose expression has N binary operators drawn
+  from 21 of Table 11-2, a conditional chain, and a control without chains (1,000 `assign`s of one `+` each); every text accepted
+  on both:
+
+  | Text | `--parse` | `--parse-dump-ast` |
+  | --- | --- | --- |
+  | 100 operators | +1.20 % | +0.43 % |
+  | 1,000 operators | +3.00 % | +2.65 % |
+  | 4,000 operators | +3.35 % | +2.97 % |
+  | 500 nested `? :` | +1.62 % | −1.76 % |
+  | control, 1,000 `assign`s | +2.88 % | +1.42 % |
+
+  The control moves as much as the chains, so the grouping by levels adds no cost of its own that these texts can see; what
+  moves is the release as a whole, whose engine share and grammar share were not separated. On 80 files of the corpus
+  (`corpus.py`, seed 256, `stimuli/sv/subs`): 47 accepted by both, none whose verdict differs, +1.07 % (geometric mean),
+  +1.11 % in total.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — SystemVerilog `1.0.255` gives `a + b * c` as `{kind: "base", body: {kind: "operand_chain",
+    first, rest}}`, in the order of the text (`--parse-dump-ast`; the contract's table of `1.0.256`).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: a rule for each level of the standard's table would be slow, so a grammar reads an
+    expression as one chain, and the engine had no way to declare the levels. WHERE: `detect_left_recursive_chain_plan` and
+    `rewrite_lr_chain_annotations` (`mod.rs`), the fold of `lr_chain_fold.rs`.
+  - [x] **FIX** — ENGINE: `@operator_levels`, read and checked by the lint; the fold groups a declared chain with two stacks.
+    Why no lower tier: the chain fold is the engine's; the grammar declares the table.
+  - [x] **ADDRESSED (verified)** — SystemVerilog `1.0.256` gives `{kind: "binary", op, attributes, left, right}` (the shape
+    contract's samples). The tests `declared_operator_levels_group_the_tree`, `declared_levels_group_a_chain`,
+    `a_right_level_groups_from_the_right`, `a_postfix_step_takes_its_level`, `operator_levels_are_read_and_checked`,
+    `the_operator_is_read_after_a_lookahead` and `a_spec_without_levels_serializes_as_before` pass. The instructions: the table
+    above.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
 - **Tier.** ENGINE.
 
-### ⛔ `.167` — `todo` (ENGINE tier; opened 2026-12-17 by `SV-AST-SHAPE-FIDELITY.9`, `PGEN-SV-AST-SHAPE-FIDELITY-0011`) — `$N::K` on an optional group puts the text `<not_quantified>` into the tree
+### ✅ `.167` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-17 by `SV-AST-SHAPE-FIDELITY.9`, `PGEN-SV-AST-SHAPE-FIDELITY-0011`) — `$N::K` on an optional group puts the text `<not_quantified>` into the tree
 
 - **Reproduced 2026-12-17** with a grammar of nine rules: `item := "b" ( lp name rp )? semi -> {v: $2::2}` gives `{"v": "<not_quantified>"}` for `b;` and for `b(x);`. `--lint-grammar` is silent. `[$2::2*]` gives a list with that text in it. `$N::last` has a text of its own, `<no_last_element>`, for a group that is repeated zero times, and on any other it returns the last repetition, where the reference promises the last part of each.
 - **Root cause, read in the code.** An optional element of a sequence holds the parts of its group, or nothing. A repeated one holds a list of repetitions. `generate_quantified_extraction` (`rust/src/ast_pipeline/ast_return_transform.rs`) and `fold_quantified_extraction` (`rust/src/parse_harness_interpreter.rs`) know the second only and write the marker text for the rest. The generated code and the interpreter do the same.
@@ -23861,6 +24230,19 @@ cross) and a new blocking doctrine.
 - **Repair, written and not compiled.** One function, `ParseContent::group_child`, serves both engines, so each of the 181 places emits one call where it emitted a loop. On an optional group it gives the part itself, or `[]` where the group is absent. `::last` does what the reference says. The lint refuses `::` on anything that is no group of several parts (`slice_base`), so the marker text has no way into a tree. Unit tests and the reference go with it.
 - **A group without a quantifier gives the marker too** (found 2026-12-17 on the SystemVerilog candidate): `( assign data_type )` with `$3::2`. The function reads it right, as child `K`; the lint was written to refuse it and now allows it, with a test of its own.
 - **An emission change:** it goes in the chain of `.163` to `.166`. The trees of all five grammars must be the same before and after.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — `item := kw_b ( lp name rp )? semi -> {v: $2::2}`: on the generator of regex `1.1.121`
+    (`rust/target/rel121r/bin/debug/ast_pipeline`, `--interpret-parse-ast-json`) `b;` and `b(x);` both give
+    `{"v": "<not_quantified>"}` (`rust/target/eng171/g167/`).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the extraction read its base as a list of repetitions, and an optional element
+    holds the parts of its group or nothing. WHERE: `generate_quantified_extraction` (`ast_return_transform.rs`) and
+    `fold_quantified_extraction`; `--lint-grammar` was silent on it.
+  - [x] **FIX** — ENGINE: `ParseContent::group_child`, one function for both engines; the lint allows a group that stands
+    once and refuses an extraction from no group. Why no lower tier: the template reader is the engine's.
+  - [x] **ADDRESSED (verified)** — the same grammar on the debug build of 14:56: `b;` gives `{"v": []}`, `b(x);` gives
+    `{"v": "x"}`. The test `slice_base_an_extraction_from_no_group_is_reported_and_one_from_any_group_of_parts_is_not` passes.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
 - **Tier.** ENGINE.
 
 ### ⛔ `.166` — `todo` (ENGINE tier; opened 2026-12-17 by `CORPUS-GRAD-ALL.2.4`, `PGEN-CORPUS-GRAD-ALL-0012`) — two rule names that are right in a grammar can be refused because of the names the generator gives its own functions
@@ -23870,9 +24252,16 @@ cross) and a new blocking doctrine.
   inner names, and learns of it only at the last step.
 - **Repair.** Names that no rule can form: the kind of function goes behind the rule's name with a mark that a rule's name cannot end in, or in front with one it cannot hold; then the two refusals have nothing left to refuse and go. A test generates a grammar with `equal`, `match_equal`, `build_equal` and `rec_equal` and parses with it.
 - **It renames functions in every generated parser** and moves no verdict and no tree, so it is an emission change and goes in the chain of `.163`, `.164` and `.165`. The VHDL candidate does not wait for it: its six rules are called `matching_…` now.
+- **Read 2026-12-18, before writing it.**
+  - A mark in front fails: 48 rule names of the tracked grammars hold capitals (`sym_X`, `kw_PATHPULSE_…`), so a capital letter is no mark that a rule's name cannot hold.
+  - A name that decodes to one rule and one kind holds: every generated name ends in a kind word, `cascade_<rule>__base`, `__match`, `__build`, `__value`, `scan_<rule>__plan`, `__rec`. No kind word ends another, so two names are equal only when rule and kind are.
+  - The names are formed in about a dozen places (`cascade.rs`, `cascade/value.rs`, `scan.rs`, `ast_based_generator.rs`), and the generator's tests assert on rendered names.
+  - The scripts under `docs/tasks/artifacts/carrier48_reprice/` and `carrier_core/` read profiles by these names; they are records of past measurements and read the parsers of their time.
+  - Also seen: the rule constants `RULE_<RULE>` are the name in capitals, so two rules whose names differ only in case collide there too. The same repair answers it.
+- **Schedule, decided 2026-12-18.** The next emission chain, not that of `.163` to `.171`. No grammar waits for it, and the chain of `.163` to `.171` carries seven engine leaves and SystemVerilog `1.0.256` already; a rename of every generated function beside them would make no reading of that chain easier to attribute.
 - **Tier.** ENGINE.
 
-### ⛔ `.165` — `todo` (ENGINE tier; opened 2026-12-17 by `CORPUS-GRAD-ALL.2.4`, `PGEN-CORPUS-GRAD-ALL-0010`) — a comment in front of a token that begins like a comment is not skipped
+### ✅ `.165` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-17 by `CORPUS-GRAD-ALL.2.4`, `PGEN-CORPUS-GRAD-ALL-0010`) — a comment in front of a token that begins like a comment is not skipped
 
 - **Reproduced 2026-12-17** on released parsers. `rtl_const_expr` `1.0.3`:
 
@@ -23888,9 +24277,43 @@ cross) and a new blocking doctrine.
 - **Repair, written, not compiled** (`rust/target/routed_in_5/g24/tape/comment.py`, ignored storage): a token wins over a comment only if it reads the comment's opening to its end, at the place where the two compete. The emitted parser, the interpreter and the sample generator's reader get the same test.
 - **Done when.** The three texts above and VHDL's have the standard's verdict, in the emitted parser and in the interpreter; the corpora of all families are read before and after, and each verdict that moves is explained; `annotation-system.md` describes the new rule.
 - **Schedule.** In the emission chain of `.163` and `.164`. Its ledger entry for `rtl_const_expr` goes in with those of VHDL, right after CI mirror run 21.
+- **Measured 2026-12-18 on the release candidate** (the probes named in `.163`). The three texts above and VHDL's
+  `constant k : integer := 4 /* x */ / 2;`: the emitted parser refused all but `1 /* c */ + 2` before and accepts all four
+  now; the interpreter (`ast_pipeline --interpret-parse`) accepts all four. `annotation-system.md` states the rule and the table.
+- **The corpora of the other families, read before and after** (`docs/tasks/artifacts/engine_universal_services/family_tree_sweep/run_all.sh BEFORE AFTER WORK`,
+  which runs `sweep.py`: each text parsed by both probes with `--parse-dump-ast`, the exit codes and the whole trees compared;
+  its self-test passes, and a control between the JSON parsers before and after JSON `1.0.0` finds 58 verdicts and 13 trees moved):
+
+  | Family, profile | Texts | Accepted | Verdicts moved | Trees moved |
+  | --- | --- | --- | --- | --- |
+  | `json` `rfc_8259` / `rfc_4627` (JSONTestSuite, the shape contract) | 321 | 119 / 110 | 0 | 0 |
+  | `regex` `pcre2` / `relaxed` (46 tracked lists, PCRE2's 2,309 test patterns, the shape contract) | 4,682 | 2,909 / 3,910 | 0 | 0 |
+  | `vhdl` (the corpus `stimuli/vhdl/subs`, the shape contract) | 13,723 | 4,396 | 0 | 0 |
+  | `rtl_frontend` (the parity and shape contracts) | 133 | 101 | 0 | 0 |
+  | `rtl_const_expr` (the curated list, the shape contract) | 92 | 85 | 0 | 0 |
+  | `ebnf` (the 17 tracked grammars, read with the debug probe: the release probe of 07:55 was built without `ebnf_dual_run`) | 17 | 14 | 0 | 0 |
+
+  So no text of any corpus had a comment in front of a `/` that it needed: the move `.165` makes is the one of its own texts.
+  The reading of record is taken again after the chain, on its release probe.
+  rtl_frontend and SystemVerilog, which also skip `/* */` and `//` and have a `/`, accept `a /* c */ / b`, `a / /* c */ b`,
+  `a // c` then `/ b` on the next line, and `a /* c */ + b` in an `assign`, on both probes (read 2026-12-18): `.165` moves no
+  verdict of theirs. Why their `/` was not caught was not read.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — `rtl_const_expr` `1.0.3` refused `1 /* c */ / 2` and `1 // c` then `/ 2`; VHDL `1.0.10`
+    refused `4 /* x */ / 2`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: where a rule asks for a token, the layout skipper dropped every kind of comment
+    whose first character the token shares. WHERE: the emitted skipper, the interpreter's and the sample generator's reader
+    (read in the code; the verdicts read with `parseability_probe --parse` and `ast_pipeline --interpret-parse`).
+  - [x] **FIX** — ENGINE: a token takes the place of a comment only if it reads the comment's whole opening; one rule in the
+    emitted parser, the interpreter and the sample generator. Why no lower tier: the skipper is the engine's.
+  - [x] **ADDRESSED (verified)** — the four texts: refused but one before, accepted now, by the emitted parser and the
+    interpreter. The tests `a_comment_in_front_of_a_token_that_begins_like_it_is_skipped` and
+    `a_token_takes_the_opening_if_it_reads_all_of_it` pass.
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
 - **Tier.** ENGINE.
 
-### ⛔ `.164` — `todo` (ENGINE tier; opened 2026-12-17 by `.68`, `PGEN-REGEX-PCRE2-0103`) — a text nested far past the host's boundary is refused slowly
+### ✅ `.164` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-17 by `.68`, `PGEN-REGEX-PCRE2-0103`) — a text nested far past the host's boundary is refused slowly
 
 - **Reproduced 2026-12-17** on the release probe of SystemVerilog `1.0.255`, nested casts `int'(int'(…))`, one parse each. The boundary of this host is between 7,200 and 7,218 levels, and every text below is refused
   with the diagnostic that names it:
@@ -23921,9 +24344,44 @@ cross) and a new blocking doctrine.
 - **State 2026-12-17:** written together with `.163`, applied to a clean copy, not compiled: `rust/target/routed_in_5/g24/tape/fresh.sh` (`apply.py`, `like.py`, `ceiling.py`). Comes after `JSON-RFC8259.8` and `REGEX-0168`.
 - **Done when.** A refusal past the boundary takes no longer than an accepted text of the same length, on SystemVerilog, VHDL and JSON; every bank is unchanged.
 - **Schedule.** With `.163`, in the same emission chain.
+- **Measured 2026-12-18 on the release candidate** (`rust/target/eng171/after178_release_probe`, built at 13:42 from the
+  working tree with `.163` to `.180`), `rust/target/eng171/depth164.py`, one parse at a time under the memory guard, against a
+  FLAT accepted text of the same length (a list of items, no nesting):
+
+  | Family | deepest accepted | refused, +18 to +4,800 levels | flat text, same length |
+  | --- | --- | --- | --- |
+  | SystemVerilog, `int'(…)` | 7,126: 0.31 s, 3.09 G instructions | 0.19 to 0.21 s, 2.19 to 2.21 G | 0.26 to 0.45 s, 2.77 to 4.54 G |
+  | JSON, `[…]` | 66,820: 0.08 s, 0.69 G | 0.05 to 0.06 s, 0.37 to 0.43 G | 0.03 to 0.04 s, 0.36 to 0.38 G |
+  | VHDL, `(…)` | 142,094: 0.27 s, 4.44 G | 1.69 to 1.88 s, 32.6 to 32.8 G | 0.03 s, 0.57 to 0.59 G |
+
+  The refusal no longer grows with the depth past the boundary, in any of the three (`1.0.255`: 0.35 s at 7,218 levels, 57.4
+  s at 12,000). SystemVerilog meets the condition. JSON's refusal costs at most 1.16 times the flat text's instructions (+18
+  levels; equal at +1,000). VHDL does not meet it, and `/usr/bin/sample` names why: the refusal is the build's
+  (`cascade_build_term` → `factor` → `primary` → `expression` → `relation` → `simple_expression`), and its unwind spends the
+  time in `libunwind` and `dyld`'s unwind tables, about five frames per level. The match refuses first from about 159,400
+  levels: 170,000 levels take 0.11 s and 2.13 G. Between 142,1xx and that depth the match accepts and the build runs out:
+  148,000 to 156,000 levels take 1.77 to 1.89 s, 32.9 to 33.1 G, every one refused at byte 142,161.
+- **Decided 2026-12-18.** `.164` is done for SystemVerilog and JSON; the VHDL band goes to `.181`. Every verdict and diagnostic
+  in the band is right, so it is a speed defect, and the director's rule of 2026-12-15 holds: a quick speed repair only, and a
+  refused speed gate holds no release. A repair without the unwind is not quick (`.181`).
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — SystemVerilog `1.0.255`: 7,218 nested casts refused in 0.35 s, 12,000 in 57.4 s; and a rule
+    refused for lack of stack read as a rule that does not match (the table of rule entries refused, 2026-12-17).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the ceiling refused one rule at one place and the parser took it for an ordinary
+    mismatch, so each level above tried its other alternatives, which reached the ceiling again; a refusal for depth cannot be
+    kept in the memo. WHERE: `RecursionGuard` and the parse entries (`parse`, `parse_from`), and the preprocessor's two item
+    loops. The band left in VHDL: `/usr/bin/sample` names the build's unwind (`cascade_build_term` … `libunwind`), `.181`.
+  - [x] **FIX** — ENGINE: the stack is spent once, for the whole parse; the guard keeps the place, refuses every later rule
+    entry at once, and the parse answers with the diagnostic. Why no lower tier: the guard is the engine's, in every parser.
+  - [x] **ADDRESSED (verified)** — on the candidate: SystemVerilog refuses past the boundary in 0.19 to 0.21 s (a flat text
+    of the same length 0.26 to 0.45 s), JSON in at most 1.16 times the flat text's instructions; the refusal no longer grows
+    with the depth. The test `a_spent_stack_is_not_a_mismatch` (a grammar with `!nest`, 200,000 brackets, every mode) passes.
+    VHDL's band is `.181` (decided above).
+  - [x] **NO REGRESSION** — the emission chain of `1.0.256` and the family sweep, with clippy and the library suite on the final tree: `.163`'s box holds the readings (`1623 passed; 0 failed`, every mover read and named, the other families unmoved).
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
 - **Tier.** ENGINE.
 
-### ⛔ `.163` — `todo`, the next engine work (ENGINE tier; opened 2026-12-17 by `JSON-RFC8259.3`, on the director's order of 2026-12-17, verbatim: "PGEN engine can't handling deeply nested structure, very good find! now we need to fix it cleanly !") — a parse's memory grows with the square of the nesting depth
+### ✅ `.163` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-17 by `JSON-RFC8259.3`, on the director's order of 2026-12-17, verbatim: "PGEN engine can't handling deeply nested structure, very good find! now we need to fix it cleanly !") — a parse's memory grows with the square of the nesting depth
 
 - **Reproduced 2026-12-17** on the released-to-be probe of regex `1.1.121`, peak footprint in MB, nested brackets or parentheses, every text accepted with the right tree:
 
@@ -23946,7 +24404,65 @@ cross) and a new blocking doctrine.
 - **Done when.** (1) Every bank of the six families gives the same verdicts and the same trees, byte for byte. (2) The table above, read again at four depths, grows with the depth and not with its square. (3) The instructions of the small regex patterns are not worse. (4) The unit tests `referenced_segments_come_back_in_their_places` (200,000 stretches, one in the other) and `a_tape_without_a_reference_is_left_as_it_is` pass.
 - **Carried by the same emission chain: a table that stands on another one** (`tape/like.py`). `REGEX-0182` needed the table of the lookbehind's length with one more row, and `@tree_measure` could not say it, so release `1.1.121` holds a
   copy of 37 rows. `like: NAME` takes the rows of the named table behind its own. The data in the generated regex parser is the same, so that part alone must not move its text. Tests: `a_table_like_another_has_its_rows_before_those_of_the_other`.
-- **Schedule.** Right after JSON `1.0.0`, whose own grammar does not have this cost: there a value is a node of its own, and its memory grows with the depth. One emission chain for every family.
+- **Measured 2026-12-18 on the release candidate**, before the emission chain. Before: `rust/target/routed_in_5/g24/rgx/probe_1806`,
+  whose eleven embedded parsers equal those generated at `aec728159` (`--parser-fingerprint` against the copy kept for the chain),
+  and no commit since its build touched `rust/src` or `grammars`. After: the release probe built at 07:55 from the working tree
+  (SystemVerilog grammar `r`, one tolerated rule before the final one). `rust/target/routed_in_5/g24/tape/ladder.sh`, one parse at a
+  time under the memory guard; peak footprint in MB, every text accepted on both:
+
+  | Parser | depth 50 | 100 | 200 | 400 |
+  | --- | --- | --- | --- | --- |
+  | `json` | 7.5 → 3.2 | 9.2 → 3.6 | 12.7 → 4.3 | 19.4 → 5.6 |
+  | `regex` | 9.7 → 4.2 | 14.3 → 6.0 | 26.6 → 12.6 | refused on both (PCRE2's limit, 250) |
+  | `rtl_const_expr` | 9.7 → 3.0 | 19.7 → 3.7 | 56.4 → 5.0 | 204.7 → 7.7 |
+  | `rtl_frontend` | 10.8 → 4.4 | 20.6 → 5.0 | 56.8 → 6.3 | 200.9 → 9.5 |
+  | `vhdl` | 8.8 → 4.4 | 12.3 → 4.7 | 24.9 → 5.4 | 73.6 → 6.9 |
+  | `systemverilog_preprocessor` (`` `ifdef A<n> `` nested, one name per level; `rust/target/eng171/svppladder`) | – | 16.8 → 7.2 | 36.1 → 10.1 | 101.6 → 15.1 |
+  | `systemverilog` | 21.9 → 11.2 | 34.2 → 15.9 | 59.3 → 25.4 | 107.9 → 42.8 |
+
+  Each doubling of the depth now adds about twice what the one before added (`vhdl`: +0.3, +0.7, +1.5 MB), the growth of a
+  line; before it added about four times as much. Done-when (1), the banks: the SystemVerilog bank gives every verdict its
+  manifest names (`ADJUDICATION-REPROS: checked=2079 … failures=0`, grammar `s`); the other families' corpora give the same
+  verdicts and the same trees, read in `.165` below; SystemVerilog's and its preprocessor's corpora are read by the emission
+  chain. (4): the two unit tests pass in the library suite of the candidate (1,617 passed, 0 failed). (3), the instructions
+  of the small regex patterns, is owed: no `regex_perf_probe` of either tree is on disk; both are built after the gates.
+- **Read again 2026-12-18 on the final candidate**, the release probe built at 13:42 with `.178` to `.180`
+  (`rust/target/eng171/after178_release_probe`; `rust/target/eng171/readings178.sh`, outputs in `rust/target/eng171/r178/`), the same
+  ladder, peak footprint in MB, every text accepted:
+
+  | Parser | depth 50 | 100 | 200 | 400 |
+  | --- | --- | --- | --- | --- |
+  | `json` | 3.8 | 4.1 | 4.9 | 6.2 |
+  | `regex` | 4.8 | 6.6 | 13.1 | refused (PCRE2's limit, 250) |
+  | `rtl_const_expr` | 3.6 | 4.2 | 5.7 | 8.1 |
+  | `rtl_frontend` | 5.2 | 5.4 | 6.9 | 9.9 |
+  | `vhdl` | 4.8 | 5.1 | 5.7 | 7.3 |
+  | `systemverilog_preprocessor` | – | 7.3 | 10.2 | 15.9 |
+  | `systemverilog` | 12.0 | 16.1 | 25.9 | 43.3 |
+
+  Each figure is 0.1 to 0.8 MB above the 07:55 candidate's, the same at every depth. Deeper (`rust/target/eng171/deep163.sh`,
+  the texts of the rows above): VHDL 800, 1,600 and 3,200 levels take 10.0, 15.7 and 27.0 MB (238 and 884 MB for the first
+  two before), the preprocessor 800 and 1,600 take 26.2 and 48.2 MB (308 and 1,134). The depth bound of each family is read
+  in `.178`. (3), the instructions of the small regex patterns, against release `1.1.121`
+  (`preserved_probes/regex_perf_probe_r1121_d360f245`, `perf_ab/instructions.py`, 300 + 30 parses each, the lowest of 3 runs,
+  spread at most 0.11 %): the two oracle corpora −0.20 % and −0.24 %, the eleven small patterns from −0.42 % to +0.24 %
+  (`[a-z]` +72.7 instructions of 29,782). Not worse. (2) and (3) hold; (1) is the chain's and `.165`'s; (4) is the
+  library suite's.
+- **Acceptance checklist (`TASK-ACCEPTANCE`).**
+  - [x] **REPRODUCE / ISSUE** — the table of 2026-12-17: 400 nested parentheses took 204.1 MB in `rtl_const_expr`, and
+    40,000 in VHDL 302 GB after a minute.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the memo of a memoized rule that succeeds kept a copy of the whole stretch of the
+    derivation tape the rule wrote, so a rule that contains itself copied, at every level, all that stands below it. WHERE: the
+    thin memo's insert in `cascade.rs`; `/usr/bin/sample` put the time in `memmove` under it.
+  - [x] **FIX** — ENGINE (`cascade.rs` and the orchestrator): a stretch of 64 words or more stays in its memo entry and the tape
+    keeps a reference of two words; before the build each stretch is put back once, with a stack of its own. Why no lower tier:
+    every generated parser's memo is the engine's.
+  - [x] **ADDRESSED (verified)** — before → after at 400 levels, peak MB: `json` 19.4 → 6.2, `rtl_const_expr` 204.7 → 8.1,
+    `rtl_frontend` 200.9 → 9.9, `vhdl` 73.6 → 7.3, the preprocessor 101.6 → 15.9, SystemVerilog 107.9 → 43.3; VHDL at 1,600
+    levels 884 → 15.7 MB. Each doubling of the depth adds about twice what the one before added. The unit tests
+    `referenced_segments_come_back_in_their_places` and `a_tape_without_a_reference_is_left_as_it_is` pass.
+  - [x] **NO REGRESSION** — the release's readings, for this leaf and the twelve others of `1.0.256` (`.164`, `.165`, `.167`, `.168`, `.170`, `.171`, `.173`, `.174`, `.175`, `.178`, `.179`, `.180`). **The emission chain** (`rust/target/rel256`, 2026-12-18 15:52 to 2026-12-19 06:42, `EMISSION-CHAIN: DONE`, 154 steps, 14 h 50 min of which 3 h 50 min waited for room before the release build): the library suite `1623 passed; 0 failed; 38 ignored`, the family's tests `282 passed; 0 failed`, `clippy_on_rust_change` ✅; the certificate union, the 2005 conformance, the shape contract and the syntax closure gates ✅; the raw lanes `pass=10027` (`sv_2017`), `10053` (`sv_2023`), `2548` (`verilog_2005`), each `timeout=0 crash=0`, and the three pipeline lanes `timeout=0 crash=0`; the adjudicator `match=6315 unexplained=0` twice, `PASS2: unchanged`; the round trip `shapes=88 held=88`; the AST sweeps accepted as the moves of schema 35. Every mover was read row by row and is declared or accepted by name: 82 raw keys (13 verdicts and 15 refusal positions in each of `sv_2017` and `sv_2023`, none in `verilog_2005`), 35 pipeline rows (11 verdicts declared, 24 refusals that stand at another line), 48 table rows; each a form the standard forbids, now refused, or a text it allows, now accepted (footnote 2 of Syntax 23-4, 23.2.2.3, 26.3, ledger `SV-0142`, `SV-0144`, `SV-0145`, `SV-0153`). Four stops on the way were repaired before the commit: `t_var_tieout.v` pinned `must_reject`; a stale disposition dropped; the ceremony's order (`SV-CORPUS-GRAD.13c.2v.74`); four retired rule names in the JSON-carrier page. **The other families** (`.165`'s `run_all.sh`, the release probe of the `1.0.255` chain, sha `b2627168…`, against this one): VHDL 13,723 texts, rtl_frontend 133, rtl_const_expr 92 and EBNF 18 move no verdict and no tree. JSON and regex move only what their releases committed in between changed (JSON `1.0.0`, `e9ba4cefd`; regex `1.1.121`): against a later probe, `rust/target/routed_in_5/g24/rgx/probe_1806`, JSON (321 texts per profile) and regex (4,682) move no verdict and no tree. Each JSON move agrees with JSONTestSuite's names, eight lone scalars refused under `rfc_4627` by RFC 4627 §2. The regex moves are ten `\p{bidi…}` names accepted under `pcre2`, as `pcre2test` 10.47 compiles them, and `(?^i-)a` under `relaxed` (`REGEX-0175`). Readings: `rust/target/eng171/movers_read.md`, `rust/target/eng171/family_sweep*/`.
+  - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
 - **Tier.** ENGINE.
 
 ### ⛔ `.162` — `todo` (ENGINE tier; opened 2026-12-16 by `.161`, `PGEN-REGEX-PCRE2-0103`) — defaults and fixed lists of the notation that a grammar cannot change
@@ -24319,6 +24835,12 @@ what `.161` repaired.
 - **Engine-neutral.** Any grammar that reads a name that must exist below a choice. SystemVerilog's use-site carriers are the cohort the declare-then-use prelude was built for (`STORE-AWARE-GEN.4b`).
 - **Done when.** The forced witness of `existing_group_name` and of `existing_group_name_ref` parses and enters its target; the regex certificate stays whole on a scratch grammar in the first candidate's form; no certificate of another grammar loses a witness; no generated parser moves.
 - **Scheduled** after `.135`'s first slice. No regex release waits for it: the grammar keeps the witness.
+- **SystemVerilog, 2026-12-18 (release `1.0.256`).** The certificate of the release's first build read 12 rules UNKNOWN in the union of its six configurations (seeds 0 and 7 alike), where HEAD reads 0 (`1533/13/1506/14`, union `1520/0`, measured on HEAD's grammar with HEAD's binary, `rust/target/eng171/cert_head/seed0.log`). Six were the member path of a select, which no text commits (`SV-AST-SHAPE-FIDELITY.14` takes them out). The parser commits the six others on a text of one line; the generator does not write it (`PGEN_CERT_COVERAGE_DEBUG_PROBES=1`, `rust/target/eng171/probes/o_seed0.log`):
+  - `interface_port_declaration` and its three rules: `SV-PARSE-STRICT.7` takes only a name of the port list, and the producer of that fact sits in the module header, off the reach path to a module item. The forced sample `module m(a,b); foo foo; endmodule` is refused.
+  - `ansi_port_default_inherited_sv` (`SV-PARSE-STRICT.10`): the default of an inherited port asks the header before it for `defaults: yes`; the forced sample `module foo(foo foo);` writes none.
+  - `nettype_scope_prefix`, witnessed through `1.0.255`, lost by a lift that left the language as it was: the plan takes the target's first site in the rule above it, and when `fields.py` lifted the `with [scope] f` group of `net_type_declaration_sv_2017` into a rule of its own, the first site became the alias form `nettype [scope] nt name;`, which needs a nettype declared in the scope. The samples declare a class there.
+
+  Each is declared (`@witness`, `.148`) with the text the parser reads, in `rust/target/routed_in_5/g24/sv/witness.py`. They belong to this leaf's class: a rule witnessed only on the way to another, or not at all, because the generator does not coordinate the name the gate asks for.
 
 ### ✅ `.140` — DONE 2026-12-17 (`PGEN-REGEX-PCRE2-0103`, regex `1.1.121` with SystemVerilog `1.0.255`, VHDL `1.0.10` and svpp `1.0.29`) (ROUTED — ENGINE (semantic runtime, emission) tier; opened 2026-12-02 by `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5`, part 3, `PGEN-REGEX-PCRE2-0069`) — a predicate's argument holds the text its rule read, whitespace included
 

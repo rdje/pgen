@@ -207,7 +207,7 @@ in the second alternative the next group is number 1. Both profiles accept it si
 parenthesis that stands in a `#` comment (ledger `REGEX-0153`).
 
 > **Everything below this line that speaks of the validator is history.** It describes releases `1.1.95` to `1.1.117` as they were.
-> A consumer of `1.1.121` needs *The current conformance snapshot* above and the list of closed and open entries further down.
+> A consumer of `1.1.122` needs *The current conformance snapshot* above and the list of closed and open entries further down.
 
 ## The check families as of release `1.1.106`
 

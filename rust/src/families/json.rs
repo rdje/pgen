@@ -4,9 +4,9 @@
 use super::{FamilyContract, FamilyHooks};
 
 /// The integration contract's version, its document `docs/contracts/PGEN_JSON_PARSER_INTEGRATION_CONTRACT.md`.
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.0";
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.1";
 /// The parser's release.
-pub const PARSER_RELEASE_VERSION: &str = "1.0.0";
+pub const PARSER_RELEASE_VERSION: &str = "1.0.1";
 /// The schema of the tree a dump carries.
 pub const AST_DUMP_SCHEMA_VERSION: u32 = 1;
 

@@ -48,6 +48,9 @@ mod svpp_book_calls;
 /// The Rust the SystemVerilog parser book shows, compiled and run (`SV-CORPUS-GRAD.13c.2v.38`).
 #[cfg(all(test, feature = "generated_parsers", has_generated_systemverilog_parser))]
 mod sv_book_calls;
+/// The examples of IEEE 1800-2017 23.2.2.3, judged by the rules the contract gives a consumer (`SV-AST-SHAPE-FIDELITY.18`).
+#[cfg(all(test, feature = "generated_parsers", has_generated_systemverilog_parser))]
+mod port_kinds;
 
 use preprocessor::{
     ConditionalExprPolicy, ConditionalSymbolPolicy, Expander, IncludePathPolicy, MacroRedefinitionPolicy,
@@ -335,9 +338,9 @@ mod stdlib_tests {
 /// This family's downstream contract identity (`SV-CORPUS-GRAD.13c.2v.39`): the Contract Identity block of
 /// `docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md`. A release moves the document and
 /// these three together; the test below and `SVPP-CONTRACT-REFERENCE` refuse a commit where they differ.
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.255";
-pub const PARSER_RELEASE_VERSION: &str = "1.0.255";
-pub const AST_DUMP_SCHEMA_VERSION: u32 = 34;
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.256";
+pub const PARSER_RELEASE_VERSION: &str = "1.0.256";
+pub const AST_DUMP_SCHEMA_VERSION: u32 = 35;
 
 /// What the embedding API publishes for this family (`parser_embedding_api_contract().family_contracts`).
 pub fn contract() -> Option<FamilyContract> {

@@ -56,7 +56,10 @@ FEATURES="generated_parsers ebnf_dual_run"
 # The probe the three pipeline readings measure with. A tracked report names these bytes, and sv_ceremony_binaries.sh holds them.
 # Release since 1.0.14 (SV-CORPUS-GRAD.13c.2v.29): the re-key holds the verdicts to the debug probe's, and a debug rebuild no longer moves a reading.
 LANE_PROBE=$RELEASE_PROBE
-FAMILY_GATES="sv_preprocessor_quality_gate sv_preprocessor_aggregate_contract_gate sv_preprocessor_reachability_closure_gate sv_preprocessor_zero_plausible_gap_proof_gate sv_preprocessor_curated_differential_gate sv_preprocessor_template_differential_gate sv_preprocessor_syntax_closure_gate sv_syntax_closure_gate sv_preprocessor_formal_exhaustive_closure_gate systemverilog_preprocessor_parser_book_gate ast_shape_contract_gate annotation_differential_parity_gate return_parity_gate stimuli_module_parity_gate annotation_stimuli_quality_gate ebnf_stimuli_quality_gate"
+# The last two since SystemVerilog 1.0.256 (ENGINE-UNIVERSAL-SERVICES.173, 2026-12-18): no mirror job replays them
+# (CI-PARITY-GATE-ROT.4(c)), and three grammar releases passed without their contracts being read; the first build of
+# 1.0.256 read 12 rules UNKNOWN in the certificate union, where the contract says 0. About 30 and 20 minutes.
+FAMILY_GATES="sv_preprocessor_quality_gate sv_preprocessor_aggregate_contract_gate sv_preprocessor_reachability_closure_gate sv_preprocessor_zero_plausible_gap_proof_gate sv_preprocessor_curated_differential_gate sv_preprocessor_template_differential_gate sv_preprocessor_syntax_closure_gate sv_syntax_closure_gate sv_preprocessor_formal_exhaustive_closure_gate systemverilog_preprocessor_parser_book_gate ast_shape_contract_gate annotation_differential_parity_gate return_parity_gate stimuli_module_parity_gate annotation_stimuli_quality_gate ebnf_stimuli_quality_gate sv_cert_recognized_union_gate verilog_2005_conformance_gate"
 MIRROR_GATES="ebnf_frontend_dual_run_diff stimuli_cross_family_platform_gate silent_success_sentinel_gate sv_parser_family_status_gate"
 
 S=""; PREVIOUS=""; LANE_JOBS=3; MESSAGES_FLAG=""; DECLARED_FLAG=""; MOVERS_VERDICT='REKEY-MOVERS: (IDENTICAL|VERDICTS-IDENTICAL)'; RESUME=0; DRY=0; RERUN_FROM=""; RERUN_REACHED=0
@@ -402,9 +405,12 @@ phase_rekey() {
   step rekey second_pass 'PASS2: unchanged' 0 0 -- manifest_stable_on_second_pass
   pipeline_lane rekey pipeline_lane_sv_2017 sv_2017
   step rekey pipeline_report '' 16384 7200 -- python3 stimuli/sv/pipeline_vs_raw.py --probe "$LANE_PROBE"
-  step rekey pipeline_readj 'PIPELINE-READJUDICATION:' 16384 7200 -- python3 stimuli/sv/pipeline_readjudication.py --probe "$LANE_PROBE"
   step rekey dark_chained '' 16384 7200 -- python3 stimuli/sv/audit_dark_chained_only.py
   step rekey dark_worklist '' 16384 7200 -- python3 stimuli/sv/adjudicate_dark_worklist.py
+  # The re-adjudication reads the two tables the dark steps write (dark_chained_only/audit.tsv, adjudication.tsv), and
+  # neither dark step reads it: it runs after them, and before every step that reads it (verdict_coverage, the two
+  # pipeline censuses). Run before them through 1.0.256, it rendered on the last release's tables (SV-CORPUS-GRAD.13c.2v.74).
+  step rekey pipeline_readj 'PIPELINE-READJUDICATION:' 16384 7200 -- python3 stimuli/sv/pipeline_readjudication.py --probe "$LANE_PROBE"
   step rekey verdict_coverage 'PIPELINE: ' 16384 7200 -- python3 stimuli/sv/corpus_verdict_coverage.py
   step rekey provenance '' 16384 7200 -- python3 docs/tasks/artifacts/corpus_key_audit/key_provenance_census.py
   pipeline_lane rekey pipeline_lane_sv_2023 sv_2023

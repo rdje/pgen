@@ -752,6 +752,9 @@ fn configure_runtime_trace(options: &GlobalOptions) -> Result<()> {
     Ok(())
 }
 
+/// The keys of every object sorted, recursively. The oracle of the writer's tests only: the dump itself is written by
+/// [`write_canonical_json`], which sorts as it writes and does not recurse (`ENGINE-UNIVERSAL-SERVICES.178`).
+#[cfg(test)]
 fn canonicalize_json_value(value: serde_json::Value) -> serde_json::Value {
     match value {
         serde_json::Value::Array(values) => {
@@ -771,11 +774,74 @@ fn canonicalize_json_value(value: serde_json::Value) -> serde_json::Value {
 }
 
 fn encode_canonical_json<T: Serialize>(value: &T, pretty: bool) -> Result<String> {
-    let normalized = canonicalize_json_value(serde_json::to_value(value)?);
-    if pretty {
-        Ok(serde_json::to_string_pretty(&normalized)?)
-    } else {
-        Ok(serde_json::to_string(&normalized)?)
+    encode_canonical_json_value(serde_json::to_value(value)?, pretty)
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.178` — a dump is as deep as the text, and a text of 300 kB nests 150,000 levels: every walk
+/// over the tree here is a loop. Through 2026-12-18 a recursive canonicalization ended the process (read at 100,000 and 150,000 levels of VHDL).
+fn encode_canonical_json_value(value: serde_json::Value, pretty: bool) -> Result<String> {
+    let mut out = String::new();
+    write_canonical_json(&value, pretty, &mut out)?;
+    drop_json_without_recursion(value);
+    Ok(out)
+}
+
+/// The text `serde_json::to_string` (`pretty`: `to_string_pretty`) writes for `value` with the keys of every object in
+/// sorted order, written with a work list instead of a recursion. A string and a number are written by serde_json
+/// itself, so their spelling is serde_json's.
+fn write_canonical_json(value: &serde_json::Value, pretty: bool, out: &mut String) -> Result<()> {
+    use serde_json::Value;
+    enum Work<'a> {
+        Value(&'a Value, usize),
+        Text(String),
+    }
+    let newline = |level: usize| -> String { format!("\n{}", "  ".repeat(level)) };
+    let mut work = vec![Work::Value(value, 0)];
+    while let Some(item) = work.pop() {
+        match item {
+            Work::Text(text) => out.push_str(&text),
+            Work::Value(Value::Array(items), level) if !items.is_empty() => {
+                out.push('[');
+                work.push(Work::Text(if pretty { format!("{}]", newline(level)) } else { "]".to_string() }));
+                for (index, item) in items.iter().enumerate().rev() {
+                    work.push(Work::Value(item, level + 1));
+                    let separator = if index == 0 { "" } else { "," };
+                    work.push(Work::Text(if pretty { format!("{separator}{}", newline(level + 1)) } else { separator.to_string() }));
+                }
+            }
+            Work::Value(Value::Object(map), level) if !map.is_empty() => {
+                out.push('{');
+                work.push(Work::Text(if pretty { format!("{}}}", newline(level)) } else { "}".to_string() }));
+                let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+                entries.sort_by(|left, right| left.0.cmp(right.0));
+                for (index, (key, item)) in entries.into_iter().enumerate().rev() {
+                    work.push(Work::Value(item, level + 1));
+                    let separator = if index == 0 { "" } else { "," };
+                    let key = serde_json::to_string(key)?;
+                    work.push(Work::Text(if pretty {
+                        format!("{separator}{}{key}: ", newline(level + 1))
+                    } else {
+                        format!("{separator}{key}:")
+                    }));
+                }
+            }
+            Work::Value(Value::Array(_), _) => out.push_str("[]"),
+            Work::Value(Value::Object(_), _) => out.push_str("{}"),
+            Work::Value(leaf, _) => out.push_str(&serde_json::to_string(leaf)?),
+        }
+    }
+    Ok(())
+}
+
+/// Free a JSON tree with a work list: the drop that serde_json's types derive recurses once per level.
+fn drop_json_without_recursion(value: serde_json::Value) {
+    let mut pending = vec![value];
+    while let Some(value) = pending.pop() {
+        match value {
+            serde_json::Value::Array(items) => pending.extend(items),
+            serde_json::Value::Object(map) => pending.extend(map.into_iter().map(|(_, item)| item)),
+            _ => {}
+        }
     }
 }
 
@@ -1131,7 +1197,7 @@ fn command_parse_dump_ast(
     let resolved_output_path = output_file
         .map(|value| value.to_string())
         .unwrap_or_else(|| default_ast_dump_file(grammar_name));
-    let encoded = encode_canonical_json(&ast_json, pretty)?;
+    let encoded = encode_canonical_json_value(ast_json, pretty)?;
     let write_result = write_json_dump_with_limit(
         &resolved_output_path,
         &encoded,
@@ -1365,6 +1431,15 @@ fn probe_main() -> Result<()> {
     };
     let (remaining, options) = strip_global_flags(&args[2..])?;
     configure_runtime_trace(&options)?;
+    // `ENGINE-UNIVERSAL-SERVICES.171`: a profile that the grammar does not declare is refused before any
+    // reading is taken with it, as the embedding API refuses it (`E_UNSUPPORTED_PROFILE`).
+    if let (Some(profile), Some(grammar)) = (options.profile.as_deref(), remaining.first())
+        && let Ok(family) = grammar.parse::<pgen::embedding_api::GrammarFamily>()
+        && let Err(diagnostic) = family.profile(profile)
+    {
+        eprintln!("{}: {}", diagnostic.code, diagnostic.message);
+        std::process::exit(2);
+    }
 
     match args[1].as_str() {
         "--supports" => {
@@ -1463,7 +1538,7 @@ fn probe_main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{
-        GlobalOptions, ProbeInput, augment_rejection_with_origin, canonicalize_json_value,
+        GlobalOptions, ProbeInput, augment_rejection_with_origin, canonicalize_json_value, encode_canonical_json_value,
         origin_of_position, parse_dump_command_tail, parse_positive_usize, rejection_position,
         strip_global_flags, write_json_dump_with_limit,
     };
@@ -1570,6 +1645,32 @@ mod tests {
                 ..GlobalOptions::default()
             }
         );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.178`: the writer gives the bytes serde_json gives for the sorted tree, compact and
+    /// pretty, and a tree 200,000 levels deep is written and freed on a test thread's stack.
+    #[test]
+    fn the_dump_writer_is_serde_json_sorted_and_does_not_recurse() {
+        let value = serde_json::json!({
+            "z": { "b": 1, "a": [2, -3.5, null, true, String::from_utf8(vec![113u8, 34, 92, 1, 195, 169, 10]).unwrap()], "e": {}, "f": [] },
+            "a": [ { "y": 0, "x": [[], [{}], [[1]]] } ],
+            "m": "",
+        });
+        for pretty in [false, true] {
+            let sorted = canonicalize_json_value(value.clone());
+            let wanted = if pretty { serde_json::to_string_pretty(&sorted) } else { serde_json::to_string(&sorted) };
+            assert_eq!(encode_canonical_json_value(value.clone(), pretty).unwrap(), wanted.unwrap(), "pretty={pretty}");
+        }
+        for leaf in [serde_json::json!(1), serde_json::json!("s"), serde_json::json!([]), serde_json::json!({})] {
+            assert_eq!(encode_canonical_json_value(leaf.clone(), true).unwrap(), serde_json::to_string_pretty(&leaf).unwrap());
+        }
+        let mut deep = serde_json::json!(1);
+        for _ in 0..200_000 {
+            deep = serde_json::Value::Array(vec![deep]);
+        }
+        let written = encode_canonical_json_value(deep, false).unwrap();
+        assert_eq!(written.len(), 400_001);
+        assert!(written.starts_with("[[[1") || written.starts_with("[[[["));
     }
 
     #[test]

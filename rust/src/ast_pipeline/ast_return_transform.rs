@@ -745,50 +745,12 @@ impl AstReturnTransformer {
             _ => return Ok(quote! { ParseContent::Terminal("<invalid_extraction_base>") }),
         };
 
-        let extraction_idx = match target {
-            ExtractionTarget::Index(idx) => *idx,
-            ExtractionTarget::First => 0,
-            ExtractionTarget::Last => {
-                return Ok(quote! {
-                    {
-                        // Optim #12: match by reference; only clone the last element's content.
-                        match &#base_expr {
-                            ParseContent::Quantified(elements, _) if !elements.is_empty() => {
-                                elements.last().unwrap().content.clone()
-                            }
-                            _ => ParseContent::Terminal("<no_last_element>"),
-                        }
-                    }
-                });
-            }
+        let child = match target {
+            ExtractionTarget::Index(index) => quote! { crate::ast_pipeline::GroupChild::At(#index) },
+            ExtractionTarget::First => quote! { crate::ast_pipeline::GroupChild::At(0usize) },
+            ExtractionTarget::Last => quote! { crate::ast_pipeline::GroupChild::Last },
         };
-
-        Ok(quote! {
-            {
-                // Optim #12: match by reference; the inner clone of each
-                // extracted ParseNode is unavoidable but the outer
-                // ParseContent::clone() is not.
-                match &#base_expr {
-                    ParseContent::Quantified(elements, _) => {
-                        // RGX-0078.5.d.4.i — children are `&'input` refs; the
-                        // extracted vector holds the `Copy` refs directly (no clone).
-                        let extracted: Vec<&ParseNode<'input>> = elements
-                            .iter()
-                            .filter_map(|node| {
-                                match &node.content {
-                                    ParseContent::Sequence(subelems) if subelems.len() > #extraction_idx => {
-                                        Some(subelems[#extraction_idx])
-                                    }
-                                    _ => None,
-                                }
-                            })
-                            .collect();
-                        ParseContent::Sequence(extracted)
-                    }
-                    _ => ParseContent::Terminal("<not_quantified>"),
-                }
-            }
-        })
+        Ok(quote! { (&#base_expr).group_child(#child) })
     }
 
     /// Generate passthrough transformation (default behavior)

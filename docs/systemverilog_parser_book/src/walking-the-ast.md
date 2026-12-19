@@ -26,10 +26,11 @@ A walker written for one purpose opens the shapes it knows and falls back to thi
 Many shapes hold one field, `body`, around the shape that carries the content:
 
 - `description` around each design unit at the top level;
-- `package_item` and `declaration` around a class or a function declared at the top level;
-- the edition a rule was read under, `sv_2017`, `sv_2023` or `verilog_2005`. A rule the editions define differently has one alternative per edition, and the tree records which one was read.
+- `package_item` and `declaration` around a class or a function declared at the top level.
 
-In the source used below, the path from the root's list to the module's header is `description` → `module_declaration` → `sv_2017` → `ansi` → `header`.
+In the source used below, the path from the root's list to the module's header is `description` → `module_declaration` → `ansi` → `header`.
+
+No node records the edition it was read under. A rule the editions define differently gives the same node under each, and a field one edition lacks is `[]` there (since release `1.0.256`, schema 35). Through `1.0.255` such a rule wrapped its node in `{kind: "sv_2017" | "sv_2023" | "verilog_2005", body}`, and the path above read `description` → `module_declaration` → `sv_2017` → `ansi` → `header`.
 
 Follow `body` until the kind you want:
 

@@ -768,16 +768,13 @@ impl AstBasedGenerator {
         // `BOUNDARY-SCANNER-PLAN` report and this emission cannot drift.
         self.build_scan_emission_plan_for_codegen(grammar_tree, &entry_rule);
 
-        let parser_name = format_ident!(
-            "{}Parser",
-            self.grammar_name
-                .chars()
-                .next()
-                .unwrap()
-                .to_uppercase()
-                .collect::<String>()
-                + &self.grammar_name[1..]
-        );
+        // `ENGINE-UNIVERSAL-SERVICES.175`: by characters, never by bytes (`&name[1..]` panicked on `École`), and without an
+        // `unwrap` on an empty name.
+        let parser_name = {
+            let mut chars = self.grammar_name.chars();
+            let first: String = chars.next().map(|first| first.to_uppercase().collect()).unwrap_or_default();
+            format_ident!("{}{}Parser", first, chars.as_str())
+        };
 
         crate::pgen_trace_debug!("        Generated parser struct name: '{}'", parser_name);
         crate::pgen_trace_debug!("        File: {}:{}", file!(), line!());
@@ -973,19 +970,9 @@ impl AstBasedGenerator {
             quote! {
                 thin_scratch: crate::ast_pipeline::ThinMemoScratchLease,
                 thin_entries: Vec<crate::ast_pipeline::ThinTapeMemoEntry<'input>>,
+                // A memoized segment stands on the tape as a reference (`SEGMENT_BY_REFERENCE_WORDS`).
+                deriv_tape_has_references: bool,
                 thin_stride: usize,
-                // ENGINE-UNIVERSAL-SERVICES.43 — the fused graph's mirror of the
-                // protocol memo's `memo_fail_depth_gated`: failures produced with
-                // the whole-stack DEPTH CEILING firing inside the body, stamped
-                // with the entry depth they were produced at and replayable only
-                // from a stack at least that deep. Deliberately NOT a field on
-                // `ThinTapeMemoEntry`: that type is SHARED runtime, and widening
-                // it makes every already-emitted artifact stop compiling — the
-                // STALE-ARTIFACT trap the cold-clone bootstrap documents
-                // (PGEN-RGX-0090). A parser-local side map costs nothing on the
-                // ordinary path (it is only probed once the ceiling has fired at
-                // least once) and keeps the runtime type stable.
-                thin_fail_depth_gated: rustc_hash::FxHashMap<(RuleId, usize), u32>,
             }
         } else {
             quote! {}
@@ -1129,24 +1116,6 @@ impl AstBasedGenerator {
                 // evicted (then re-parsed) once the store has moved. The lean
                 // pure-structural set above stays payload-free.
                 memo_fail_tainted: rustc_hash::FxHashMap<(RuleId, usize), u64>,
-                // ENGINE-UNIVERSAL-SERVICES.43 — DEPTH-GATED failures: the half
-                // of the recursion taint that is a fact about the stack's DEPTH
-                // rather than its CONTENT. Value = the entry depth at which the
-                // body failed; a hit replays only while the live depth is at
-                // least that deep, which is a condition the `(rule, position)`
-                // key CAN carry once the depth travels with the entry.
-                //
-                // Sound because the depth ceiling is MONOTONE in depth: entering
-                // the same rule at the same position from a DEEPER stack prunes
-                // every node this attempt pruned and possibly more, so a FAILURE
-                // at depth `D` is a failure at every depth `>= D`. The
-                // content-scoped half (`Infinite` / `LeftRecursive`, whose
-                // verdict depends on WHICH rules are on the stack and is not
-                // monotone in anything) stays in `recursion_block_floor` and is
-                // still never cached — `memoized_call` returns on that gate
-                // BEFORE reaching this one, so an entry lands here only when the
-                // sole remaining stack dependence is depth.
-                memo_fail_depth_gated: rustc_hash::FxHashMap<(RuleId, usize), u32>,
                 recursion_guard: RecursionGuard,
                 // SV-CORPUS-GRAD.3.12 — RECURSION-TAINT FLOOR. The shallowest
                 // parse-stack frame index that caused a cycle-guard REJECTION
@@ -1177,26 +1146,7 @@ impl AstBasedGenerator {
                 // epoch validation, here it is frame scoping.
                 recursion_block_floor: usize,
                 #profile_gate_bypass_field
-                // ENGINE-UNIVERSAL-SERVICES.43 — monotone count of WHOLE-STACK
-                // DEPTH-CEILING rejections taken during this parse. Separate
-                // from `recursion_block_floor` because the two verdicts have
-                // different scopes and only one of them is cacheable:
-                //
-                //   * `Infinite` / `LeftRecursive` name a BLOCKING FRAME, so the
-                //     floor records that frame and taint stops at the ancestor
-                //     owning it (SV-CORPUS-GRAD.3.12);
-                //   * the depth ceiling names no frame — it is a fact about the
-                //     whole stack — so it used to taint to floor `0`, which made
-                //     the `.3.12` gate TRUE for every rule at `entry_depth >= 2`
-                //     and disabled FAILURE MEMOISATION for the whole remaining
-                //     parse. One trip turned a BOUND into an exponential
-                //     re-search: MEASURED on the shipped SV parser, 315 nested
-                //     parens 0.16 s accepted, 320 no result in 30 s.
-                //
-                // Routing the ceiling here instead keeps `.3.12` exactly as it
-                // was for the verdicts it was written for, and lets the ceiling's
-                // failures be cached under the depth stamp they actually depend
-                // on (`memo_fail_depth_gated`).
+                // How many rule entries were refused because the host's stack was spent (`.43`, `.164`); the diagnostic says it.
                 recursion_depth_block_events: u64,
                 grammar_profile: Option<String>,
                 recovery_events: Vec<RecoveryEvent>,
@@ -1900,11 +1850,8 @@ impl AstBasedGenerator {
                         __pgen_thin_lease
                     },
                     thin_entries: Vec::with_capacity(((input.len() + 1) * 6).min(32768)),
+                    deriv_tape_has_references: false,
                     thin_stride: input.len() + 1,
-                    // ENGINE-UNIVERSAL-SERVICES.43 — see the field's comment.
-                    // Deliberately NOT pre-sized: it stays EMPTY for every parse
-                    // that never trips the recursion ceiling.
-                    thin_fail_depth_gated: rustc_hash::FxHashMap::default(),
                 }
             } else {
                 quote! {}
@@ -2049,11 +1996,6 @@ impl AstBasedGenerator {
                         (input.len() + 1).min(256),
                         Default::default(),
                     ),
-                    // ENGINE-UNIVERSAL-SERVICES.43 — see the field's comment.
-                    // Deliberately NOT pre-sized: it stays EMPTY for every parse
-                    // that never trips the depth ceiling, which is every parse of
-                    // every shipped corpus file.
-                    memo_fail_depth_gated: rustc_hash::FxHashMap::default(),
                     recursion_guard: RecursionGuard::new(#recursion_guard_max_depth),
                     // SV-CORPUS-GRAD.3.12 — see the field's doc comment.
                     recursion_block_floor: usize::MAX,
@@ -2966,7 +2908,7 @@ impl AstBasedGenerator {
                 if crate::ast_pipeline::report_memo_stats_enabled() {
                     self.report_memo_stats();
                 }
-                parse_outcome
+                self.unless_the_stack_was_spent(parse_outcome)
             }
 
             /// GRAMMAR-WELLFORMED.H.12.8.4.3: entry-aware `parse`. Same reset ceremony as
@@ -2998,7 +2940,7 @@ impl AstBasedGenerator {
                 if crate::ast_pipeline::report_memo_stats_enabled() {
                     self.report_memo_stats();
                 }
-                parse_outcome
+                self.unless_the_stack_was_spent(parse_outcome)
             }
 
             /// `ENGINE-UNIVERSAL-SERVICES.121` L0 — a consumer that drives rule methods DIRECTLY (the
@@ -3078,81 +3020,30 @@ impl AstBasedGenerator {
                 }
             }
 
-            /// `ENGINE-UNIVERSAL-SERVICES.61`(a) — LABEL AN OVER-CEILING REJECTION AS ONE.
+            /// `ENGINE-UNIVERSAL-SERVICES.164` — the end of every whole parse. One that met the end of the host's stack has no
+            /// outcome of its own, be it a tree or a mismatch: some rule was refused for lack of stack, and every
+            /// alternative after it was judged as if that rule did not match.
             ///
-            /// ⛔ The defect this closes is an ACCURACY defect wearing a performance
-            /// costume. When an input nests deeper than the guard's frame capacity the
-            /// parse rejects — but the refusal is backtracked away like any other failing
-            /// alternative, so what reached the consumer was
-            /// `Parser did not consume full input at position 0`: a syntax-error message,
-            /// pointing at the START of the construct, about input that is syntactically
-            /// well-formed. Censused on both released families, the shipped diagnostic
-            /// contained **0 of the 5** words a consumer would search for
-            /// (`depth|ceiling|limit|nest|recursion`). The one true statement lived only
-            /// behind `PGEN_REPORT_MEMO_STATS` — a debugging surface, not the embedder's
-            /// error.
-            ///
-            /// This is a pure SURFACING change and it is engine-universal by
-            /// construction: it reads a counter the guard already maintains, on the
-            /// FAILURE path only, in every family's `parse_full`/`parse_full_from`. It
-            /// cannot move the accept set (an `Ok` never reaches here) and it cannot
-            /// regress the accept path (no work is done on it).
-            ///
-            /// `events_at_entry` makes the reading a PER-PARSE DELTA rather than the
-            /// lifetime counter: `prepare_parse_state` deliberately does not reset
-            /// `recursion_depth_block_events` (`memoized_call` reads it as a
-            /// within-parse delta too), so an embedder reusing one parser across parses
-            /// would otherwise see the first over-ceiling input label every subsequent
-            /// rejection.
-            ///
-            /// A `RecursionDepthExceeded` that survived to the top already names the
-            /// ceiling, so it is returned untouched rather than double-labelled.
-            fn label_recursion_ceiling_contact(
-                &self,
-                err: ParseError,
-                events_at_entry: u64,
-            ) -> ParseError {
-                let events = self.recursion_depth_block_events.saturating_sub(events_at_entry);
-                if events == 0 || matches!(err, ParseError::RecursionDepthExceeded { .. }) {
-                    return err;
-                }
-                let position = match &err {
-                    ParseError::UnexpectedEof { position }
-                    | ParseError::UnexpectedToken { position, .. }
-                    | ParseError::InvalidSyntax { position, .. }
-                    | ParseError::Backtrack { position }
-                    | ParseError::RecursionDepthExceeded { position, .. }
-                    | ParseError::ContextualError { position, .. }
-                    | ParseError::RecursionCeilingContacted { position, .. } => *position,
+            /// A caller that runs rule methods itself asks [`Self::spent_stack_position`].
+            fn unless_the_stack_was_spent(&self, outcome: ParseResult<ParseNode<'input>>) -> ParseResult<ParseNode<'input>> {
+                let Some(position) = self.recursion_guard.ceiling_position else {
+                    return outcome;
                 };
-                ParseError::RecursionCeilingContacted {
-                    surface: err.to_string(),
+                Err(ParseError::RecursionCeilingContacted {
+                    surface: format!("The text nests deeper than this parse can follow at position {position}"),
                     position,
-                    // `ENGINE-UNIVERSAL-SERVICES.65` — READ, not baked in.
-                    // `.61`(a) baked the capacity in at codegen so the reported
-                    // number and the number that produced the rejection could not
-                    // drift apart; there is no such number any more, so the
-                    // requirement is met more strictly by reading the depth the
-                    // guard actually stopped at, from the guard that stopped it.
                     ceiling: self.recursion_guard.last_ceiling_depth,
-                    events,
-                }
+                    events: self.recursion_depth_block_events,
+                })
+            }
+
+            /// Where in the text the host's stack was spent, if it was: the answers of this parser are then no answers.
+            pub fn spent_stack_position(&self) -> Option<usize> {
+                self.recursion_guard.ceiling_position
             }
 
             pub fn parse_full(&mut self) -> ParseResult<ParseNode<'input>> {
-                // `ENGINE-UNIVERSAL-SERVICES.61`(a): snapshot the guard's refusal counter
-                // BEFORE the parse so the label reports this parse's contact, not the
-                // parser's lifetime total.
-                let __pgen_depth_events_at_entry = self.recursion_depth_block_events;
-                let parsed = match self.parse() {
-                    Ok(parsed) => parsed,
-                    Err(e) => {
-                        return Err(self.label_recursion_ceiling_contact(
-                            e,
-                            __pgen_depth_events_at_entry,
-                        ));
-                    }
-                };
+                let parsed = self.parse()?;
                 #trailing_layout_skip
                 if self.position == self.input.len() {
                     // FINAL-PHASE-PREDICATE.2: whole-input obligations discharge
@@ -3161,16 +3052,10 @@ impl AstBasedGenerator {
                     self.discharge_final_phase_obligations(#final_phase_argument)?;
                     Ok(parsed)
                 } else {
-                    // `ENGINE-UNIVERSAL-SERVICES.61`(a): this is the arm the over-ceiling
-                    // rejection actually surfaces through — the ceiling refusal itself was
-                    // backtracked away, leaving a partial parse and unconsumed input.
-                    Err(self.label_recursion_ceiling_contact(
-                        ParseError::InvalidSyntax {
-                            message: "Parser did not consume full input",
-                            position: self.position,
-                        },
-                        __pgen_depth_events_at_entry,
-                    ))
+                    Err(ParseError::InvalidSyntax {
+                        message: "Parser did not consume full input",
+                        position: self.position,
+                    })
                 }
             }
 
@@ -3183,19 +3068,7 @@ impl AstBasedGenerator {
             /// (and `parseability_probe --entry-rule`) from the configured entry. The
             /// trailing-layout / full-consumption check is byte-identical to `parse_full`.
             pub fn parse_full_from(&mut self, entry: &str) -> ParseResult<ParseNode<'input>> {
-                // `ENGINE-UNIVERSAL-SERVICES.61`(a) — same per-parse snapshot as
-                // `parse_full`; the entry-aware path is a consumer surface too
-                // (`parseability_probe --entry-rule`, certificate witness verification).
-                let __pgen_depth_events_at_entry = self.recursion_depth_block_events;
-                let parsed = match self.parse_from(entry) {
-                    Ok(parsed) => parsed,
-                    Err(e) => {
-                        return Err(self.label_recursion_ceiling_contact(
-                            e,
-                            __pgen_depth_events_at_entry,
-                        ));
-                    }
-                };
+                let parsed = self.parse_from(entry)?;
                 #trailing_layout_skip
                 if self.position == self.input.len() {
                     // FINAL-PHASE-PREDICATE.2: whole-input obligations discharge
@@ -3204,13 +3077,10 @@ impl AstBasedGenerator {
                     self.discharge_final_phase_obligations(#final_phase_argument)?;
                     Ok(parsed)
                 } else {
-                    Err(self.label_recursion_ceiling_contact(
-                        ParseError::InvalidSyntax {
-                            message: "Parser did not consume full input",
-                            position: self.position,
-                        },
-                        __pgen_depth_events_at_entry,
-                    ))
+                    Err(ParseError::InvalidSyntax {
+                        message: "Parser did not consume full input",
+                        position: self.position,
+                    })
                 }
             }
 
@@ -4866,19 +4736,7 @@ impl AstBasedGenerator {
                     // what removes the constant from the shipped artifacts (500
                     // occurrences in the SystemVerilog parser alone).
                     CycleType::MutualRecursive { depth, .. } => {
-                        // ENGINE-UNIVERSAL-SERVICES.43 — the depth ceiling is a
-                        // fact about the WHOLE stack, not about one frame, so it
-                        // has no blocking frame to record and must NOT be routed
-                        // through `note_recursion_block`. It used to be routed
-                        // there as floor `0`, which is honest about the scope and
-                        // catastrophic about the consequence: `0` satisfies the
-                        // `.3.12` gate for every rule at `entry_depth >= 2`, so a
-                        // SINGLE trip disabled failure memoisation for the rest of
-                        // the parse and the packrat parse degenerated into
-                        // exponential backtracking over the alternative fan-out.
-                        // Count it on its own channel instead — depth is monotone,
-                        // so `memoized_call` can cache these failures under a depth
-                        // STAMP rather than throw them away.
+                        // The stack is spent: no frame is to blame, and the parse ends with this (`.164`).
                         self.recursion_depth_block_events += 1;
                         if self.trace_enabled() {
                             self.logger.log_error(#file_label, self.position as u32, &format!("🔃 Recursion depth exceeded in rule '{}' at position {} (depth: {})", #rule_name, position, depth));
@@ -5155,14 +5013,21 @@ impl AstBasedGenerator {
             // generated bytes and live/dead paths for no measured defect. `--lint-grammar` counts
             // the population anyway (`profile_gated_positive_lookaheads`, a NOTE) so the decision
             // stays visible rather than implicit.
+            //
+            // `ENGINE-UNIVERSAL-SERVICES.180`: what a lookahead reads is no part of the accepted parse, whether it held or
+            // not. `try_parse` discards the rule entries of a speculation that FAILED (`GRAMMAR-WELLFORMED.G.4.6`); one that
+            // held kept them, so a rule read only inside `&( … )` counted as committed, and the SystemVerilog corpus called
+            // four rules fired that the certificate proves no parse commits. The coverage is cut back here as the position is.
             Ok(quote! {
                 let lookahead_start = parser.position;
+                let lookahead_coverage = parser.coverage_stack.len();
                 let matched = parser.try_parse(|p| {
                     let parser = p;
                     #inner_logic;
                     Ok(())
                 });
                 parser.position = lookahead_start;
+                parser.coverage_stack.truncate(lookahead_coverage);
                 if matched.is_none() {
                     return Err(ParseError::Backtrack {
                         position: lookahead_start,
@@ -7317,7 +7182,7 @@ impl AstBasedGenerator {
     /// `ENGINE-UNIVERSAL-SERVICES.161`: a declared comment whose opening another token of the grammar can begin
     /// with is refused at generation.
     ///
-    /// The layout skipper lets the token being attempted win over a comment (`regex_token_matches_at_cursor`), but
+    /// The layout skipper lets the token being attempted win over a comment (`token_takes_the_opening`), but
     /// it cannot know of the OTHER token: where the parser first tries something else, the skipper would take that
     /// token's bytes as a comment, and the memo could keep the stolen span for the whole parse
     /// (`PGEN-GRAMMAR-WELLFORMED-0074`: a delay's `#`, while the engine still read `#` as a comment in every
@@ -7618,7 +7483,7 @@ impl AstBasedGenerator {
     /// parses as `grammar_file` with `elements: []` spanning `0..0` — the
     /// alternation ran ZERO iterations. Its sibling `comment` in the SAME
     /// alternation IS witnessed, because every comment arm below that skip is
-    /// gated on `regex_token_matches_at_cursor` (H.11.3) and the whitespace
+    /// gated on `regex_token_length_at_cursor` (H.11.3) and the whitespace
     /// skip is not.
     ///
     /// The grammar-wide declarative tier (`@whitespace_sensitive:`) cannot
@@ -8072,14 +7937,14 @@ impl AstBasedGenerator {
             }
         } else {
             quote! {
-            // GRAMMAR-WELLFORMED.H.11.3: does the active token's own (anchored)
-            // pattern match at the current cursor? A token that itself begins
-            // as a comment does wins over the comment: the regex-side mirror of
-            // the test that `consume_layout_for_terminal` makes for a literal.
-            // Cold path: only reached when a comment's opening sits at the
-            // cursor, so it keeps a small sibling cache instead of widening the
-            // function-scoped cache inside `match_regex`.
-            fn regex_token_matches_at_cursor(&self, pattern: &str) -> bool {
+            // GRAMMAR-WELLFORMED.H.11.3: how many bytes does the active token's
+            // own (anchored) pattern match at the current cursor? A token that
+            // reads the comment's whole opening wins over the comment: the
+            // regex-side mirror of the test that `consume_layout_for_terminal`
+            // makes for a literal. Cold path: only reached when a comment's
+            // opening sits at the cursor, so it keeps a small sibling cache
+            // instead of widening the function-scoped cache inside `match_regex`.
+            fn regex_token_length_at_cursor(&self, pattern: &str) -> Option<usize> {
                 use std::cell::RefCell;
                 use std::collections::HashMap;
                 thread_local! {
@@ -8089,16 +7954,11 @@ impl AstBasedGenerator {
                 GUARD_REGEX_CACHE.with(|cache| {
                     let mut cache = cache.borrow_mut();
                     if !cache.contains_key(pattern) {
-                        let Ok(compiled) = regex::Regex::new(&format!(r"\A(?:{})", pattern)) else {
-                            return false;
-                        };
+                        let compiled = regex::Regex::new(&format!(r"\A(?:{})", pattern)).ok()?;
                         cache.insert(pattern.to_string(), compiled);
                     }
                     let re = cache.get(pattern).expect("just inserted");
-                    let Some(haystack) = self.input.get(self.position..) else {
-                        return false;
-                    };
-                    re.find(haystack).map(|m| m.start() == 0).unwrap_or(false)
+                    re.find(self.input.get(self.position..)?).map(|found| found.end())
                 })
             }
             fn consume_layout_for_regex(&mut self, can_match_empty: bool, pattern: &str) {
@@ -8114,7 +7974,7 @@ impl AstBasedGenerator {
                     let Some(form) = layout_comments::comment_form_at(&COMMENTS, rest) else {
                         break;
                     };
-                    if self.regex_token_matches_at_cursor(pattern) {
+                    if layout_comments::token_takes_the_opening(form, self.regex_token_length_at_cursor(pattern)) {
                         break;
                     }
                     let Some(length) = form.length_at(rest) else {
@@ -8205,7 +8065,7 @@ impl AstBasedGenerator {
                     let Some(form) = layout_comments::comment_form_at(&COMMENTS, rest) else {
                         break;
                     };
-                    if layout_comments::terminal_shares_a_comment_opening(&COMMENTS, expected) {
+                    if layout_comments::literal_takes_the_opening(form, expected) {
                         break;
                     }
                     let Some(length) = form.length_at(rest) else {
@@ -10173,14 +10033,6 @@ impl AstBasedGenerator {
                     let e = per_rule.entry(*rule_id).or_insert((0, 0, 0));
                     e.2 += 1;
                 }
-                // ENGINE-UNIVERSAL-SERVICES.43 — depth-gated failures are failures
-                // too; fold them in and report the count in the header so
-                // `PGEN_REPORT_MEMO_STATS` shows whether the recursion ceiling
-                // fired at all during this parse.
-                for ((rule_id, _pos), _min_depth) in self.memo_fail_depth_gated.iter() {
-                    let e = per_rule.entry(*rule_id).or_insert((0, 0, 0));
-                    e.2 += 1;
-                }
                 let tainted_successes = self
                     .memo
                     .values()
@@ -10188,13 +10040,12 @@ impl AstBasedGenerator {
                     .count();
                 let mut rows: Vec<(RuleId, (usize, usize, usize))> = per_rule.into_iter().collect();
                 eprintln!(
-                    "=== MEMO STATS: {} success entries ({} tainted) + {} cached failures ({} store-tainted, {} depth-gated) = {} total, {} subtree-nodes, {} distinct rules, {} depth-ceiling rejections ===",
+                    "=== MEMO STATS: {} success entries ({} tainted) + {} cached failures ({} store-tainted) = {} total, {} subtree-nodes, {} distinct rules, {} depth-ceiling rejections ===",
                     self.memo.len(),
                     tainted_successes,
-                    self.memo_fail.len() + self.memo_fail_tainted.len() + self.memo_fail_depth_gated.len(),
+                    self.memo_fail.len() + self.memo_fail_tainted.len(),
                     self.memo_fail_tainted.len(),
-                    self.memo_fail_depth_gated.len(),
-                    self.memo.len() + self.memo_fail.len() + self.memo_fail_tainted.len() + self.memo_fail_depth_gated.len(),
+                    self.memo.len() + self.memo_fail.len() + self.memo_fail_tainted.len(),
                     total_nodes,
                     rows.len(),
                     self.recursion_depth_block_events
@@ -10221,12 +10072,7 @@ impl AstBasedGenerator {
             /// `LeftRecursive`). Called only from a guard arm that is already
             /// returning an error, so the accepting path never executes it.
             ///
-            /// ⛔ ENGINE-UNIVERSAL-SERVICES.43 — the whole-stack DEPTH CEILING no
-            /// longer calls this. It names no frame, so it could only pass `0`,
-            /// and `0` makes the caller's gate true for every rule at
-            /// `entry_depth >= 2` — one trip disabling failure memoisation for the
-            /// whole remaining parse. It is counted on
-            /// `recursion_depth_block_events` and cached depth-gated instead.
+            /// The spent stack (`.164`) names no frame and does not call this.
             #[inline]
             fn note_recursion_block(&mut self, frame_index: usize) {
                 if frame_index < self.recursion_block_floor {
@@ -10369,30 +10215,6 @@ impl AstBasedGenerator {
                     }
                 }
 
-                // ENGINE-UNIVERSAL-SERVICES.43 — DEPTH-GATED failure replay.
-                // Deliberately checked AFTER the success memo, so a derivation
-                // that really WAS found still wins: a recursion guard limits the
-                // SEARCH, not the LANGUAGE, and replaying a found derivation from
-                // a deeper stack is the documented, measured policy on the success
-                // side. Guarded on the event counter so a parse that never trips
-                // the ceiling — every parse of every shipped corpus file — pays
-                // one predictable integer compare and never probes the map.
-                if self.recursion_depth_block_events != 0 {
-                    if let Some(&memo_min_depth) = self.memo_fail_depth_gated.get(&key) {
-                        if self.recursion_guard.rule_id_stack.len() >= memo_min_depth as usize {
-                            if self.trace_enabled() {
-                                self.logger.log_warning(#file_label, self.position as u32, &format!("💾 Memo hit for rule {} at position {} - cached depth-gated failure (depth >= {})", rule_id, self.position, memo_min_depth));
-                            }
-                            if self.coverage_enabled {
-                                self.semantic_runtime_state.record_memo_hit(rule_id as usize);
-                            }
-                            return Err(ParseError::Backtrack {
-                                position: key.1,
-                            });
-                        }
-                    }
-                }
-
                 if self.trace_enabled() {
                     self.logger.log_debug(#file_label, self.position as u32, &format!("💾 Memo miss for rule {} at position {} - computing fresh result", rule_id, self.position));
                 }
@@ -10432,10 +10254,6 @@ impl AstBasedGenerator {
                 let memo_recursion_saved_floor = self.recursion_block_floor;
                 self.recursion_block_floor = usize::MAX;
                 let memo_recursion_entry_depth = self.recursion_guard.rule_id_stack.len();
-                // ENGINE-UNIVERSAL-SERVICES.43 — the DEPTH channel needs no
-                // save/restore scope: it is a monotone counter, so "did the body
-                // trip the ceiling" is a comparison against the value at entry.
-                let memo_recursion_depth_events = self.recursion_depth_block_events;
                 let result = f(self);
                 let memo_store_tainted =
                     self.semantic_runtime_state.store_dependence() != memo_taint_snapshot;
@@ -10496,30 +10314,6 @@ impl AstBasedGenerator {
                 {
                     return result;
                 }
-                // ⭐ ENGINE-UNIVERSAL-SERVICES.43 — the DEPTH-scoped half, reached
-                // only once the gate above has cleared the body of any
-                // CONTENT-scoped dependence on frames outside itself. What is left
-                // is a dependence on how DEEP the stack was, and that one IS
-                // expressible in the entry: re-attempting the same rule at the
-                // same position from a deeper stack prunes everything this attempt
-                // pruned and possibly more, so a failure at `entry_depth` is a
-                // failure at every depth `>= entry_depth`. File it under that
-                // stamp rather than discarding it — discarding is what turned the
-                // ceiling from a bound into an exponential search.
-                //
-                // A store-tainted body is excluded here as everywhere else: that
-                // axis carries its own epoch validation and the two conditions are
-                // not composed in one entry.
-                if result.is_err()
-                    && self.recursion_depth_block_events != memo_recursion_depth_events
-                {
-                    if !memo_store_tainted {
-                        self.memo_fail_depth_gated
-                            .insert(key, memo_recursion_entry_depth as u32);
-                    }
-                    return result;
-                }
-
                 if let Ok((node, raw_semantic_content)) = &result {
                     let semantic_delta = self
                         .semantic_runtime_state
@@ -15730,7 +15524,7 @@ mod semantic_usage_tests {
         generator.uses_match_regex.set(true);
         let none = generator.generate_helper_methods(&HashMap::new()).to_string();
         assert!(none.contains("fn consume_layout_for_regex") && none.contains("fn consume_layout_for_terminal"));
-        for absent in ["CommentForm", "layout_comments", "regex_token_matches_at_cursor", "b'#'", "b'*'", "b'/'"] {
+        for absent in ["CommentForm", "layout_comments", "regex_token_length_at_cursor", "b'#'", "b'*'", "b'/'"] {
             assert!(!none.contains(absent), "a grammar without `@comments:` gets no trace of one, found {absent}");
         }
 
@@ -15745,9 +15539,9 @@ mod semantic_usage_tests {
         }
         // A comment that never closes is not skipped, in either skipper (`ENGINE-UNIVERSAL-SERVICES.107`).
         assert_eq!(rendered.matches("let Some (length) = form . length_at (rest) else { break ; }").count(), 2);
-        // The token being attempted wins over the comment, in each skipper in its own way.
-        assert!(rendered.contains("if self . regex_token_matches_at_cursor (pattern) { break ; }"));
-        assert!(rendered.contains("terminal_shares_a_comment_opening (& COMMENTS , expected)"));
+        // The token being attempted wins over the comment if it reads the whole opening, in each skipper in its own way.
+        assert!(rendered.contains("token_takes_the_opening (form , self . regex_token_length_at_cursor (pattern))"));
+        assert!(rendered.contains("literal_takes_the_opening (form , expected)"));
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.161`: a declared comment whose opening another token begins with refuses the

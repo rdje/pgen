@@ -25,6 +25,15 @@ Alternative ordering still matters — it breaks longest-match ties, it *is* the
 `ordered`, and it is what `@priority` indexes — but under the default policy a shared prefix does not
 strand a later, longer alternative.
 
+## The parser's name comes from the file's name
+
+The generated parser is a type named after the grammar file: `foolang.ebnf` gives `FoolangParser`, `repair_base.ebnf`
+gives `RepairBaseParser`, and the constant `GRAMMAR_NAME` holds the file's stem as written. A stem that is no Rust
+identifier is read, not refused (`ENGINE-UNIVERSAL-SERVICES.175`, since 2026-12-18; generation panicked before):
+`repair-base.ebnf` gives `RepairBaseParser` with `GRAMMAR_NAME` `"repair-base"`, the words split at every character that
+is neither a letter nor a digit; a stem that begins with a digit gets `Grammar` in front, `2023-sv.ebnf` giving
+`Grammar2023SvParser`. Every stem that generated a parser before keeps its type name byte for byte.
+
 ## Terminals → matchers
 
 | EBNF construct | Generated matcher (conceptually) |

@@ -349,7 +349,11 @@ impl<'input> OnceReader<'input> {
         F: FnOnce(&mut SystemverilogPreprocessorParser<'input>) -> ParseResult<ParseNode<'input>>,
     {
         match rule(&mut self.parser) {
-            Ok(node) if node.span.start as usize == self.at && node.span.end as usize > self.at => {
+            Ok(node)
+                if node.span.start as usize == self.at
+                    && node.span.end as usize > self.at
+                    && self.parser.spent_stack_position().is_none() =>
+            {
                 self.at = node.span.end as usize;
                 Ok(node)
             }

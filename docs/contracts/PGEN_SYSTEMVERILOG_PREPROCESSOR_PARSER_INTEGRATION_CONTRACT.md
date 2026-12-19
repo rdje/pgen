@@ -5,9 +5,12 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 ## Contract Identity
 - Contract version:
-  - `1.0.29`
+  - `1.0.30`
 - Parser release version:
-  - `1.0.29`
+  - `1.0.30` (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.178` and `.179`: nested conditionals cost memory in line with
+    their depth; a text too deep for the parse stack is refused with the diagnostic and never ends the process; schema `15` and
+    the preprocessing service `1.1.13` unchanged)
+  - previously `1.0.29`
 - systemverilog_preprocessor AST-dump schema version:
   - `15` (first release `1.0.26`; **in a conditional's group a define that does not parse is one `malformed_directive` to the end of its logical line, as the define would extend compiled: `` `define 9 \ `` and the line after it are one item, where schema `14` held a `malformed_directive` and a `non_directive_line`; and under `verilog_2005` `` `define M `\`"abc" `` holds one `macro_reference` `` `\`"abc" `` (1364-2005 has no `` `\`" ``), where schema `14` held `` `\` `` and a text** — `SV-CORPUS-GRAD.13c.2v.68`, ledger `SVPP-0067`; breaking for those two shapes. Schema `14` (first release `1.0.25`; **between two `` `""" `` a string literal is one `text` fragment, as it is between two `` `" `` since `1.0.21`: `` `define T `"""a "(b)" c`""" `` holds `triple_stringize`, one text `a "(b)" c`, `triple_stringize`, where schema `13` held the texts `a "` and `b` and `" c` with an `lparen` and an `rparen` between them** — `SV-CORPUS-GRAD.13c.2v.65`, ledger `SVPP-0064`; breaking for that one shape under the 1800-2023 profiles. No corpus file holds `` `""" ``, so no corpus tree moves. Release `1.0.25` also refuses a define whose text is split across a string literal, which changes no tree of an accepted text.) Schema `13`: first release `1.0.23`, kept by `1.0.24`; **an escaped name in a define ends before a backslash that stands immediately before a line end: the macro's own name, and the name of a usage in its text** — `SV-CORPUS-GRAD.13c.2v.58`, ledger `SVPP-0055`; breaking for a define that writes such a name directly before a backslash-newline (the name held the backslash and the define ended at that line; the name is without it and the define continues). No corpus define holds the shape, so no corpus tree moves. Schema `12`: first release `1.0.22`; **a string literal of macro text that a backslash-newline continues is one lexeme of its `text` fragment, and a backslash immediately before a line end is a `line_continuation` wherever it stands, after another backslash too** — `SV-CORPUS-GRAD.13c.2v.54`, ledger `SVPP-0049` and `SVPP-0050`; breaking for a define that continues a string literal over a line (its later lines were fragments of their own) and for one whose line ends in two backslashes (it ended at that line). One corpus define holds the first shape, in a file the parser refuses earlier, for a macro string outside macro text, so no corpus tree moves; none holds the second. Schema `11`: first release `1.0.21`; **a macro string is read as the string it builds: between a `` `" `` and the `` `" `` that closes it, `//` and `/*` are text of the fragments there and open no comment, and the layout before a fragment there is white space alone; under the 1800-2023 profiles `` `""" `` is one fragment of a new kind, `"triple_stringize"`, and a triple-quoted string in macro text is one lexeme of its text fragment** — `SV-CORPUS-GRAD.13c.2v.50` and `.13c.2v.52`, ledger `SVPP-0040` and `SVPP-0044`; breaking for a text that writes `//` or `/*` inside a macro string, and for `` `""" `` under the 1800-2023 profiles; no corpus define holds either. Schema `10` was first release `1.0.19`, kept by `1.0.20`, which moved no tree of an accepted text; **in a macro's default value, a parenthesis inside brackets or braces opens a nested group, as it does outside every pair: `x[f(1)]` holds a `square_group` whose atoms are the text `f` and a `paren_group`, where schema `9` held the text atoms `f`, `(`, `1`, `)`** — `SV-CORPUS-GRAD.13c.2v.46`, ledger `SVPP-0036`; breaking for that one shape, which no corpus default holds. Schema `9` was first release `1.0.17`; **the tree holds every byte of an accepted file**: each position an annotation did not name is a named field now, added beside the existing ones, and a file's text rebuilds from its tree — `SV-CORPUS-GRAD.13c.2v.35`, ledger `SVPP-0032`. Schema `8` was first release `1.0.11`; **the carrier holds the bytes it dropped, the file's end belongs to the grammar, a macro default closes where §22.5.1 says** — `SV-CORPUS-GRAD.13c.2v.22`, ledger `SVPP-0017` – `SVPP-0021`; see the Release 1.0.11 highlights). Previous: `7` (first release `1.0.9`; **per-edition profiles, lexed passthrough text, directives anywhere on a line, a conditional group's unparsable line recorded, and five corrected trees** — `SV-CORPUS-GRAD.13c.2v.8` – `.14`, ledger `SVPP-0010` – `SVPP-0014`; see [Editions and Profiles](#editions-and-profiles-release-109) and the schema-`7` row). Schema `6` (first release `1.0.8`) derived every IEEE 1800 clause-22 directive.
 - Annotation count:
@@ -39,7 +42,7 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 
 The systemverilog_preprocessor parser carries two version axes:
 
-1. **Parser release version** (`1.0.29`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.30`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`15`). Tracks the AST output shape. Schema `15` (first release `1.0.26`) reads a define in a conditional's group that does not parse to the end of its logical line, and a 1364-2005 `` `\`"... `` as one escaped name (see the schema-`15` row). Schema `14` (first release `1.0.25`) reads a string literal between two `` `""" `` as one text fragment (see the schema-`14` row). Schema `13` (first release `1.0.23`) ends an escaped name before a backslash-newline (see the schema-`13` row). Schema `12` (first release `1.0.22`) reads a string literal continued over a line in macro text as one lexeme, and a backslash before a line end as a continuation wherever it stands (see the schema-`12` row). Schema `11` (first release `1.0.21`) reads a macro string as the string it builds and adds the fragment kind `triple_stringize` (see the schema-`11` row). Release `1.0.20` kept schema `10`: it changes which texts are accepted under the 1800-2023 profiles and the tree of none that was accepted before. Schema `10` (first release `1.0.19`) nests a parenthesis inside brackets or braces in a default value (see the schema-`10` row). Schema `9` (first release `1.0.17`) holds every byte of an accepted file in a field, by added fields only (see the schema-`9` row). Schema `8` (first release `1.0.11`) carries what the tree dropped and adds the default groups (see the schema-`8` row). Schema `7` (first release `1.0.9`) adds the per-edition profiles and corrects five trees (see the schema-`7` row). Schema `6` (first release `1.0.8`) derives every clause-22 directive and corrects three trees (see the schema-`6` row). Schema `5` (first release `1.0.7`) is the `SVPP-0004` macro-default balanced-parentheses correction. Schema `4` (first release `1.0.5`) annotated `condition_text -> $text`; release `1.0.6` kept schema `4`. Schema `3` spanned releases `1.0.3`–`1.0.4`.
 
 | Schema version | First parser release | Notable changes |
@@ -222,6 +225,23 @@ The systemverilog_preprocessor parser carries two version axes:
 - **Consumer impact:** breaking ONLY for consumers that relied on the two buggy shapes (empty-formals
   body-text for default-on-last-formal; flat `lparen`/`rparen` atoms in paren-bearing defaults) —
   hence schema `4 → 5`. All other inputs are byte-identical.
+
+## Release 1.0.30 / Contract 1.0.30 Highlights — nested conditionals in memory in line with the depth, and a deep text refused (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.178`, `.179`)
+
+- **Memory** (`.163`). Peak footprint of `` `ifdef A0 `` … `` `ifdef A<n-1> ``, `x`, then `n` times `` `endif ``, one parse at a time:
+
+  | Nested conditionals | 100 | 200 | 400 | 800 | 1,600 |
+  | --- | --- | --- | --- | --- | --- |
+  | `1.0.29` | 16.8 MB | 36.1 MB | 101.6 MB | 308 MB | 1,134 MB |
+  | `1.0.30` | 7.3 MB | 10.2 MB | 15.9 MB | 26.2 MB | 48.2 MB |
+
+- **Depth** (`.164`, `.178`). With the parse stack of a 24 GiB host (384 MiB), 105,301 nested conditionals parse in 1.51 s. A deeper
+  text is refused with `The text nests deeper than this parse can follow at position …`, exit code `1`, in 0.8 to 1.0 s, through
+  `--parse` and `--parse-dump-ast` alike, and never ends the process. The parser's two item loops, which call rule methods
+  themselves, ask the parser whether the stack is spent, as each rule entry does.
+- **The dump entry's diagnostic** (`.179`): a refusal through `--parse-dump-ast` names the furthest position, as `--parse` does.
+- **What did not change.** No annotation and no shape: 189 annotations, schema `15`. The preprocessing service stays `1.1.13`.
+- **What a consumer does.** Pin release `1.0.30`; nothing else.
 
 ## Release 1.0.29 / Contract 1.0.29 Highlights — a directive is read wherever it stands, and an escaped name holds printable characters (`SV-CORPUS-GRAD.13c.2v.72`, `.73`)
 

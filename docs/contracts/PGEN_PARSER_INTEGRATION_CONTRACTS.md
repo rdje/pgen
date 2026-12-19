@@ -65,6 +65,39 @@ does not claim the introducer as a token of its own. Such a change has no gramma
 per-family release to hang itself on, so it is recorded here once, per-family ledger rows link to it,
 and each family's own contract keeps its own version.
 
+### 2026-12-18 — memory in line with the depth, a deep text refused and never fatal, a comment in front of a token that begins like it (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.165`, `.174`, `.175`, `.178`, `.179`)
+
+Seven engine changes, one emission chain (`PGEN-SV-AST-SHAPE-FIDELITY-0017`), every family re-emitted and given a release number:
+
+- **`.163`** — a parse's memory grows in line with the depth of the text, no longer with its square.
+- **`.164`** — a rule refused for lack of stack ends the parse with `The text nests deeper than this parse can follow at position …`;
+  it is no longer taken as a mismatch, so the refusal does not grow with the depth past the boundary.
+- **`.178`** — the build of the tree is bounded by the stack the parse was given: a text the parse accepted can no longer end the
+  process (exit code `134`) while its tree is built. Readings past each family's boundary: 230 texts, none ended the process.
+- **`.179`** — a refusal through the AST-dump entries carries what the verdict entries say (`REGEX-0189`).
+- **`.165`** — a token takes the bytes where a comment opens only if it reads the comment's whole opening: `/` no longer stops a
+  `/* … */` or `//` comment in front of it from being skipped.
+- **`.174`, `.175`** — for a consumer of the library itself: `parse_harness_interpreter::interpret_parse` starts at the rule
+  the grammar declares `@entry: true`, as the command line does (it started at a helper of the left-recursion pass, so `8-3-1`
+  was refused), and refuses a grammar that declares none with `InterpretError::Load`; a grammar file whose name is no Rust
+  identifier (`repair-base.ebnf`) generates a parser whose type name is one (`RepairBaseParser`), where generation panicked.
+
+Measured on the release candidate, one parse at a time, a 24 GiB host (a parse stack of 384 MiB):
+
+| Family | Release | Peak memory at 400 levels, before → after | Deepest text accepted | Verdicts moved by `.165` |
+|---|---|---|---|---|
+| `systemverilog` | `1.0.256` | 107.9 → 43.3 MB (nested casts) | 7,126 casts | none (`trivia` reads comments itself) |
+| `systemverilog_preprocessor` | `1.0.30` | 101.6 → 15.9 MB (nested `` `ifdef ``) | 105,301 | none |
+| `vhdl` | `1.0.11` | 73.6 → 7.3 MB | 142,094 parentheses | `4 /* x */ / 2` refused → accepted (`VHDL-0013`) |
+| `json` | `1.0.1` | 19.4 → 6.2 MB | 66,820 arrays, 64,446 objects | none (no comments) |
+| `regex` | `1.1.122` | 26.6 → 13.1 MB at 200 (250 is PCRE2's limit) | 250 groups | none (no layout skipper) |
+| `rtl_frontend` | `1.0.6` | 200.9 → 9.9 MB | 62,236 parentheses | none |
+| `rtl_const_expr` | `1.0.4` | 204.7 → 8.1 MB | 79,689 parentheses | `1 /* c */ / 2` refused → accepted (`RTL-CE-0003`) |
+
+Otherwise no verdict and no tree of the families' corpora moves (`ENGINE-UNIVERSAL-SERVICES.165`'s sweep). One cost remains:
+for VHDL, `rtl_frontend` and `rtl_const_expr`, a text just past the boundary, which the parse accepts and the build cannot follow,
+is refused rightly but in about 1.8 s (`ENGINE-UNIVERSAL-SERVICES.181`, after this release).
+
 ### 2026-12-17 — a parser skips the comments its grammar declares, and no other (`ENGINE-UNIVERSAL-SERVICES.161`)
 
 Through the artifacts shipped before this date the engine skipped three comment marks in every language: `#` and `//` to the end

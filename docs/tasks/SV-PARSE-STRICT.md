@@ -170,7 +170,7 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   Commit: `PGEN-SV-PARSE-STRICT-0003` (documents only)
 
 - ID: `SV-PARSE-STRICT.5`
-  Status: `todo` (opened 2026-12-17; the grammar is written and checked through the interpreter, nothing is compiled yet)
+  Status: `done` (2026-12-18, release `1.0.256`, `PGEN-SV-AST-SHAPE-FIDELITY-0017`; opened 2026-12-17)
   Goal: a name that an import names or may bring is accepted at every type position. The boundary above says that the parser refuses what it can prove undeclared; these it cannot prove.
   Measured (release `1.0.255`, 138 one-construct texts):
   - **Under `import pkg::*;`** 130 are right. Refused: `x = T::new;`, `class c implements T;`, `interface class c extends T;` and `import "DPI-C" function T f();`.
@@ -179,7 +179,7 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   *Checked on the candidate:* a text gives the same tree under both forms of import, and every tree that the release gives under a wildcard import stays, apart from what `.6` changes. An undeclared name that no import names is still refused.
 
 - ID: `SV-PARSE-STRICT.6`
-  Status: `todo` (opened 2026-12-17; the grammar is written and checked through the interpreter)
+  Status: `done` (2026-12-18, release `1.0.256`, `PGEN-SV-AST-SHAPE-FIDELITY-0017`; opened 2026-12-17)
   Goal: **a variable is not read as a net.** While an `import pkg::*;` is open, `T x;` in a module is returned as `net_declaration` / `alias`, a net of the nettype `T`, also when the text itself declares `T` as a type.
   Reproducer: `module m; import pkg::*; typedef int T; T x; endmodule`. Without the import the same text gives `data_declaration` / `variable_decl`.
   Measured (release `1.0.255`): one unrelated open import, put in front of 1,424 real files that the parser reads, turns variables into nets in 80 of them (161 declarations). Of 107 files that hold such an import themselves, 35 have a declaration read that way (404 declarations), and one of the 107 has the word `nettype` in it.
@@ -188,15 +188,16 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   *Who sees it:* every consumer of a module with a package import. It goes to the ledger, the contract's migration notes and the changelog, and the consumer is told.
 
 - ID: `SV-PARSE-STRICT.7`
-  Status: `todo` (opened 2026-12-17; the grammar is written and checked through the interpreter)
+  Status: `done` (2026-12-18, release `1.0.256`, `PGEN-SV-AST-SHAPE-FIDELITY-0017`; opened 2026-12-17)
   Goal: an interface port is a port. In a module whose port list holds names only, `T x;` is returned as `port_declaration` / `interface`, whatever `T` and `x` are.
   Reproducer: `module m(a); input a; typedef int T; T x; endmodule`: `x` is a variable of type `T`, and no port. And `module m(a); input a; T x; endmodule` is accepted, with `T` declared nowhere and `x` not in the list.
   Measured (release `1.0.255`, the 665 files with such a list that the parser reads): 53 declarations read as interface ports, 20 of them, in 5 files, name no port (verilator's `t_trace_complex.v`, `t_trace_enum.v`, `t_trace_split_struct.v`, `t_bitsel_over32.v`, `t_unopt_bound.v`).
   *Repair:* the names of the port list are facts of a scope that ends with the body, and an interface port declaration takes only those, and no type of the text (23.2.2.1).
   *Known rest:* `output x; T x;` with a name `T` that only an import brings is read as an interface port; the direction before it says that it is a variable.
+  *Certificate, 2026-12-18:* the sample generator writes no name of the port list in a module item (the fact's producer sits in the header, off its reach path), so `interface_port_declaration` and its three rules were UNKNOWN on the release's first build. They carry a declared witness, `module m(a); bus a; endmodule` (`@witness`, `ENGINE-UNIVERSAL-SERVICES.148`); the gap is `ENGINE-UNIVERSAL-SERVICES.141`'s.
 
 - ID: `SV-PARSE-STRICT.8`
-  Status: `todo` (opened 2026-12-17; the grammar is written and checked through the interpreter)
+  Status: `done` (2026-12-18, release `1.0.256`, `PGEN-SV-AST-SHAPE-FIDELITY-0017`; opened 2026-12-17)
   Goal: the first port decides the style of the list. 23.2.2.3: "If the direction, port kind, and data type are all omitted for the first port in the port list, then all ports shall be assumed to be non-ANSI style".
   Reproducer: `module m(x); endmodule` is returned as `ansi`, and `module m(a, input x);` is accepted.
   *Repair:* `list_of_port_declarations` refuses a first port that is a bare name. A module of the old style is then parsed once and not twice.
@@ -208,11 +209,12 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   *To read first:* `visibility: lexical` (`ENGINE-UNIVERSAL-SERVICES.89`) is made for this. Each scope of the language has to open and close, and the cost of an opened scope was measured once (`SV-CORPUS-GRAD.28`: 43,136 of them, entries +16 %). The exported facts of a package and `p::T` have to keep working.
 
 - ID: `SV-PARSE-STRICT.10`
-  Status: `todo` (opened 2026-12-17 while reading the ports of an ANSI list for `SV-AST-SHAPE-FIDELITY.17`)
+  Status: `done` (2026-12-18, release `1.0.256`, `PGEN-SV-AST-SHAPE-FIDELITY-0017`; opened 2026-12-17 while reading the ports of an ANSI list for `SV-AST-SHAPE-FIDELITY.17`)
   Goal: the restrictions that footnote 2 of Syntax 23-4 puts on an ANSI port. "A ref port shall be of a variable type and an inout port shall not be. It shall be illegal to initialize a port that is not a variable output port or to specify a default value for a port that is not an input port." The examples of 23.2.2.3 mark `module mh4 (var x);` "ERROR: direction defaults to inout, which cannot be var".
   Reproducer, release `1.0.255`, `sv_2017` and `sv_2023` alike: all of these are accepted: `module m(ref wire x);`, `module m(inout var x);`, `module m(var x);`, `module m(output b = 1);` (an output of implicit type is a net), `module m(output wire b = 1);`, `module m(inout c = 1);`. `input a = 1`, `output reg b = 1` and `output var b = 1` are legal and stay accepted.
   *Verilog-2005 already holds the half about defaults:* `ansi_port_default_governed_v2005` lets the header before a bare name decide (`@emit_fact` with `defaults: yes/no`). The SystemVerilog forms have no such rule.
   *Repair:* the header of the port decides where it is written, and the header before it decides for a bare name (`SV-AST-SHAPE-FIDELITY.17`), the same way as in Verilog-2005.
+  *Certificate, 2026-12-18:* the generator writes no header that allows the default of a bare port, so `ansi_port_default_inherited_sv` was UNKNOWN on the release's first build; it carries a declared witness, `module m(input int a, b = 2); endmodule` (`ENGINE-UNIVERSAL-SERVICES.141`, `.148`).
   *Before it ships:* the operative test of `feedback_sv_strict_lrm_compliance_default`. The corpus is read for each of the six forms, and a form that real code writes is ruled on before it is refused.
   *Corpus read 2026-12-18* (`rust/target/routed_in_5/g24/sv/footnote2.py`, a reading of the text: comments stripped, each ANSI list of a module, interface or program split at its commas, the kind of each port by 23.2.2.3 with the port before; checked first on a file with the six forms, an inherited `c = 1` and eleven legal neighbours: seven found, no legal one). 16,251 files, 5,319 ANSI port lists, 4 hits, 1800-2023 has the same footnote:
   - `mh4 (var x)` in `ispras-sv-tests` 23.02.02.03_01, under `ifdef NEGATIVE_TEST`: an error test.
@@ -227,18 +229,22 @@ Concrete grammar changes (engine untouched — [[feedback_prefer_grammar_leave_e
   - `ref` with a net type is refused, `inout` with `var` too, also when the direction is inherited.
   - The tree does not move. Measured: 28 texts, the six forms and their legal neighbours (inheritance, explicit ports, `mh22`), right in `sv_2017`, `sv_2023` and `sv_2023_tolerant`. The examples of 23.2.2.3 give the standard's answer for every port, and `mh4` is refused (24 of 24). The 125 rows of the table of readings and 150 real files under `sv_2017`, before the step and after it: the same verdict for all 275, the same tree for the 219 read. The checks of the step before read the same after it: the punctuation census over 285, 245 and 245 texts under `sv_2017`, `sv_2023` and `verilog_2005`, and the comparison of the editions, 182 of 182 trees alike between `sv_2017` and `sv_2023`.
 
+  *Corrected 2026-12-18, before the release* (`rust/target/routed_in_5/g24/sv/closedlist.py`; `n.ebnf` becomes `o.ebnf`). Two findings of the adjudication runner, on the release's first build (`rust/target/eng171/repros_debug.log`):
+  - **The tolerant profile is a closed list.** The ruling above kept `= value` on an output net under `sv_2023_tolerant` on one corpus file. The director's decision `docs/decisions/project_sv_opt_in_tolerance_profile.md` makes that profile `sv_2023` plus a closed list, "Everything the strict profiles reject for another reason is rejected here too", and a spelling joins only by a ruling of the `.41` kind and the director's call. The runner's superset sweep read five rows that `sv_2023` refuses and the tolerant profile accepted. The rule `ansi_output_net_default_tolerant` is removed: all twelve forms are refused under the three profiles, and the four legal neighbours read (`verify_o.py`). Whether the list takes the initializer of an output net, the `.41` materials ready (the footnote, one corpus file `t_var_tieout.v`, the pair `invalid_output_wire_port_default.sv` and its tolerant twin to be written), is put to the director.
+  - **The corpus read did not read the bank.** Three rows of `stimuli/sv/adjudication_repros/` were controls written from the syntax of A.1.3 alone (`SV-CORPUS-GRAD.3.66`, `.3.69`): `output a = 1`, `inout [31:0] x, y = 1`, `output a, b = 1`. Footnote 2 forbids each; they are `invalid` now, with the reversal in their notes (`repros_fix.py`). A reading that reverses a ruling reads the whole bank first.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | — | `SV-PARSE-STRICT.2` | `done` | The sound-gating fix landed (`PGEN-SV-PARSE-STRICT-0002`); the generator-found `endmodulemodule b;` over-acceptance is REJECTED, corpus 14/14. |
 | 3 | `SV-PARSE-STRICT.3` | `deferred` | The broader ungated identifier-categorization class (port-header / net-type family, `GRAMMAR-WELLFORMED.A2.1` "(4b)"); `.2` proved the idiom + corpus-safety. Activate on demand. |
-| 1 | `SV-PARSE-STRICT.5`, `.6`, `.7`, `.8` | `todo` | ⛔ Wrong trees in correct code, and legal text refused. One release for the four; the grammar is written. |
+| 1 | `SV-PARSE-STRICT.5`, `.6`, `.7`, `.8` | `done` | Released 2026-12-18 with `1.0.256` (`PGEN-SV-AST-SHAPE-FIDELITY-0017`). |
 | 2 | `SV-PARSE-STRICT.9` | `todo` | The scopes of type names. After the four, with its cost measured first. |
-| 1 | `SV-PARSE-STRICT.10` | `todo` | Six forms of ANSI port that footnote 2 of Syntax 23-4 forbids are accepted. Goes with `SV-AST-SHAPE-FIDELITY.17`, after the corpus is read for each form. |
+| 1 | `SV-PARSE-STRICT.10` | `done` | Released 2026-12-18 with `1.0.256`: the six forms are refused (`PGEN-SV-AST-SHAPE-FIDELITY-0017`). |
 | — | `SV-PARSE-STRICT.4` | `done` | Repaired by `SV-CORPUS-GRAD.27` to `.31`; measured 2026-12-17. |
 
-The `.1`/`.2` parser bug is FIXED. Open are `.5` to `.8` (one release), `.9`, and `.3` (the sibling ungated-categorization rules), `deferred`.
+The `.1`/`.2` parser bug is FIXED. `.5` to `.8` and `.10` are released with `1.0.256` (2026-12-18). Open are `.9` and `.3` (the sibling ungated-categorization rules), `deferred`.
 
 ## Decisions
 

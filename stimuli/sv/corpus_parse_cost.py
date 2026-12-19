@@ -195,7 +195,14 @@ INSTRUMENT_FILE = "stimuli/sv/corpus_parse_cost.py"
 # again that it replayed. Both sums fell, the family's for the first time: 25,748,896 -> 25,478,482 of 978,075,732 -> 973,033,138
 # entries. Read file by file on both probes: 3,955 of 16,336 files move (1,480 up), no verdict moves, and committed entries move in two
 # files, whose trees are byte-identical.
-CORPUS_FAMILY_SHARE_PCT = "2.618"
+# ENGINE-UNIVERSAL-SERVICES.168 and SV-AST-SHAPE-FIDELITY.11 (release 1.0.256): adopted 2.618 -> 2.844 from family_share.json - seven
+# expression chains are now written left-recursively under `@operator_levels` (`expression`, `expression_before_question`,
+# `constant_expression`, `constant_expression_before_question`, `constraint_condition_chain`, `hierarchical_index_expression`,
+# `scalar_timing_check_compare_chain`), and the direct pass eliminates each into `<rule>_lr_base`/`<rule>_lr_suffix`, names this
+# classifier counts (SV_DECLARED_LR_RULES 32 -> 46). The family's own entries rose by new members, not by more work per member:
+# 25,478,482 -> 28,475,391 of 973,033,138 -> 1,001,138,652 entries over 16,336 files (0 no-dump). In the pinned
+# sample the eleven new names that are entered take 1,539,296 of the family's +1,541,520; the names that were already there +2,224.
+CORPUS_FAMILY_SHARE_PCT = "2.844"
 FAMILY_SHARE_ARTIFACT = (
     "docs/tasks/artifacts/engine_universal_services/parse_cost_ratchet/family_share.json"
 )
@@ -343,18 +350,20 @@ def format_family_provenance(art: dict) -> str:
 # ⛔ It is a GATED constant, not a carried one (`docs/CLAIM_VERIFICATION.md` §5B): `--verify-families`
 # re-derives it from `generated/` and REFUSES on drift. A number nothing re-derives goes stale
 # silently, which is the defect this whole leaf is a record of.
-SV_DECLARED_LR_RULES = 32
+SV_DECLARED_LR_RULES = 46
 SV_DECLARED_LR_PROVENANCE = (
     "`generated/systemverilog_parser.rs` RULE_NAMES registry, re-derived by "
-    "`--verify-families` at release 1.0.234 (`SV-CORPUS-GRAD.3.66`, ledger `SV-0115`..`SV-0119`): "
-    "31 -> 32, the eliminator's seed clone `casting_type_lr_seed_constant_primary_v2005` for the "
-    "verilog_2005 constant-primary twin on the indirect casting_type route (base=4 guard=4 seed=13 "
-    "suffix=11, every name classified); "
+    "`--verify-families` at release 1.0.256 (`ENGINE-UNIVERSAL-SERVICES.168`, `SV-AST-SHAPE-FIDELITY.11`): "
+    "32 -> 46, the direct pass's `_lr_base` and `_lr_suffix` of the seven rules written left-recursively "
+    "under `@operator_levels` (expression, expression_before_question, constant_expression, "
+    "constant_expression_before_question, constraint_condition_chain, hierarchical_index_expression, "
+    "scalar_timing_check_compare_chain; base=11 guard=4 seed=13 suffix=18, every name classified); "
     "`ENGINE-UNIVERSAL-SERVICES.21` acceptance (g) owns this pin. History: 128 (slice 1), "
     "127 (releases 1.0.184-1.0.192), 31 (releases 1.0.193-1.0.233: the drop is 96 `property_expr_lr_*` "
     "rules the indirect pass no longer synthesises, because `SV-0066` moved the ONLY left-recursive "
     "alternative of `prop_primary_*` up to its Table 16-3 precedence level and the knot dissolved), "
-    "32 today"
+    "32 (releases 1.0.234-1.0.255: the eliminator's seed clone `casting_type_lr_seed_constant_primary_v2005`, "
+    "`SV-CORPUS-GRAD.3.66`), 46 today"
 )
 
 # ── the pinned sample's tier sizes, in ONE home ───────────────────────────────────────────────

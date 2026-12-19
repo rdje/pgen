@@ -21,6 +21,19 @@ The SystemVerilog parser's changelog index is long because its return-annotation
 
 This book is **live** and tracks current main HEAD. The six entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_RTL_FRONTEND_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
 
+### 1.0.6 / Contract 1.0.6 — ENGINE-UNIVERSAL-SERVICES.163, .164, .178 and .179 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18): memory in line with the depth, a deep text refused (schema stays 3)
+
+A nested expression costs memory in line with its depth: 400 nested parentheses in an `assign` take 9.9 MB, 200.9 MB before.
+With the parse stack of a 24 GiB host, 62,236 levels parse in 0.28 s; a deeper text is refused with
+`The text nests deeper than this parse can follow at position …` and never ends the process. `1.0.6` is also the first number after
+the comments of 2026-12-17 (`ENGINE-UNIVERSAL-SERVICES.161`): the grammar declares `//` and `/* */`, and `module m; endmodule /*`
+is refused. No verdict and no tree of the parity and shape contracts moves.
+
+| Text | before | `1.0.6` |
+|---|---:|---:|
+| `assign y = (…(a)…);`, 400 levels | 200.9 MB | 9.9 MB |
+| the same, 62,236 levels | not read | 0.28 s, accepted |
+
 ### 1.0.5 / Contract 1.0.5 — `RTL-FE-CLOSURE.10` keyword word-boundary fix (schema stays 3, additive)
 
 - **What changed:** identifiers that start with a reserved-keyword spelling (`input_data`, `reg_file`, `format`, `orange`, `iffy`) are now **accepted**; they were wrongly rejected because keyword rules `kw_X := trivia "literal"` had no word boundary, so `non_keyword_identifier`'s `!kw_X` negative lookaheads failed on a keyword *prefix*.

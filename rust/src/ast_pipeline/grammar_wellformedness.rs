@@ -257,7 +257,7 @@ pub enum WellformednessIssue {
         rule: String,
         /// 1-based branch index within the rule's top-level ordered choice.
         branch_index: usize,
-        /// The structural kind: `la_slot`, `slice_child`, `slice_arity` or `raw_guarded`.
+        /// The structural kind: `la_slot`, `slice_child`, `slice_arity`, `slice_base` or `raw_guarded`.
         kind: &'static str,
         /// The template as the author wrote it.
         annotation: String,
@@ -377,12 +377,14 @@ impl WellformednessIssue {
 /// twelve-grammar scope, excluding the bootstrap chain whose `'('` token style its tokenizer
 /// misreads; this arm has no such blind spot.
 ///
-/// FOUR STRUCTURAL KINDS, each decidable without inferring intent:
+/// FIVE STRUCTURAL KINDS, each decidable without inferring intent:
 ///   * `la_slot`     — `$N` and child N of the alternative is a lookahead: it binds an EMPTY node.
 ///   * `slice_child` — `$N::K*` and child K of the repeated group at slot N is a lookahead.
 ///   * `slice_arity` — `$N::K*` and the repeated group at slot N has fewer than K children.
+///   * `slice_base`  — `$N::K` and slot N is no group of several parts without alternatives: there
+///     is no child K to read (`ENGINE-UNIVERSAL-SERVICES.167`).
 ///   * `raw_guarded` — `$N` with no extraction on a group that OPENS with a lookahead: the
-///                     envelope carries the guard's empty node beside every item.
+///     envelope carries the guard's empty node beside every item.
 ///
 /// ⚠️ **THE BOUND IS STATED RATHER THAN DISCOVERED**: the textual auditor also reports an
 /// extraction landing on a SEPARATOR terminal after a guard shifted the numbering. That is an
@@ -424,6 +426,11 @@ pub fn detect_lookahead_slot_templates(
             let Some(annotation) = branch_annotation else {
                 continue;
             };
+            // `ENGINE-UNIVERSAL-SERVICES.170`: the engine's record of a left-recursive step binds every position, a lookahead
+            // too, so that `$N` stays the grammar's; it is no template an author wrote.
+            if annotation.annotation_type == "_pgen_lr_chain_synthetic" {
+                continue;
+            }
             let Some(template) = annotation.parsed_ast.as_ref() else {
                 continue;
             };
@@ -478,11 +485,22 @@ pub fn detect_lookahead_slot_templates(
                     // by the wrong ARITHMETIC, which is the worst kind of green. Messages print the
                     // author's own spelling (`k + 1`).
                     Some(k) => {
-                        let Some(group) = repeated_group_children(child) else {
-                            continue;
-                        };
                         let spelled = k + 1;
-                        if k >= group.len() {
+                        let group = match child {
+                            ASTNode::Sequence { elements } => elements.as_slice(),
+                            other => repeated_group_children(other).unwrap_or(&[]),
+                        };
+                        if group.is_empty() || matches!(group, [ASTNode::Or { .. }]) {
+                            out.push(WellformednessIssue::TemplateBindsLookaheadChild {
+                                rule: rule_name.clone(),
+                                branch_index: idx + 1,
+                                kind: "slice_base",
+                                annotation: annotation.annotation_content.clone(),
+                                detail: format!(
+                                    "${index}::{spelled} reads child {spelled} of slot {index}, and slot {index} is no group of several parts without alternatives. Write ${index}, or put the group into a rule of its own."
+                                ),
+                            });
+                        } else if k >= group.len() {
                             out.push(WellformednessIssue::TemplateBindsLookaheadChild {
                                 rule: rule_name.clone(),
                                 branch_index: idx + 1,
@@ -7020,6 +7038,37 @@ mod tests {
             matches!(&issues[0], WellformednessIssue::TemplateBindsLookaheadChild { kind, .. } if *kind == "slice_arity"),
             "{issues:?}"
         );
+    }
+
+    #[test]
+    fn slice_base_an_extraction_from_no_group_is_reported_and_one_from_any_group_of_parts_is_not() {
+        let take = |slot: ASTNode| {
+            lookahead_slot_case(
+                ASTNode::Sequence { elements: vec![rule_ref("item"), slot] },
+                UnifiedReturnAST::QuantifiedExtraction {
+                    base: Box::new(UnifiedReturnAST::PositionalRef { index: 2 }),
+                    target: ExtractionTarget::Index(1),
+                },
+                "$2::2",
+            )
+        };
+        let quantified = |element: ASTNode, quantifier: &str| ASTNode::Quantified {
+            element: Box::new(element),
+            quantifier: quantifier.to_string(),
+        };
+        let pair = || ASTNode::Sequence { elements: vec![rule_ref("assign"), rule_ref("value")] };
+        for quantifier in ["?", "*", "+"] {
+            assert!(take(quantified(pair(), quantifier)).is_empty(), "{quantifier}");
+        }
+        assert!(take(pair()).is_empty(), "a group that stands once");
+        let choice = ASTNode::Or { alternatives: vec![pair(), pair()] };
+        for slot in [rule_ref("value"), choice.clone(), quantified(choice, "?")] {
+            let issues = take(slot);
+            assert!(
+                matches!(&issues[..], [WellformednessIssue::TemplateBindsLookaheadChild { kind, .. }] if *kind == "slice_base"),
+                "{issues:?}"
+            );
+        }
     }
 
     #[test]

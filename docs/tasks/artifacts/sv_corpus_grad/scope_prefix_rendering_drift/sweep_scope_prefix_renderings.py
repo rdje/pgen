@@ -35,7 +35,7 @@ three SPELLINGS, each a whole alternative as the grammar writes it:
 
 A rendering is one of three forms, and each is read from the grammar on every run:
   * NAMED  — a `NAME?` immediately followed by the name it prefixes (`hierarchical_identifier`, or
-    the callable receiver's `( non_keyword_identifier hierarchical_bit_select dot …` loop) whose
+    the callable receiver's loop, `callable_receiver_segment*` since 1.0.256 and inline before) whose
     rule body is an alternation drawn entirely from the vocabulary;
   * INLINE — a `( a | b )?` group in the same position whose alternatives are vocabulary spellings
     (the pre-`.3.42` form, kept so a re-inlined copy is still seen);
@@ -157,8 +157,13 @@ VOCAB = {
 }
 SPELLING_TO_KEY = {v: k for k, v in VOCAB.items()}
 
-# What a rendering of this production is allowed to be followed by.
-FOLLOWERS = ("hierarchical_identifier", "( non_keyword_identifier hierarchical_bit_select dot")
+# What a rendering of this production is allowed to be followed by. The third since SystemVerilog 1.0.256
+# (SV-AST-SHAPE-FIDELITY.14, 2026-12-18): the callable receiver's loop is a rule of its own there,
+# `callable_receiver_segment`, so that each step of the path has its fields; the second is the inline loop
+# it was before, kept so that a re-inlined copy is still seen. With only the first two, the red control
+# read "nothing to strip" on the release's grammar.
+FOLLOWERS = ("hierarchical_identifier", "( non_keyword_identifier hierarchical_bit_select dot",
+             "callable_receiver_segment*")
 
 # The receiver copies: rule -> the arm that renders the name with NO prefix. `.3.42` lifted their
 # inline groups and `.13c.2m` deleted the literal those groups had held; what is left is the

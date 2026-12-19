@@ -7,9 +7,13 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 
 ## Contract Identity
 - Contract version:
-  - `1.0.8`
+  - `1.0.9`
 - Parser release version:
-  - `1.0.10` (`ENGINE-UNIVERSAL-SERVICES.68`, 2026-12-17: **a deeply nested text parses faster**: the check that cost the square of the depth is gone, the memory still costs it (`.163`); and `ENGINE-UNIVERSAL-SERVICES.161`, ledger `VHDL-0010`: **the comments are the standard's** — `//` starts none any more, and a text may end in a `--` comment. No tree moves. See the release's section below.)
+  - `1.0.11` (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.165`, `.178` and `.179`, 2026-12-18, ledger `VHDL-0013`: **a nested text costs
+    memory in line with its depth**, no longer with its square; **a comment in front of `/` is skipped**; **a text nested deeper
+    than the parse stack can follow is refused with the diagnostic**, by `--parse` and by `--parse-dump-ast`, and never ends
+    the process. AST-dump schema `3` unchanged; no verdict and no tree of the VHDL corpus moves)
+  - previously `1.0.10` (`ENGINE-UNIVERSAL-SERVICES.68`, 2026-12-17: **a deeply nested text parses faster**: the check that cost the square of the depth is gone, the memory still costs it (`.163`); and `ENGINE-UNIVERSAL-SERVICES.161`, ledger `VHDL-0010`: **the comments are the standard's** — `//` starts none any more, and a text may end in a `--` comment. No tree moves. See the release's section below.)
   - previously `1.0.9` (`ENGINE-UNIVERSAL-SERVICES.129`, 2026-11-22, ledger `VHDL-0008`: **the separators between lexical elements are the standard's** — `grammars/vhdl.ebnf` declares `@whitespace_characters:` with the space, the no-break space and the five format effectors of IEEE 1076-2019 §15.3 and §15.2, and the layout skipper is written from it; through `1.0.8` a vertical tab, a form feed or a no-break space between two lexical elements was refused. See the release's section below.)
   - previously `1.0.8` (`ENGINE-UNIVERSAL-SERVICES.112` slice 3, 2026-09-28: **the dialect this grammar implements is grammar-declared** — `grammars/vhdl.ebnf` carries `@default_profile: vhdl_1076_2019` and `@profiles: ["vhdl_1076_2019"]` on its entry rule, so the generated parser carries `GRAMMAR_PROFILES` / `DEFAULT_GRAMMAR_PROFILE` and the embedding API derives the profile it has published as `vhdl_1076_2019` since 1.0 instead of typing it. Every parse runs under that profile by default, exactly as before; a request for it resolves to it; a request for any OTHER profile is now refused at the entry rule (before, an unknown requested profile was silently ignored). No rule, no verdict on any input that names no profile, no AST byte moved; AST-dump schema stays `3`.)
   - previously `1.0.7` (`ENGINE-UNIVERSAL-SERVICES.65`, 2026-08-28: engine-level, grammar-agnostic, ledger
@@ -23,8 +27,8 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
     SV shape added by `ENGINE-UNIVERSAL-SERVICES.71` whose 192 MiB point was PREDICTED to ≈2 284
     before the run and measured 2 286), and `PGEN_PARSE_STACK_BYTES`
     lets a host that can afford more depth buy it. Corpus: **0 differences over 13 720 files**;
-    AST-dump schema stays `3`. Cost is **quadratic in depth**: release `1.0.10` removed one
-    of its two causes (`ENGINE-UNIVERSAL-SERVICES.68`), the memory of a nested text is the other (`.163`); ✅ the reservation's DEFAULT is
+    AST-dump schema stays `3`. Cost was **quadratic in depth**: release `1.0.10` removed one
+    of its two causes (`ENGINE-UNIVERSAL-SERVICES.68`), release `1.0.11` the other, the memory of a nested text (`.163`); ✅ the reservation's DEFAULT is
     no longer a literal — since `.69`(a) (2026-08-31) it is derived from the host, readable with
     `parseability_probe --stack-reservation`, and since `.87`(d) the same day it is derived in
     BOTH directions: `max(96 MiB, physical_memory / 64)`, with no upper clamp. The share is
@@ -69,10 +73,10 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash vhdl_parser_book_gate`
 
-## What release 1.0.10 does not read
+## What release 1.0.11 does not read
 
 <!-- ANCHOR: not-read -->
-The grammar of this release is a subset of IEEE 1076-2019, and a smaller one than these documents said until 2026-12-17. Of 203 texts with one ordinary construct each, written from the standard's clauses, it refuses **106** (leaf `CORPUS-GRAD-ALL.2.4`). The next release reads them all.
+The grammar of this release is a subset of IEEE 1076-2019, and a smaller one than these documents said until 2026-12-17. Of 203 texts with one ordinary construct each, written from the standard's clauses, it refuses **106** (leaf `CORPUS-GRAD-ALL.2.4`), in `1.0.10` and in `1.0.11` alike, and it accepts 34 of the 161 invalid texts written beside them, in both (measured on the candidate of `1.0.11`, 2026-12-18). `1.0.11` repairs one row of the list, a comment in front of `/`. The next release reads them all.
 
 **Refused, although the standard allows it:**
 
@@ -96,7 +100,6 @@ The grammar of this release is a subset of IEEE 1076-2019, and a smaller one tha
 | an instance of an entity with its architecture, or with the word `component`; a conversion in a port map | `u : entity work.e(rtl) port map (a);` | 11.7 |
 | a block with a guard or ports; `for … generate` with `begin`, with declarations or with its name at the end; `if … generate` with `else` or `elsif`; `case … generate` | `end generate g;` | 11.2, 11.8 |
 | a label in front of a sequential statement, and so `next l;`; a range in `when`; `case?`; `force`, `release`; conditional and selected assignments of variables; `return when`; a sequential block | `l : v := 1;`, `when 3 to 4 =>` | 10 |
-| a comment in front of `/` (leaf `ENGINE-UNIVERSAL-SERVICES.165`) | `a /* x */ / b` | 15.9 |
 
 **Accepted, although the standard forbids it:**
 
@@ -121,6 +124,46 @@ Because a reserved word can be read as a name, a wrong statement can be accepted
   thread of 2 MiB (debug build, read on the tree of 2026-12-16). Without a dump nothing of the kind was found.
 - **Now** the dump is encoded where the parse ran. No verdict, tree or dump byte changes, and no call changes its form.
 - **For a consumer:** nothing to do. A thread of 2 MiB is enough to ask for a dump; `rust/docs/EMBEDDING_API_CONTRACT.md` states it.
+
+## Release 1.0.11 / Contract 1.0.9 — ENGINE-UNIVERSAL-SERVICES.163, .164, .165, .178 and .179 (2026-12-18): memory in line with the depth, a comment in front of `/`, and a deep text refused, never fatal (ledger `VHDL-0013`)
+
+- **Memory.** A nested expression costs memory in line with its depth, no longer with its square. Peak footprint in MB of
+  `constant c : integer := (…(1)…);`, one parse at a time (`ENGINE-UNIVERSAL-SERVICES.163`):
+
+  | Levels | 50 | 100 | 200 | 400 | 800 | 1,600 | 3,200 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | `1.0.10` | 8.8 | 12.3 | 24.9 | 73.6 | 238 | 884 | not read |
+  | `1.0.11` | 4.8 | 5.1 | 5.7 | 7.3 | 10.0 | 15.7 | 27.0 |
+
+  `1.0.10` took 4.2 s for 10,000 levels and had taken 302 GB after a minute on 40,000. `1.0.11` parses 32,000 levels in 0.06 s
+  with 230 MB.
+- **Depth.** On the host this was measured on (24 GiB of memory, so a parse stack of 384 MiB:
+  `parseability_probe --stack-reservation`), 142,094 nested parentheses are accepted, in 0.27 s and 1.0 GB. A deeper text is
+  refused with the diagnostic `The text nests deeper than this parse can follow at position …`, exit code `1`, by `--parse`
+  and by `--parse-dump-ast`. A candidate of this release ended the process (exit code `134`) on texts of 151,599 to 156,398
+  levels while it built their tree; the release bounds the build by the stack the parse was given (`.178`), and over 230 texts
+  of seven families, at and past each family's boundary, none ended the process. These depths were not read on `1.0.10`,
+  which had taken 302 GB after a minute on 40,000 levels.
+- **The dump entry's diagnostic** (`.179`, ledger `REGEX-0189`). For `x <= (1 +;` in an architecture, `1.0.10` said
+  `… at position 24 [furthest_position=62, +38 bytes deeper than surface position]` through `--parse` and only
+  `… at position 24` through `--parse-dump-ast` and the embedding API's AST-dump entries. Both now give the first.
+- **What a refusal costs.** Above about 159,400 levels the parse refuses in 0.11 s. Between the boundary and that depth the
+  parse accepts and the tree's build reaches the end of the stack: the refusal is right but takes 1.8 s
+  (`ENGINE-UNIVERSAL-SERVICES.181`, after this release).
+- **The comment** (`ENGINE-UNIVERSAL-SERVICES.165`, ledger `VHDL-0013`). Where a rule asked for the token `/`, the parser skipped
+  no comment that begins with `/`. A token now takes the bytes where a comment opens only if it reads the comment's whole
+  opening; `/` does not read `/*`.
+
+  | Text | `1.0.10` | `1.0.11` |
+  | --- | --- | --- |
+  | `constant k : integer := 4 /* x */ / 2;` | **refused** | accepted |
+  | `constant k : integer := 4 /* x */ + 2;` | accepted | accepted |
+
+- **What did not change.** Over the VHDL corpus `stimuli/vhdl/subs` and the shape contract, 13,723 texts of which 4,396 are
+  accepted, no verdict and no tree moves. Of the 203 texts with one construct each and the 161 invalid texts of *What release
+  1.0.11 does not read*, every verdict is that of `1.0.10`. AST-dump schema `3`.
+- **For a consumer:** nothing to do. The advice of `1.0.10`, to limit the memory of a process that parses untrusted text
+  because of nesting, is no longer needed; the depth a host follows is still its stack (`PGEN_PARSE_STACK_BYTES`).
 
 ## Release 1.0.10 / Contract 1.0.8 — ENGINE-UNIVERSAL-SERVICES.68 and .161 (2026-12-17): nested text parses faster, and the comments are the standard's (ledger `VHDL-0010`)
 
@@ -174,7 +217,7 @@ Because a reserved word can be read as a name, a wrong statement can be accepted
 
 The VHDL parser carries two version axes:
 
-1. **Parser release version** (`1.0.10`). Tracks the parser library's release identity. Bumped on every functional change, including bug fixes, perf work, and grammar changes.
+1. **Parser release version** (`1.0.11`). Tracks the parser library's release identity. Bumped on every functional change, including bug fixes, perf work, and grammar changes.
 2. **AST-dump schema version** (`3`). Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
 
 A single parser release can carry the same schema version as the previous release (no shape change) or a bumped schema version (shape changed). The two version numbers move independently.
@@ -1071,7 +1114,7 @@ wins, and this integration contract wins over the book.
 
 ## Scope / Non-Goals
 - The stable downstream contract is the host-oriented embedding API, not internal generated parser modules or internal AST types.
-- `vhdl` is an unfinished family in the live tracker, and this release reads a part of the language only (see *What release 1.0.10 does not read*), so downstream integrators should treat the embedding surface as real but still pay attention to the current live blocker list in `docs/book/src/roadmap-and-live-status.md`.
+- `vhdl` is an unfinished family in the live tracker, and this release reads a part of the language only (see *What release 1.0.11 does not read*), so downstream integrators should treat the embedding surface as real but still pay attention to the current live blocker list in `docs/book/src/roadmap-and-live-status.md`.
 - When reporting downstream bugs, follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`; accepted released-parser bugs should then be logged in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`.
 
 ## Companion Documentation — VHDL Parser Integration mdBook

@@ -27,15 +27,18 @@
 #       SERVICES.129: the SystemVerilog grammar's raw AST moved with the generator) trips more by design: the corpus censuses,
 #       the identity carriers and the status blocks name the grammar's digest, and the chain's re-key is what re-derives
 #       them. Each is named with --doctrine-may-fail ID, one at a time, and handed to the driver after the two.
-#   run --scratch DIR --previous DIR --reason TEXT --entries identical|may-move
+#   run --scratch DIR --previous DIR --reason TEXT --entries identical|may-move [--accept STEP=REASON]… [--declared-movers TABLE]
 #       The whole chain: the driver's run; at its stop at `parse_cost`, the rebaseline; the driver's resume. Any other
 #       stop ends it with the driver's own line. One is by design: the chain reads the SystemVerilog corpus alone, so a
 #       batch that edits another family's grammar (ENGINE-UNIVERSAL-SERVICES.129: VHDL) stops at `identity_carriers` on
 #       that family's corpus page, which names the grammar before the edit. There: `scripts/sv_ceremony_binaries.sh
 #       restore DIR`, that corpus read again on the chain's release probe (`stimuli/run_external_corpus.sh vhdl` under
 #       the memory guard, 66 s), `scripts/check_corpus_census.sh vhdl`, then `resume`.
-#   resume --scratch DIR --previous DIR --reason TEXT --entries identical|may-move
+#   resume --scratch DIR --previous DIR --reason TEXT --entries identical|may-move [--accept STEP=REASON]… [--declared-movers TABLE]
 #       After a stop that was fixed: the driver's run --resume, then as `run`.
+#   --accept and --declared-movers go to the driver on both legs, after `sv_parser_unchanged` (ENGINE-UNIVERSAL-SERVICES.173):
+#       a release whose tree moves on purpose accepts the re-key's sweeps by name (`ast_sweep_sv_2017=…`) and names the
+#       verdicts it moves; without them the launcher could only stop there (SystemVerilog 1.0.256, schema 34 -> 35).
 #   rebaseline --scratch DIR --entries identical|may-move
 #       The middle step alone: the chain's binaries restored, the family share, the rebaseline, the ratchet, and whether
 #       entries.tsv moved against the one HEAD's record of adopted baselines names.
@@ -62,6 +65,7 @@ DEBUG_PROBE=rust/target/debug/parseability_probe
 
 S=""; PREVIOUS=""; REASON=""; ENTRIES=""; DECLARATIONS=""; BEFORE_DIR=""; UNDECLARED=""; DRY=0
 EXTRA_MAY_FAIL=()
+EXTRA_ACCEPT=(); DECLARED_MOVERS=""
 # The self-test's stand-in: when set, no command below runs; each reads its exit code and output from this directory.
 FAKE="${EMISSION_CHAIN_SELFTEST_DIR:-}"
 
@@ -79,6 +83,9 @@ parse_args() {
       --before-dir) BEFORE_DIR="${2:-}"; shift 2 ;;
       --undeclared-delta) UNDECLARED="${2:-}"; shift 2 ;;
       --doctrine-may-fail) [ -n "${2:-}" ] || refuse "--doctrine-may-fail names a doctrine"; EXTRA_MAY_FAIL+=("$2"); shift 2 ;;
+      --accept) case "${2:-}" in [a-z]*=?*) ;; *) refuse "--accept takes STEP=REASON" ;; esac
+                [ "${2%%=*}" != sv_parser_unchanged ] || refuse "--accept sv_parser_unchanged is --reason"; EXTRA_ACCEPT+=(--accept "$2"); shift 2 ;;
+      --declared-movers) [ -n "${2:-}" ] || refuse "--declared-movers names a table"; DECLARED_MOVERS="$2"; shift 2 ;;
       *) refuse "unknown argument: $1" ;;
     esac
   done
@@ -219,11 +226,13 @@ chain() {
   parse_args "$@"; need_previous; need_reason; need_entries
   [ "$DRY" = 1 ] || [ -d "$S" ] || refuse "$S does not exist: run prep first"
   [ "$DRY" = 1 ] || [ "$leg" = resume ] || : > "$S/master.log"
+  local passed=(${EXTRA_ACCEPT[@]+"${EXTRA_ACCEPT[@]}"})
+  [ -z "$DECLARED_MOVERS" ] || passed+=(--declared-movers "$DECLARED_MOVERS")
   while :; do
     if [ "$leg" = run ]; then
-      run_cmd driver_run "$S/leg.log" bash "$DRIVER" run --scratch "$S" --previous "$PREVIOUS" --accept "sv_parser_unchanged=$REASON"
+      run_cmd driver_run "$S/leg.log" bash "$DRIVER" run --scratch "$S" --previous "$PREVIOUS" --accept "sv_parser_unchanged=$REASON" ${passed[@]+"${passed[@]}"}
     else
-      run_cmd driver_resume "$S/leg.log" bash "$DRIVER" run --scratch "$S" --previous "$PREVIOUS" --accept "sv_parser_unchanged=$REASON" --resume
+      run_cmd driver_resume "$S/leg.log" bash "$DRIVER" run --scratch "$S" --previous "$PREVIOUS" --accept "sv_parser_unchanged=$REASON" ${passed[@]+"${passed[@]}"} --resume
     fi
     rc=$?
     if [ "$DRY" = 1 ]; then
@@ -288,6 +297,11 @@ self_test() {
   check "commands run: the last leg resumes" 0 "--accept sv_parser_unchanged=two\\ words --resume"
   [ "$(printf '%s\n' "$out" | grep -c '^[a-z_]*: ')" = 7 ] && { good=$((good + 1)); echo "  PASS  commands run: seven lines, in the chain's order"; } || { bad=$((bad + 1)); echo "  FAIL  commands run: $(printf '%s\n' "$out" | grep -c '^[a-z_]*: ') lines"; }
   [ ! -e "$base/calls" ] && [ ! -e "$base/s/master.log" ] && { good=$((good + 1)); echo "  PASS  commands ran nothing"; } || { bad=$((bad + 1)); echo "  FAIL  commands ran something: $(calls)"; }
+  me commands run $A --reason "two words" --entries identical --accept "ast_sweep_sv_2017=the tree moves" --accept "ast_sweep_sv_2023=too" --declared-movers "$base/movers.tsv"
+  check "commands run: the accepts and the movers follow sv_parser_unchanged, in order" 0 "--accept sv_parser_unchanged=two\\ words --accept ast_sweep_sv_2017=the\\ tree\\ moves --accept ast_sweep_sv_2023=too --declared-movers $base/movers.tsv"
+  check "commands run: the resume carries them too" 0 "--accept ast_sweep_sv_2023=too --declared-movers $base/movers.tsv --resume"
+  me commands run $A --reason x --entries identical --accept ast_sweep_sv_2017; check "--accept without a reason is refused" 2 "--accept takes STEP=REASON"
+  me commands run $A --reason x --entries identical --accept sv_parser_unchanged=y; check "--accept of the step --reason names is refused" 2 "--accept sv_parser_unchanged is --reason"
 
   local delta_ok="EMISSION-DELTA: OK, every artifact …"$'\n'"EMISSION-DELTA-CONTROL: RED on every changed copy (changes=33 artifacts=11)"
   good_fakes() {

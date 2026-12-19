@@ -5018,6 +5018,21 @@ mod tests {
         }
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.179` (ledger `REGEX-0189`): the AST-dump entry refuses with the verdict entry's words and
+    /// place. Through regex `1.1.121` its message stopped at "position 0" and its location was byte 0.
+    #[cfg(all(feature = "generated_parsers", has_generated_regex_parser))]
+    #[test]
+    fn the_dump_entry_refuses_as_the_verdict_entry_does() {
+        let pattern = format!("{}a{}", "(".repeat(251), ")".repeat(251));
+        let verdict = crate::families::regex::embed::parse_regex_default(&pattern);
+        let dump = crate::families::regex::embed::parse_regex_default_ast_dump(&pattern, &AstDumpOptions::default());
+        let (verdict, dump) = (verdict.diagnostic.expect("refused"), dump.diagnostic.expect("refused"));
+        assert!(dump.message.contains("the limit of 250 open `regex_group` was met at position 251"), "{}", dump.message);
+        assert_eq!(dump.message, verdict.message);
+        assert_eq!(dump.location.as_ref().map(|at| at.byte_offset), Some(251));
+        assert_eq!(dump.location, verdict.location);
+    }
+
     /// `ENGINE-UNIVERSAL-SERVICES.152`: a tree is as deep as its input, and encoding and freeing one recurse to that depth,
     /// so the dump is made where the parse ran and only its text crosses to the host's thread. RED on `4a8d68c2a`: each of
     /// the three texts ended the process on a thread of 2 MiB (SIGABRT, read 2026-12-16 in child processes).

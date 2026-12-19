@@ -51,9 +51,9 @@
 //! re-explored indefinitely: measured on the shipped SV parser, 315 nested
 //! parens accepted in 0.16 s and 320 returned no result in 30 s — a hang where
 //! `.8c.3` had replaced an abort. ⇒ "the ceiling always fires" is necessary and
-//! not sufficient; the ceiling must also BOUND the work that follows it, which
-//! is a memoisation property and lives in the generated parsers
-//! (`memo_fail_depth_gated` / `thin_fail_depth_gated`), not here.
+//! not sufficient; the ceiling must also BOUND the work that follows it. Since
+//! `.164` it ends the parse: `RecursionGuard::ceiling_position` refuses every
+//! later rule entry, and the whole parse answers with that diagnostic.
 
 /// The REFERENCE parse-stack reservation: 256 MiB.
 ///

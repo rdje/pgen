@@ -3,12 +3,12 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify rust/test_data/grammar_quality/systemverilog_syntax_closure_contract.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "auto re-stamped by a GREEN systemverilog syntax closure gate run: defined_rule_count=1721 reachable_rules=1742 unreachable_rules=11 unreachable_branches=28 unreachable_branches_inside_lookahead=28 unreachable_rules_inside_lookahead=10 unresolved_rule_reference_count=0 entry_rule=sv_multi_entry_root stimuli_seed=24001",
-    "verified_at_commit": "0685c83c91ec1b61686c0f9321259e9ac76e617b",
+    "confirmed_by": "auto re-stamped by a GREEN systemverilog syntax closure gate run: defined_rule_count=1851 reachable_rules=1875 unreachable_rules=22 unreachable_branches=45 unreachable_branches_inside_lookahead=45 unreachable_rules_inside_lookahead=21 unresolved_rule_reference_count=0 entry_rule=sv_multi_entry_root stimuli_seed=24001",
+    "verified_at_commit": "aec7281597f2db8266070243f2387191cd925095",
     "inputs": {
-      "grammars/systemverilog.ebnf": { "kind": "ebnf_raw_ast", "digest": "1bbad93f176d64f7a0dc0ebcf8427ae0fea6d690f8a3a22882a4b194880c0a98" },
-      "rust/src/ast_pipeline/indirect_lr_elimination.rs": "b9a7708cf3dcf1438546b900a01a1ee8c430646c99d476300f4e3101248e8ad6",
-      "rust/src/ast_pipeline/stimuli_generator.rs": "6357eabafb0c6f984303f25a1d82efef9c102076adac3bcc0b3e68c594ac7d1e"
+      "grammars/systemverilog.ebnf": { "kind": "ebnf_raw_ast", "digest": "d13f1fbc5320eb1208cd3a9b367f730a988ba453af3876be54ea9e1fb1304a28" },
+      "rust/src/ast_pipeline/indirect_lr_elimination.rs": "6f183d4dad98560ee574cd133bba7233cc88f1c906a3affb78087cfffe6e8680",
+      "rust/src/ast_pipeline/stimuli_generator.rs": "aad699d933259a721b7760b44cb37cd3b3c1172ad53bd8974d6b175a37b50ef7"
     }
   },
   "version": 6,
@@ -29,21 +29,32 @@
     "require_entry_rule_defined": true,
     "max_unreachable_rules": 1,
     "max_unreachable_branches": 2,
-    "expected_inside_lookahead_branches": 28,
-    "_inside_lookahead_note": "SV-CORPUS-GRAD.35 (2026-09-29): the alternatives of every OR spelled INSIDE A LOOKAHEAD (`l` in the gap report's group path) or belonging to a rule reachable only through one — parser assertions the generator never renders, so they can never be selected and are never coverage targets. Classed `inside_lookahead` by the generator and SUBTRACTED from the `max_unreachable_branches` comparison (which means the entry-scoped predicate above), then pinned here TWO-SIDED so a grammar edit that adds or removes an alternation inside a lookahead is seen in either direction. Measured on the 1.0.246 grammar under this gate's configuration: 28 = 22 alternatives inside a lookahead in 7 rules — data_type_or_implicit_declared (2), list_of_type_assignments (4), list_of_type_assignments_with_default (4), output_variable_data_type_v2005 (3), param_assignment_sv_2017 (3), param_assignment_sv_2023 (3), wildcard_escape_lone_name_shape (3) — plus the 6 alternatives of the ORs owned by the lookahead-only rules named in expected_lookahead_only_rules. Re-pin with the rule named when it moves.",
+    "expected_inside_lookahead_branches": 45,
+    "_inside_lookahead_note": "SV-CORPUS-GRAD.35 (2026-09-29): the alternatives of every OR spelled INSIDE A LOOKAHEAD (`l` in the gap report's group path) or belonging to a rule reachable only through one — parser assertions the generator never renders, so they can never be selected and are never coverage targets. Classed `inside_lookahead` by the generator and SUBTRACTED from the `max_unreachable_branches` comparison (which means the entry-scoped predicate above), then pinned here TWO-SIDED so a grammar edit that adds or removes an alternation inside a lookahead is seen in either direction. Measured on the 1.0.246 grammar under this gate's configuration: 28 = 22 alternatives inside a lookahead in 7 rules — data_type_or_implicit_declared (2), list_of_type_assignments (4), list_of_type_assignments_with_default (4), output_variable_data_type_v2005 (3), param_assignment_sv_2017 (3), param_assignment_sv_2023 (3), wildcard_escape_lone_name_shape (3) — plus the 6 alternatives of the ORs owned by the lookahead-only rules named in expected_lookahead_only_rules. Re-pin with the rule named when it moves. Re-pinned 28 -> 45 by SystemVerilog 1.0.256 (2026-12-18, PGEN-SV-AST-SHAPE-FIDELITY-0017): the 22 alternatives of the 7 rules above and the 6 of lrm_directive_name (2), nettype_alias_shape_ahead (2) and reserved_non_keyword_identifier (2) are unchanged; 13 are the ORs of four new lookahead-only rules, ansi_dot_takes_default_sv (2), ansi_header_takes_default_sv (4), ansi_written_net_type_sv (3) (SV-PARSE-STRICT.10, 23.2.2.3) and bare_first_port (4) (SV-PARSE-STRICT.8); 4 are new alternatives inside a lookahead in two reachable rules, param_expression (2) and system_tf_call (2), each `( comma | rparen )` after name_of_a_type (SV-AST-SHAPE-FIDELITY.7: a name that a declaration says is a type is read as a type there). 22 + 6 + 13 + 4 = 45.",
     "expected_lookahead_only_rules": [
+      "ampersand_glued",
+      "ansi_dot_takes_default_sv",
+      "ansi_header_takes_default_sv",
+      "ansi_inherits_inout_sv",
+      "ansi_inherits_input_sv",
+      "ansi_inherits_output_sv",
+      "ansi_inherits_ref_sv",
+      "ansi_variable_type_sv",
+      "ansi_written_net_type_sv",
+      "bare_first_port",
       "lrm_directive_name",
       "lrm_directive_name_shared",
       "lrm_directive_name_sv_only",
+      "name_of_a_parameter",
+      "name_of_a_type",
       "nettype_alias_shape_ahead",
       "reserved_non_keyword_identifier",
       "reserved_non_keyword_identifier_sv",
       "reserved_non_keyword_identifier_v2005",
       "wildcard_escape_interface_port_shape",
-      "wildcard_escape_lone_name_shape",
-      "wildcard_import_open_gate"
+      "wildcard_escape_lone_name_shape"
     ],
-    "_lookahead_only_rules_note": "SV-CORPUS-GRAD.35 (2026-09-29): rules the static walk reaches ONLY through lookahead interiors — the keyword and directive GUARDS (`reserved_non_keyword_identifier*`, `lrm_directive_name*`, spelled `!( guard )` inside the identifier rules), the wildcard-escape guards (`!( shape )` at every use-site: data_type_or_implicit, production_return_type_guarded, the direction-less ANSI port, the two nettype declarations) and the zero-width fact gate only those shapes reference. Generation never renders a lookahead's interior, so none can be produced or witnessed from the entry; classed `reachable_only_inside_lookahead`, excluded from the entry-scoped `allowed_unreachable_rules` / `max_unreachable_rules` comparison, and pinned here as a named two-sided SET. Measured on the 1.0.246 grammar under this gate's configuration: 10 rules. Re-pin with the rule named when it moves.",
+    "_lookahead_only_rules_note": "SV-CORPUS-GRAD.35 (2026-09-29): rules the static walk reaches ONLY through lookahead interiors — the keyword and directive GUARDS (`reserved_non_keyword_identifier*`, `lrm_directive_name*`, spelled `!( guard )` inside the identifier rules), the wildcard-escape guards (`!( shape )` at every use-site: data_type_or_implicit, production_return_type_guarded, the direction-less ANSI port, the two nettype declarations) and the zero-width fact gate only those shapes reference. Generation never renders a lookahead's interior, so none can be produced or witnessed from the entry; classed `reachable_only_inside_lookahead`, excluded from the entry-scoped `allowed_unreachable_rules` / `max_unreachable_rules` comparison, and pinned here as a named two-sided SET. Measured on the 1.0.246 grammar under this gate's configuration: 10 rules. Re-pin with the rule named when it moves. Re-pinned 10 -> 21 by SystemVerilog 1.0.256 (2026-12-18, PGEN-SV-AST-SHAPE-FIDELITY-0017). Gone: wildcard_import_open_gate (SV-PARSE-STRICT.5: each escape asks its own question of the name, first, so the zero-width gate is deleted). New, each asked only by a lookahead: ampersand_glued (SV-AST-SHAPE-FIDELITY.16, the third & of &&& at the next byte); name_of_a_type, name_of_a_parameter (SV-AST-SHAPE-FIDELITY.7); bare_first_port (SV-PARSE-STRICT.8, the first port decides the style of the list); ansi_inherits_input_sv, ansi_inherits_output_sv, ansi_inherits_inout_sv, ansi_inherits_ref_sv, ansi_variable_type_sv, ansi_written_net_type_sv, ansi_header_takes_default_sv, ansi_dot_takes_default_sv (SV-PARSE-STRICT.10: what a bare ANSI port takes from the port before it, and whether it may take = value, 23.2.2.3 and footnote 2 of Syntax 23-4).",
     "allowed_unreachable_rules": [
       "casting_type"
     ],

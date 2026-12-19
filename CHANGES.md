@@ -1,5 +1,37 @@
 # CHANGES.md
 
+## 2026-12-18 - PGEN-SV-AST-SHAPE-FIDELITY-0017 (SystemVerilog 1.0.256, preprocessor 1.0.30, VHDL 1.0.11, regex 1.1.122, JSON 1.0.1, rtl_frontend 1.0.6, rtl_const_expr 1.0.4: the tree says what the standard writes; memory in line with the depth; the license is Apache-2.0)
+
+- **SystemVerilog `1.0.256`, schema 34 → 35** (`SV-AST-SHAPE-FIDELITY.8` to `.18`, `SV-PARSE-STRICT.5` to `.8` and `.10`): a token is its
+  text, an optional part its value or `[]`, no node names the edition, one text gives one tree in both editions, an expression is the
+  binary tree of Table 11-2, misnamed fields are renamed, a port says what is written, a select holds no empty member path. The port
+  forms that footnote 2 of Syntax 23-4 forbids are refused. Ledger `SV-0142` to `SV-0145`, `SV-0147` to `SV-0156`, `SV-0161`.
+- **Every family, one engine** (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.165`, `.178`, `.179`, `.180`): memory in line with the depth
+  (VHDL 400 nested parentheses 73.6 → 7.3 MB, `rtl_const_expr` 204.7 → 8.1 MB); a text too deep for the parse stack is refused with
+  the diagnostic and never ends the process (230 readings past the boundaries of seven families); the AST-dump entries say what the
+  verdict entries say (`REGEX-0189`); a comment in front of `/` is skipped (`VHDL-0013`, `RTL-CE-0003`); what a lookahead reads is
+  not counted as committed in the coverage.
+- **The generator** (`ENGINE-UNIVERSAL-SERVICES.174`, `.175`): the interpreter starts at the rule a grammar declares `@entry`, as the
+  generator does; a grammar whose file name holds a hyphen, begins with a digit or holds a character no identifier takes gives a
+  parser type name that Rust accepts (`repair-base` → `RepairBaseParser`, `2023-sv` → `Grammar2023SvParser`).
+- **The license is Apache-2.0** in every crate, by the director's decision of 2026-12-18
+  (`docs/decisions/project_pgen_license_is_apache_2_0.md`); `rust/Cargo.toml` said MIT. The doctrine `LICENSE-AGREEMENT` holds
+  `LICENSE`, `README.md` and every manifest to it.
+- **The parse-cost ratchet** (`ENGINE-UNIVERSAL-SERVICES.182`): SystemVerilog `1.0.256` costs +2.43 % rule entries and +0.29 % memo
+  hits on the gate's 192 files, −3.16 % committed, no verdict moved. The director's ruling (functionality first, speed second) lets
+  the release ship. The new invariant `deferred_by_functionality_first` accepts the two rises only while `SV-SPEED.5`, which owns
+  them, is open and records them. A retired rule no longer makes `_net_of_retired_work_verdict` raise. The left-recursion family's
+  share of the corpus is 2.844 % (was 2.618 %), and it counts 46 declared names (was 32).
+- **The release ceremony's order** (`SV-CORPUS-GRAD.13c.2v.74`): the pipeline's re-adjudication now runs after the dark audit
+  and worklist whose tables it reads. Run before them, it rendered on the previous release's tables: `1.0.256`'s chain stopped
+  on it at `pipeline_currency` (twice) and `denominator`; the outputs were re-derived and no verdict moved. The verdict-coverage
+  tuple: raw dark 3639 → 3633, under the pipeline adjudicated 11587 → 11588 (`docs/book/src/grammar-wellformedness.md`).
+- **The inventory of tracked files** classes the two hand-written fixtures it did not (`rust/test_data/sv_port_kinds/`,
+  `rust/test_data/json_conformance/`): `unclassified=0` again.
+- **Opened:** `SV-AST-SHAPE-FIDELITY.19` to `.25` for SystemVerilog `1.0.257` (ledger `SV-0157` to `SV-0160`, `SV-0162`, `SV-0163`;
+  `.23` to `.25` found reading the trees Nexsim asked about for classes, scopes and processes, its section agreed the same day);
+  `ENGINE-UNIVERSAL-SERVICES.181` (a refusal just past the boundary takes 1.8 s in VHDL, `rtl_frontend` and `rtl_const_expr`).
+
 ## 2026-12-17 - PGEN-CORPUS-GRAD-ALL-0011 (leaf CORPUS-GRAD-ALL.2.4: the whole list of what the released VHDL parser does not read)
 
 - **VHDL `1.0.10` refuses 106 of 203 ordinary constructs**, one construct in each text. The list published with the entry below was made from longer texts and named a part of them. Missing from it were, among others, the integer types, every type in a package body, subprogram bodies that end with

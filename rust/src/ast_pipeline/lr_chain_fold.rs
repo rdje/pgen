@@ -56,7 +56,7 @@
 use std::sync::{Mutex, OnceLock};
 
 use super::pgen_value::{PgenValue, insert_object_pair};
-use super::unified_return_ast::{LrChainWrapperSpec, UnifiedReturnAST};
+use super::unified_return_ast::{ChainLevel, ChainLevelEntry, ChainOperator, LrChainWrapperSpec, UnifiedReturnAST};
 use super::NodeArena;
 
 /// The `type:` discriminator the eliminator stamps on a chain record.
@@ -140,6 +140,11 @@ pub fn fold_lr_chain<'input>(
         }
     };
 
+    // `ENGINE-UNIVERSAL-SERVICES.168`: steps with declared levels are grouped by them. One step groups the same either way.
+    if iterations.len() > 1 && specs.iter().any(|spec| spec.operator.is_some()) {
+        return fold_by_levels(arena, initial, iterations, specs);
+    }
+
     let mut running = initial;
     for iteration in iterations {
         // ⛔ The two `else` arms below cannot happen: the suffix record is built
@@ -168,6 +173,209 @@ pub fn fold_lr_chain<'input>(
         running = substitute(arena, &spec.annotation_template, running, captures);
     }
     running
+}
+
+/// A step waiting for its right operand while the fold reads on.
+struct PendingStep<'input> {
+    spec: &'input LrChainWrapperSpec,
+    captures: &'input [PgenValue<'input>],
+    level: ChainLevel,
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.168`: the steps of a chain grouped by `@operator_levels`, in one pass with a stack of operands
+/// and a stack of steps. A step binds before the next when its level is tighter, or equal and the level groups from the
+/// left. A binary step's last capture is its right operand, the operand rule's value; a postfix step applies to the
+/// operand before it at once. Each step builds its node with its own template, `$1` the left operand and its last capture
+/// the grouped right one, so a grouped tree is made of the same nodes as the left fold makes.
+fn fold_by_levels<'input>(
+    arena: &'input NodeArena<'input>,
+    initial: PgenValue<'input>,
+    iterations: &'input [PgenValue<'input>],
+    specs: &'input [LrChainWrapperSpec],
+) -> PgenValue<'input> {
+    let mut operands: Vec<PgenValue<'input>> = Vec::with_capacity(iterations.len() + 1);
+    let mut pending: Vec<PendingStep<'input>> = Vec::with_capacity(iterations.len());
+    operands.push(initial);
+    for iteration in iterations {
+        let Some((alt_index, captures)) = read_iteration(iteration) else {
+            debug_assert!(false, "ENGINE-UNIVERSAL-SERVICES.168: a chain step is no `{{alt_index, captures}}` record: {iteration:?}");
+            continue;
+        };
+        let Some(spec) = specs.iter().find(|spec| spec.alt_index == alt_index) else {
+            debug_assert!(false, "ENGINE-UNIVERSAL-SERVICES.168: a chain step names alt_index {alt_index}, which no spec has");
+            continue;
+        };
+        let level = step_level(spec, captures);
+        while let Some(top) = pending.last() {
+            if top.level.level < level.level || (top.level.level == level.level && !level.right) {
+                reduce_step(arena, &mut operands, &mut pending);
+            } else {
+                break;
+            }
+        }
+        if spec.operator.as_ref().is_some_and(|operator| operator.binary) {
+            operands.push(captures.last().copied().unwrap_or(PgenValue::Null));
+            pending.push(PendingStep { spec, captures, level });
+        } else {
+            let left = operands.pop().unwrap_or(PgenValue::Null);
+            operands.push(substitute(arena, &spec.annotation_template, left, captures));
+        }
+    }
+    while !pending.is_empty() {
+        reduce_step(arena, &mut operands, &mut pending);
+    }
+    debug_assert_eq!(operands.len(), 1, "ENGINE-UNIVERSAL-SERVICES.168: a grouped chain leaves one operand");
+    operands.pop().unwrap_or(PgenValue::Null)
+}
+
+/// The top step takes the two top operands.
+fn reduce_step<'input>(
+    arena: &'input NodeArena<'input>,
+    operands: &mut Vec<PgenValue<'input>>,
+    pending: &mut Vec<PendingStep<'input>>,
+) {
+    let Some(step) = pending.pop() else { return };
+    let right = operands.pop().unwrap_or(PgenValue::Null);
+    let left = operands.pop().unwrap_or(PgenValue::Null);
+    let mut captures: Vec<PgenValue<'input>> = step.captures.to_vec();
+    if let Some(last) = captures.last_mut() {
+        *last = right;
+    }
+    operands.push(substitute(arena, &step.spec.annotation_template, left, &captures));
+}
+
+/// The level of one step: its own, or the one its operator's `kind` has in the table. A step without one, which the
+/// generation-time check does not let through, binds tightest.
+fn step_level(spec: &LrChainWrapperSpec, captures: &[PgenValue<'_>]) -> ChainLevel {
+    let tightest = ChainLevel { level: 0, right: false };
+    let Some(operator) = spec.operator.as_ref() else { return tightest };
+    if let Some(fixed) = operator.fixed {
+        return fixed;
+    }
+    let kind = match captures.get(operator.operator_at) {
+        Some(PgenValue::Object(pairs)) => match lookup(pairs, "kind") {
+            Some(PgenValue::Str(kind)) => kind,
+            _ => "",
+        },
+        _ => "",
+    };
+    match operator.table.iter().find(|entry| entry.kind == kind) {
+        Some(entry) => ChainLevel { level: entry.level, right: entry.right },
+        None => {
+            debug_assert!(false, "ENGINE-UNIVERSAL-SERVICES.168: the operator kind {kind:?} has no level");
+            tightest
+        }
+    }
+}
+
+/// `@operator_levels` of `rule`, as a table: `["left: power", "left: star slash", "right: implies"]`, tightest first.
+/// The directive may name another rule instead, `@operator_levels: expression`, whose table it then shares, so that
+/// several chains of one language keep one table. `None` where the rule declares none; an error names what is wrong.
+pub fn declared_operator_levels(annotations: &super::Annotations, rule: &str) -> Option<Result<Vec<ChainLevelEntry>, String>> {
+    let payload = operator_levels_payload(annotations, rule)?;
+    let named = payload.trim();
+    if !is_rule_name(named) {
+        return Some(parse_operator_levels(rule, payload));
+    }
+    Some(match operator_levels_payload(annotations, named) {
+        None => Err(format!(
+            "ENGINE-UNIVERSAL-SERVICES.168: `@operator_levels` of rule '{rule}' names rule '{named}', which declares no levels"
+        )),
+        Some(shared) if is_rule_name(shared.trim()) => Err(format!(
+            "ENGINE-UNIVERSAL-SERVICES.168: `@operator_levels` of rule '{rule}' names rule '{named}', whose levels name a rule \
+             again; write the list in '{named}'"
+        )),
+        Some(shared) => parse_operator_levels(named, shared),
+    })
+}
+
+fn operator_levels_payload<'a>(annotations: &'a super::Annotations, rule: &str) -> Option<&'a str> {
+    annotations
+        .semantic_annotations
+        .get(rule)?
+        .iter()
+        .find(|entry| entry.name().map(|name| name.trim().eq_ignore_ascii_case("operator_levels")).unwrap_or(false))
+        .map(|entry| entry.ast().payload_text())
+}
+
+fn is_rule_name(text: &str) -> bool {
+    text.chars().next().is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn parse_operator_levels(rule: &str, payload: &str) -> Result<Vec<ChainLevelEntry>, String> {
+    let refuse = |why: String| {
+        Err(format!(
+            "ENGINE-UNIVERSAL-SERVICES.168: `@operator_levels` of rule '{rule}' {why}. Write a list of levels, tightest first, \
+             each `left: kind kind …` or `right: kind …`, such as [\"left: star slash\", \"left: plus minus\", \"right: implies\"]"
+        ))
+    };
+    let Some(levels) = super::semantic_directive_registry::parse_semantic_string_list(payload) else {
+        return refuse("is empty".to_string());
+    };
+    let mut table: Vec<ChainLevelEntry> = Vec::new();
+    for (level, text) in levels.iter().enumerate() {
+        let Some((side, kinds)) = text.split_once(':') else {
+            return refuse(format!("has the level {text:?} without `left:` or `right:`"));
+        };
+        let right = match side.trim() {
+            "left" => false,
+            "right" => true,
+            other => return refuse(format!("has the side {other:?}")),
+        };
+        let mut any = false;
+        for kind in kinds.split_whitespace() {
+            if table.iter().any(|entry| entry.kind == kind) {
+                return refuse(format!("names the kind {kind:?} on two levels"));
+            }
+            table.push(ChainLevelEntry { kind: kind.to_string(), level, right });
+            any = true;
+        }
+        if !any {
+            return refuse(format!("has the level {text:?} without a kind"));
+        }
+    }
+    Ok(table)
+}
+
+/// The operator of one alternative, checked at generation time. `own_kind` is the `kind` its template writes, if any;
+/// `operator_kinds` the kinds the rule of its first part, the operator, can return, when every alternative of that
+/// rule returns one.
+pub fn chain_operator(
+    rule: &str,
+    alt_index: usize,
+    binary: bool,
+    operator_at: usize,
+    own_kind: Option<&str>,
+    operator_kinds: Option<&[String]>,
+    table: &[ChainLevelEntry],
+) -> Result<ChainOperator, String> {
+    if let Some(entry) = own_kind.and_then(|kind| table.iter().find(|entry| entry.kind == kind)) {
+        return Ok(ChainOperator {
+            binary,
+            fixed: Some(ChainLevel { level: entry.level, right: entry.right }),
+            table: Vec::new(),
+            operator_at,
+        });
+    }
+    let Some(kinds) = operator_kinds else {
+        return Err(format!(
+            "ENGINE-UNIVERSAL-SERVICES.168: rule '{rule}' alternative {alt_index} has no level: its template's `kind` \
+             ({own_kind:?}) is not in `@operator_levels`, and its first part after any lookahead is no rule whose every              alternative returns a `kind`"
+        ));
+    };
+    let missing: Vec<&str> = kinds
+        .iter()
+        .filter(|kind| !table.iter().any(|entry| &entry.kind == *kind))
+        .map(String::as_str)
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "ENGINE-UNIVERSAL-SERVICES.168: rule '{rule}' alternative {alt_index}: the operator can be {missing:?}, which \
+             `@operator_levels` does not place"
+        ));
+    }
+    Ok(ChainOperator { binary, fixed: None, table: table.to_vec(), operator_at })
 }
 
 /// Read one suffix iteration's `(alt_index, captures)` out of its record.
@@ -212,7 +420,7 @@ fn substitute<'input>(
     arena: &'input NodeArena<'input>,
     template: &'input UnifiedReturnAST,
     running: PgenValue<'input>,
-    captures: &'input [PgenValue<'input>],
+    captures: &[PgenValue<'input>],
 ) -> PgenValue<'input> {
     match template {
         UnifiedReturnAST::PositionalRef { index } => match index {
@@ -386,6 +594,7 @@ mod tests {
             alt_index,
             original_body_length: body_length,
             annotation_template: template,
+            operator: None,
         }
     }
 
@@ -471,6 +680,132 @@ mod tests {
 
         validate_chain_templates("expr", &[spec(0, 3, property_access_template())])
             .expect("a declarable object template must validate");
+    }
+
+    /// `{kind: K, left: $1, right: $3}` for `e op e`, the operator a string capture here.
+    fn binary_template(kind: &str) -> UnifiedReturnAST {
+        let mut properties: std::collections::HashMap<String, Box<UnifiedReturnAST>> = std::collections::HashMap::new();
+        properties.insert("kind".to_string(), Box::new(UnifiedReturnAST::StringLiteral { value: kind.to_string() }));
+        properties.insert("left".to_string(), Box::new(UnifiedReturnAST::PositionalRef { index: 1 }));
+        properties.insert("right".to_string(), Box::new(UnifiedReturnAST::PositionalRef { index: 3 }));
+        UnifiedReturnAST::Object { properties }
+    }
+
+    fn leveled(alt_index: usize, kind: &str, level: usize, right: bool, binary: bool) -> LrChainWrapperSpec {
+        let mut spec = spec(alt_index, if binary { 3 } else { 2 }, binary_template(kind));
+        spec.operator = Some(ChainOperator { binary, fixed: Some(ChainLevel { level, right }), table: Vec::new(), operator_at: 0 });
+        spec
+    }
+
+    fn render<'input>(arena: &'input NodeArena<'input>, specs: &'input [LrChainWrapperSpec], seed: &'static str, steps: &[(i64, &'static str)]) -> String {
+        let suffixes = PgenValue::Array(arena.alloc_shaped_values(
+            steps
+                .iter()
+                .map(|(alt, operand)| iteration(arena, *alt, vec![PgenValue::Str("op"), PgenValue::Str(operand)]))
+                .collect::<Vec<_>>(),
+        ));
+        serde_json::to_string(&fold_lr_chain(arena, PgenValue::Str(seed), suffixes, specs)).expect("serialize")
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.168`: `1 + 2 * 3 - 4` with `*` tighter than `+` and `-`, which group from the left.
+    #[test]
+    fn declared_levels_group_a_chain() {
+        let arena = NodeArena::new();
+        let specs = intern_specs(&[leveled(0, "mul", 0, false, true), leveled(1, "add", 1, false, true), leveled(2, "sub", 1, false, true)]);
+        assert_eq!(
+            render(&arena, specs, "1", &[(1, "2"), (0, "3"), (2, "4")]),
+            r#"{"kind":"sub","left":{"kind":"add","left":"1","right":{"kind":"mul","left":"2","right":"3"}},"right":"4"}"#
+        );
+        // one step groups as the left fold does
+        assert_eq!(render(&arena, specs, "1", &[(1, "2")]), r#"{"kind":"add","left":"1","right":"2"}"#);
+    }
+
+    /// A level that groups from the right: `a -> b -> c` is `a -> (b -> c)`; below a tighter level it takes the whole.
+    #[test]
+    fn a_right_level_groups_from_the_right() {
+        let arena = NodeArena::new();
+        let specs = intern_specs(&[leveled(0, "add", 0, false, true), leveled(1, "implies", 1, true, true)]);
+        assert_eq!(
+            render(&arena, specs, "a", &[(1, "b"), (1, "c"), (0, "d")]),
+            r#"{"kind":"implies","left":"a","right":{"kind":"implies","left":"b","right":{"kind":"add","left":"c","right":"d"}}}"#
+        );
+    }
+
+    /// A postfix step applies to the operand before it, after the tighter steps on its left: `a + b !` with `!` tightest
+    /// is `a + (b !)`, and with `!` loosest `(a + b) !`.
+    #[test]
+    fn a_postfix_step_takes_its_level() {
+        let arena = NodeArena::new();
+        let tight = intern_specs(&[leveled(0, "bang", 0, false, false), leveled(1, "add", 1, false, true)]);
+        let suffixes = PgenValue::Array(arena.alloc_shaped_values(vec![
+            iteration(&arena, 1, vec![PgenValue::Str("op"), PgenValue::Str("b")]),
+            iteration(&arena, 0, vec![PgenValue::Str("!")]),
+        ]));
+        assert_eq!(
+            serde_json::to_string(&fold_lr_chain(&arena, PgenValue::Str("a"), suffixes, tight)).expect("serialize"),
+            r#"{"kind":"add","left":"a","right":{"kind":"bang","left":"b","right":null}}"#
+        );
+        let loose = intern_specs(&[leveled(0, "bang", 1, false, false), leveled(1, "add", 0, false, true)]);
+        let suffixes = PgenValue::Array(arena.alloc_shaped_values(vec![
+            iteration(&arena, 1, vec![PgenValue::Str("op"), PgenValue::Str("b")]),
+            iteration(&arena, 0, vec![PgenValue::Str("!")]),
+        ]));
+        assert_eq!(
+            serde_json::to_string(&fold_lr_chain(&arena, PgenValue::Str("a"), suffixes, loose)).expect("serialize"),
+            r#"{"kind":"bang","left":{"kind":"add","left":"a","right":"b"},"right":null}"#
+        );
+    }
+
+    /// The level read from the operator's own `kind`, where a lookahead stands in front of it: `a + b * c` with the
+    /// steps `!x op e`, the operator capture 1 and the right operand `$4`.
+    #[test]
+    fn the_operator_is_read_after_a_lookahead() {
+        let arena = NodeArena::new();
+        let table = parse_operator_levels("e", r#"["left: star", "left: plus"]"#).expect("a table");
+        let mut properties: std::collections::HashMap<String, Box<UnifiedReturnAST>> = std::collections::HashMap::new();
+        properties.insert("op".to_string(), Box::new(UnifiedReturnAST::PositionalRef { index: 3 }));
+        properties.insert("left".to_string(), Box::new(UnifiedReturnAST::PositionalRef { index: 1 }));
+        properties.insert("right".to_string(), Box::new(UnifiedReturnAST::PositionalRef { index: 4 }));
+        let mut step = spec(0, 4, UnifiedReturnAST::Object { properties });
+        step.operator = Some(chain_operator("e", 0, true, 1, None, Some(&["star".to_string(), "plus".to_string()]), &table).expect("an operator"));
+        let specs = intern_specs(&[step]);
+        let op = |kind: &'static str| PgenValue::Object(arena.alloc_shaped_pairs([("kind", PgenValue::Str(kind))]));
+        let suffixes = PgenValue::Array(arena.alloc_shaped_values(vec![
+            iteration(&arena, 0, vec![PgenValue::Null, op("plus"), PgenValue::Str("b")]),
+            iteration(&arena, 0, vec![PgenValue::Null, op("star"), PgenValue::Str("c")]),
+        ]));
+        assert_eq!(
+            serde_json::to_string(&fold_lr_chain(&arena, PgenValue::Str("a"), suffixes, specs)).expect("serialize"),
+            r#"{"left":"a","op":{"kind":"plus"},"right":{"left":"b","op":{"kind":"star"},"right":"c"}}"#
+        );
+    }
+
+    /// The directive's text, and the checks made of it.
+    #[test]
+    fn operator_levels_are_read_and_checked() {
+        let table = parse_operator_levels("e", r#"["left: star slash", "left: plus", "right: implies"]"#).expect("a table");
+        assert_eq!(table.len(), 4);
+        assert_eq!((table[1].kind.as_str(), table[1].level, table[1].right), ("slash", 0, false));
+        assert_eq!((table[3].kind.as_str(), table[3].level, table[3].right), ("implies", 2, true));
+        assert!(is_rule_name("expression") && is_rule_name("_e2") && !is_rule_name(r#"["left: a"]"#) && !is_rule_name("2e"));
+        for bad in [r#"["star"]"#, r#"["up: star"]"#, r#"["left: star", "left: star"]"#, r#"["left:"]"#] {
+            assert!(parse_operator_levels("e", bad).is_err(), "{bad} must be refused");
+        }
+        let kinds = vec!["star".to_string(), "minus".to_string()];
+        let refused = chain_operator("e", 0, true, 0, None, Some(&kinds), &table).expect_err("minus has no level");
+        assert!(refused.contains("minus"), "{refused}");
+        let keyed = chain_operator("e", 0, true, 2, None, Some(&kinds[..1]), &table).expect("star has one");
+        assert!(keyed.fixed.is_none() && keyed.table.len() == 4 && keyed.operator_at == 2);
+        let own = chain_operator("e", 1, true, 0, Some("implies"), None, &table).expect("the template's own kind");
+        assert_eq!(own.fixed, Some(ChainLevel { level: 2, right: true }));
+        assert!(chain_operator("e", 2, true, 0, Some("other"), None, &table).is_err());
+    }
+
+    /// A spec without an operator serializes as before `.168`.
+    #[test]
+    fn a_spec_without_levels_serializes_as_before() {
+        let rendered = serde_json::to_string(&spec(0, 3, UnifiedReturnAST::PositionalRef { index: 1 })).expect("serialize");
+        assert!(!rendered.contains("operator"), "{rendered}");
     }
 
     #[test]

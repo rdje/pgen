@@ -6186,6 +6186,12 @@ asserting it is affordable; (d) state the honest bound: this closes the *reporti
   nothing generated, empty submodule directories. It would have shown both of `.129`'s defects, and it runs with
   this machine's tools. Still owed here: the runner's own tool set (Linux, its shell tools, its Python), which is
   where three of `.121`'s five defects were.
+  **Third measured cost 2026-12-18, and two targets decided:** `sv_cert_recognized_union_gate` (and
+  `verilog_2005_conformance_gate`, which this list missed: its workflow is dispatch-only too) had not run since
+  2026-10-18; SystemVerilog `1.0.254` and `1.0.255` passed without them, and the first build of `1.0.256` read 12 rules
+  UNKNOWN in the union the contract holds at 0. Both now run as family gates of the SystemVerilog release ceremony
+  (`scripts/svpp_release_ceremony.sh`, `ENGINE-UNIVERSAL-SERVICES.173`), where every grammar release meets them. Still
+  undecided here: `generated_clippy_correctness_gate`, `rtl_const_expr_cert_gate` and the three telemetry gates.
 - ⚠️ **(d) FOUND 2026-10-19 (`PGEN-CI-PARITY-GATE-ROT-0121`) — the fifth mirror-only red of the push, 65 s into run 5:**
   `contract docs allowlist drift detected` — the mirror's four allowlist audits (root markdown, top-level docs, contract
   docs, reference docs; `rust/scripts/ci_workflow_local_gate.sh` `audit_*_allowlist`) are inline lists the pre-commit

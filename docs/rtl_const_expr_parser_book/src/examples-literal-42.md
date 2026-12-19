@@ -3,7 +3,7 @@
 A "what does the AST actually look like" walkthrough for the smallest
 rtl_const_expr input — a single decimal literal. Every JSON value here
 is the **real captured output** of `generated/rtl_const_expr_parser.rs`
-(parser release `1.0.3`, schema version `2`) and is the exact input the
+(parser release `1.0.4`, schema version `2`) and is the exact input the
 shape contract regression-locks (sample `literal_42` in
 `rust/test_data/ast_shape_contract/rtl_const_expr_v1.json`).
 

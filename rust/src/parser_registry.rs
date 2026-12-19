@@ -773,7 +773,18 @@ macro_rules! generated_parser_row {
                     if enable_coverage {
                         parser.enable_coverage();
                     }
-                    let parsed = parse_full_at(&mut parser, entry.as_deref()).map_err(|err| err.to_string())?;
+                    // `ENGINE-UNIVERSAL-SERVICES.179` (ledger `REGEX-0189`): a refusal says here what the verdict path says,
+                    // the furthest place and a nesting limit that refused; through regex `1.1.121` it said neither.
+                    let parsed = match parse_full_at(&mut parser, entry.as_deref()) {
+                        Ok(parsed) => parsed,
+                        Err(err) => {
+                            return Err(augment_error_with_furthest_position(
+                                err.to_string(),
+                                parser.furthest_position(),
+                                parser.semantic_runtime_state().nesting_limit_met(),
+                            ))
+                        }
+                    };
                     if enable_coverage {
                         eprintln!(
                             "COVERAGE-DUMP-AST: enable_coverage=true exercised_rules={}",
@@ -4498,6 +4509,33 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
                 }
             }
             assert_eq!(parse_sample(grammar, &format!("{before}{after} /* x")), Some(false), "{grammar}: a comment without its end");
+        }
+        assert!(read > 0 || !cfg!(has_generated_vhdl_parser), "no parser was read");
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.165` (ledgers `RTL-CE-0003`, `VHDL-0013`): where a comment opens and a rule asks for a token,
+    /// the token takes the bytes only if it reads the comment's whole opening. `/` does not read `/*` or `//`, so a comment in
+    /// front of the division is skipped; through `rtl_const_expr` 1.0.3 and VHDL 1.0.10 those texts were refused at the comment.
+    #[test]
+    fn a_comment_in_front_of_a_token_that_begins_like_it_is_skipped() {
+        let table: &[(&str, &str, bool)] = &[
+            ("rtl_const_expr", "1 /* c */ + 2", true),
+            ("rtl_const_expr", "1 /* c */ / 2", true),
+            ("rtl_const_expr", "1 // c\n/ 2", true),
+            ("rtl_const_expr", "1 / /* c */ 2", true),
+            ("rtl_const_expr", "1 /* c", false),
+            ("rtl_const_expr", "1 /* c */ /", false),
+            ("vhdl", "package p is constant c : t := a /* x */ / b; end;", true),
+            ("vhdl", "package p is constant c : t := a /* x */ + b; end;", true),
+            ("vhdl", "package p is constant c : t := a / /* x */ b; end;", true),
+        ];
+        let mut read = 0;
+        for (grammar, text, wanted) in table {
+            let Some(verdict) = parse_sample(grammar, text) else {
+                continue; // this build has no such parser
+            };
+            assert_eq!(verdict, *wanted, "{grammar}: {text:?}");
+            read += 1;
         }
         assert!(read > 0 || !cfg!(has_generated_vhdl_parser), "no parser was read");
     }

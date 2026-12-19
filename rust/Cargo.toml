@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.95"
 authors = ["EBNF Parser Generator Project"]
 description = "Rust implementation of EBNF AST transformation pipeline"
-license = "MIT"
+license = "Apache-2.0"
 
 [lib]
 name = "pgen"

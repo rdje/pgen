@@ -3853,9 +3853,9 @@ Public contract identity:
 - stable profile:
   - `regex_default`
 - parser release version:
-  - `1.1.121`
+  - `1.1.122`
 - integration contract version:
-  - `1.1.124`
+  - `1.1.125`
 - embedding API baseline:
   - `1.2.0`
 - AST-dump schema version:
@@ -3868,6 +3868,8 @@ releases stale with no gate reading it (`DONE-BAR.5a`, 2026-07-29). Per-release 
 the regex parser mdBook changelog index.
 
 Current measured operational baseline:
+- proof state of release `1.1.122`:
+  - built 2026-12-18 with the engine change of SystemVerilog `1.0.256` (`PGEN-SV-AST-SHAPE-FIDELITY-0017`), verified and counted on the whole crate. Its language and its trees are those of `1.1.121` (4,682 patterns read before and after: no verdict and no tree moved). A refusal through the AST-dump entries now says what the verdict entries say (`REGEX-0189`), and a pattern's memory grows in line with its nesting (200 nested groups: 26.6 → 13.1 MB). Its speed is that of `1.1.121`: −0.20 % and −0.24 % instructions per parse on the oracle's patterns without and with a backslash (+62.1 % and +60.8 % against `1.1.116`), so the bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`; functionality comes first, speed is a later step).
 - proof state of release `1.1.121`:
   - committed on 2026-12-17 (`PGEN-REGEX-PCRE2-0103`), built, verified and counted on the whole crate. A parse costs more: +28.1 % instructions on the oracle's patterns without a backslash and +19.1 % on those with one, against `1.1.120` (+62.3 % and +61.1 % against `1.1.116`). The bound of the speed gate, +1.0 %, stays unmet (`REGEX-0160`): functionality comes first, speed is a later step. Not pushed yet: the published release is `1.1.117`
 - proof state of release `1.1.120`:
@@ -3880,7 +3882,7 @@ Current measured operational baseline:
   - committed on 2026-12-14; first built in a cut-down build of the crate (the regex parser without the five other family parsers); the same day its functionality was proven on the whole crate, on the build of a maintenance update that keeps its language and its trees (`PGEN-REGEX-PCRE2-0084`); its speed, measured for the first time, was refused: about twice the instructions per parse of `1.1.116`; pushed on 2026-12-15 as commit `5b86e2934`, after the full CI mirror passed (run 18: 13 jobs, the exit gate end to end), with its speed gate still refused after the second maintenance update (ledger `REGEX-0160`; speed is a later step, functionality comes first: the regex parser book's changelog)
 - family status:
   - `In Progress`
-  - since 2026-11-30 (`PGEN-REGEX-PCRE2-0061`) the released-parser bug ledger holds open entries of the family. After release `1.1.121` (`PGEN-REGEX-PCRE2-0103`, 2026-12-17) one is open: `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong). `REGEX-0168`, documents that named an API of before `2.0.0`, is closed since 2026-12-17: the Rust that the regex book shows is code that a test compiles and runs. The regex parser book's changelog has what each release closed. Before that entry the status was `Provisional (corpus pending)`, raised from `In Progress` on 2026-09-30 (`DONE-BAR.5e` tier move, `PGEN-DONE-BAR-0027`): the formal exhaustive closure surface is green and the other closure criteria hold now that the silent-success sentinel gate is calibrated and green (`DONE-BAR.5c` correction, `ENGINE-UNIVERSAL-SERVICES.118`); unmet beside the open entry is leg 3, external-corpus conformance (`leg3_surface` is null — the vendored PCRE2 oracle corpus, 2,309 cells, is not yet wired into an invoked conformance lane, the SystemVerilog precedent being `DONE-BAR.3b`). The published status line above is held equal to the live tracker row by the same doctrine check.
+  - since 2026-11-30 (`PGEN-REGEX-PCRE2-0061`) the released-parser bug ledger holds open entries of the family. After release `1.1.122` (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18) two are open: `REGEX-0160` (the speed of the releases since `1.1.117`; no verdict and no tree is wrong) and `REGEX-0188` (a verb name of 65,536 characters or more is accepted; planned for `1.1.123`). Release `1.1.122` released `REGEX-0189`. `REGEX-0168`, documents that named an API of before `2.0.0`, is closed since 2026-12-17: the Rust that the regex book shows is code that a test compiles and runs. The regex parser book's changelog has what each release closed. Before that entry the status was `Provisional (corpus pending)`, raised from `In Progress` on 2026-09-30 (`DONE-BAR.5e` tier move, `PGEN-DONE-BAR-0027`): the formal exhaustive closure surface is green and the other closure criteria hold now that the silent-success sentinel gate is calibrated and green (`DONE-BAR.5c` correction, `ENGINE-UNIVERSAL-SERVICES.118`); unmet beside the open entry is leg 3, external-corpus conformance (`leg3_surface` is null — the vendored PCRE2 oracle corpus, 2,309 cells, is not yet wired into an invoked conformance lane, the SystemVerilog precedent being `DONE-BAR.3b`). The published status line above is held equal to the live tracker row by the same doctrine check.
   - history: demoted off `Done` on 2026-07-29 (`DONE-BAR.2b`) when the stimuli surface recorded
     `final_targets=31` against the grown 276-production grammar; that closure has since been
     re-earned (the closure gate reads its surface green).

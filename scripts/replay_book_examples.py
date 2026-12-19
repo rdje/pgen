@@ -278,7 +278,10 @@ def replay_page(probe, family, page, verbose):
             continue
         prose = "\n".join(lines[prev_end:n - 1])
         cands = []
-        for c in ([""] if "``" in h2 else []) + re.findall(r"`([^`]+)`", h2) + re.findall(r"`([^`\n]+)`", prose):
+        # The empty input: an empty code span in the heading, or a heading that says so in words (the regex book's "Empty regex
+        # (zero-length input)" since 45bcb5099 dropped the span, which renders as two backticks; PARSER-BOOK-LOCKSTEP, 2026-12-18).
+        empty = "``" in h2 or "zero-length input" in h2
+        for c in ([""] if empty else []) + re.findall(r"`([^`]+)`", h2) + re.findall(r"`([^`\n]+)`", prose):
             if c not in cands:
                 cands.append(c)
         prev_end = n + body.count("\n") + 1

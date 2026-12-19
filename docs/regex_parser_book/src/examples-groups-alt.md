@@ -188,7 +188,7 @@ PCRE2 only supports positive variants of non-atomic lookarounds. The `positive:t
 
 ## Conditional — `(?(cond)yes|no)`
 
-Typed (exact probe output for `(?(1)y|n)`, condition abbreviated in the table below):
+Typed (exact probe output for the second piece of `(a)(?(1)y|n)`, condition abbreviated in the table below). A condition on group 1 needs a group 1: `(?(1)y|n)` alone is refused, as PCRE2 10.47 refuses it (error 115, "reference to non-existent subpattern"). Through 2026-12-18 this line named `(?(1)y|n)`, an input the parser refuses; the tree below was always that of `(a)(?(1)y|n)`.
 
 ```json
 "atom": {

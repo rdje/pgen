@@ -21,6 +21,34 @@ The SystemVerilog parser's changelog index is long because its return-annotation
 
 This book is **live** and tracks current main HEAD. The entries below mirror the "Schema Versioning" table and the Resolved-Defects sections in `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
 
+### 1.0.11 / Contract 1.0.9 — ENGINE-UNIVERSAL-SERVICES.163, .164, .165, .178 and .179 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18), ledger `VHDL-0013` — memory in line with the depth, a comment in front of `/`, a deep text refused
+
+**Memory.** A nested expression costs memory in line with its depth, no longer with its square. Peak footprint of
+`constant c : integer := (…(1)…);`, one parse at a time:
+
+| Levels | 100 | 400 | 800 | 1,600 | 3,200 |
+|---|---:|---:|---:|---:|---:|
+| `1.0.10` | 12.3 MB | 73.6 MB | 238 MB | 884 MB | not read |
+| `1.0.11` | 5.1 MB | 7.3 MB | 10.0 MB | 15.7 MB | 27.0 MB |
+
+**Depth.** With the parse stack of a 24 GiB host (384 MiB), 142,094 nested parentheses parse in 0.27 s. A deeper text is
+refused with `The text nests deeper than this parse can follow at position …`, through `--parse` and `--parse-dump-ast`
+alike, and never ends the process. Between that depth and about 159,400 levels the refusal takes 1.8 s; above, 0.11 s
+(`ENGINE-UNIVERSAL-SERVICES.181` makes the first as quick).
+
+**A comment in front of `/`** is skipped, as IEEE 1076-2019 §15.9 asks:
+
+| Text | `1.0.10` | `1.0.11` |
+|---|---|---|
+| `constant k : integer := 4 /* x */ / 2;` | **refused** | accepted |
+| `constant k : integer := 4 /* x */ + 2;` | accepted | accepted |
+
+**The dump entry says where the parse got furthest**, as the verdict entry does: for `x <= (1 +;` both now say
+`… at position 24 [furthest_position=62, +38 bytes deeper than surface position]`.
+
+**Consumers.** Nothing to do. Over the VHDL corpus (13,723 texts) no verdict and no tree moves; AST-dump schema `3` is
+unchanged.
+
 ### 1.0.10 / Contract 1.0.8 — ENGINE-UNIVERSAL-SERVICES.68 and .161 (`PGEN-REGEX-PCRE2-0103`, 2026-12-17), ledger `VHDL-0010` — nested text parses faster, and the comments are the standard's
 
 A deeply nested text parses faster. Through `1.0.9`, at every rule, the parser read the whole stack of open rules, to see whether the same rule was open at the same place. It stops now at the first one that began earlier in the text.
@@ -74,7 +102,7 @@ on a host that can afford it, and the rejection message names that knob itself.
 differences); the interpreter stays byte-identical to the generated parser; AST-dump schema stays
 `3`.
 
-⚠️ **Bound, eased by release `1.0.10`**: parse cost was **quadratic in depth**, and an over-ceiling refusal was far dearer than
+⚠️ **Bound, eased by release `1.0.10` and removed by `1.0.11`**: parse cost was **quadratic in depth**, and an over-ceiling refusal was far dearer than
 before because the parse descends much further before refusing (`ENGINE-UNIVERSAL-SERVICES.68`). The
 reservation's default was then a compiled-in 256 MiB; it is derived from the host since `.69`. VHDL frames are measurably cheaper than
 SystemVerilog's, which is why the same reservation buys VHDL far more source depth — a further reason

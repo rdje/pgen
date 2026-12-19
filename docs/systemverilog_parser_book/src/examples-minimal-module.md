@@ -29,26 +29,23 @@ The dump is the parser's node for the entry rule, `{content: {Json: <the tree>},
     {
       "body": {
         "body": {
-          "body": {
-            "end_label": [],
-            "header": {
-              "attributes": [],
-              "imports": [],
-              "keyword": {
-                "kind": "module"
-              },
-              "lifetime": [],
-              "name": {
-                "body": "m"
-              },
-              "parameters": [],
-              "ports": []
+          "end_label": [],
+          "header": {
+            "attributes": [],
+            "imports": [],
+            "keyword": {
+              "kind": "module"
             },
-            "items": [],
-            "kind": "ansi",
-            "timeunits": []
+            "lifetime": [],
+            "name": {
+              "body": "m"
+            },
+            "parameters": [],
+            "ports": []
           },
-          "kind": "sv_2017"
+          "items": [],
+          "kind": "ansi",
+          "timeunits": []
         },
         "kind": "module_declaration"
       },
@@ -63,7 +60,7 @@ Read from the outside in:
 
 - The root, tagged `type: "systemverilog_file"`, holds `source_text`: a list with one item per top-level item of the source. Here it has one.
 - The item is a `description` whose `body` is a `module_declaration`.
-- Under it comes the edition the rule was read under, `sv_2017`, then the form of the header: `ansi`, the form whose port list is part of the header.
+- Under it comes the form of the header: `ansi`, the form whose port list is part of the header. No node records the edition the rule was read under (since release `1.0.256`, schema 35; through `1.0.255` a `{kind: "sv_2017", body}` layer stood between `module_declaration` and `ansi`).
 - `header` holds the keyword (`module`), the name as `{body: "m"}`, and an empty list for each thing this module does not have: attributes, imports, a lifetime, parameters, ports.
 - `items` is the module's body, empty here. `end_label` and `timeunits` are empty too.
 

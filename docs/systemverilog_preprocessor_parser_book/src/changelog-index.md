@@ -21,6 +21,22 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
 
+### Release 1.0.30 — nested conditionals in memory in line with the depth, and a deep text refused (schema `15`, kept)
+
+Landed 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, leaves `ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.178`, `.179`).
+
+- **Release:** parser release `1.0.30`, contract `1.0.30`, AST-dump schema `15`, unchanged. [Preprocessing service](preprocessing-service.md) `1.1.13`, unchanged. Released in one chain with SystemVerilog `1.0.256`, VHDL `1.0.11`, regex `1.1.122`, JSON `1.0.1`, `rtl_frontend` `1.0.6` and `rtl_const_expr` `1.0.4`.
+- **Memory.** Nested conditionals cost memory in line with their depth:
+
+  | Nested `` `ifdef ``s | 100 | 400 | 800 | 1,600 |
+  |---|---:|---:|---:|---:|
+  | `1.0.29` | 16.8 MB | 101.6 MB | 308 MB | 1,134 MB |
+  | `1.0.30` | 7.3 MB | 15.9 MB | 26.2 MB | 48.2 MB |
+
+- **Depth.** With the parse stack of a 24 GiB host, 105,301 nested conditionals parse in 1.51 s; a deeper text is refused with
+  `The text nests deeper than this parse can follow at position …` in 0.8 to 1.0 s, and never ends the process.
+- **What a consumer does.** Pin release `1.0.30`; nothing else.
+
 ### Release 1.0.29 — a directive is read wherever it stands (schema `15`, kept)
 
 Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`, leaves `SV-CORPUS-GRAD.13c.2v.72`, `.73`; ledger `SVPP-0073`, `SVPP-0074`, `SVPP-0075`, `SVPP-0077`, `SVPP-0078` released).

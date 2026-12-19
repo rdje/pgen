@@ -952,6 +952,7 @@ fn plan_elimination(
             alt_index,
             original_body_length: 1 + branch.elements.len(),
             annotation_template: branch.template.clone(),
+            operator: None,
         })
         .collect();
     lr_chain_fold::validate_chain_templates(base_rule, &specs)?;
@@ -1606,7 +1607,7 @@ fn route_profile_gate(
 }
 
 /// Is this the rule-level `@profiles:` directive?
-fn is_profiles_annotation(entry: &SemanticAnnotation) -> bool {
+pub(crate) fn is_profiles_annotation(entry: &SemanticAnnotation) -> bool {
     entry
         .name()
         .map(|name| name.trim().eq_ignore_ascii_case("profiles"))
@@ -2057,6 +2058,7 @@ fn apply_plan(
             alt_index,
             original_body_length: 1 + branch.elements.len(),
             annotation_template: branch.template.clone(),
+            operator: None,
         })
         .collect();
     let chain_fold_annotation = |specs: Vec<LrChainWrapperSpec>| BranchAnnotation {

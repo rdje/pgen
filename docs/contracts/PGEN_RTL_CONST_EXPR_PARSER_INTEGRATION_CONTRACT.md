@@ -7,9 +7,10 @@ This is the document downstream projects (primarily RTLSyn, for deterministic pa
 
 ## Contract Identity
 - Contract version:
-  - `1.0.3`
+  - `1.0.4`
 - Parser release version:
-  - `1.0.3` (`ENGINE-UNIVERSAL-SERVICES.161`, 2026-12-17, ledger `RTL-CE-0002`: `#` starts no comment; no tree moves. See the release's section below.)
+  - `1.0.4` (`ENGINE-UNIVERSAL-SERVICES.163` and `.165`, 2026-12-18, ledger `RTL-CE-0003`: a comment in front of `/` is skipped, and a nested expression costs memory in line with its depth; no tree moves. See the release's section below.)
+  - `1.0.3` (`ENGINE-UNIVERSAL-SERVICES.161`, 2026-12-17, ledger `RTL-CE-0002`: `#` starts no comment; no tree moves.)
 - Embedding API contract baseline:
   - tracked under `rust/docs/EMBEDDING_API_CONTRACT.md`
 - rtl_const_expr AST-dump schema version:
@@ -70,7 +71,7 @@ This is the document downstream projects (primarily RTLSyn, for deterministic pa
 
 The rtl_const_expr parser carries two version axes:
 
-1. **Parser release version** (`1.0.3`). Tracks the parser library's release identity.
+1. **Parser release version** (`1.0.4`). Tracks the parser library's release identity.
 2. **AST-dump schema version** (`2`). Tracks the AST output shape.
 
 | Schema version | First parser release | Notable changes |
@@ -78,6 +79,30 @@ The rtl_const_expr parser carries two version axes:
 | 2 | 1.0.2 | **RTL-CE correctness fix (breaking).** Three return-annotation bugs corrected, regenerated + gate-locked: (a) the 10 `binop_chain` levels no longer emit `"<invalid_sequence_access>"` on any operator input — the five multi-token inner operator alternations were lifted into named rules (`equality_op`, `relational_op`, `shift_op`, `additive_op`, `multiplicative_op`) mirroring the proven `systemverilog.ebnf` op-chain idiom, and `rest` is now a clean array of `[op-envelope, operand]` iteration entries; (b) `identifier.text` was `$1` (empty leading `trivia`) → `$2`, now the real name; (c) `based_integer` / `decimal_integer` were unannotated (surfacing the `["", "42"]` envelope) → annotated `-> $2`, so `literal.text` is a clean string. Annotation count `24 → 26` (the two new leaf scalar captures). Same accept set. |
 | 1.0.0 | 1.0.1 | **RTL-CE-Slice-1** — initial 24-annotation baseline. Expression hierarchy (conditional + 10-rule binop_chain + unary + primary), literal (2 kinds), identifier all typed. **NOTE:** the binop_chain `rest` shape and `identifier`/`literal` `text` in this baseline were defective — see schema `2` for the correction. |
 | 0.1.0 | 1.0.0 | Foundation baseline. Grammar (`grammars/rtl_const_expr.ebnf`) with the `rtl_const_expr -> {type, expr}` root, `unary_expr` per-branch typed shapes, `primary_expr` / `literal` typed shapes, and `identifier -> {type, text}` already in place; the 10 binop-chain rules were the unannotated tail. |
+
+## Release 1.0.4 / Contract 1.0.4 Highlights — ENGINE-UNIVERSAL-SERVICES.163 and .165 (2026-12-18): a comment in front of `/`, and memory in line with the depth (ledger `RTL-CE-0003`)
+
+- **The defect.** `1 /* c */ / 2`, and `1 // c` with `/ 2` on the next line, were refused at the comment. Where a rule asked for
+  the token `/`, the parser skipped no comment that begins with `/`, so that a comment never took the bytes of a token.
+- **The change.** A token takes the bytes where a comment opens only if it reads the comment's whole opening. `/` does not
+  read `/*` or `//`, so the comment is skipped and the division read after it.
+
+  | Text | `1.0.3` | `1.0.4` |
+  | --- | --- | --- |
+  | `1 /* c */ + 2` | accepted | accepted |
+  | `1 /* c */ / 2` | **refused** | accepted |
+  | `1 // c`, then `/ 2` on the next line | **refused** | accepted |
+
+- **Memory.** A nested expression costs memory in line with its depth, no longer with its square: the peak footprint of
+  `((…(1)…))` at depth 50, 100, 200 and 400 was 9.7, 19.7, 56.4 and 204.7 MB and is 3.6, 4.2, 5.7 and 8.1 MB
+  (`ENGINE-UNIVERSAL-SERVICES.163`, measured on the release candidate, one parse at a time).
+- **Depth** (`.164`, `.178`). With the parse stack of a 24 GiB host (384 MiB), 79,689 nested parentheses are accepted in 0.23 s.
+  A deeper text is refused with `The text nests deeper than this parse can follow at position …`, exit code `1`, through `--parse`
+  and `--parse-dump-ast`, and never ends the process. Just past the boundary (79,690 to 83,689 levels) the refusal takes 1.9 s,
+  the tree's build unwinding (`ENGINE-UNIVERSAL-SERVICES.181`, after this release); at 87,689 levels it takes 0.08 s.
+- **What did not change.** The 92 texts of the curated list and the shape contract give the same verdicts and the same trees
+  in both releases; AST-dump schema `2`, 26 annotations.
+- **For a consumer:** nothing to do. The advice of `1.0.3`, to write a comment behind the `/`, is no longer needed.
 
 ## Release 1.0.3 / Contract 1.0.3 Highlights — ENGINE-UNIVERSAL-SERVICES.161 (2026-12-17): the comments are SystemVerilog's (ledger `RTL-CE-0002`)
 
@@ -93,7 +118,7 @@ The rtl_const_expr parser carries two version axes:
 
 - **What did not change.** No tree and no dump byte of a text that both releases accept; AST-dump schema `2`, 26 annotations.
 - **For a consumer:** nothing to do, unless your expressions carry `#` comments.
-- **Known defect, found 2026-12-17** (leaf `ENGINE-UNIVERSAL-SERVICES.165`): a comment directly in front of the operator `/` is not skipped, so `1 /* c */ / 2` is refused. In front of each of the 18 other binary operators it is. Until the repair, put the comment behind the operator: `1 / /* c */ 2`.
+- **Known defect, found 2026-12-17** (leaf `ENGINE-UNIVERSAL-SERVICES.165`): a comment directly in front of the operator `/` is not skipped, so `1 /* c */ / 2` is refused. In front of each of the 18 other binary operators it is. **Repaired in `1.0.4`.**
 
 ## Release 1.0.2 / Contract 1.0.2 Highlights — RTL-CE correctness fix (binop_chain / identifier / literal); schema 1 → 2
 

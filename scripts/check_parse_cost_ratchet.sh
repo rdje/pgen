@@ -304,7 +304,10 @@ def _net_of_retired_work_verdict(base_rules, new_rules, edges, declared, d_commi
     if undeclared_new:
         return False, (f"{len(undeclared_new)} rule name(s) new to the measurement are not declared "
                        f"as introduced: " + " ".join(undeclared_new[:5]))
-    d = {r: new_rules[r]["entries"] - base_rules.get(r, {}).get("entries", 0)
+    # ENGINE-UNIVERSAL-SERVICES.182: a rule the change RETIRED is absent from the new table (the instrument writes only
+    # the rules a run entered), so it reads as 0 here, a fall. It used to be looked up directly and raised KeyError on the
+    # first measurement that retired a rule outright (release 1.0.256, `expression_base`), the very work (4) credits.
+    d = {r: new_rules.get(r, {}).get("entries", 0) - base_rules.get(r, {}).get("entries", 0)
          for r in (set(base_rules) | set(new_rules)) if r in known_before or r in base_rules}
     term_rise = sum(max(0, d.get(t, 0)) for t in terminals)
     trivia_rise = d.get("trivia", 0)
@@ -322,6 +325,63 @@ def _net_of_retired_work_verdict(base_rules, new_rules, edges, declared, d_commi
     return True, (f"declared terminals {' '.join(terminals)} rose {term_rise:+,} (unmatched attempts), "
                   f"`trivia` {trivia_rise:+,} (their prefix lookups), other pre-existing rises "
                   f"{other_rise:+,} covered by {falls:,} retired entries, committed {d_committed:+,}")
+
+
+# ── ENGINE-UNIVERSAL-SERVICES.182 — a rise the director's functionality-first ruling defers ──────
+#
+# The director, 2026-12-15 (verbatim): "the number 1 priority is to get functionality right. speed optimization
+# commes as another step. The idea is to keep speed reasonably fast but do not obsess about it now. There will be
+# other task-trees just for that." Then: "if the speed repair is quick and resolve the speed degradation fine,
+# otherwise do not stress about it, postpone it for later as long as the functionality is ok." And 2026-12-16: "For
+# all PGEN parsers, it is functionality first, and speed second with functionality locked."
+# (`docs/decisions/feedback_correctness_before_speed.md`.) So a release's speed gate is run and its verdict written in
+# the release's record, and a refusal does not stop the release. Every other invariant here EXPLAINS a rise's shape;
+# a functional release that moves a hundred rules at once has no one shape, and before this invariant its only
+# outcomes were the two this gate was built to remove: keep the functional repair out, or skip the gate.
+#
+# ⛔ IT IS NOT A WAIVER, for three reasons the gate re-checks on every run:
+#   * from/to are exact (as for every row), so the row covers this rise and no other;
+#   * the row's leaf must be an OPEN leaf of its tree (`- ID:` / `Status:` form): the rise is owned by work that is
+#     still to be done. A leaf closed while the row is live refuses: its owner went away and the cost stayed;
+#   * that leaf's own text must record the metric and both integers, so the tree, not only this file, says which
+#     rise waits on it.
+# ⚠️ HONEST BOUND: it explains nothing about the rise. The attribution it prints (rules introduced and retired, the
+# pre-existing rises and falls, how much of the rise sits inside the sub-graph the new rules reach) is a reading for
+# the owning leaf, never a condition. When the director lifts the ruling, this invariant is deleted and every live
+# row that names it fails.
+DEFERRAL_OPEN_STATUSES = ("pending", "todo", "doing", "proposed", "active")
+
+
+def _leaf_block(tree_text, leaf):
+    """The text of leaf `leaf` in a task tree written in the `- ID: \\`LEAF\\`` form, from its ID line to the next ID
+    line or `## ` heading; None when the tree has no such leaf."""
+    lines = tree_text.split("\n")
+    start = next((i for i, line in enumerate(lines) if line.strip() == f"- ID: `{leaf}`"), None)
+    if start is None:
+        return None
+    end = next((j for j in range(start + 1, len(lines))
+                if lines[j].lstrip().startswith("- ID: ") or lines[j].startswith("## ")), len(lines))
+    return "\n".join(lines[start:end])
+
+
+def _deferral_verdict(block, metric, frm, to):
+    """PURE verdict for `deferred_by_functionality_first`: (holds, detail). `block` is the owning leaf's text, or None
+    when its tree has no such leaf."""
+    if block is None:
+        return False, "the owning leaf is not in its tree, so nothing owns the deferred rise"
+    m = re.search(r"^\s*Status:\s*`([a-z-]+)`", block, re.M)
+    if not m:
+        return False, "the owning leaf has no `Status:` line, so whether it is open cannot be read"
+    if m.group(1) not in DEFERRAL_OPEN_STATUSES:
+        return False, (f"the owning leaf is `{m.group(1)}`, not open: its owner went away and the cost stayed "
+                       f"(promote a baseline that holds, or open the leaf that owns the rise now)")
+    if f"`{metric}`" not in block:
+        return False, f"the owning leaf does not name the metric `{metric}`"
+    for n in (frm, to):
+        spelled = (re.escape(f"{n:,}"), re.escape(str(n)))
+        if not any(re.search(rf"(?<![\d,]){s}(?![\d,])", block) for s in spelled):
+            return False, f"the owning leaf does not record {n:,}, so the tree does not say this rise waits on it"
+    return True, f"owned by an open leaf (`{m.group(1)}`) that records `{metric}` {frm:,} -> {to:,}"
 
 
 def local_state(exists, tracked, digest, wanted):
@@ -434,6 +494,38 @@ def self_check():
         print("parse-cost-ratchet: CONTROL MISSED: a declared pre-existing NONTERMINAL must refuse", file=sys.stderr); misses += 1
     except RuntimeError:
         pass
+    # `.182`: a rule the change retired is ABSENT from the new table, as the instrument writes it, and is a fall
+    retired = new(); del retired["lifetime"]
+    try:
+        got, _ = _net_of_retired_work_verdict(base, retired, edges, decl, -5)
+    except Exception as exc:
+        got = f"raised {exc!r}"
+    if got is not True:
+        print(f"parse-cost-ratchet: CONTROL MISSED: a retired rule absent from the new table must read as a fall, got {got}",
+              file=sys.stderr); misses += 1
+    # ── deferred_by_functionality_first (`.182`): the leaf reader and the verdict, positive and refusing ──
+    tree = ("## Task Tree\n\n- ID: `T.1`\n  Status: `done`\n  Goal: x\n\n- ID: `T.2`\n  Status: `pending`\n"
+            "  Goal: the `entries` rise 407,894,592 -> 417,806,747 and `memo_hits` 174739392 -> 175248748\n\n"
+            "- ID: `T.3`\n  Goal: no status\n\n## Current Frontier\n\n`T.2` 1,000\n")
+    if _leaf_block(tree, "T.9") is not None or "407,894,592" not in (_leaf_block(tree, "T.2") or "") \
+            or "1,000" in (_leaf_block(tree, "T.2") or "x"):
+        print("parse-cost-ratchet: CONTROL MISSED: the leaf reader must find T.2, stop at the next ID or heading, "
+              "and find no T.9", file=sys.stderr); misses += 1
+    deferral_cases = [
+        ("positive: an open leaf naming the metric and both integers (thousands separators)", "T.2", "entries", 407894592, 417806747, True),
+        ("positive: plain digits", "T.2", "memo_hits", 174739392, 175248748, True),
+        ("a closed leaf", "T.1", "entries", 407894592, 417806747, False),
+        ("a leaf with no status", "T.3", "entries", 407894592, 417806747, False),
+        ("no such leaf", "T.9", "entries", 407894592, 417806747, False),
+        ("the metric not named", "T.2", "committed", 407894592, 417806747, False),
+        ("the `to` not recorded", "T.2", "entries", 407894592, 417806748, False),
+        ("a number inside a longer one is not recorded", "T.2", "entries", 7894592, 417806747, False),
+    ]
+    for name, leaf_id, metric, frm, to, want in deferral_cases:
+        got, _detail = _deferral_verdict(_leaf_block(tree, leaf_id), metric, frm, to)
+        if got != want:
+            print(f"parse-cost-ratchet: CONTROL MISSED: deferral `{name}` want={want} got={got}", file=sys.stderr)
+            misses += 1
     if misses:
         print(f"parse-cost-ratchet: the identity/anchor readers do not discriminate "
               f"({misses} control(s) missed); refusing", file=sys.stderr)
@@ -1427,6 +1519,46 @@ def _reached_files_and_contained_guards(base_tot, new_tot, ctx):
         graph["edges"], ctx["introduced"])
     return holds, detail
 
+
+def _deferred_by_functionality_first(base_tot, new_tot, ctx):
+    """A rise the director's functionality-first ruling defers to an OPEN leaf that records it
+    (`ENGINE-UNIVERSAL-SERVICES.182`; the ruling and why this is not a waiver: above `_leaf_block`). Holds when the
+    row's leaf is open in its tree and its text names the metric and both integers. The per-rule attribution is
+    printed as a reading for that leaf and decides nothing."""
+    leaf, metric = ctx.get("leaf"), ctx.get("metric")
+    if not leaf or metric not in BINDING:
+        raise RuntimeError("the row names no leaf, or the gate passed no metric, so the owner cannot be read")
+    tree_path = os.path.join(ROOT, "docs", "tasks", leaf.split(".", 1)[0] + ".md")
+    if not os.path.isfile(tree_path):
+        raise RuntimeError(f"the owning leaf's tree {os.path.relpath(tree_path, ROOT)} does not exist")
+    with open(tree_path, encoding="utf-8") as fh:
+        block = _leaf_block(fh.read(), leaf)
+    holds, detail = _deferral_verdict(block, metric, base_tot[metric], new_tot[metric])
+    if not holds or CONTAINMENT is None:
+        return holds, detail
+    try:
+        base_rules = CONTAINMENT.read_rule_costs(ctx["base_rule_costs"])
+        new_rules = CONTAINMENT.read_rule_costs(ctx["new_rule_costs"])
+        introduced = sorted(r for r in new_rules if r not in base_rules)
+        retired = sorted(r for r in base_rules if r not in new_rules)
+        delta = {r: new_rules[r][metric] - base_rules[r][metric] for r in base_rules if r in new_rules}
+        rises = {r: v for r, v in delta.items() if v > 0}
+        reading = (f"; the reading for the leaf: {len(introduced)} rule(s) new to the measurement "
+                   f"({sum(new_rules[r][metric] for r in introduced):+,}), {len(retired)} retired "
+                   f"({-sum(base_rules[r][metric] for r in retired):+,}), pre-existing rules "
+                   f"{sum(rises.values()):+,} up and {sum(v for v in delta.values() if v < 0):+,} down")
+        if os.path.isfile(ctx["graph"]):
+            with open(ctx["graph"], encoding="utf-8") as fh:
+                reach = CONTAINMENT.reachable(json.load(fh)["edges"], introduced)
+            outside = {r: v for r, v in rises.items() if r not in reach}
+            reading += (f", of the rise {sum(outside.values()):+,} on {len(outside)} rule(s) outside the sub-graph "
+                        f"the new rules reach")
+        return holds, detail + reading
+    # The verdict above is already decided on the leaf alone; a table this reading cannot read changes nothing it
+    # decided, so it is said in the detail rather than turned into a pass or a refusal.
+    except (CONTAINMENT.Refused, OSError, KeyError, ValueError) as exc:
+        return holds, detail + f"; no per-rule reading ({exc!r})"
+
 INVARIANTS = {
     "declared_alternatives_net_of_retired_work": _declared_alternatives_net_of_retired_work,
     "pure_memo_lookups": _pure_memo_lookups,
@@ -1443,6 +1575,7 @@ INVARIANTS = {
     "lookahead_replay_occurrences": _lookahead_replay_occurrences,
     "guarded_typed_reading": _guarded_typed_reading,
     "reached_files_and_contained_guards": _reached_files_and_contained_guards,
+    "deferred_by_functionality_first": _deferred_by_functionality_first,
 }
 
 # ⛔ WHICH INVARIANTS TAKE A SCOPE, AND THE CHECK IS TWO-SIDED. A containment row with no
@@ -1642,7 +1775,7 @@ if REMEASURE or REBASELINE:
                          f"invariant that explains it.")
                     continue
                 invariant, leaf, why, scope = row
-                ctx = {"introduced": scope, "leaf": leaf,
+                ctx = {"introduced": scope, "leaf": leaf, "metric": k,
                        "base_rule_costs": os.path.join(ROOT, ART, "rule_costs.tsv"),
                        "new_rule_costs": os.path.join(scratch, "rule_costs.tsv"),
                        "base_entries": os.path.join(ROOT, ART, "entries.tsv"),

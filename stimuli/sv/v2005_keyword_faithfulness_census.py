@@ -139,7 +139,8 @@ ANNEX_B_END = "1unsigned"
 ANNEX_B_FOOTNOTE_GLUE = {"unsigned1": "unsigned"}
 
 IDENTIFIER_RE = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
-KEYWORD_RULE_RE = re.compile(r"^(kw_[A-Za-z0-9_]+)\s*:=\s*trivia\s*/(.+?)/\s*$", re.MULTILINE)
+# Since SystemVerilog 1.0.256 a terminal returns its text (`-> $2`, SV-AST-SHAPE-FIDELITY.8): the return is optional here.
+KEYWORD_RULE_RE = re.compile(r"^(kw_[A-Za-z0-9_]+)\s*:=\s*trivia\s*/(.+?)/\s*(?:->\s*\$2\s*)?$", re.MULTILINE)
 # The fresh identifier leg 3 substitutes in.  Deliberately not a word any LRM reserves and not a
 # name any witness declares, so a witness that still parses after substitution parsed the
 # keyword as an ORDINARY identifier.

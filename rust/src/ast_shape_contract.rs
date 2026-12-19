@@ -1199,14 +1199,17 @@ mod tests {
                 // SV-AST-SHAPE-FIDELITY.1: lock the ANSI-port shape at its own
                 // entry rules so the `ansi_port_declaration` inline-alternation-`$1`
                 // corruption (typed ports emitted `<invalid_sequence_access>` for
-                // the `header` sub-shape) cannot recur unnoticed. `ansi_port_header`
-                // is the corruption-site lock — its clean `{direction, port_type}`
-                // root keys differ from the corrupted `{kind,header,default,dims,name}`.
+                // the `header` sub-shape) cannot recur unnoticed. The header is the
+                // corruption-site lock — its clean `{direction, port_type}` root keys
+                // differ from the corrupted `{kind,header,default,dims,name}`. Since
+                // release 1.0.256 (SV-AST-SHAPE-FIDELITY.18) the header of a declared
+                // port is `net_port_header` or `variable_port_header` itself; the rule
+                // `ansi_port_header` that chose between them is gone.
                 "ansi_port_declaration" => parser
                     .parse_ansi_port_declaration()
                     .map_err(|err| err.to_string()),
-                "ansi_port_header" => parser
-                    .parse_ansi_port_header()
+                "net_port_header" => parser
+                    .parse_net_port_header()
                     .map_err(|err| err.to_string()),
                 // SV-AST-SHAPE-FIDELITY.2.1: lock the forward-typedef keyword shape
                 // at its own entry rules so the `type_declaration_{sv_2017,sv_2023}`
@@ -1503,10 +1506,21 @@ mod tests {
         let annotations = parser.semantic_runtime_annotations();
         assert_eq!(
             annotations.fact_kinds_len(),
-            5,
-            "expected the 5 @fact_kind: declarations (type_name, variable_binding, \
-             type_binding, wildcard_import_open, ansi_port_header)",
+            8,
+            "expected the 8 @fact_kind: declarations (type_name, variable_binding, \
+             type_binding, ansi_port_header, port_name, imported_name, wildcard_import_open, \
+             ansi_port_direction)",
         );
+        // Release 1.0.256: three parse-phase markers, none exportable. `port_name` (SV-PARSE-STRICT.8: a name of the
+        // port list whose ports the body declares, 1800-2017 23.2.2.1), `imported_name` (SV-PARSE-STRICT.5/.6: a name
+        // an import names) and `ansi_port_direction` (SV-PARSE-STRICT.10: the direction a port that writes none takes,
+        // 23.2.2.3).
+        for marker in ["port_name", "imported_name", "ansi_port_direction"] {
+            let kind = annotations
+                .fact_kind(marker)
+                .unwrap_or_else(|| panic!("{marker} fact-kind must be declared"));
+            assert!(!kind.exportable, "{marker} is a parse-phase marker and must not be exported");
+        }
         // SV-CORPUS-GRAD.3.69 / ENGINE-UNIVERSAL-SERVICES.108: the governing header of a
         // per-item ANSI port list under verilog_2005 (IEEE 1364-2005 A.2.1.2), read by the
         // latest_fact_attribute_equals gate. A parse-phase marker: NON-exportable, so the

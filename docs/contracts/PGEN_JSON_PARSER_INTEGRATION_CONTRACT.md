@@ -6,9 +6,12 @@ book explains and gives the examples.
 
 ## Contract Identity
 - Contract version:
-  - `1.0.0`
+  - `1.0.1`
 - Parser release version:
-  - `1.0.0` (`JSON-RFC8259.3`: the whole of RFC 8259 and ECMA-404, and RFC 4627 as a profile; the family's first release)
+  - `1.0.1` (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.178` and `.179`, 2026-12-18: **a nested text costs memory in line with its
+    depth**, no longer with its square; a text too deep for the parse stack is refused at once, by `--parse` and by
+    `--parse-dump-ast` with the same diagnostic. No verdict and no tree moves; AST-dump schema `1`)
+  - previously `1.0.0` (`JSON-RFC8259.3`: the whole of RFC 8259 and ECMA-404, and RFC 4627 as a profile; the family's first release)
 - Embedding API contract baseline:
   - tracked under `rust/docs/EMBEDDING_API_CONTRACT.md`
 - json AST-dump schema version:
@@ -21,6 +24,24 @@ book explains and gives the examples.
   - `docs/json_parser_book/`
 - AST-shape manifest:
   - `rust/test_data/ast_shape_contract/json_v1.json`
+
+## Release 1.0.1 / Contract 1.0.1 — ENGINE-UNIVERSAL-SERVICES.163, .164, .178 and .179 (2026-12-18): memory in line with the depth
+
+- **Memory.** Peak footprint of `[[…[]…]]`, one parse at a time:
+
+  | Levels | 50 | 100 | 200 | 400 | 1,000 | 2,000 | 4,000 |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | `1.0.0` | 7.5 MB | 9.2 MB | 12.7 MB | 19.4 MB | 115 MB | 400 MB | 1,480 MB |
+  | `1.0.1` | 3.8 MB | 4.1 MB | 4.9 MB | 6.2 MB | 11.8 MB | 21.1 MB | 38.8 MB |
+
+- **Depth.** With the parse stack of a 24 GiB host (384 MiB, `parseability_probe --stack-reservation`), the release build reads
+  66,820 arrays inside each other in 0.08 s and 64,446 objects; a deeper text is refused in 0.05 to 0.08 s with
+  `The text nests deeper than this parse can follow at position …`, through `--parse` and `--parse-dump-ast` alike.
+- **The dump entry's diagnostic** (`.179`). For `{"a": [1, 2,]}`, `1.0.0` said `… at position 0 [furthest_position=12, +12 bytes
+  deeper than surface position]` through `--parse` and only `… at position 0` through `--parse-dump-ast`; both now say the first.
+- **What did not change.** JSONTestSuite and the shape contract, 321 texts, 119 accepted under `rfc_8259` and 110 under
+  `rfc_4627`: no verdict and no tree moves. AST-dump schema `1`.
+- **For a consumer:** nothing to do.
 
 ## Source Of Truth
 - Grammar: `grammars/json.ebnf`

@@ -48,7 +48,7 @@ A lever that moves ANY verdict, tree, certificate, manifest or pin does not land
 - ID: `SV-SPEED`
   Status: `proposed` (sequenced: activates at the Nexsim release)
   Goal: the Goal above
-  Children: `SV-SPEED.1` … `SV-SPEED.4`
+  Children: `SV-SPEED.1` … `SV-SPEED.5`
 
 - ID: `SV-SPEED.1`
   Status: `pending`
@@ -93,17 +93,66 @@ A lever that moves ANY verdict, tree, certificate, manifest or pin does not land
   Verification: `pending`
   Commit: `pending`
 
+- ID: `SV-SPEED.5`
+  Status: `pending`
+  Goal: **THE PARSE-COST RISE OF RELEASE `1.0.256`, DEFERRED BY THE DIRECTOR'S RULING.** On the pinned sample of
+  `PARSE-COST-RATCHET` (192 files), SystemVerilog `1.0.256` moved the binding counters:
+  - `entries` 407,894,592 → 417,806,747 (+2.43 %);
+  - `memo_hits` 174,739,392 → 175,248,748 (+0.29 %);
+  - `committed` 7,129,342 → 6,904,353 (−3.16 %), a fall.
+
+  No sampled file changed its verdict; 188 cost more, 4 cost less. The release does not wait on the cost
+  (`docs/decisions/feedback_correctness_before_speed.md`, 2026-12-15 and 2026-12-16): `accepted_rises.tsv` accepts the
+  two rises under `deferred_by_functionality_first` (`ENGINE-UNIVERSAL-SERVICES.182`). That invariant holds only while
+  this leaf is open and records both numbers. This leaf owns the cost.
+  - **The reading** (2026-12-19, the chain's release probe against the `1.0.255` baseline; the gate prints it again on
+    every run):
+
+    | Metric | 90 rules new to the measurement | 6 rules retired | the other rules, up | the other rules, down |
+    | --- | --- | --- | --- | --- |
+    | `entries` | +9,520,101 | −2,102,572 | +6,685,637 | −4,191,011 |
+    | `memo_hits` | +1,260,726 | −829,027 | +2,689,160 | −2,611,503 |
+    | `committed` | +423,900 | −288,688 | +50 | −360,251 |
+
+  - Of the `entries` rise on rules that were already there, all but +2,313 (22 rules) is inside the sub-graph that the
+    new rules reach. The 22 are fifteen rules of `casting_type`'s left-recursion family (+73 to +300 each) and seven
+    at +11 each: the module, interface and program declarations, `specify_block`, `specparam_declaration` and their
+    two keywords.
+  - The largest moves:
+    - up: `unresolved_class_type_identifier` (new) +1,537,182, `non_keyword_identifier` +1,532,643, `trivia`
+      +1,040,980, `declaration_identifier` +992,270, `std_scope_prefix` (new) +869,766;
+    - down: `dot` −1,252,934, `expression_base` (retired) −1,230,542, `wildcard_escape_class_type_identifier`
+      −776,070, `conditional_expression` (retired) −409,018, `expression_chain_step` (retired) −406,549.
+  - The instructions of the same release (`ENGINE-UNIVERSAL-SERVICES.168`'s table): +1.07 % geometric mean over 80
+    corpus files, a control without chains +2.88 %. That is of the same order as the releases before it, so it is not
+    the jump the ruling asks to report at once.
+
+  Acceptance: the rise attributed by rule to the leaves of the release (`SV-AST-SHAPE-FIDELITY.8` to `.18`,
+  `SV-PARSE-STRICT.10`, `ENGINE-UNIVERSAL-SERVICES.163` to `.180`), by building the release's parser without each leaf.
+  Then, for each part, one of three outcomes:
+  - a lever under `.4` that lowers the counters with the correctness floor green;
+  - the part recorded as irreducible under a coded invariant of the ratchet;
+  - the part left as the price of the language, with the measurement that shows it.
+
+  Verification: `pending`
+  Commit: `pending`
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `SV-SPEED.1` | `pending` (the tree is sequenced) | the protocol every later number depends on; starts at the Nexsim release |
+| with `.3` | `SV-SPEED.5` | `pending` | owns the parse-cost rise of release `1.0.256`, deferred by the director's ruling; its attribution is `.3`'s method on one release |
 
 ## Decisions
 
 - `2026-10-18` (`PGEN-SV-SPEED-0001`): tree created from the director's directive
   ([[project_sv_speed_on_par_with_slang_and_verilator]]); sequenced after the Nexsim release; slang and Verilator are
   the reference because no commercial tool is accessible.
+- `2026-12-19` (`PGEN-SV-AST-SHAPE-FIDELITY-0017`): `.5` opened. The parse-cost rise of release `1.0.256` is deferred,
+  not refused, by the director's ruling ("functionality first, and speed second with functionality locked"). The
+  ratchet accepts it under `deferred_by_functionality_first` (`ENGINE-UNIVERSAL-SERVICES.182`) only while `.5` is open
+  and records the two rises.
 
 ## Open Questions
 

@@ -227,15 +227,69 @@ fn parse_bool_env(var_name: &str) -> Option<bool> {
     })
 }
 
-/// Convert snake_case to PascalCase
+/// The grammar's name as the stem of the emitted type name (`<Stem>Parser`), in PascalCase: `systemverilog` gives
+/// `Systemverilog` and `rtl_const_expr` gives `RtlConstExpr`.
+///
+/// `ENGINE-UNIVERSAL-SERVICES.175`: the name is the grammar file's stem, and a file may be called `repair-base.ebnf`. The
+/// derivation split on `_` alone, built `Repair-baseParser`, and `quote` panicked. Three readings, in order, the first
+/// that makes `<Stem>Parser` an identifier:
+/// 1. words split at `_`, as before: every stem that generated a parser keeps its type name, byte for byte;
+/// 2. words split at every character that is neither a letter nor a digit: `repair-base` gives `RepairBase`;
+/// 3. the ASCII letters and digits alone, behind `Grammar`: `2023-sv` gives `Grammar2023Sv`, and a stem with no letter or
+///    digit gives `Grammar`. This one is always an identifier, so code generation never panics on a name.
+///
+/// The grammar's registered spelling, the one a reader sees (`GRAMMAR_NAME`, the diagnostics), stays the stem itself.
 pub(crate) fn snake_to_pascal(name: &str) -> String {
-    name.split('_')
-        .map(|word| {
-            let mut chars = word.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
-            }
-        })
-        .collect()
+    fn pascal(name: &str, word_char: impl Fn(char) -> bool) -> String {
+        name.split(|c: char| !word_char(c))
+            .map(|word| {
+                let mut chars = word.chars();
+                match chars.next() {
+                    None => String::new(),
+                    Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                }
+            })
+            .collect()
+    }
+    let names_a_type =
+        |stem: &str| !stem.is_empty() && syn::parse_str::<syn::Ident>(&format!("{stem}Parser")).is_ok();
+    let as_before = pascal(name, |c| c != '_');
+    if names_a_type(&as_before) {
+        return as_before;
+    }
+    let words = pascal(name, char::is_alphanumeric);
+    if names_a_type(&words) {
+        return words;
+    }
+    format!("Grammar{}", pascal(name, |c| c.is_ascii_alphanumeric()))
+}
+
+#[cfg(test)]
+mod type_name_tests {
+    use super::snake_to_pascal;
+
+    /// `ENGINE-UNIVERSAL-SERVICES.175`: every stem gives a type name, and a stem that gave one before gives the same.
+    #[test]
+    fn every_grammar_stem_names_a_parser_type() {
+        for (stem, want) in [
+            ("systemverilog", "Systemverilog"),
+            ("rtl_const_expr", "RtlConstExpr"),
+            ("return_annotation", "ReturnAnnotation"),
+            ("sv_2017", "Sv2017"),
+            ("a__b", "AB"),
+            ("grämmar", "Grämmar"),
+            ("école", "École"),
+            ("repair-base", "RepairBase"),
+            ("repair.base v2", "RepairBaseV2"),
+            ("2023-sv", "Grammar2023Sv"),
+            ("x²", "GrammarX"),
+            ("-", "Grammar"),
+            ("", "Grammar"),
+        ] {
+            let got = snake_to_pascal(stem);
+            assert_eq!(got, want, "the type name of {stem:?}");
+            let parser = quote::format_ident!("{}Parser", got);
+            assert_eq!(parser.to_string(), format!("{want}Parser"));
+        }
+    }
 }

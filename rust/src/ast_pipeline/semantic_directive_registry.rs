@@ -227,6 +227,11 @@ const DIRECTIVES: &[SemanticDirectiveSpec] = &[
         name: "weight",
         capability: SemanticDirectiveCapability::StimuliSteering,
     },
+    // `ENGINE-UNIVERSAL-SERVICES.168`: the levels of a left-recursive operator rule, tightest first.
+    SemanticDirectiveSpec {
+        name: "operator_levels",
+        capability: SemanticDirectiveCapability::ParserSteering,
+    },
     SemanticDirectiveSpec {
         name: "branch_policy",
         capability: SemanticDirectiveCapability::ParserAndStimuliSteering,
