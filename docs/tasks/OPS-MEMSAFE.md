@@ -84,6 +84,7 @@ and gates any heavy job.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `OPS-MEMSAFE.4` | `todo`; new evidence 2026-12-19 (`PGEN-API-REFERENCE-0001`): the release build of SystemVerilog `1.0.256` waited 3 h 50 min for its start level of 50 % | The room guard's start level and the budget rule are derived from the resident peak, which understates a compressed compiler (its footprint is 18 GB); question 1 owes the footprint field in the marker and the level derived from it. |
+| 2 | `OPS-MEMSAFE.16` | `todo` (opened 2026-12-19, `PGEN-OPS-MEMSAFE-0062`) | The handoff check reads Git's file monitor on a repository nested under `rust/target` as a job: the monitor holds the whole ancestor chain of the root it watches, and `.15`'s class covers the root and its parent only. It blocked the §8 pass of 2026-12-19. |
 | — | `OPS-MEMSAFE.14` | `closed` 2026-12-14 (`PGEN-OPS-MEMSAFE-0057`): the ReasonBraid host coordinator is no longer used | Kept: the guard's `--same-group` mode and the room guard's deadline, each with its probe; the sizes of the builds. |
 | — | `OPS-MEMSAFE.13` | `done` 2026-12-15 (`PGEN-OPS-MEMSAFE-0059`) | The cleanup tool's `caches` and `prune` steps. |
 | — | `OPS-MEMSAFE.11` | `done` 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`; corrected `-0039`: the sweep's reach is its own dry run's, 42 profile directories) | `scripts/artifact_cleanup.py`: the §8 pass's census, gated removals, sweep and record, with a self-test that twelve mutants turn RED. The next `.5` pass runs through it. |
@@ -91,7 +92,7 @@ and gates any heavy job.
 | — | `OPS-MEMSAFE.8` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0032`) | The director's RAM policy, session directive §23: a launch refused at 86 %, a stop after 5 min at 86 % or 2 min at 88 %, one sample at 90 %, a restart at 80 %. |
 | — | `OPS-MEMSAFE.7` | `done` 2026-11-05 (`PGEN-OPS-MEMSAFE-0031`) | The director's order: Memory Used under 88 %, 90 % only briefly, never for hours. A seconds account per level, exit 93 `used-ceiling`, and a launch at 88 % exit 96. |
 | — | `OPS-MEMSAFE.6` | `done` 2026-10-20 (`PGEN-OPS-MEMSAFE-0022`) | The 2026-10-20 host incident: host-hazard + host-pressure pre-flight, in-flight observation (never a kill), the over-half-RAM warning, the mirror's derived budget pinned, parse-before-run after run 10's guard died under an outside in-place rewrite. Owed: the kill rule (exit 94) once the markers' `tree_mb_at_peak_swapout` say what rule is right. |
-| — | `OPS-MEMSAFE.5` | `done` (recurring — `python3 scripts/artifact_cleanup.py census` says `due=yes`; last pass 2026-12-08 23:18, `-0047`) | The §8 artifact cleanup of 2026-09-29: 54.0 GB freed under the decision record's safe inventory; `debug/incremental` kept as the active lane's hot cache. |
+| — | `OPS-MEMSAFE.5` | `done` (recurring — `python3 scripts/artifact_cleanup.py census` says `due=yes`; last pass 2026-12-19 07:34, `-0062`: `caches` 64,922 MB, `prune` 303 MB; the record is `docs/ARTIFACT_CLEANUP.md`) | The §8 artifact cleanup of 2026-09-29: 54.0 GB freed under the decision record's safe inventory; `debug/incremental` kept as the active lane's hot cache. |
 | — | `OPS-MEMSAFE.2` | `done` | Disk-floor axis delivered (T10/T11 + regression green); tree complete again. |
 | — | `OPS-MEMSAFE.1` | `done` | Wrapper delivered + fratricide defect fixed; heavy jobs are unblocked (run them UNDER the guard). |
 
@@ -1699,3 +1700,28 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   coordinator says it is not in use), the decision record of the handoff rule (an addendum), the decision record of the
   host's RAM (addendum 4), this leaf and leaf `.14` (closed), `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
+
+## Leaf `.16` — the handoff check reads a path watch on a repository nested under `rust/target` as a job of this project (`todo`; found 2026-12-19, `PGEN-OPS-MEMSAFE-0062`)
+
+- **Found 2026-12-19 07:25**, when the §8 pass (`scripts/artifact_cleanup.py caches --dry-run`) refused on `handoff: … STILL
+  RUNNING`. `bash scripts/check_no_background_jobs.sh` listed, besides the commit hook and my mail listener, pid 7045:
+  `git … fsmonitor--daemon run`, started 2026-12-17 18:03:24, 38 s after this session's harness process (5462, 18:02:46), its
+  parent the harness's wrapper (`/bin/sh -c exec 3<&0; "$@" & …`), its working directory the user's home folder, outside the repository.
+- **What it held** (`lsof -p 7045`): read-only directory handles on `rust/target/routed_in_5/g24/j8/copy` and on each of its
+  ancestors up to `/Volumes`: `j8`, `g24`, `routed_in_5`, `rust/target`, `rust`, the repository root, `github`, `Documents`,
+  `SSD`. Nothing else. The watched root was a clone of this repository made on 2026-12-17 to rehearse `JSON-RFC8259.8`.
+- **Why `.15` does not cover it.** `.15` lists a path watch without blocking only when the read-only handles are on the
+  repository ROOT and its PARENT and on nothing under the root. Git's monitor holds the whole ancestor chain of the root it
+  watches, so a watch on a repository nested under `rust/target` holds handles under this root (`rust/target`, `rust`, …) and
+  the check blocks. Like `.15`'s case, it is the harness's process, not this session's to stop.
+- **What was done that day.** The clone was compared entry by entry before removal: its 19 uncommitted entries each equal a
+  committed version (13 equal `HEAD`, 6 equal `f364e135a`, the commit that landed the rehearsal), so it held nothing unique. It
+  was removed (6.4 GB). The monitor then ended by itself (Git's monitor shuts down when its root is removed); it was not
+  signalled.
+- **Repair, to write.** The class of `.15`, by property: read-only directory handles forming ONE ancestor chain (each the parent
+  of the one before) that ends at a directory holding a `.git`, nothing else held, a working directory outside the repository,
+  a command line naming no path here. Listed as a path watch, never hidden. A control per condition, as `.15` has: a chain
+  with a gap, a chain whose end holds no `.git`, a chain beside a file handle, a write handle in the chain each still block.
+- **Done when.** The check reads pid 7045's handle set (recorded above) as a path watch, every existing control of `.15` still
+  reads as before, and the new controls block.
+- **Schedule.** After the push of `-0017`; it is an OPS script with its own controls, nothing compiled.
