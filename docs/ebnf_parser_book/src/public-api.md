@@ -15,7 +15,7 @@ author reaches for:
 | `--generate-parser` | raw AST JSON → generated recursive-descent parser |
 | `--output PATH` / `-o PATH` | where to write the generated parser |
 | `--entry-rule NAME` | the grammar's entry/start rule (for cert-coverage and stimuli) |
-| `--grammar-profile NAME` | select a profile (e.g. `sv_2017`, `sv_2023`, `relaxed`) |
+| `--grammar-profile NAME` | select a profile (e.g. `sv_2017`, `sv_2023`, `relaxed`); a name the grammar does not declare, after its `@profile_alias` map, is refused before any reading with exit code 2 |
 | `--lint-grammar` | static well-formedness report, then exit |
 | `--report-certificate-coverage` | per-rule proof/witness/UNKNOWN trustworthiness report |
 | `--dump-gen-ast FILE` (+ `--dump-gen-ast-pretty`) | the normalized generation-input IR |
@@ -31,6 +31,17 @@ author reaches for:
 ```
 
 For a tracked grammar, the per-grammar `make -C rust focus_<grammar>` target wires both steps for you.
+
+`ast_pipeline` exits 0 when it succeeds and 1 on an error. Since 2026-12-21 (`ENGINE-UNIVERSAL-SERVICES.176`) a
+`--grammar-profile` the grammar does not declare exits **2**, before any reading, so a caller can tell a request the
+grammar cannot answer from a rejected text (`--interpret-parse` exits 1 on a rejection). A grammar that declares no
+profile takes any name. For a grammar that declares `stable` and `extended`:
+
+```text
+$ ast_pipeline profiles.ebnf --interpret-parse input.txt --grammar-profile unknown; echo "exit=$?"
+Error: Grammar 'profiles': profile 'unknown' is not declared by this grammar, which declares extended, stable
+exit=2
+```
 
 ## The parser registry
 

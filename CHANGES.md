@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-12-21 - PGEN-ENGINE-UNIVERSAL-SERVICES-0230 (leaf ENGINE-UNIVERSAL-SERVICES.176 done: an undeclared profile is a setup error in the library and exit 2 in ast_pipeline)
+
+- **What changes for a caller.** A profile the grammar does not declare, after its `@profile_alias` map, is refused
+  before any reading: the interpreter returns `InterpretError::UnknownProfile { requested, declared }`, the parse
+  harness `HarnessError::UnknownProfile` with the same fields, and `ast_pipeline` exits 2 (a rejection still exits 1).
+  A grammar that declares no profile takes any name. Before, the library read the text with every `@profiles` rule
+  absent and returned that as a verdict.
+- **Verified.** GRAMORPH's driver (`upstream-bug-reports/pgen/undeclared-profile/reproduce.sh`) exits 0; unit tests;
+  the three harness gates (the combinator gate 39 of 39 cases CLEAN); clippy; the library suite `test result: ok. 1620 passed; 0 failed; 38 ignored; 8 filtered out` (`lib_unit_test_gate`, 5 min 24 s; the 8 filtered out are the three gates' tests, run above). Cost:
+  +0.554 % instructions on SystemVerilog's 145-check sample/profile census, output byte-identical.
+- **Books.** `parse-harness.md`, `annotation-system.md`, the parser book's `semantic-annotations.md` and `public-api.md`.
+
 ## 2026-12-21 - PGEN-OPS-MEMSAFE-0064 (the §8 pass the director asked for: rust/ 104,297 to 57,524 MB; leaf OPS-MEMSAFE.17 opened)
 
 - **The pass** (`OPS-MEMSAFE.5`, `docs/ARTIFACT_CLEANUP.md`), after CI mirror run 23 and the push of `0d9a37531`: run

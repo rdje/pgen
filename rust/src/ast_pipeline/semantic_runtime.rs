@@ -998,6 +998,25 @@ pub fn check_requested_profile(
     annotations: &Annotations,
     requested: &str,
 ) -> Result<String, String> {
+    resolve_requested_profile(annotations, requested)?.map_err(|declared| {
+        format!(
+            "profile '{}' is not declared by this grammar, which declares {}",
+            requested.trim(),
+            declared.join(", ")
+        )
+    })
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.176`: [`check_requested_profile`]'s verdict, typed, for a caller that reports an
+/// undeclared profile as an error of its own (the library interpreter's `InterpretError::UnknownProfile`, the
+/// exit code of `ast_pipeline`). `Ok(Ok(resolved))`: a profile the grammar declares, resolved through its
+/// `@profile_alias` map and lowercased, or any name for a grammar that declares none. `Ok(Err(declared))`: a
+/// profile the grammar does not declare, with the grammar's profile universe, sorted. `Err`: the grammar's
+/// profile directives do not compile.
+pub fn resolve_requested_profile(
+    annotations: &Annotations,
+    requested: &str,
+) -> Result<Result<String, Vec<String>>, String> {
     let requested = requested.trim();
     let resolved = compile_profile_aliases(annotations)?
         .and_then(|aliases| aliases.get(&requested.to_ascii_lowercase()).cloned())
@@ -1005,13 +1024,9 @@ pub fn check_requested_profile(
         .to_ascii_lowercase();
     let universe = declared_profile_universe(annotations)?;
     if universe.is_empty() || universe.contains(&resolved) {
-        return Ok(resolved);
+        return Ok(Ok(resolved));
     }
-    Err(format!(
-        "profile '{}' is not declared by this grammar, which declares {}",
-        requested,
-        universe.into_iter().collect::<Vec<_>>().join(", ")
-    ))
+    Ok(Err(universe.into_iter().collect()))
 }
 
 fn declared_profile_universe(annotations: &Annotations) -> Result<BTreeSet<String>, String> {
@@ -13016,6 +13031,19 @@ mod tests {
         assert!(
             err.contains("'nosuch'") && err.contains("sv_2017, verilog_2005"),
             "{err}"
+        );
+        // `ENGINE-UNIVERSAL-SERVICES.176`: the same verdict, typed.
+        assert_eq!(
+            super::resolve_requested_profile(&annotations, " NoSuch "),
+            Ok(Err(vec!["sv_2017".to_string(), "verilog_2005".to_string()]))
+        );
+        assert_eq!(
+            super::resolve_requested_profile(&annotations, "1364-2005"),
+            Ok(Ok("verilog_2005".to_string()))
+        );
+        assert_eq!(
+            super::resolve_requested_profile(&Annotations::default(), "nosuch"),
+            Ok(Ok("nosuch".to_string()))
         );
         // A grammar that declares no profile filters nothing: the name passes through.
         assert_eq!(

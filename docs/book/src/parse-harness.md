@@ -256,6 +256,24 @@ parse **rejection** is a successful `Ok(ParseOutcome { accepted: false, .. })`, 
 codegen/compile/run failure, unparseable probe output), each carrying the failing step + captured tool
 output so it is actionable.
 
+A request the grammar cannot answer is a setup error too, never a verdict: since 2026-12-21
+(`ENGINE-UNIVERSAL-SERVICES.176`), a profile the grammar does not declare, after its `@profile_alias` map,
+is refused before any reading. The probe checks the name against the generated parser's own
+`GRAMMAR_PROFILES` and the harness returns `HarnessError::UnknownProfile { requested, declared }`; the
+interpreter returns `InterpretError::UnknownProfile` with the same two fields, so both backends agree on the
+same request. A grammar that declares no profile takes any name.
+
+```rust
+let opts = CompileAndParseOptions { requested_profile: Some("unknown".into()), ..Default::default() };
+match compile_and_parse(Path::new("profiles.ebnf"), "b", &opts) {
+    // profiles.ebnf declares @profiles: ["modern"] and no profile named or aliased "unknown"
+    Err(HarnessError::UnknownProfile { requested, declared }) => {
+        assert_eq!((requested.as_str(), declared), ("unknown", vec!["modern".to_string()]));
+    }
+    other => panic!("{other:?}"),
+}
+```
+
 ### Driving rule methods on one parser: `compile_and_drive`
 
 `compile_and_parse` runs one parse from an entry rule. A second entry point of the same harness,
@@ -421,7 +439,10 @@ ast_pipeline my_grammar.ebnf --interpret-parse rust/target/in.txt
 #     input_bytes=5 accepted=true furthest_position=5
 ```
 
-It exits **0 on accept, 1 on reject**, prints the verdict line on stdout in both cases, and takes
+It exits **0 on accept, 1 on reject**, prints the verdict line on stdout in both cases, exits **2** with no
+verdict line when the request is refused before any reading (since 2026-12-21, `ENGINE-UNIVERSAL-SERVICES.176`: a
+`--grammar-profile` the grammar does not declare, *"Error: Grammar 'profiles': profile 'unknown' is not
+declared by this grammar, which declares extended, stable"*), and takes
 `--interpret-entry-rule <RULE>` to start from a mid-grammar symbol (the fastest way to isolate which
 rule in a chain is failing) and `--interpret-parse-ast-json <FILE>` for the typed AST.
 
@@ -721,7 +742,7 @@ The 39 isolating cases cover the whole structural surface:
 | **profile — unspecified is permissive** | `base \| relaxed_only` with `@profiles: ["relaxed"]` on `relaxed_only` (no directive) | with no profile requested, the gated branch is ACTIVE: `"R"` **accepts** |
 | **profile — `@default_profile` gate** | same grammar + `@default_profile: strict` | an unspecified profile resolves to the declared default: `"R"` **rejects** (the `regex.ebnf`→`pcre2` policy) — since `DEFAULT-PROFILE.2` |
 | **profile — `@profile_alias` resolves** | `@profile_alias: { "old": modern }` + `@profiles: ["modern"]` on `modern_only`, requesting profile `old` | the declared spelling resolves to the canonical profile: the gated branch is ACTIVE, `"R"` **accepts** (the `systemverilog.ebnf` `2017`→`sv_2017` policy) — since `PROFILE-ALIAS.2` |
-| **profile — unknown spelling passes through** | same grammar, requesting profile `unknown` | an undeclared spelling is **not coerced**: it matches no `@profiles` list, the gated branch stays EXCLUDED, `"R"` **rejects**. This is the library's behaviour on both backends; the command-line tools refuse the name instead (`ENGINE-UNIVERSAL-SERVICES.171`), and `.176` makes it a setup error here too |
+| **profile — an unknown spelling is refused** | same grammar, requesting profile `unknown` | an undeclared spelling is **not coerced**: the alias map passes it through, the grammar declares no such profile, and both backends refuse the request before any reading (`UnknownProfile`, naming `unknown` and `modern`); no input is accepted, `"b"` included. Before `ENGINE-UNIVERSAL-SERVICES.176` the gated branch was silently excluded and `"R"` read as rejected. The case keeps its name, `profile_alias_unknown_passthrough` |
 | **profile — `@profile_includes` reads again** | `@profile_includes: { wide: strict }` over `wide_only \| strict_only \| both`, requesting profile `wide` | a text only `strict` reads (`"s"`) is refused by the first reading and **accepted** by a second one under the included profile; `"x"`, refused by both, **rejects** — since `ENGINE-UNIVERSAL-SERVICES.149` |
 | **profile — the inclusion goes one way** | same grammar, requesting profile `strict` | `strict` includes nothing: `"w"`, a text of `wide` alone, **rejects** |
 

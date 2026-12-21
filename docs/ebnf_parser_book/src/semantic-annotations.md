@@ -236,9 +236,11 @@ derive from the same compiled declaration). An **undeclared** spelling is never 
 declared profile. The two command-line tools refuse it by name (since 2026-12-18,
 `ENGINE-UNIVERSAL-SERVICES.171`): `ast_pipeline … --grammar-profile nosuch` stops with *"profile
 'nosuch' is not declared by this grammar, which declares …"*, and `parseability_probe … --profile
-nosuch` exits 2 with `E_UNSUPPORTED_PROFILE`. The library's interpreter, the parse harness and the
-generated parser's `set_grammar_profile` still take it as given: it matches no `@profiles` list, and
-every rule under a profile is dropped (`ENGINE-UNIVERSAL-SERVICES.176` makes that a setup error).
+nosuch` exits 2 with `E_UNSUPPORTED_PROFILE`; since 2026-12-21 `ast_pipeline` exits 2 on it as well
+(`ENGINE-UNIVERSAL-SERVICES.176`). The library refuses it too, before any reading: the interpreter
+with `InterpretError::UnknownProfile`, the parse harness with `HarnessError::UnknownProfile`. The
+generated parser's `set_grammar_profile` still takes it as given: it matches no `@profiles` list, and
+every rule under a profile is dropped. Name a profile from the parser's `GRAMMAR_PROFILES`.
 
 Keys may be quoted (needed for spellings like `"1364-2005"`) or bare identifier-shaped; targets are
 identifier-shaped canonical profile names.
@@ -260,7 +262,8 @@ Rules of the road:
   request spellings (`2017` → `sv_2017`, …) on the grammar's *name* — the spellings are now
   declared in `grammars/systemverilog.ebnf` itself, and any grammar can declare its own. The
   isolating proof cases live in the structural combinator suite (`profile_alias_resolves`,
-  `profile_alias_unknown_passthrough`).
+  `profile_alias_unknown_passthrough`; the second pins that an undeclared spelling is not coerced,
+  and, since `ENGINE-UNIVERSAL-SERVICES.176`, that both backends refuse it before any reading).
 
 ## Profile inclusion — `@profile_includes`
 

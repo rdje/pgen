@@ -848,14 +848,17 @@ pub const COMBINATOR_CASES: &[CombinatorCase] = &[
         name: "profile_alias_unknown_passthrough",
         combinator: Combinator::ProfileAliasUnknownPassthrough,
         // The pass-through contrast on the SAME grammar: an UNDECLARED spelling is not coerced —
-        // it passes through unresolved, matches no `@profiles` list, and the gated branch stays
-        // EXCLUDED — `"R"` rejects. (The retired regex name-gate's "coerce any explicit value"
-        // quirk is exactly what this pins as NOT happening.)
+        // the alias map passes it through unresolved. (The retired regex name-gate's "coerce any
+        // explicit value" quirk is exactly what this pins as NOT happening.) The grammar declares no
+        // such profile, so since ENGINE-UNIVERSAL-SERVICES.176 both backends refuse the request
+        // before any reading (`UnknownProfile`, naming `unknown` and the declared `modern`): no input
+        // is accepted, `"b"` included. Before, the gated branch was silently EXCLUDED and the
+        // readings looked like verdicts on the text.
         grammar_body: "@entry: true\n@profile_alias: { \"old\": modern }\nstart := base | modern_only\nbase := \"b\"\n@profiles: [\"modern\"]\nmodern_only := \"R\"\n",
-        inputs: &[("b", true), ("R", false), ("x", false)],
+        inputs: &[("b", false), ("R", false), ("x", false)],
         entry_rule: None,
         requested_profile: Some("unknown"),
-        note: "an undeclared spelling passes through unresolved → the gated rule stays EXCLUDED (no coercion)",
+        note: "an undeclared spelling passes through unresolved and the grammar declares no such profile → both backends refuse the request before reading (ENGINE-UNIVERSAL-SERVICES.176)",
     },
     // ── Profile inclusion: the grammar-level `@profile_includes:` directive (ENGINE-UNIVERSAL-SERVICES.149) ──
     CombinatorCase {
@@ -1110,6 +1113,35 @@ pub(crate) fn compare(
             divergence: Some(format!("oracle plumbing failed: {oe}")),
             interp_ast: i.ast_json.as_ref().map(|v| v.to_string()),
         },
+        // `ENGINE-UNIVERSAL-SERVICES.176`: both backends refuse a profile the grammar does not declare, before
+        // reading. They agree when they name the same request and the same declared profiles; a refused request
+        // accepts nothing, which is what the anchor expects.
+        (
+            Err(crate::parse_harness_interpreter::InterpretError::UnknownProfile {
+                requested: interp_requested,
+                declared: interp_declared,
+            }),
+            Err(crate::parse_harness::HarnessError::UnknownProfile {
+                requested: oracle_requested,
+                declared: oracle_declared,
+            }),
+        ) => {
+            let agreed = interp_requested == oracle_requested && interp_declared == oracle_declared;
+            SampleOutcome {
+                input: input.to_string(),
+                interp_accepted: None,
+                oracle_accepted: None,
+                agreed,
+                anchor_ok: !expected_accept,
+                divergence: (!agreed).then(|| {
+                    format!(
+                        "undeclared profile: interp=({interp_requested}, {interp_declared:?}) \
+                         oracle=({oracle_requested}, {oracle_declared:?})"
+                    )
+                }),
+                interp_ast: None,
+            }
+        }
         (Err(ie), Err(oe)) => SampleOutcome {
             input: input.to_string(),
             interp_accepted: None,

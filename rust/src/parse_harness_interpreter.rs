@@ -83,8 +83,8 @@ use crate::ast_pipeline::{
 
 pub use crate::parse_harness::ParseOutcome;
 
-/// A structured failure of the interpreter's *setup* plumbing (loading / normalizing the grammar, or
-/// an unknown entry rule). A *parse rejection* is NOT an error — it is a successful [`ParseOutcome`]
+/// A structured failure of the interpreter's *setup* plumbing (loading / normalizing the grammar, an
+/// unknown entry rule, or a profile the grammar does not declare). A *parse rejection* is NOT an error — it is a successful [`ParseOutcome`]
 /// with `accepted == false`, exactly as for [`crate::parse_harness::compile_and_parse`].
 #[derive(Debug)]
 pub enum InterpretError {
@@ -94,6 +94,11 @@ pub enum InterpretError {
     Load(String),
     /// The requested entry rule is not a rule in the grammar.
     UnknownEntryRule(String),
+    /// `ENGINE-UNIVERSAL-SERVICES.176`: the requested profile is not one the grammar declares, after its
+    /// `@profile_alias` map. No reading is made: under an undeclared name every `@profiles`-gated rule would be
+    /// absent and the reading would look like a verdict on the text. `requested` is the name as asked (trimmed);
+    /// `declared` is the grammar's profile universe, sorted. A grammar that declares no profile takes any name.
+    UnknownProfile { requested: String, declared: Vec<String> },
     /// The grammar has no rules at all (empty `rule_order`).
     EmptyGrammar,
 }
@@ -110,6 +115,11 @@ impl fmt::Display for InterpretError {
             InterpretError::UnknownEntryRule(r) => {
                 write!(f, "parse-harness interpreter: entry rule '{r}' is not defined in the grammar")
             }
+            InterpretError::UnknownProfile { requested, declared } => write!(
+                f,
+                "parse-harness interpreter: profile '{requested}' is not declared by this grammar, which declares {}",
+                declared.join(", ")
+            ),
             InterpretError::EmptyGrammar => {
                 write!(f, "parse-harness interpreter: grammar defines no rules")
             }
@@ -145,7 +155,8 @@ pub struct InterpretOptions {
 ///
 /// # Errors
 /// Returns [`InterpretError`] only for *setup* failures (missing grammar file, a normalization
-/// failure, an unknown entry rule). A grammar that simply *rejects* the input is a successful
+/// failure, an unknown entry rule, a profile the grammar does not declare:
+/// [`InterpretError::UnknownProfile`]). A grammar that simply *rejects* the input is a successful
 /// `Ok(ParseOutcome { accepted: false, .. })`.
 ///
 /// Requires the `ebnf_dual_run` feature (the EBNF frontend that reads a `.ebnf` directly). To parse
@@ -367,6 +378,15 @@ fn interpret_parse_gen_ast_core(
     selection_recorder: Option<SelectionRecorder>,
     refusal_pass: bool,
 ) -> Result<(ParseOutcome, Vec<BranchSelectionLogEntry>), InterpretError> {
+    // `ENGINE-UNIVERSAL-SERVICES.176`: the one door of every gen-AST entry point refuses a profile the grammar does
+    // not declare before any reading, as `ast_pipeline` and the embedding API do (`.171`). The profile a reading
+    // includes (`@profile_includes`, below) is the grammar's own, so only the requested one is checked.
+    if let (Some(requested), Some(annotations)) = (active_profile, annotations)
+        && let Err(declared) = crate::ast_pipeline::resolve_requested_profile(annotations, requested)
+            .map_err(|err| InterpretError::Load(format!("profile directives: {err}")))?
+    {
+        return Err(InterpretError::UnknownProfile { requested: requested.trim().to_string(), declared });
+    }
     let record_selections = selection_recorder.is_some();
     let mut included = None;
     let first = interpret_parse_gen_ast_once(
@@ -4140,6 +4160,70 @@ mod tests {
             selections.is_empty(),
             "a reject yields no derivation log; got {selections:?}"
         );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.176`: a profile the grammar does not declare is a setup error on every gen-AST door
+    /// (the plain reading, the reading with selections, the refusal reading) and on the path door, before any
+    /// reading; an alias, a declared name and no profile read as before; an unprofiled grammar takes any name.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn eus176_an_undeclared_profile_is_a_setup_error_on_every_door() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test_scratch/eus176_profiles");
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let grammar = dir.join("profiles.ebnf");
+        std::fs::write(
+            &grammar,
+            concat!(
+                "@entry: true\n",
+                "@profile_alias: { \"old\": modern }\n",
+                "start := base | modern_only\n",
+                "base := \"b\" bad?\n",
+                "@profiles: [\"modern\"]\n",
+                "modern_only := \"R\"\n",
+                "@refusal: { code: \"no_x\", clause: \"x follows no b\" }\n",
+                "bad := \"x\"\n",
+            ),
+        )
+        .expect("write grammar");
+        let (tree, order, annotations, name) = load_normalized_gen_ast_for_interpret(&grammar).expect("load");
+        let annotations = annotations.as_ref();
+        let refused = |err: InterpretError| match err {
+            InterpretError::UnknownProfile { requested, declared } => (requested, declared),
+            other => panic!("not an undeclared profile: {other:?}"),
+        };
+        let want = ("unknown".to_string(), vec!["modern".to_string()]);
+        assert_eq!(
+            refused(interpret_parse_gen_ast(&name, Some("unknown"), &tree, &order, annotations, None, "b").expect_err("plain")),
+            want
+        );
+        assert_eq!(
+            refused(
+                interpret_parse_gen_ast_with_selections(&name, Some(" unknown "), &tree, &order, annotations, None, "b")
+                    .expect_err("with selections")
+            ),
+            want
+        );
+        assert_eq!(
+            refused(interpret_read_refusal(&name, Some("unknown"), &tree, &order, annotations, None, "bx").expect_err("refusal")),
+            want
+        );
+        let options = |profile: Option<&str>| InterpretOptions { profile: profile.map(str::to_string), ..InterpretOptions::default() };
+        let message = interpret_parse(&grammar, "b", &options(Some("unknown"))).expect_err("path").to_string();
+        assert_eq!(
+            message,
+            "parse-harness interpreter: profile 'unknown' is not declared by this grammar, which declares modern"
+        );
+        // CONTROLS: an alias, the declared name and no profile read as before.
+        let accepted = |profile: Option<&str>, input: &str| interpret_parse(&grammar, input, &options(profile)).expect("interpret").accepted;
+        assert!(accepted(Some("old"), "R"), "the alias resolves to modern");
+        assert!(accepted(Some("modern"), "R"));
+        assert!(accepted(None, "R"), "no profile: every rule is live");
+        assert!(!accepted(Some("modern"), "x"));
+        // CONTROL: a grammar that declares no profile takes any name, as `.171` keeps it.
+        let plain = dir.join("plain.ebnf");
+        std::fs::write(&plain, "@entry: true\nstart := \"b\"\n").expect("write grammar");
+        assert!(interpret_parse(&plain, "b", &options(Some("unknown"))).expect("an unprofiled grammar").accepted);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.170`: a left-recursive rule under `@profiles`, whose step opens with a lookahead, is read

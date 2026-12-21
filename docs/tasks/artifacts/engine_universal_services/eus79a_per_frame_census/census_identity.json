@@ -3,12 +3,12 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "PGEN-SV-AST-SHAPE-FIDELITY-0017, 2026-12-18: derive_margins.sh re-run on both census files, its output unchanged (debug 2.12x, release 16.57x, separations 5.55x and 7.32x, as every anchor publishes). rust/src/ast_pipeline/mod.rs changed with ENGINE-UNIVERSAL-SERVICES.163 to .180; whether a parser frame's size moved was not measured here: the two census files describe the trees of 2026-08-30 and -31, as the doctrine's NOTE says.",
-    "verified_at_commit": "aec7281597f2db8266070243f2387191cd925095",
+    "confirmed_by": "PGEN-ENGINE-UNIVERSAL-SERVICES-0230, 2026-12-21: derive_margins.sh re-run on both census files, its output unchanged (debug 2.12x, release 16.57x, separations 5.55x and 7.32x, as every anchor publishes; the divisor it reads from rust/src/ast_pipeline/mod.rs is 16). mod.rs changed with ENGINE-UNIVERSAL-SERVICES.176 by one re-export (resolve_requested_profile); whether a parser frame's size moved was not measured here: the two census files describe the trees of 2026-08-30 and -31, as the doctrine's NOTE says.",
+    "verified_at_commit": "4bd7c85fdbda887670c45fec63c6558867762564",
     "inputs": {
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt": "c59db06daa8f67559c0c1145790d4b69de7d45f0d666bb80ddc2db1bd6d9689b",
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_release_96MiB.txt": "9e0af14d880a68a704e59e50f55db16ee494c43996a51faa56243d094b926713",
-      "rust/src/ast_pipeline/mod.rs": "391c71ee827bc12102dc36e559c36f610a3516627d39f4bd1a715759c421b1b0",
+      "rust/src/ast_pipeline/mod.rs": "26bc31beffbc1107c94c03e4d75bea03582270df2e2d659399cd1a153a70ed58",
       "rust/src/dedicated_parse_stack.rs": "5c7679ef92d46428ee6d7c65b49859a8960a3c1960e686c056de460c94a30edc"
     }
   },

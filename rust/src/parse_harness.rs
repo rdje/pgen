@@ -233,6 +233,10 @@ pub enum HarnessError {
     Run { status: Option<i32>, stderr: String },
     /// The probe binary's sentinel-wrapped JSON was missing or unparseable.
     OutputParse { detail: String, stdout: String },
+    /// `ENGINE-UNIVERSAL-SERVICES.176`: the requested profile is not one the generated parser declares
+    /// (`GRAMMAR_PROFILES`, after the parser's `@profile_alias` map), so the probe made no reading. The
+    /// interpreter answers the same request with `InterpretError::UnknownProfile`, so the two backends agree.
+    UnknownProfile { requested: String, declared: Vec<String> },
 }
 
 impl fmt::Display for HarnessError {
@@ -281,6 +285,11 @@ impl fmt::Display for HarnessError {
             HarnessError::OutputParse { detail, stdout } => write!(
                 f,
                 "parse-harness: could not parse the probe's outcome JSON ({detail}).\n--- stdout ---\n{stdout}"
+            ),
+            HarnessError::UnknownProfile { requested, declared } => write!(
+                f,
+                "parse-harness: profile '{requested}' is not declared by this grammar, which declares {}",
+                declared.join(", ")
             ),
         }
     }
@@ -521,12 +530,56 @@ fn run_in_workdir(
     crate::pgen_trace!(TraceLevel::Medium, "parse-harness: run {}", bin.display());
     let run_out = run.output()?;
     if !run_out.status.success() {
-        return Err(HarnessError::Run {
-            status: run_out.status.code(),
-            stderr: String::from_utf8_lossy(&run_out.stderr).into_owned(),
-        });
+        let stderr = String::from_utf8_lossy(&run_out.stderr).into_owned();
+        if run_out.status.code() == Some(UNDECLARED_PROFILE_EXIT)
+            && let Some(refusal) = undeclared_profile_refusal(&stderr)
+        {
+            return Err(refusal);
+        }
+        return Err(HarnessError::Run { status: run_out.status.code(), stderr });
     }
     Ok(String::from_utf8_lossy(&run_out.stdout).into_owned())
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.176`: the line a probe prints on its standard error, and the code it exits with,
+/// when it is asked for a profile its parser does not declare.
+const UNDECLARED_PROFILE_MARKER: &str = "PGEN-PROBE-UNDECLARED-PROFILE";
+const UNDECLARED_PROFILE_EXIT: i32 = 3;
+
+/// The probe's refusal of an undeclared profile, read back from its standard error.
+fn undeclared_profile_refusal(stderr: &str) -> Option<HarnessError> {
+    let fields = stderr
+        .lines()
+        .find_map(|line| line.strip_prefix(UNDECLARED_PROFILE_MARKER)?.strip_prefix('\t'))?;
+    let (requested, declared) = fields.split_once('\t')?;
+    Some(HarnessError::UnknownProfile {
+        requested: requested.to_string(),
+        declared: declared.split(',').filter(|profile| !profile.is_empty()).map(str::to_string).collect(),
+    })
+}
+
+/// The probes' check of the requested profile, written into both probe programs: the name resolved through the
+/// parser's own `@profile_alias` map and lowercased, as `check_requested_profile` resolves it, then looked up in
+/// the parser's `GRAMMAR_PROFILES`; an empty list (an unprofiled grammar) takes any name.
+fn undeclared_profile_guard(struct_name: &str) -> String {
+    format!(
+        r#"    // `ENGINE-UNIVERSAL-SERVICES.176`: a profile this parser does not declare is refused before any reading,
+    // as the interpreter refuses it.
+    if let Some(requested) = profile.as_deref() {{
+        let requested = requested.trim();
+        // The generated parser's own alias table, the one `set_grammar_profile` reads (its compiled annotations
+        // carry no alias map).
+        let resolved = generated::{struct_name}::resolve_grammar_profile_alias(requested).to_ascii_lowercase();
+        let declared = generated::{struct_name}::GRAMMAR_PROFILES;
+        if !declared.is_empty() && !declared.contains(&resolved.as_str()) {{
+            eprintln!("{marker}\t{{}}\t{{}}", requested, declared.join(","));
+            std::process::exit({code});
+        }}
+    }}
+"#,
+        marker = UNDECLARED_PROFILE_MARKER,
+        code = UNDECLARED_PROFILE_EXIT,
+    )
 }
 
 /// The throwaway crate + its bin are named this so the harness knows the built binary path.
@@ -582,6 +635,7 @@ serde_json = "1.0"
 }
 
 fn render_probe_main(parser_src: &Path, struct_name: &str, read_refusal: bool) -> String {
+    let guard = undeclared_profile_guard(struct_name);
     let refusal_expr = if read_refusal {
         format!(
             r#"{{
@@ -620,7 +674,7 @@ fn main() {{
     // `JSON-RFC8259.6`: with the encodings this parser's grammar allows its files.
     let asked_arena = pgen::NodeArena::new();
     let asked = generated::{struct_name}::new("", &asked_arena, Box::new(pgen::NoOpLogger));
-    let allowed = asked.semantic_runtime_annotations().source_encodings();
+{guard}    let allowed = asked.semantic_runtime_annotations().source_encodings();
     let input = pgen::source_text::read_source_file_as(input_path, allowed)
         .expect("read input file")
         .text;
@@ -680,6 +734,7 @@ fn main() {{
 /// The throwaway `main` of [`compile_and_drive`]: the script's calls written out as the method calls
 /// they are, each followed by a reading of the parser.
 fn render_drive_main(parser_src: &Path, struct_name: &str, script: &DriveScript) -> String {
+    let guard = undeclared_profile_guard(struct_name);
     let mut setup = String::new();
     if script.coverage {
         setup.push_str("    parser.enable_coverage();\n");
@@ -734,7 +789,7 @@ fn main() {{
     // `JSON-RFC8259.6`: with the encodings this parser's grammar allows its files.
     let asked_arena = pgen::NodeArena::new();
     let asked = generated::{struct_name}::new("", &asked_arena, Box::new(pgen::NoOpLogger));
-    let allowed = asked.semantic_runtime_annotations().source_encodings();
+{guard}    let allowed = asked.semantic_runtime_annotations().source_encodings();
     let input = pgen::source_text::read_source_file_as(input_path, allowed)
         .expect("read input file")
         .text;

@@ -921,10 +921,54 @@ fn main() -> Result<()> {
     // release / ≈70 MB debug for SV, vs the 8 MB default main stack.
     // Wrapping the whole body keeps thread-local trace/dump configuration
     // and the parses on the same thread.
-    pgen::dedicated_parse_stack::run_cli_main_on_dedicated_parse_stack(
+    let result = pgen::dedicated_parse_stack::run_cli_main_on_dedicated_parse_stack(
         "pgen-ast-pipeline",
         pipeline_main,
-    )
+    );
+    // `ENGINE-UNIVERSAL-SERVICES.176`: a refused request exits 2, every other error 1 (what returning the error
+    // does), with the text returning it prints.
+    if let Err(err) = &result
+        && exit_code_for(err) == 2
+    {
+        eprintln!("Error: {err:?}");
+        std::process::exit(2);
+    }
+    result
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.176`: a profile the grammar does not declare, refused before any reading. `main`
+/// exits 2 on it, as on a usage error, and 1 on every other error, so a caller tells a refused request from a
+/// failed run without reading the message.
+#[derive(Debug)]
+struct UndeclaredProfile(String);
+
+impl std::fmt::Display for UndeclaredProfile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for UndeclaredProfile {}
+
+/// The process's exit code for an error `pipeline_main` returned.
+fn exit_code_for(err: &anyhow::Error) -> i32 {
+    if err.chain().any(|cause| cause.is::<UndeclaredProfile>()) { 2 } else { 1 }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.176`: `check_requested_profile`'s refusal as `main` reports it, with `.171`'s text:
+/// an [`UndeclaredProfile`] (exit 2) when the grammar declares other profiles, a plain error (exit 1) when its
+/// profile directives do not compile.
+fn profile_refusal(
+    grammar_name: &str,
+    annotations: &pgen::ast_pipeline::Annotations,
+    requested: &str,
+    err: String,
+) -> anyhow::Error {
+    let message = format!("Grammar '{grammar_name}': {err}");
+    match pgen::ast_pipeline::resolve_requested_profile(annotations, requested) {
+        Ok(Err(_)) => anyhow::Error::new(UndeclaredProfile(message)),
+        _ => anyhow::anyhow!(message),
+    }
 }
 
 fn pipeline_main() -> Result<()> {
@@ -2777,7 +2821,7 @@ fn apply_grammar_profile_filter_resolved(
     // `ENGINE-UNIVERSAL-SERVICES.171`: a profile this grammar does not declare is refused here, as the
     // embedding API refuses it; it used to drop every rule under a profile without a word.
     pgen::ast_pipeline::check_requested_profile(annotations, requested_profile)
-        .map_err(|err| anyhow::anyhow!("Grammar '{}': {}", grammar.grammar_name, err))?;
+        .map_err(|err| profile_refusal(&grammar.grammar_name, annotations, requested_profile, err))?;
 
     let retained_rule_order = grammar
         .rule_order
@@ -4750,7 +4794,7 @@ fn run_interpret_parse(
     // declare is refused by name, never read as the text's rejection at position 0.
     if let (Some(requested), Some(annotations)) = (profile, grammar.annotations.as_ref()) {
         pgen::ast_pipeline::check_requested_profile(annotations, requested)
-            .map_err(|err| anyhow::anyhow!("Grammar '{}': {}", grammar.grammar_name, err))?;
+            .map_err(|err| profile_refusal(&grammar.grammar_name, annotations, requested, err))?;
     }
 
     // The shared source decoder, so a Latin-1 corpus row reaches the interpreter the same way it
@@ -7170,6 +7214,18 @@ mod tests {
             refused.contains("'nosuch' is not declared by this grammar, which declares loose, strict"),
             "{refused}"
         );
+
+        // `ENGINE-UNIVERSAL-SERVICES.176`: both refusals exit 2; any other error exits 1.
+        let refused = super::apply_grammar_profile_filter_resolved(fixture(true), Some("nosuch"))
+            .err()
+            .expect("refused by the filter");
+        assert_eq!(super::exit_code_for(&refused), 2, "{refused:?}");
+        let refused = super::run_interpret_parse(&fixture(true), "/nonexistent/pgen_171.txt", Some("nosuch"), None, None)
+            .expect_err("refused by --interpret-parse");
+        assert_eq!(super::exit_code_for(&refused), 2, "{refused:?}");
+        let failed = super::run_interpret_parse(&fixture(true), "/nonexistent/pgen_171.txt", Some("strict"), None, None)
+            .expect_err("a declared profile, a missing input file");
+        assert_eq!(super::exit_code_for(&failed), 1, "{failed:?}");
     }
 
     /// A fixture's annotations with `@entry: true` on `rule`: what every grammar must declare.

@@ -23914,7 +23914,8 @@ cross) and a new blocking doctrine.
   `.177` (a resource stop for depth), and how a change to them is versioned and announced. GRAMORPH reads it first.
 - **Joins.** `API-REFERENCE` documents each item by rustdoc; this contract says what the items promise, and the reference
   links it (`API-REFERENCE.4`).
-- **Schedule.** With `.176` and `.177`, which define two of the categories; written when they are.
+- **Schedule.** With `.176` and `.177`, which define two of the categories; written when they are. `.176` is written
+  (2026-12-21: `InterpretError::UnknownProfile`, `HarnessError::UnknownProfile`, `ast_pipeline` exit 2); `.177` is not.
 
 ### ✅ `.182` — DONE 2026-12-19 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (OPS tier, the gate `PARSE-COST-RATCHET`; opened 2026-12-19 by the emission chain's planned stop) — the parse-cost ratchet could not let a functional release through with its cost owned
 
@@ -24157,7 +24158,7 @@ cross) and a new blocking doctrine.
   add a success case. The driver writes only under the scratch directory it is given (read 2026-12-18).
 - **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`, with `.174` to `.176`.
 
-### ⛔ `.176` — `todo` (ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
+### ✅ `.176` — `done` 2026-12-21 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0230`; ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
 
 - **Found 2026-12-18**, checking what `.171` promises a library consumer. `.171` refuses an undeclared profile in the two command-line tools: `main.rs` through `check_requested_profile`, and `parseability_probe` through the embedding API. The library paths a Rust consumer calls do not refuse it. `parse_harness_interpreter::interpret_parse` and the prepared interpreter resolve the spelling through `resolve_profile_alias` (`interpret_parse_gen_ast_once`), which passes an unmatched name through. The throwaway probe of `parse_harness::compile_and_parse` calls the generated `set_grammar_profile`, which does the same. Every rule under `@profiles` is then dropped, and the reading is `accepted=false` at position 0, a wrong verdict that looks like a rejection. Measured: `ast_pipeline grammars/json.ebnf --interpret-parse` with `--grammar-profile rfc_9999` on `[1, 2]` reads `Backtrack { position: 0 }`, on this build and on `rel121r` (the CLI half of `.171` is not yet released).
 - **A decided behaviour stands in the way.** The combinator suite pins the pass-through on purpose: case `profile_alias_unknown_passthrough` (`rust/src/parse_harness_combinator_suite.rs`) asks for `unknown` and expects the gated branch refused, citing `PROFILE-ALIAS` D2 ("unmatched requests pass through UNCHANGED"). D2 is about the alias map, and it holds: an unmatched spelling is not coerced to another profile. What changes is the next step, the check that the grammar declares the result. The case moves from "refused text" to "setup error on both backends", with the D2 line and this leaf cited.
@@ -24185,6 +24186,59 @@ cross) and a new blocking doctrine.
   the message is `.171`'s, and the exit code is this leaf's to change. Told to GRAMORPH (mail
   `msg_01a28cfbc1cd7332a115d11a406cd6ef`).
 - **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`, with `.174` and `.175`; `.174` and `.175` may go into that release (their state lines), `.176` and `.177` follow it.
+- **Done 2026-12-21**, as designed above, in six files:
+  - `semantic_runtime.rs`: `resolve_requested_profile(annotations, requested)`, the one reading of a request: the
+    name through the grammar's `@profile_alias` map, lowercased, then `Ok(resolved)` when the grammar declares it or
+    declares no profile, else `Err(declared)`, sorted. `check_requested_profile` keeps its message and calls it.
+  - `parse_harness_interpreter.rs`: `InterpretError::UnknownProfile { requested, declared }`, raised at the top of
+    `interpret_parse_gen_ast_core`, the door every gen-AST and path entry point passes, before any reading.
+  - `parse_harness.rs`: the parse program (its refusal pass included) and the driven-entry program check the request
+    against the generated parser's `GRAMMAR_PROFILES`, the name resolved first by the parser's own
+    `resolve_grammar_profile_alias`, the table `set_grammar_profile` reads. An undeclared name prints
+    `PGEN-PROBE-UNDECLARED-PROFILE` with the name and the declared list and exits 3, which the harness reads as
+    `HarnessError::UnknownProfile { requested, declared }`.
+  - `main.rs`: the two `check_requested_profile` sites (the profile filter and `--interpret-parse`) raise a typed
+    `UndeclaredProfile` error; `main` prints it as `anyhow` does and exits 2. Every other error still exits 1.
+  - `parse_harness_combinator_suite.rs`: `profile_alias_unknown_passthrough` expects `UnknownProfile` from both
+    backends, all three inputs refused before any reading; `compare` agrees when both name the same request and list.
+  - A defect of mine, caught by the combinator gate before any commit: the first build resolved the alias in the probe
+    through the parser's compiled annotations, which in a generated parser carry no alias map (the alias map is the
+    constant `GRAMMAR_PROFILE_ALIASES`). `profile_alias_resolves` failed on 3 of 3 inputs: *"oracle plumbing failed:
+    parse-harness: profile 'old' is not declared by this grammar, which declares modern"*. Repaired to the parser's
+    own table; the case reads CLEAN.
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — GRAMORPH's driver on `1.0.256`'s `ast_pipeline` (2026-12-19, above): for
+    `--grammar-profile unknown`, `.171`'s message and exit 1, so the driver exited 2 ("unexpected outcome"); the
+    library interpreter took the name and read the text with every `@profiles` rule absent (the combinator case
+    `profile_alias_unknown_passthrough` pinned `("b", true), ("R", false)`).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: `.171` made the refusal a check of the command-line tools, and `main`
+    returned it as an `anyhow` error, which exits 1 like any other; the library's entry points and the harness's probe
+    programs never asked whether the grammar declares the name. WHERE: `git log -S 'fn check_requested_profile'` names
+    one commit, `96cbf3b4e` (`.171`, 2026-12-19), whose call sites are in `main.rs` only; `git log -S
+    'profile_alias_unknown_passthrough'` names `8a8688e40` (`PROFILE-ALIAS.2`, 2026-07-07), which pinned the pass-through.
+  - [x] **FIX** — ENGINE tier, no grammar identifier in the code (`check_engine_neutrality.sh`: OK, 0 language tokens in
+    production code over 48 files). Why not a grammar or a directive: the declared universe is already the grammar's own
+    (`@profiles`, `@default_profile`, `@profile_alias`); the engine failed to read it at every door.
+  - [x] **ADDRESSED (verified)** — GRAMORPH's driver on the tree's debug `ast_pipeline` (read before it ran; it writes
+    only under the scratch directory given): the five controls pass, then `exit=2`, *"undeclared profile returned a
+    distinct setup failure"*, driver exit 0, on the first build and on the repaired one; the unit tests
+    `a_requested_profile_is_declared_or_refused`, `eus176_an_undeclared_profile_is_a_setup_error_on_every_door` and
+    `main.rs`'s `the_profile_filter_returns_the_profile_it_filtered_by` (exit codes 2, 2 and 1) pass; the combinator
+    gate reads 39 of 39 cases CLEAN, `profile_alias_resolves` and `profile_alias_unknown_passthrough` among them.
+  - [x] **NO REGRESSION** — on the repaired tree: `parse_harness_equivalence::gate` (4 passed) and
+    `parse_harness_semantic_suite::gate` (2 passed); `clippy_on_rust_change` passed (3 min 50 s); the library suite
+    `test result: ok. 1620 passed; 0 failed; 38 ignored; 8 filtered out` (`lib_unit_test_gate`, 5 min 24 s; the 8 filtered out are the three gates' tests, run above); no generated parser moved (`git status`: no `generated/` path); the generated-reproducibility rebaseline: all 11 families re-derive byte-identically (0 sites); the per-frame census record re-stamped, `derive_margins.sh` unchanged on both census files (debug 2.12x, release 16.57x), since `mod.rs` moved by one re-export. Time: SystemVerilog's sample/profile census
+    (`--report-sample-parity`, 145 checks in one process, each a profiled `interpret_parse_gen_ast`), three alternating
+    rounds of `1.0.256`'s debug build (`048cecc13aa5`; only `stimuli_generator.rs` differs from HEAD under `rust/src`)
+    and the tree's (`0249eeaa2979`): stdout byte-identical in every round; instructions retired, lowest of three,
+    1,391,747,864,810 → 1,399,455,166,021 (+0.554 %; repeat spread 0.089 % and 0.133 %), about 53 million per check in
+    the debug build; seconds 111 to 138 on both, inside the host's noise. Accepted: the check walks the annotations
+    twice per call; carrying the declared list in the compiled annotations would remove that, done only if a
+    consumer's reading rate shows the cost.
+  - [x] **LOCKSTEP** — `docs/book/src/parse-harness.md` (the setup error with a Rust example; exit 2 in the
+    `--interpret-parse` section; the combinator table row), `docs/book/src/annotation-system.md`,
+    `docs/ebnf_parser_book/src/semantic-annotations.md`, `docs/ebnf_parser_book/src/public-api.md` (the flag's row; the
+    exit codes, with an example), `.183`'s schedule, this leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
 
 ### ✅ `.175` — DONE 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, with SystemVerilog `1.0.256` and the releases of the six other families) (ENGINE tier; opened 2026-12-18 from a question of GRAMORPH, a Rust consumer of the library) — a grammar file whose stem is not a Rust identifier makes code generation panic
 
