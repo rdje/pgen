@@ -24241,6 +24241,14 @@ cross) and a new blocking doctrine.
       configurable on the call.
     - GRAMORPH's driver (`depth-result/reproduce.sh`) still exits 2 on anything but the pinned defect. GRAMORPH changes it
       to exit 0 on exit 3, no `accepted=` line and a depth line, and sends the change before PGEN runs it.
+    - **GRAMORPH accepts the corrected design, 2026-12-21.** A whole interpreted parse that meets the ceiling anywhere
+      is `Resource` under either kind of choice, which removes the tree risk it raised. It reads `Resource` on either
+      backend as no verdict, counted apart in its comparisons, so different bounds on the two sides are fine. `position`
+      and `limit` as stated suit it. No configurable ceiling is needed now; one added later keeps 2000 as the default
+      and is optional, so existing calls do not change. **Owed to GRAMORPH:** before going on, word of any population
+      that accepts today and trips the ceiling once the cycle check by (rule, position) is in.
+  - **What remains before code:** RTLSyn's answer on `E_DEPTH_LIMIT`, which it needs for the embedding-API part only.
+    The interpreter, the harness and the command line do not reach RTLSyn, so they may be written first.
 
 ### ✅ `.176` — `done` 2026-12-21 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0230`; ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
 
