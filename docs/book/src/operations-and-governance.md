@@ -321,6 +321,22 @@ the tool's own process; a listing that misses its own reader is treated as no re
 because an earlier hand-written pass read `lsof`'s exit code, which is 1 both when it fails and when it finds
 nothing.
 
+A CI mirror is in progress when a process's command line names its runner (`ci_workflow_local_gate`), or when a
+process holds a file open, or works, under `rust/target/ci_workflow_local_gate`. The tool's own process and the shells
+that started it are left out: a shell that ran `apply` on a run directory names that directory too. The directory alone
+is not the reading. The runner removes its run directory when the mirror passes and keeps it when the mirror fails, as
+evidence for the repair. Until 2026-12-21 (`OPS-MEMSAFE.17`) any entry there stopped every verb, so the kept directory
+of a failed run blocked every pass, and no verb could remove it. Now that directory is an entry like another. The
+mirror's directory is `cited` (records name it), so its removal is explicit, once no record needs the run:
+
+```text
+$ python3 scripts/artifact_cleanup.py apply --allow-cited rust/target/ci_workflow_local_gate/run.x6N5WH
+```
+
+Beside a running mirror every verb stops and names what it read, for example
+`repository: a push-mirror run is live under rust/target/ci_workflow_local_gate (1 process(es) name it, first pid
+4242 …)`.
+
 The first census found 710 stray entries (1.2 GB). Most of them were 510 directories that the library's own tests
 create and never remove, six per test run. That leak is a defect with its own task (`DATA-LOCALITY.5`); until it
 is fixed, the daily pass removes those directories once they are a week old.

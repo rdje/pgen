@@ -42,7 +42,9 @@ that holds one.
 The gates, each read and never assumed; every one is evaluated for every path before anything is removed, and one
 refusal removes nothing:
   repository  no tracked file under rust/target; `git status` empty; scripts/check_no_background_jobs.sh exits 0 AND
-              prints `handoff: OK`; no push-mirror run directory (rust/target/ci_workflow_local_gate/*)
+              prints `handoff: OK`; no push mirror running: no process whose command line names
+              ci_workflow_local_gate and no open file under rust/target/ci_workflow_local_gate (a finished
+              run's kept directory is an entry like another, since OPS-MEMSAFE.17)
   path        repository-relative under rust/target and below it; no symlinked ancestor; it exists; not a cargo-owned
               entry; not a KEEP path, inside one or holding one; not cited unless --allow-cited; no git worktree in it;
               no path at or below it that a tracked file writes out and that exists, unless --allow-named (2026-12-15: a
@@ -107,13 +109,14 @@ class Refusal(Exception):
 
 
 class Context:
-    """The repository a pass acts on, and the two outside commands it runs (the self-test replaces both)."""
+    """The repository a pass acts on, and the three outside readings it takes (the self-test replaces each)."""
 
-    def __init__(self, root, jobs_check=None, sweep_command=None, now=None):
+    def __init__(self, root, jobs_check=None, sweep_command=None, now=None, mirror_processes=None):
         self.root = Path(root)
         self.jobs_check = jobs_check or self._real_jobs_check
         self.sweep_command = sweep_command or self._real_sweep
         self.now = now or time.time
+        self.mirror_processes = mirror_processes or self._real_mirror_processes
 
     def path(self, rel):
         return self.root / rel
@@ -130,6 +133,27 @@ class Context:
         cmd = ["cargo", "sweep", "--time", "1", "-v"] + (["--dry-run"] if dry_run else [])
         proc = subprocess.run(cmd, cwd=self.root / "rust", capture_output=True, text=True)
         return proc.returncode, proc.stdout + proc.stderr
+
+    @staticmethod
+    def _real_mirror_processes():
+        """(pid, command) of each process whose command line names the push mirror's runner (OPS-MEMSAFE.17).
+
+        This process and its ancestors are left out: a shell that started `apply rust/target/ci_workflow_local_gate/run.X`
+        names the runner's directory in its own command line. A reading `ps` cannot give is a refusal, never "none"."""
+        proc = subprocess.run(["ps", "-Ao", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace")
+        rows = {}
+        for line in proc.stdout.splitlines():
+            fields = line.split(None, 2)
+            if len(fields) >= 2 and fields[0].isdigit() and fields[1].isdigit():
+                rows[int(fields[0])] = (int(fields[1]), fields[2] if len(fields) > 2 else "")
+        if proc.returncode != 0 or os.getpid() not in rows:
+            raise Refusal(f"repository: the process listing does not hold this process (rc={proc.returncode}, "
+                          f"{len(rows)} processes); a reading that misses its own reader is no reading")
+        mine, pid = set(), os.getpid()
+        while pid in rows and pid not in mine:
+            mine.add(pid)
+            pid = rows[pid][0]
+        return sorted((pid, cmd) for pid, (_, cmd) in rows.items() if pid not in mine and MIRROR_RUNS.name in cmd)
 
 
 # ---------------------------------------------------------------------------------------------------------------- reads
@@ -397,9 +421,20 @@ def repository_gates(ctx):
     if rc != 0 or not any(line.startswith("handoff: OK") for line in text.splitlines()):
         first = next((line for line in text.splitlines() if line.strip()), "no output")
         reasons.append(f"repository: the background-job census did not print `handoff: OK` (rc={rc}): {first}")
+    # OPS-MEMSAFE.17: a mirror that RUNS stops every verb; the directory a finished run kept (the runner keeps it after a
+    # failure) does not, and `apply` can remove it. Until 2026-12-21 any entry there stopped every verb and none removed it.
     runs = ctx.path(MIRROR_RUNS)
     if runs.is_dir() and any(runs.iterdir()):
-        reasons.append(f"repository: a push-mirror run directory exists under {MIRROR_RUNS}: no cleanup beside a mirror")
+        running = ctx.mirror_processes()
+        held = holders_under([runs], open_paths(ctx)).get(runs, [])
+        live = []
+        if running:
+            live.append(f"{len(running)} process(es) name it, first pid {running[0][0]} `{running[0][1][:100]}`")
+        if held:
+            live.append(f"{len(held)} open path(s) under it, first {held[0]}")
+        if live:
+            reasons.append(f"repository: a push-mirror run is live under {MIRROR_RUNS} ({'; '.join(live)}): "
+                           "no cleanup beside a mirror")
     return reasons
 
 
@@ -852,6 +887,7 @@ def self_test():
             return subprocess.Popen(["sleep", "60"], stdin=handle)
 
     jobs = {"rc": 0, "text": "handoff: OK — stub"}
+    mirrors = {"value": []}
     sweeps = []
 
     def listing(t, extra=()):
@@ -868,7 +904,8 @@ def self_test():
         for d in ("scripts", "docs", "rust/src"):
             (root / d).mkdir(parents=True)
         ctx = Context(root, jobs_check=lambda: (jobs["rc"], jobs["text"]),
-                      sweep_command=lambda dry: (sweeps.append(dry), sweep_reply["value"](t))[1])
+                      sweep_command=lambda dry: (sweeps.append(dry), sweep_reply["value"](t))[1],
+                      mirror_processes=lambda: mirrors["value"])
         (root / ".gitignore").write_text("/rust/target/\n")
         (root / KEEP_FILE).write_text("# keep\nrust/target/keep_me\tthe measured binaries\n"
                                       "rust/target/keep_parent/inner\ta pinned copy\n")
@@ -965,12 +1002,49 @@ def self_test():
         holder.wait()
         holder = None
 
-        # Repository gates.
+        # Repository gates. OPS-MEMSAFE.17: a running mirror stops every verb, by a process that names its runner or by
+        # an open file under its run directory; the directory a finished run kept stops nothing, and `apply` removes it.
         (t / "ci_workflow_local_gate/run.xyz").mkdir(parents=True)
+        (t / "ci_workflow_local_gate/run.xyz/step.log").write_text("log\n")
+        mirrors["value"] = [(4242, "bash ./scripts/ci_workflow_local_gate.sh")]
         rc, text = run(cmd_apply, ctx, ["rust/target/stray_a"], False, False, 7)
-        check("apply stops beside a mirror run directory", rc == 1 and "push-mirror" in text)
-        check("sweep stops beside a mirror run directory", run(cmd_sweep, ctx, False)[0] == 1)
+        check("apply stops beside a running mirror (a process names it)", rc == 1 and "pid 4242" in text)
+        check("sweep stops beside a running mirror (a process names it)", run(cmd_sweep, ctx, False)[0] == 1)
+        mirrors["value"] = []
+        holder = hold(t / "ci_workflow_local_gate/run.xyz/step.log")
+        time.sleep(0.5)
+        rc, text = run(cmd_apply, ctx, ["rust/target/stray_a"], False, False, 7)
+        check("apply stops beside a running mirror (an open file in its run)", rc == 1 and "open path(s) under it" in text)
+        check("sweep stops beside a running mirror (an open file in its run)", run(cmd_sweep, ctx, False)[0] == 1)
+        holder.kill()
+        holder.wait()
+        holder = None
+        rc, text = run(cmd_sweep, ctx, True)
+        check("a finished mirror's kept run directory stops nothing", rc == 0 and "push-mirror" not in text)
+        rc, text = run(cmd_apply, ctx, ["rust/target/ci_workflow_local_gate/run.xyz"], False, False, 7)
+        check("apply removes a finished mirror's kept run directory",
+              rc == 0 and not (t / "ci_workflow_local_gate/run.xyz").exists())
         shutil.rmtree(t / "ci_workflow_local_gate")
+        # The real process reader, on live processes: it lists another process whose command line names the runner, and
+        # leaves out its own process (whose command line names it too, as a shell's does that started `apply` on a run).
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", MIRROR_RUNS.name])
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "another_runner"])
+        try:
+            time.sleep(0.3)
+            listed = [pid for pid, _ in Context._real_mirror_processes()]
+            check("the process reader lists a live process that names the runner", sleeper.pid in listed)
+            check("the process reader leaves out a live process that does not", other.pid not in listed)
+            child = subprocess.run(
+                [sys.executable, "-c", "import os, sys; sys.path.insert(0, sys.argv[1]); import artifact_cleanup as a; "
+                 "print(os.getpid(), *[pid for pid, _ in a.Context._real_mirror_processes()])",
+                 str(Path(__file__).resolve().parent), MIRROR_RUNS.name], capture_output=True, text=True)
+            own, *seen = (child.stdout.split() or ["-1"])
+            check("the process reader leaves out its own process", child.returncode == 0 and own != "-1"
+                  and own not in seen and str(sleeper.pid) in seen)
+        finally:
+            for proc in (sleeper, other):
+                proc.kill()
+                proc.wait()
         (root / "docs/untracked.md").write_text("dirty\n")
         rc, text = run(cmd_apply, ctx, ["rust/target/stray_a"], False, False, 7)
         check("apply stops on a dirty tree", rc == 1 and "not clean" in text)

@@ -84,7 +84,7 @@ and gates any heavy job.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `OPS-MEMSAFE.4` | `todo`; new evidence 2026-12-19 (`PGEN-API-REFERENCE-0001`): the release build of SystemVerilog `1.0.256` waited 3 h 50 min for its start level of 50 % | The room guard's start level and the budget rule are derived from the resident peak, which understates a compressed compiler (its footprint is 18 GB); question 1 owes the footprint field in the marker and the level derived from it. |
-| 2 | `OPS-MEMSAFE.17` | `todo` (opened 2026-12-21, `PGEN-OPS-MEMSAFE-0064`) | The cleanup tool reads a finished mirror's kept run directory as a running mirror: every verb stops, and no verb removes it. The pass of 2026-12-21 removed it by hand behind four gates. |
+| — | `OPS-MEMSAFE.17` | ✅ `done` 2026-12-21 (`PGEN-OPS-MEMSAFE-0065`; opened `-0064`) | The cleanup tool stops on a RUNNING mirror (a process that names its runner, or an open file under its run directory), no longer on a directory: a finished run's kept directory is an entry like another, removable by `apply --allow-cited`. |
 | — | `OPS-MEMSAFE.16` | ✅ `done` 2026-12-21 (`PGEN-OPS-MEMSAFE-0063`; opened 2026-12-19, `PGEN-OPS-MEMSAFE-0062`) | The handoff check reads a path watch that holds the whole ancestor chain of a repository nested under `rust/target`: read-only directory handles in one chain from the root down, nothing else held. 21 literal handle sets on every run. |
 | — | `OPS-MEMSAFE.14` | `closed` 2026-12-14 (`PGEN-OPS-MEMSAFE-0057`): the ReasonBraid host coordinator is no longer used | Kept: the guard's `--same-group` mode and the room guard's deadline, each with its probe; the sizes of the builds. |
 | — | `OPS-MEMSAFE.13` | `done` 2026-12-15 (`PGEN-OPS-MEMSAFE-0059`) | The cleanup tool's `caches` and `prune` steps. |
@@ -242,6 +242,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `2026-12-15` | `OPS-MEMSAFE.5` (recurring) | `apply --stray` · `caches` · `prune` · `sweep` · `apply --allow-cited` on 156 files of finished sub-runs of `rust/target/routed_in_5` · `sv_ceremony_binaries.sh verify` · `du` · `record --summary` | **PASS**: `ARTIFACT-CLEANUP-CACHES: paths=225 9622 -> 9449 MB`; `ARTIFACT-CLEANUP-PRUNE: paths=928 freed_mb=10021 kept_named=32`; `ARTIFACT-CLEANUP-SWEEP: reach=13 11120 -> 10946 MB`; `ARTIFACT-CLEANUP-APPLY: removed=156 freed_mb=2920`; `rust/` 45,545 -> 31,801 MB by `du`; ceremony binaries `OK`; `PGEN-OPS-MEMSAFE-0060` |
 | `2026-12-17` | `OPS-MEMSAFE.5` (recurring) | `census` (`due=yes why=record+debug-size debug_mb=84383 record_age_h=44.5`) · `rm` of named folders under `rust/target/routed_in_5/g24` · `rm` of `Volumes/` in the repository root after reading it (170 files of one census run of 2026-11-30, written to a path without its leading slash; a tracked tool writes them again) · `caches` · `prune` · `sweep` · `du` · `record --summary` | **PASS**: `rust/target` 184 GB -> 57 GB; `g24` 61 GB -> 6 GB; `ARTIFACT-CLEANUP-CACHES: paths=97566 85888 -> 12037 MB, freed 73851 MB`; `ARTIFACT-CLEANUP-PRUNE: paths=14 freed_mb=500`; `ARTIFACT-CLEANUP-SWEEP: freed 3 MB`. `rust/target/eus129r` stays: a tracked file writes out a path in it, so the tool refused; `PGEN-OPS-MEMSAFE-0061` |
 | `2026-12-21` | `OPS-MEMSAFE.5` (recurring) | at the director's request ("Please delete whatever artifacts can be deleted when it is safe to do so"), after CI mirror run 23 and the push of `0d9a37531`, with no build of this project running: `census` (`due=yes why=record debug_mb=35806 record_age_h=60.1`, `cited=387`, `young=204`, `stray=19`, `keep=7`) · `rm` of run 22's kept mirror directory behind four gates (`rust/target/eng171/rm_run22.sh`: no mirror process, `handoff: OK`, no open file under it, the only run directory) · `caches` · `prune` · `sweep` · `apply --allow-cited` on 51 binaries untouched for three days in `rust/target/routed_in_5` (outside the kept PCRE2 paths) and 4 of finished work in `rust/target/eng171`, none named by a tracked file (8 named ones stay) · `apply --stray` · `sv_ceremony_binaries.sh verify` · `du` · `record --summary` | **PASS**: run 22's directory 10,385 MB; `ARTIFACT-CLEANUP-CACHES: paths=7299 37896 -> 14183 MB, freed 23713 MB`; `ARTIFACT-CLEANUP-PRUNE: paths=14 freed_mb=1462 kept_named=35`; `ARTIFACT-CLEANUP-SWEEP: reach=15 28096 -> 27090 MB, freed 1006 MB`; `ARTIFACT-CLEANUP-APPLY: removed=51 freed_mb=9467` and `removed=4 freed_mb=740`; `ARTIFACT-CLEANUP-APPLY: removed=19 freed_mb=0`; `rust/` 104,297 -> 57,524 MB by `du`; ceremony binaries `OK verify copies=3 published=3 reports=6`. Kept: `debug/` 11.9 GB and `release/` 2.1 GB (what the next build reads), four harness build caches of 2.3 to 4.2 GB (the next suites' working set), seven KEEP entries, the cited readings; `PGEN-OPS-MEMSAFE-0064` |
+| `2026-12-21` | `OPS-MEMSAFE.17` | `artifact_cleanup.py --self-test`, this tree and HEAD's · six mutants in throwaway copies · `classify` on this tree by both versions · the commit's hook | **PASS**: `90 cases, 0 failed` (HEAD's `83 cases, 0 failed`); each mutant `rc=1` (3, 3, 5, 2, 1 and 1 cases failed); the 608 entries' classes byte-identical under both tools; `PGEN-OPS-MEMSAFE-0065` |
 
 ## Commit Log
 
@@ -261,6 +262,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0058 (leaf OPS-MEMSAFE.5, the pass of 2026-12-14)` | the pass after `PGEN-OPS-MEMSAFE-0057`, 139.6 hours after the previous one: 44 empty stray directories, the one-day sweep (10,160 MB), the record; the debug cache kept for the whole-crate build; the verification row, the commit row and the changelog line of `PGEN-OPS-MEMSAFE-0057`, which that commit did not write |
 | `OPS-MEMSAFE.13` | `PGEN-OPS-MEMSAFE-0059 (leaf OPS-MEMSAFE.13 DONE)` | `caches`, `prune`, the size clause of `due`, the gate on paths a tracked file writes out, one count per inode; the records that named removed files repaired |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0060 (leaf OPS-MEMSAFE.5, the pass of 2026-12-15)` | the pass the director asked for, its second part through the new steps; the rows and the changelog line of `PGEN-OPS-MEMSAFE-0059` |
+| `OPS-MEMSAFE.17` | `PGEN-OPS-MEMSAFE-0065 (leaf OPS-MEMSAFE.17 DONE)` | the cleanup tool stops on a running mirror, not on a finished run's kept directory |
 | `OPS-MEMSAFE.5`, `OPS-MEMSAFE.17` | `PGEN-OPS-MEMSAFE-0064 (leaf OPS-MEMSAFE.5, the pass of 2026-12-21; leaf OPS-MEMSAFE.17 opened)` | the pass the director asked for: `rust/` 104,297 -> 57,524 MB; the cleanup tool reads a finished mirror's kept directory as a running mirror |
 | `OPS-MEMSAFE.16` | `PGEN-OPS-MEMSAFE-0063 (leaf OPS-MEMSAFE.16 DONE)` | the handoff check reads a watch's chain of ancestor directories under the root as a path watch; ten more literal handle sets, 21 in all |
 | `OPS-MEMSAFE.15`, `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0057 (leaf OPS-MEMSAFE.15; leaf OPS-MEMSAFE.14 closed)` | the handoff check reads a path watch apart (the agent harness's file watcher blocked every handoff); eleven handle sets read on every invocation; `.14` closed, ReasonBraid no longer used |
@@ -290,6 +292,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - `2026-12-02` (20:20): the `.5` pass (`PGEN-OPS-MEMSAFE-0044`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0066`), 30.0 h after the previous one, with no build of this project running and beside no chain of mine: no stray entry, the one-day sweep 174 MB, the Cargo caches of `rust/target/debug` removed whole (51,700 → 2,630 MB), `rust/target` 45.0 GiB after. The handoff check reads `handoff: OK` while the session's mail listener runs (`rb mailbox wait`, a binary of another project with no handle in this repository), so the pass ran without stopping it.
 - `2026-12-07` (14:45): the `.5` pass (`PGEN-OPS-MEMSAFE-0045`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0070`), 114.4 h after the previous one. The census read `due=yes` when the session resumed that morning; the tree then held the release's uncommitted source step, which the gated removal refuses, and the release chain was about to use the debug cache, so the pass waited for the commit (no commit of this project lies between 2026-12-02 21:49 and 2026-12-07 14:37). With no build of this project running, beside peers' single-worker runs on the host: no stray entry, the one-day sweep 1,933 MB, the Cargo caches of `rust/target/debug` removed whole (42,828 → 2,630 MB), `rust/target` 44.6 GiB after. The release chain's next debug build is cold.
 - `2026-12-07` (20:49): the `.5` pass (`PGEN-OPS-MEMSAFE-0046`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0072`, regex `1.1.116`), 6.0 h after the previous one. The census read `due=no`; the pass follows each release commit because the chain refills the debug cache (42,075 MB again after one release). With no build of this project running, beside peers' single-worker builds on the host: the Cargo caches of `rust/target/debug` removed whole (42,075 → 2,649 MB), twelve stray entries (empty test directories a week old), the one-day sweep nothing, `rust/target` 47.0 GiB after. The next debug build is cold. The same commit records in leaf `.4` what that release's build showed: the guard's resident peak read half of the compiler's footprint.
+- `2026-12-21` (21:15 UTC): leaf `.17` done (`PGEN-OPS-MEMSAFE-0065`). The cleanup tool stops on a running mirror (a process that names its runner, or an open file under its run directory), not on a directory; a finished run's kept directory is removable by `apply --allow-cited`. Self-test 90 cases (83 before), six mutants each `rc=1`.
 - `2026-12-21` (19:07 UTC): the `.5` pass (`PGEN-OPS-MEMSAFE-0064`), at the director's request, after CI mirror run 23 and the push: `rust/` 104,297 -> 57,524 MB (46,773 MB freed: run 22's directory, `caches`, `prune`, `sweep`, 55 old binaries). Leaf `.17` opened: the tool's mirror gate stopped every verb on run 22's kept directory, with no mirror running.
 - `2026-12-21` (12:40 UTC): leaf `.16` done (`PGEN-OPS-MEMSAFE-0063`). The handoff check's class of a path watch takes read-only directory handles in one chain from the root down; pid 7045's handle set of 2026-12-19 reads as a watch; 21 literal handle sets, two mutants refused.
 - `2026-12-15` (19:28 UTC): the `.5` pass (`PGEN-OPS-MEMSAFE-0060`), at the director's request; due at 17:57 UTC, and the regex release's chain was running then. `rust/` went from the 149.6 GB the director measured to 31,801 MB: 104 GB before `PGEN-OPS-MEMSAFE-0059`, then 13.7 GB through the tool's new steps and one `apply` on the finished sub-runs of the regex campaign, whose directory is written to every day and so never reaches `prune`'s age. What is left: `debug/` 8.7 GB (libraries and programs of the current tree), the regex campaign 5.4 GB, the measured binaries of the last SystemVerilog release 1.2 GB, and about 16 GB more, most of it scripts, result tables and small logs in the 372 entries that records point to.
@@ -1777,7 +1780,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
     `CHANGES`, `MEMORY.md`.
   - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
 
-## Leaf `.17` — the cleanup tool reads a finished mirror's kept run directory as a running mirror (`todo`; found 2026-12-21, `PGEN-OPS-MEMSAFE-0064`)
+## Leaf `.17` — the cleanup tool reads a finished mirror's kept run directory as a running mirror (✅ `done` 2026-12-21, `PGEN-OPS-MEMSAFE-0065`; found 2026-12-21, `PGEN-OPS-MEMSAFE-0064`)
 
 - **Found 2026-12-21 19:43**, in the pass the director asked for. `artifact_cleanup.py caches --dry-run` and `prune --dry-run`
   stopped with `STOP: repository: a push-mirror run directory exists under rust/target/ci_workflow_local_gate: no cleanup
@@ -1796,3 +1799,37 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   still stops; the same directory with no process passes; the self-test's existing case (`ci_workflow_local_gate/run.xyz`)
   keeps its meaning or is split in two.
 - **Schedule.** After `ENGINE-UNIVERSAL-SERVICES.176`; an OPS script with its own self-test, nothing compiled.
+- **Done 2026-12-21** (`PGEN-OPS-MEMSAFE-0065`), in `scripts/artifact_cleanup.py`:
+  - `repository_gates` stops when the run directory holds an entry AND a mirror is live: a process whose command line
+    names `ci_workflow_local_gate` (`Context.mirror_processes`), or a path open, or a working directory, under it (the
+    tool's one `lsof` listing, `open_paths`). The reason names what it read: `repository: a push-mirror run is live under
+    rust/target/ci_workflow_local_gate (1 process(es) name it, first pid … ; 1 open path(s) under it, first …)`.
+  - `Context._real_mirror_processes` reads `ps -Ao pid=,ppid=,command=` and leaves out this process and its
+    ancestors: the shell that started `apply rust/target/ci_workflow_local_gate/run.X` names the token too. A listing
+    that does not hold this process is a refusal, as `open_paths` refuses one. The self-test replaces the reader.
+  - The header's gate list and the book (`operations-and-governance.md`: how the tool reads a running mirror, the
+    removal of a kept run, with an example) say so.
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — 2026-12-21 19:43: `caches --dry-run` and `prune --dry-run` stopped with `STOP:
+    repository: a push-mirror run directory exists under rust/target/ci_workflow_local_gate: no cleanup beside a mirror`,
+    with no mirror process (`pgrep -f ci_workflow_local_gate` empty) and no open file under the directory (`lsof`).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the gate read the directory, not a running mirror, and the runner keeps its
+    run directory after a failure (`rust/scripts/ci_workflow_local_gate.sh`: `RUN_DIR="$(mktemp -d
+    "$STATE_DIR/run.XXXXXX")"`, removed on success only). WHERE: `repository_gates`, `runs.is_dir() and
+    any(runs.iterdir())`; `git log -S 'MIRROR_RUNS'` names one commit, `55be66a33` (`OPS-MEMSAFE.11`, 2026-11-19), the
+    tool's first, so the reading was the gate's from the start.
+  - [x] **FIX** — OPS tier, one script: the gate stops on what it means (a live mirror). No engine, grammar or parser
+    byte.
+  - [x] **ADDRESSED (verified)** — `--self-test`: `ARTIFACT-CLEANUP-SELF-TEST: 90 cases, 0 failed` (HEAD's: 83): the
+    two old mirror cases are replaced by nine. A process that names the runner stops `apply` and `sweep`; an open file in
+    the run stops both; a kept run with neither stops nothing (`sweep --dry-run` rc 0); `apply` removes it; and on
+    live processes the real reader lists one that names the runner, leaves out one that does not, and leaves out its
+    own process although its command line names the runner.
+  - [x] **NO REGRESSION** — the other 81 cases unchanged and passing; six mutants, each one part disabled in a
+    throwaway copy under `rust/target`, each fail (`rc=1`): the process reading off (3 cases fail), the handle reading
+    off (3), the gate off (5), the directory stopping again (2: *a finished mirror's kept run directory stops nothing*,
+    *apply removes …*), the ancestors kept (1), the name filter off (1); the classes of this tree's 608 top-level
+    entries by HEAD's tool and by this one are byte-identical (5 `cargo`, 387 `cited`, 6 `keep`, 13 `stray`, 197
+    `young`); the 52 doctrines in the commit's hook.
+  - [x] **LOCKSTEP** — the script and its header, `docs/book/src/operations-and-governance.md`, this leaf, the frontier,
+    `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.

@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-21 - PGEN-OPS-MEMSAFE-0065 (leaf OPS-MEMSAFE.17 done: the cleanup tool stops on a running mirror, not on a finished run's kept directory)
+
+- `scripts/artifact_cleanup.py`: every verb stopped on any entry under `rust/target/ci_workflow_local_gate`, so the
+  directory the mirror's runner keeps after a failure blocked the daily pass, and no verb could remove it (the pass of
+  2026-12-21 removed run 22's by hand). The gate now stops when a mirror is live: a process whose command line names the
+  runner (the tool's own process and its ancestors left out), or a file open under the run directory. The kept
+  directory is an entry like another: `apply --allow-cited rust/target/ci_workflow_local_gate/run.XXXXXX`.
+- Verified: `--self-test` 90 cases, 0 failed (83 before; nine new cases, two replaced, three of them on live processes);
+  six mutants each fail. Book: `operations-and-governance.md`.
+
 ## 2026-12-21 - PGEN-ENGINE-UNIVERSAL-SERVICES-0230 (leaf ENGINE-UNIVERSAL-SERVICES.176 done: an undeclared profile is a setup error in the library and exit 2 in ast_pipeline)
 
 - **What changes for a caller.** A profile the grammar does not declare, after its `@profile_alias` map, is refused
