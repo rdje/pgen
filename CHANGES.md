@@ -1,5 +1,18 @@
 # CHANGES.md
 
+## 2026-12-21 - PGEN-OPS-MEMSAFE-0063 (leaf OPS-MEMSAFE.16 done: the handoff check reads a path watch on a repository nested under rust/target as a watch, not a job)
+
+- **The handoff check** (`scripts/check_no_background_jobs.sh`): Git's file monitor, started by the harness on a clone of
+  this repository nested under `rust/target`, holds read-only handles on that clone's root and on every directory above
+  it. The check read those handles under this root as a job and blocked the §8 pass of 2026-12-19. The class of a path
+  watch now takes read-only directory handles in one chain from the root down, besides the root and its parent, with
+  nothing else held. A chain with a gap, two branches, a file or a write handle in it, a file beside it, no parent, or a
+  working directory inside the repository still blocks. The check reads 21 literal handle sets on every run (ten new,
+  one of them the monitor's of 2026-12-19, which `HEAD`'s reader read as `7 hnd 7` and the new one reads as `7 wat 7`).
+  Live: `handoff: OK`, the same verdict as `HEAD`'s script on the same host. Two mutants refused, rc 2.
+- **Book**: *Operations and Governance*, the chain case with its handle set. **Decision record**: an addendum to the
+  handoff rule.
+
 ## 2026-12-21 - PGEN-ENGINE-UNIVERSAL-SERVICES-0229 (the sample generator writes what SystemVerilog 1.0.256 reads: the closed-loop residual is 0 and 0 again; the release ceremony runs the stimuli gate)
 
 - **CI mirror run 22 was red** (`CI-PARITY-GATE-ROT.125`, 2026-12-19): the SystemVerilog stimuli gate's closed-loop residual

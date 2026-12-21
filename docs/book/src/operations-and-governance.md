@@ -368,13 +368,42 @@ same way.
 
 Each condition is needed, and a process that misses one blocks as before: the root held open without its parent
 (a job can write through such a descriptor), a watch from a working directory inside the repository, a watch
-beside any open file of the repository, and a watch whose command line names the repository. Eleven example
+beside any open file of the repository, and a watch whose command line names the repository. Twenty-one example
 handle sets are read on every run beside the fifteen command lines, and the check refuses to answer (exit 2) if
 one of either kind is read wrongly.
 
 What a path watch does not say: what the process does with the events. A watcher that starts work when a file
 changes is seen through that work, because the process doing it holds a file or runs from the repository. The
 line that lists the path watches is there to be read.
+
+On 2026-12-19 the same monitor blocked the check again, on a different handle set. The harness had started it on a
+clone of this repository that sat inside `rust/target` (a rehearsal copy). A watch holds every directory above the
+root it watches, not only that root's parent:
+
+```text
+git … fsmonitor--daemon run        working directory: the user's home
+  5r  DIR  …/pgen/rust/target/routed_in_5/g24/j8/copy   the watched root, read-only
+  6r  DIR  …/pgen/rust/target/routed_in_5/g24/j8        and each directory above it, read-only:
+  …                                                     g24, routed_in_5, rust/target, rust,
+ 11r  DIR  …/github/pgen                                this repository's root,
+ 12r  DIR  …/github                                     its parent, and further up
+```
+
+So under this repository's root it held more than the root. Since `OPS-MEMSAFE.16` the class takes that shape too:
+besides the root and its parent, read-only *directory* handles that form one chain, each the parent of the next, from
+the root down, and nothing else under the root. Each of these still blocks, and the check reads one example of each
+on every run:
+
+- a chain with a gap (`rust/target/x` and `rust/target`, without `rust`);
+- two branches (`rust` and `docs`);
+- a file in the chain, or a write handle in it;
+- a file beside the chain;
+- no handle on the root's parent;
+- a working directory inside the repository.
+
+Ten of the twenty-one example handle sets are for this case, one of them the handle set above. That day the §8 pass
+went ahead before the repair, by removing the copy, which held nothing that was not committed. The monitor then
+ended by itself, as Git's monitor does when its root is removed.
 
 One shape remains that the check cannot tell apart: a job whose only mention of this repository sits inside such a
 mixed list. That is exactly what the other repository's job looks like. A job of this project that holds a file of

@@ -84,7 +84,7 @@ and gates any heavy job.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `OPS-MEMSAFE.4` | `todo`; new evidence 2026-12-19 (`PGEN-API-REFERENCE-0001`): the release build of SystemVerilog `1.0.256` waited 3 h 50 min for its start level of 50 % | The room guard's start level and the budget rule are derived from the resident peak, which understates a compressed compiler (its footprint is 18 GB); question 1 owes the footprint field in the marker and the level derived from it. |
-| 2 | `OPS-MEMSAFE.16` | `todo` (opened 2026-12-19, `PGEN-OPS-MEMSAFE-0062`) | The handoff check reads Git's file monitor on a repository nested under `rust/target` as a job: the monitor holds the whole ancestor chain of the root it watches, and `.15`'s class covers the root and its parent only. It blocked the §8 pass of 2026-12-19. |
+| — | `OPS-MEMSAFE.16` | ✅ `done` 2026-12-21 (`PGEN-OPS-MEMSAFE-0063`; opened 2026-12-19, `PGEN-OPS-MEMSAFE-0062`) | The handoff check reads a path watch that holds the whole ancestor chain of a repository nested under `rust/target`: read-only directory handles in one chain from the root down, nothing else held. 21 literal handle sets on every run. |
 | — | `OPS-MEMSAFE.14` | `closed` 2026-12-14 (`PGEN-OPS-MEMSAFE-0057`): the ReasonBraid host coordinator is no longer used | Kept: the guard's `--same-group` mode and the room guard's deadline, each with its probe; the sizes of the builds. |
 | — | `OPS-MEMSAFE.13` | `done` 2026-12-15 (`PGEN-OPS-MEMSAFE-0059`) | The cleanup tool's `caches` and `prune` steps. |
 | — | `OPS-MEMSAFE.11` | `done` 2026-11-19 (`PGEN-OPS-MEMSAFE-0038`; corrected `-0039`: the sweep's reach is its own dry run's, 42 profile directories) | `scripts/artifact_cleanup.py`: the §8 pass's census, gated removals, sweep and record, with a self-test that twelve mutants turn RED. The next `.5` pass runs through it. |
@@ -259,6 +259,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0058 (leaf OPS-MEMSAFE.5, the pass of 2026-12-14)` | the pass after `PGEN-OPS-MEMSAFE-0057`, 139.6 hours after the previous one: 44 empty stray directories, the one-day sweep (10,160 MB), the record; the debug cache kept for the whole-crate build; the verification row, the commit row and the changelog line of `PGEN-OPS-MEMSAFE-0057`, which that commit did not write |
 | `OPS-MEMSAFE.13` | `PGEN-OPS-MEMSAFE-0059 (leaf OPS-MEMSAFE.13 DONE)` | `caches`, `prune`, the size clause of `due`, the gate on paths a tracked file writes out, one count per inode; the records that named removed files repaired |
 | `OPS-MEMSAFE.5` | `PGEN-OPS-MEMSAFE-0060 (leaf OPS-MEMSAFE.5, the pass of 2026-12-15)` | the pass the director asked for, its second part through the new steps; the rows and the changelog line of `PGEN-OPS-MEMSAFE-0059` |
+| `OPS-MEMSAFE.16` | `PGEN-OPS-MEMSAFE-0063 (leaf OPS-MEMSAFE.16 DONE)` | the handoff check reads a watch's chain of ancestor directories under the root as a path watch; ten more literal handle sets, 21 in all |
 | `OPS-MEMSAFE.15`, `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0057 (leaf OPS-MEMSAFE.15; leaf OPS-MEMSAFE.14 closed)` | the handoff check reads a path watch apart (the agent harness's file watcher blocked every handoff); eleven handle sets read on every invocation; `.14` closed, ReasonBraid no longer used |
 | `OPS-MEMSAFE.14` | `PGEN-REGEX-PCRE2-0083 (leaf OPS-MEMSAFE.14 continued; the regex release's commit)` | two more granted runs and the cut-down build's measured cost; which commit check compiles; the whole crate against the day's host; the release committed from a cut-down crate, its whole-crate proof owed; a test unsafe in a cut-down crate |
 | `OPS-MEMSAFE.14` | `PGEN-OPS-MEMSAFE-0056 (leaf OPS-MEMSAFE.14 continued)` | correction of `PGEN-OPS-MEMSAFE-0055`: the session did not end; I prepared an exit over a dirty tree and the director stopped it; the build was then granted: regeneration measured at 1,102 MB in 23 s, the cut-down build stopped by the guard past 4,000 MB, a 7.0 GiB window requested; a commit-check run of mine compiled without a grant; the book's paragraph replaced |
@@ -286,6 +287,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
 - `2026-12-02` (20:20): the `.5` pass (`PGEN-OPS-MEMSAFE-0044`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0066`), 30.0 h after the previous one, with no build of this project running and beside no chain of mine: no stray entry, the one-day sweep 174 MB, the Cargo caches of `rust/target/debug` removed whole (51,700 → 2,630 MB), `rust/target` 45.0 GiB after. The handoff check reads `handoff: OK` while the session's mail listener runs (`rb mailbox wait`, a binary of another project with no handle in this repository), so the pass ran without stopping it.
 - `2026-12-07` (14:45): the `.5` pass (`PGEN-OPS-MEMSAFE-0045`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0070`), 114.4 h after the previous one. The census read `due=yes` when the session resumed that morning; the tree then held the release's uncommitted source step, which the gated removal refuses, and the release chain was about to use the debug cache, so the pass waited for the commit (no commit of this project lies between 2026-12-02 21:49 and 2026-12-07 14:37). With no build of this project running, beside peers' single-worker runs on the host: no stray entry, the one-day sweep 1,933 MB, the Cargo caches of `rust/target/debug` removed whole (42,828 → 2,630 MB), `rust/target` 44.6 GiB after. The release chain's next debug build is cold.
 - `2026-12-07` (20:49): the `.5` pass (`PGEN-OPS-MEMSAFE-0046`), run unasked in the turn of the regex release's commit (`PGEN-REGEX-PCRE2-0072`, regex `1.1.116`), 6.0 h after the previous one. The census read `due=no`; the pass follows each release commit because the chain refills the debug cache (42,075 MB again after one release). With no build of this project running, beside peers' single-worker builds on the host: the Cargo caches of `rust/target/debug` removed whole (42,075 → 2,649 MB), twelve stray entries (empty test directories a week old), the one-day sweep nothing, `rust/target` 47.0 GiB after. The next debug build is cold. The same commit records in leaf `.4` what that release's build showed: the guard's resident peak read half of the compiler's footprint.
+- `2026-12-21` (12:40 UTC): leaf `.16` done (`PGEN-OPS-MEMSAFE-0063`). The handoff check's class of a path watch takes read-only directory handles in one chain from the root down; pid 7045's handle set of 2026-12-19 reads as a watch; 21 literal handle sets, two mutants refused.
 - `2026-12-15` (19:28 UTC): the `.5` pass (`PGEN-OPS-MEMSAFE-0060`), at the director's request; due at 17:57 UTC, and the regex release's chain was running then. `rust/` went from the 149.6 GB the director measured to 31,801 MB: 104 GB before `PGEN-OPS-MEMSAFE-0059`, then 13.7 GB through the tool's new steps and one `apply` on the finished sub-runs of the regex campaign, whose directory is written to every day and so never reaches `prune`'s age. What is left: `debug/` 8.7 GB (libraries and programs of the current tree), the regex campaign 5.4 GB, the measured binaries of the last SystemVerilog release 1.2 GB, and about 16 GB more, most of it scripts, result tables and small logs in the 372 entries that records point to.
 - `2026-12-15` (19:22 UTC): leaf `.13` done (`PGEN-OPS-MEMSAFE-0059`). The pass before that commit removed nine files that records name one by one; the leaf says which, what each costs, and which gate refuses it now.
 - `2026-12-14` (17:55 UTC): the `.5` pass (`PGEN-OPS-MEMSAFE-0058`), run unasked in the turn of `PGEN-OPS-MEMSAFE-0057`, 139.6 h after the previous one. No pass is recorded between 2026-12-08 and this one. The census had read `due=yes` at the session's start, and the pass could not run then: the tool asks the handoff check first, and the check blocked on the agent harness's file watcher until leaf `.15` repaired it. 44 stray entries (empty test directories 7 to 12 days old, 0 MB), then the one-day sweep over 24 profile directories, 59,623 to 49,463 MB by the tool's `du`. `rust/target` reads 83 GB where it read 92 GB. The debug cache, 37,081 MB, is under the decision record's 60 GB line and was kept: the whole-crate build that regex release `1.1.117` owes is the next heavy step. Free space 2,514 to 2,522 GiB by the census.
@@ -1706,7 +1708,7 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   host's RAM (addendum 4), this leaf and leaf `.14` (closed), `TASK_TREE`, `CHANGES`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.
 
-## Leaf `.16` — the handoff check reads a path watch on a repository nested under `rust/target` as a job of this project (`todo`; found 2026-12-19, `PGEN-OPS-MEMSAFE-0062`)
+## Leaf `.16` — the handoff check reads a path watch on a repository nested under `rust/target` as a job of this project (✅ `done` 2026-12-21, `PGEN-OPS-MEMSAFE-0063`; found 2026-12-19, `PGEN-OPS-MEMSAFE-0062`)
 
 - **Found 2026-12-19 07:25**, when the §8 pass (`scripts/artifact_cleanup.py caches --dry-run`) refused on `handoff: … STILL
   RUNNING`. `bash scripts/check_no_background_jobs.sh` listed, besides the commit hook and my mail listener, pid 7045:
@@ -1723,10 +1725,50 @@ Process rule recorded in MEMORY: `make -n <target>` before any first-time invoca
   committed version (13 equal `HEAD`, 6 equal `f364e135a`, the commit that landed the rehearsal), so it held nothing unique. It
   was removed (6.4 GB). The monitor then ended by itself (Git's monitor shuts down when its root is removed); it was not
   signalled.
-- **Repair, to write.** The class of `.15`, by property: read-only directory handles forming ONE ancestor chain (each the parent
+- **Repair, as planned on 2026-12-19.** The class of `.15`, by property: read-only directory handles forming ONE ancestor chain (each the parent
   of the one before) that ends at a directory holding a `.git`, nothing else held, a working directory outside the repository,
   a command line naming no path here. Listed as a path watch, never hidden. A control per condition, as `.15` has: a chain
   with a gap, a chain whose end holds no `.git`, a chain beside a file handle, a write handle in the chain each still block.
 - **Done when.** The check reads pid 7045's handle set (recorded above) as a path watch, every existing control of `.15` still
   reads as before, and the new controls block.
-- **Schedule.** After the push of `-0017`; it is an OPS script with its own controls, nothing compiled.
+- **Schedule.** After the push of `-0017`; it is an OPS script with its own controls, nothing compiled. Done on 2026-12-21,
+  before the push and before CI mirror run 23, so that the run covers it.
+- **The repair as made: the `.git` condition dropped.** The plan asked that the chain end at a directory holding a `.git`.
+  The check's built-in controls are literal handle sets with no repository on disk, so a control could not test that
+  condition, and a condition no control tests is not known to work. The class asks the rest: read-only directory handles
+  under the root forming ONE chain, each the parent of the next, from the root down; the root and its parent held as in
+  `.15`; nothing else under the root; a working directory outside; a command line naming no path here (the judge, as in
+  `.15`). So any chain of directories opened read-only from outside, with nothing else held, reads as a watch, listed at
+  every run and never hidden. The reader (`classify_handles`) now reads `lsof`'s type field (`-Fpfatn`) and a new
+  function `chain_ok`; the judge adds the chain's links to the watch only when the process holds the root and its parent
+  and nothing else, and otherwise to its handles. Ten literal handle sets join the eleven of `.15`.
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — pid 7045's handle set as recorded above (the watched clone's root, its ancestors up to
+    `/Volumes`, a working directory in the user's home), entered as a literal handle control and read alone by the reader
+    of `HEAD` (`105bf91af`; `rust/target/eng171/ops16/probe7045_head.sh`): `read 7 hnd 7`, a job holding seven handles
+    at and under the root, which blocks.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: Git's monitor opens the watched root and EVERY directory above it read-only
+    (`lsof -p 7045`, recorded above: ten directory handles, nothing else), so a watch on a repository nested under
+    `rust/target` holds handles under this root besides the root. WHERE: `scripts/check_no_background_jobs.sh`, the judge's
+    line `held = h[p] + 0; watch = w[p] + 0`, which counts every handle under the root that is not the root as held:
+    `git log -S'held = h[p] + 0; watch = w[p] + 0' --format='%h %ad %s' --date=short -- scripts/check_no_background_jobs.sh`
+    prints one commit, `105bf91af 2026-12-14 PGEN-OPS-MEMSAFE-0057`, `.15`'s, written when the only watch seen held the
+    root and its parent.
+  - [x] **FIX** — OPS tier, one host-governance script: the class above, by property, not by a program's name;
+    `git diff --numstat HEAD -- scripts/check_no_background_jobs.sh`: `43 6`.
+  - [x] **ADDRESSED (verified)** — the 21 literal handle sets read as wanted on every run (exit 0), among them pid 7045's
+    set read `7 wat 7`, a path watch of seven directory handles (the root and the six directories of the chain under
+    it), listed and not blocking;
+    `bash -n` rc 0. Read alone by the new reader (`probe7045_new.sh`): `read 7 wat 7`. Live on 2026-12-21 at 12:33 UTC: `handoff: OK — no project-owned background job is running`, rc 0, with
+    the harness's monitor (pid 8579, holding the root and its parent only) listed as a path watch.
+  - [x] **NO REGRESSION** — the eleven handle sets of `.15` are byte-identical in the controls and read as before (the
+    script exits 2 when one is read wrongly; it exited 0). The live verdict equals `HEAD`'s on the same host, the same
+    minute (12:33:47 and 12:33:54 UTC): both rc 0, both list pid 8579 as a path watch; the two outputs differ only in the wording of the watch line
+    and the elapsed time. Two mutants, each a full copy run as a child process, both refused, rc 2: `HEAD`'s reader with
+    the new controls (`handoff: REFUSED (2) — handle control: … read 7 hnd 4, wanted 7 wat 4`, the first chain), and a
+    wrong wanted answer (`read 7 wat 4, wanted 7 hnd 4`). The fifteen
+    command-line controls and the judge's blocking branch are unchanged.
+  - [x] **LOCKSTEP** — the book (*Operations and Governance*: the chain case, its handle set and its controls; "Twenty-one
+    example handle sets"), the decision record of the handoff rule (an addendum), this leaf, the frontier, `TASK_TREE`,
+    `CHANGES`, `MEMORY.md`.
+  - [x] **NEUTRALITY TIER** — OPS: one host-governance script. No engine byte, no grammar byte, no parser byte.

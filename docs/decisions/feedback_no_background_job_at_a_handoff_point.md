@@ -84,3 +84,15 @@ fifteen command lines (exit 2 when one is read wrongly).
 What it cannot tell apart, stated: a process that opened the root and its parent read-only from outside, holds
 nothing else at both samples, and writes through the root's descriptor in between has the same handle set. It is
 listed as a path watch, never hidden, and a person reads that line.
+
+## Addendum 2026-12-21 — a watch holds the chain of its root's ancestors (`OPS-MEMSAFE.16`, `PGEN-OPS-MEMSAFE-0063`)
+
+Found 2026-12-19. The harness's monitor, started on a clone nested under `rust/target`, held read-only handles on the
+clone's root and on every directory above it: `rust/target`, `rust`, this repository's root, its parent and beyond. The
+check blocked the §8 pass on it. Since 2026-12-21 the class of a path watch also takes read-only directory handles under
+the root that form one chain, each the parent of the next, from the root down, beside the root and its parent and
+nothing else under the root. Every other case blocks as before, and the check reads 21 handle sets on every invocation
+(exit 2 when one is read wrongly). Whether the chain's end holds a `.git` is not asked: the controls would need a
+repository on disk to read it. So any chain of directories opened read-only from outside, with nothing else held,
+reads as a watch. It is listed at every run, never hidden, as the addendum of 2026-12-14 says of the root and its
+parent alone.

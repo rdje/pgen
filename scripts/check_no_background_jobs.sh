@@ -37,6 +37,16 @@
 # Each condition is needed (a control per condition, read on every invocation): the root held open WITHOUT its parent
 # is a directory handle a job may write through (`openat`), and still blocks; so does a watch from a cwd inside the
 # repository, a watch beside any handle under the root, and a watch whose command line names the repository.
+# ⛔ OPS-MEMSAFE.16 (2026-12-19, `PGEN-OPS-MEMSAFE-0063`) — A WATCH HOLDS THE WHOLE CHAIN OF ITS ROOT'S ANCESTORS. The same
+# monitor, started on a clone nested under rust/target, held read-only handles on the clone's root and on every directory
+# above it: rust/target, rust, this root, its parent and beyond. Its handles under this root are then not the root alone,
+# and the check blocked the §8 pass on it. The class now takes such a chain, by property:
+#   * read-only DIRECTORY handles under the root that form ONE chain, each the parent of the next, from the root down,
+#     with the root and its parent held as above and nothing else under the root                -> PATH WATCH
+# A chain with a gap, two branches, a file in it, a write handle in it, a file beside it, no parent, or a cwd inside the
+# repository still blocks (a control each). Whether the chain's end holds a `.git` is not asked (the controls would need a
+# repository on disk to read it), so a chain of directories opened read-only from outside, ending anywhere, with nothing
+# else held, reads as a watch: listed at every run, never hidden, like the root and parent alone.
 #
 # ⛔ SCOPE — a HANDOFF check, deliberately NOT a doctrine and NOT wired into .githooks/pre-commit.
 # A commit may legitimately land while a job runs: the pause-signal directive's own rule 3 says to
@@ -177,7 +187,8 @@ names_repo_controls
 #   <pid> cwd <handles>   its working directory is in the repository; <handles> counts every other descriptor there
 #   <pid> hnd <handles>   working directory elsewhere, and it holds <handles> descriptors in the repository
 #   <pid> wat <watches>   a PATH WATCH and nothing else: read-only descriptors on the repository's root and on the
-#                         root's parent directory, no descriptor under the root, working directory elsewhere
+#                         root's parent directory, under the root only read-only directories forming one chain from the
+#                         root down (OPS-MEMSAFE.16), working directory elsewhere; <watches> counts the root and the chain
 # A root descriptor that is not part of such a watch is a handle like any other. "Read-only descriptor" is `lsof`'s
 # access mode `r`: a working directory, a program image and a root directory are printed with a blank mode, so a
 # process that merely STANDS in the root's parent does not hold it. `acc` is emptied at each descriptor, so a mode
@@ -186,18 +197,34 @@ names_repo_controls
 REPO_PARENT="$(dirname "$REPO_ROOT")"
 classify_handles() {
   awk -v R="$REPO_ROOT/" -v RE="$REPO_ROOT" -v UP="$REPO_PARENT" '
+  function chain_ok(p,   n, i, j, k, t, e, parent) {
+    # the directories under the root that p holds read-only: ONE chain, each the parent of the next, from the root down
+    k = split(ch[p], e, SUBSEP)
+    n = 0; for (i = 2; i <= k; i++) e[++n] = e[i]      # ch[p] begins with SUBSEP: e[1] is empty
+    for (i = 2; i <= n; i++) for (j = i; j > 1 && length(e[j]) < length(e[j - 1]); j--) { t = e[j]; e[j] = e[j - 1]; e[j - 1] = t }
+    parent = RE
+    for (i = 1; i <= n; i++) {
+      t = e[i]; sub(/\/[^\/]*$/, "", t)
+      if (t != parent) return 0
+      parent = e[i] }
+    return 1 }
   /^p/ { pid = substr($0, 2); next }
-  /^f/ { fd  = substr($0, 2); acc = ""; next }
+  /^f/ { fd  = substr($0, 2); acc = ""; typ = ""; next }
   /^a/ { acc = substr($0, 2); next }
+  /^t/ { typ = substr($0, 2); next }
   /^n/ { n = substr($0, 2); ro = (acc == "r")
          if (n == UP && ro) up[pid] = 1
          if (index(n, R) == 1 || n == RE) {
            if (fd == "cwd") c[pid] = 1
            else if (n == RE && ro) w[pid]++
+           else if (ro && typ == "DIR") { ch[pid] = ch[pid] SUBSEP n; k[pid]++ }
            else h[pid]++ } }
-  END  { for (p in c) seen[p]; for (p in h) seen[p]; for (p in w) seen[p]
+  END  { for (p in c) seen[p]; for (p in h) seen[p]; for (p in w) seen[p]; for (p in k) seen[p]
          for (p in seen) {
-           held = h[p] + 0; watch = w[p] + 0
+           held = h[p] + 0; watch = w[p] + 0; links = k[p] + 0
+           if (links > 0) {
+             if (watch > 0 && (p in up) && !(p in c) && held == 0 && chain_ok(p)) watch += links
+             else held += links }
            if (watch > 0 && !((p in up) && !(p in c) && held == 0)) { held += watch; watch = 0 }
            if (p in c)        printf "%s cwd %d\n", p, held
            else if (held > 0) printf "%s hnd %d\n", p, held
@@ -229,13 +256,23 @@ handle_controls() {
 7 hnd 1|p7;fcwd;a ;n/home/u;ftxt;a ;n@R@/rust/target/debug/ast_pipeline
 7 wat 1 8 hnd 1|p7;fcwd;a ;n/home/u;f5;ar;n@R@;f6;ar;n@U@;p8;fcwd;a ;n/home/u;f5;ar;n@R@
 |p7;fcwd;a ;n/home/u;f6;ar;n@U@;f7;ar;n@R@2/README.md
+7 wat 4|p7;fcwd;a ;n/home/u;f8;ar;tDIR;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f9;ar;tDIR;n@R@/rust;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@
+7 hnd 3|p7;fcwd;a ;n/home/u;f8;ar;tDIR;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@
+7 hnd 3|p7;fcwd;a ;n/home/u;f8;ar;tDIR;n@R@/rust;f7;ar;tDIR;n@R@/docs;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@
+7 hnd 4|p7;fcwd;a ;n/home/u;f8;ar;tREG;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f9;ar;tDIR;n@R@/rust;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@
+7 hnd 5|p7;fcwd;a ;n/home/u;f8;ar;tDIR;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f9;ar;tDIR;n@R@/rust;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@;f10;ar;tREG;n@R@/README.md
+7 hnd 4|p7;fcwd;a ;n/home/u;f8;au;tDIR;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f9;ar;tDIR;n@R@/rust;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@
+7 hnd 4|p7;fcwd;a ;n/home/u;f8;ar;tDIR;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f9;ar;tDIR;n@R@/rust;f5;ar;tDIR;n@R@
+7 cwd 4|p7;fcwd;a ;n@R@/docs;f8;ar;tDIR;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f9;ar;tDIR;n@R@/rust;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@
+7 wat 7|p7;fcwd;a ;tDIR;n/home/u;f0;ar;tCHR;n/dev/null;f4;au;tKQUEUE;ncount=0, state=0x8;f5;ar;tDIR;n@R@/rust/target/routed_in_5/g24/j8/copy;f6;ar;tDIR;n@R@/rust/target/routed_in_5/g24/j8;f7;ar;tDIR;n@R@/rust/target/routed_in_5/g24;f8;ar;tDIR;n@R@/rust/target/routed_in_5;f9;ar;tDIR;n@R@/rust/target;f10;ar;tDIR;n@R@/rust;f11;ar;tDIR;n@R@;f12;ar;tDIR;n@U@;f13;ar;tDIR;n/Volumes/SSD/Documents;f14;ar;tDIR;n/Volumes/SSD;f15;ar;tDIR;n/Volumes
+7 wat 4 8 hnd 3|p7;fcwd;a ;n/home/u;f8;ar;tDIR;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f9;ar;tDIR;n@R@/rust;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@;p8;fcwd;a ;n/home/u;f8;ar;tDIR;n@R@/rust/target/x;f7;ar;tDIR;n@R@/rust/target;f5;ar;tDIR;n@R@;f6;ar;tDIR;n@U@
 CONTROLS
 }
 handle_controls
 
 sample() {
 # ONE lsof call, pattern-free: which pids hold a repo FILE, which merely inherited a repo cwd, which only watch its path.
-LSOF="$(lsof -u "$(id -u)" -Fpfan 2>/dev/null | classify_handles)"
+LSOF="$(lsof -u "$(id -u)" -Fpfatn 2>/dev/null | classify_handles)"
 
 cwd_in_repo()  { printf '%s\n' "$LSOF" | grep -q "^$1 cwd "; }
 handles_of()   { printf '%s\n' "$LSOF" | awk -v p="$1" '$1==p && $2!="wat" {print $3; exit}'; }
@@ -312,7 +349,7 @@ if [ -n "$TRANSIENT" ]; then
 fi
 if [ -n "$WATCHING" ]; then
   # always listed, never behind --all: this class is new (OPS-MEMSAFE.15) and a person reads what is in it
-  printf '  (path watch: %s process(es) hold a read-only directory handle on the repository root and on its parent, from outside the repository, and no file in it — a subscriber to the system'"'"'s file events, such as a harness'"'"'s `git fsmonitor--daemon`; not a job. pid, elapsed, the command by its first 70 and last 45 characters:)\n' "$(printf '%s\n' "$WATCHING" | wc -l | tr -d ' ')"
+  printf '  (path watch: %s process(es) hold read-only directory handles on the repository root and on its parent (and, for a watch on a repository nested in it, on the directories between), from outside the repository, and no file in it — a subscriber to the system'"'"'s file events, such as a harness'"'"'s `git fsmonitor--daemon`; not a job. pid, elapsed, the command by its first 70 and last 45 characters:)\n' "$(printf '%s\n' "$WATCHING" | wc -l | tr -d ' ')"
   printf '%s\n' "$WATCHING" | awk '{ pid = $1; et = $2; $1 = ""; $2 = ""; sub(/^[ \t]+/, ""); c = $0; if (length(c) > 120) c = substr(c, 1, 70) " … " substr(c, length(c) - 44); printf "    %s %s %s\n", pid, et, c }'
 fi
 if [ -n "$ADVISORY" ]; then
