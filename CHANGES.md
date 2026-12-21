@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-21 - PGEN-OPS-MEMSAFE-0064 (the §8 pass the director asked for: rust/ 104,297 to 57,524 MB; leaf OPS-MEMSAFE.17 opened)
+
+- **The pass** (`OPS-MEMSAFE.5`, `docs/ARTIFACT_CLEANUP.md`), after CI mirror run 23 and the push of `0d9a37531`: run
+  22's kept mirror directory 10,385 MB; `caches` 23,713 MB; `prune` 1,462 MB; `sweep` 1,006 MB; 55 binaries of finished
+  work that no tracked file names, 10,207 MB; 19 stray entries. `rust/` 104,297 → 57,524 MB by `du`; the release
+  ceremony's kept binaries verify `OK`. Kept: what the next build and the next suites read, the KEEP entries, the cited
+  readings.
+- **Leaf `OPS-MEMSAFE.17` opened**: the cleanup tool stops every verb on any directory under
+  `rust/target/ci_workflow_local_gate`, a finished run's kept directory included, and no verb removes one.
+
 ## 2026-12-21 - PGEN-CI-PARITY-GATE-ROT-0146 (CI mirror run 23 green on 035f08e46)
 
 - **CI mirror run 23 passed** (`CI-PARITY-GATE-ROT.125`): `prepare` and all 13 replayed workflow commands, 5 h 54 min,
