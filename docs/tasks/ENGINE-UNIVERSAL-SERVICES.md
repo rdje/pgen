@@ -24195,6 +24195,18 @@ cross) and a new blocking doctrine.
   the driver no longer reading 1. The handoff states the command line's contract for a resource stop, so that GRAMORPH can
   add a success case. The driver writes only under the scratch directory it is given (read 2026-12-18).
 - **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`, with `.174` to `.176`.
+- **Proposed to the consumers 2026-12-21, before any code** (`PGEN-ENGINE-UNIVERSAL-SERVICES-0232`):
+  - the names: `InterpretError::Resource { kind: ResourceKind::Depth, position, limit }` (a whole reading that met the
+    ceiling; a trip inside an alternative of a parse that still succeeds keeps the success); `HarnessError::Resource`
+    with the same fields; the embedding API's new stable diagnostic code `E_DEPTH_LIMIT`, in the contract's
+    `stable_diagnostic_codes` (six codes today), an API minor version; `ast_pipeline --interpret-parse` exit 3 with an
+    `Error:` line naming the depth limit and the byte, and no `accepted=` line (1 stays a rejection, 2 a setup error).
+  - The regex path keeps `E_PARSE_FAILURE` for a pattern nested past 250 groups (`families/regex.rs`,
+    `MAX_NESTING_DEPTH`): that is PCRE2's own rule, a refusal of the text, not a resource stop.
+  - Asked: GRAMORPH (mail `msg_01a29aaad7517ab3902c3fb61591902e`: the names, the fields, exit 3); Nexsim (whether it
+    matches codes exhaustively or treats an unknown one as a failure; the name; any test asserting `E_PARSE_FAILURE` on
+    deep nesting); RGX (whether it compares the code list exactly). RTLSyn (`rtl_frontend`, `rtl_const_expr`) has no
+    session on this host on 2026-12-21: it is asked when its agent is online, before the code is written.
 
 ### ✅ `.176` — `done` 2026-12-21 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0230`; ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
 
