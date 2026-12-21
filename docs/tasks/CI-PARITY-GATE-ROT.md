@@ -6617,13 +6617,26 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Owed.** Each site builds the full set or its own `--target-dir` (the pinned site moves with the parity gate's assertion);
   then invariant (12)'s scope widens from tracked Makefiles to tracked gate scripts, RED-first on these four.
 
-### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 21 GREEN 2026-12-18 on `2ff4872cf`, `PGEN-CI-PARITY-GATE-ROT-0145`; before it run 19 GREEN 2026-12-16 on `64c4b8e83`, `PGEN-CI-PARITY-GATE-ROT-0143`; before it run 18 GREEN 2026-12-15 on `afbe37500`, `PGEN-CI-PARITY-GATE-ROT-0140`, and pushed as `5b86e2934` (`PGEN-CI-PARITY-GATE-ROT-0141`); before it run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed, and run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
+### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 23 GREEN 2026-12-21 on `035f08e46`, `PGEN-CI-PARITY-GATE-ROT-0146`; before it run 22 RED 2026-12-19 on `d3743f933`; before it run 21 GREEN 2026-12-18 on `2ff4872cf`, `PGEN-CI-PARITY-GATE-ROT-0145`; before it run 19 GREEN 2026-12-16 on `64c4b8e83`, `PGEN-CI-PARITY-GATE-ROT-0143`; before it run 18 GREEN 2026-12-15 on `afbe37500`, `PGEN-CI-PARITY-GATE-ROT-0140`, and pushed as `5b86e2934` (`PGEN-CI-PARITY-GATE-ROT-0141`); before it run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed, and run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
 
 - **Why.** Directive §22 (`docs/decisions/feedback_small_checks_per_slice_full_verification_after_feature_completion.md`):
   no full CI, broad regression suite, exhaustive audit or verification matrix between implementation slices, and deferred
   verification tracked in a separate task. This leaf is that task.
 - **Activates** when the agreed feature set is implemented, or before a push (the cadence of 400 unpushed or the director's
   explicit order, `docs/decisions/feedback_push_pacing.md`), whichever comes first.
+- **Run 23 GREEN (2026-12-21 19:33:21).** Launched 2026-12-21 13:39:29 on `035f08e46` (`.184`'s repair,
+  `PGEN-ENGINE-UNIVERSAL-SERVICES-0229`, and `OPS-MEMSAFE.16`, `PGEN-OPS-MEMSAFE-0063`) under the memory guard with a
+  budget of 13,312 MB, agreed with Nexsim, which asked for less than the Makefile target's 16,384 (the guard was called
+  with the target's own command, `make -C rust SHELL=/bin/bash ci_workflow_local_gate`; the six full runs before it
+  peaked at 10.1 to 12.4 GB, so 12 GB could have stopped one). `MIRROR-RC=0`, `prepare` and all 13 replayed workflow
+  commands `ok`, and "Local GitHub workflow parity gate passed". The guard: `completed exit=0 peak_tree_rss=10857MB
+  elapsed=21229s peak_used=87% peak_swapout=38175/s pressure_samples=99` (5 h 54 min; the pressure samples are warnings,
+  never a stop). Inside `sota-exit-gate`, the SystemVerilog stimuli gate that failed run 22 passed
+  (`closed_loop_replay_targets_total: 0`, "SystemVerilog stimuli closed-loop quality gate passed"), and so did the four
+  stages that failed only on its report. Beside it RGX ran debug suites of about 2.6 GB, one at a time, and Nexsim single
+  builds of up to 3 GB; no job of the run failed, and nothing was committed beside it. The run's directory was removed by
+  the runner on success; run 22's directory, `run.x6N5WH`, is no longer evidence for anything open and goes in the §8
+  pass after the push.
 - **Run 22 RED (2026-12-19 13:34:37).** Launched 2026-12-19 07:54:40 on `d3743f933` (the release `-0017` and three
   documents commits) under the memory guard, after RGX's suite ended: `MIRROR-RC=2`, the guard `completed exit=2
   peak_tree_rss=10195MB elapsed=20393s peak_used=81%`. Twelve replayed workflow commands passed (`prepare` and eleven

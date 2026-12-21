@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-21 - PGEN-CI-PARITY-GATE-ROT-0146 (CI mirror run 23 green on 035f08e46)
+
+- **CI mirror run 23 passed** (`CI-PARITY-GATE-ROT.125`): `prepare` and all 13 replayed workflow commands, 5 h 54 min,
+  peak 10,857 MB under a budget of 13,312 MB agreed with Nexsim. The SystemVerilog stimuli gate that failed run 22
+  reads a closed-loop residual of 0. It covers the releases of `-0017`, `.184`'s repair and `OPS-MEMSAFE.16`.
+
 ## 2026-12-21 - PGEN-OPS-MEMSAFE-0063 (leaf OPS-MEMSAFE.16 done: the handoff check reads a path watch on a repository nested under rust/target as a watch, not a job)
 
 - **The handoff check** (`scripts/check_no_background_jobs.sh`): Git's file monitor, started by the harness on a clone of
