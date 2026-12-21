@@ -24207,6 +24207,15 @@ cross) and a new blocking doctrine.
     matches codes exhaustively or treats an unknown one as a failure; the name; any test asserting `E_PARSE_FAILURE` on
     deep nesting); RGX (whether it compares the code list exactly). RTLSyn (`rtl_frontend`, `rtl_const_expr`) has no
     session on this host on 2026-12-21: it is asked when its agent is online, before the code is written.
+  - **Answers, 2026-12-21.** RGX: safe; it never compares `stable_diagnostic_codes` nor matches codes exhaustively, it
+    parses only the regex family, and four of its checks (its refusal explainer, two library tests, its conformance
+    harness, its issue filer) test the prefix `E_PARSE_FAILURE` on the regex path, so a regex refusal keeps that code;
+    PGEN tells RGX before any regex refusal moves to another code. Nexsim: no NexSim code calls PGEN yet (its bridge waits
+    for the director's decision), its contract passes PGEN diagnostics through and stops on any error, an unknown code
+    will be a failure there, no NexSim test asserts `E_PARSE_FAILURE`; the name and meaning suit it, and it asks that the
+    contract state the code's severity. `ParseDiagnostic` (`embedding_api.rs`) has no severity field: a diagnostic comes
+    back in place of a result, so each is an error, and the contract says so for `E_DEPTH_LIMIT`. GRAMORPH and RTLSyn:
+    not yet answered.
 
 ### ✅ `.176` — `done` 2026-12-21 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0230`; ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
 
