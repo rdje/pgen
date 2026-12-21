@@ -24175,8 +24175,9 @@ cross) and a new blocking doctrine.
     Measured before it lands: the interpreter's verdicts on every bank and parity population against today's, and the
     compiled-against-interpreted parity (`.172`'s population).
   - A whole interpreted parse that met the ceiling has no answer: `InterpretError::Resource { kind: Depth, position,
-    limit }`, as GRAMORPH asked. A trip inside an alternative of a parse that still succeeds keeps the success, as on the
-    generated side, where a derivation found stands.
+    limit }`, as GRAMORPH asked. ~~A trip inside an alternative of a parse that still succeeds keeps the success, as on the
+    generated side, where a derivation found stands.~~ **Withdrawn 2026-12-21 (see GRAMORPH's answer below): wrong about the
+    generated side.** A trip anywhere in a whole parse makes the whole parse `Resource`, whatever its outcome.
   - The harness maps the generated probe's `RecursionCeilingContacted` to `HarnessError::Resource` with the same fields,
     so the two backends agree.
   - The embedding API gains a code of its own beside `E_PARSE_FAILURE` for a spent stack. That changes the contract of
@@ -24197,7 +24198,7 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE. Scheduled after SystemVerilog `1.0.256`, with `.174` to `.176`.
 - **Proposed to the consumers 2026-12-21, before any code** (`PGEN-ENGINE-UNIVERSAL-SERVICES-0232`):
   - the names: `InterpretError::Resource { kind: ResourceKind::Depth, position, limit }` (a whole reading that met the
-    ceiling; a trip inside an alternative of a parse that still succeeds keeps the success); `HarnessError::Resource`
+    ceiling; ~~a trip inside an alternative of a parse that still succeeds keeps the success~~, withdrawn below); `HarnessError::Resource`
     with the same fields; the embedding API's new stable diagnostic code `E_DEPTH_LIMIT`, in the contract's
     `stable_diagnostic_codes` (six codes today), an API minor version; `ast_pipeline --interpret-parse` exit 3 with an
     `Error:` line naming the depth limit and the byte, and no `accepted=` line (1 stays a rejection, 2 a setup error).
@@ -24216,6 +24217,30 @@ cross) and a new blocking doctrine.
     contract state the code's severity. `ParseDiagnostic` (`embedding_api.rs`) has no severity field: a diagnostic comes
     back in place of a result, so each is an error, and the contract says so for `E_DEPTH_LIMIT`. GRAMORPH and RTLSyn:
     not yet answered.
+  - **GRAMORPH's answer, 2026-12-21** (Claude messaging, its session in the `gramorph` checkout; ReasonBraid mail
+    stays valid). The names, the fields, `E_DEPTH_LIMIT` with severity error, and exit 3 with an `Error:` line and no
+    `accepted=` line suit it. `position` is to be the byte offset where the bound was first met, the N of the command
+    line's line: agreed. It asked about ordered choice: a kept success after a trip in an earlier alternative can give
+    another tree than an unbounded parse, and its spike compares typed trees between the two backends.
+    - **Read in the code, not run, the same day:** the generated parser keeps no success. Since `.164`,
+      `unless_the_stack_was_spent` (`ast_based_generator.rs`) replaces the outcome of a whole parse that met the stack's
+      end, tree or mismatch, with `RecursionCeilingContacted`: "some rule was refused for lack of stack, and every
+      alternative after it was judged as if that rule did not match". The interpreter's ceiling (`max_depth: 2000` rule
+      entries, fixed, no setter) returns `RecursionDepthExceeded` as an ordinary failure, so a choice falls through to
+      the next alternative. The design line above that kept a success was wrong about the generated side, and it is
+      withdrawn.
+    - **Corrected design, sent to GRAMORPH:** the interpreter follows the generated side. If the ceiling is met
+      anywhere in a whole parse, the parse is `InterpretError::Resource` at the first trip's byte, under either kind of
+      choice, and no success is kept. This rests on the cycle check by (rule, position) above, because the ceiling is the
+      interpreter's only cycle breaker today. Before it lands it is measured on every bank and parity population; a
+      population that accepts today and trips then is reported to GRAMORPH before going on.
+    - **Told GRAMORPH:** the two backends' bounds differ (2000 rule entries; the stack's bytes,
+      `PGEN_PARSE_STACK_BYTES`), so one text can be `Resource` on one and a verdict on the other, which reads as no
+      verdict, not a disagreement. `limit` is 2000 on the interpreter and, on the generated side, the depth in rule
+      frames where the stack ran out, with the stack size in the message. Asked whether it wants the interpreter's ceiling
+      configurable on the call.
+    - GRAMORPH's driver (`depth-result/reproduce.sh`) still exits 2 on anything but the pinned defect. GRAMORPH changes it
+      to exit 0 on exit 3, no `accepted=` line and a depth line, and sends the change before PGEN runs it.
 
 ### ✅ `.176` — `done` 2026-12-21 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0230`; ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
 
