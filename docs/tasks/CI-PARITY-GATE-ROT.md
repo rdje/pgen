@@ -6624,6 +6624,16 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   verification tracked in a separate task. This leaf is that task.
 - **Activates** when the agreed feature set is implemented, or before a push (the cadence of 400 unpushed or the director's
   explicit order, `docs/decisions/feedback_push_pacing.md`), whichever comes first.
+- **Run 22 RED (2026-12-19 13:34:37).** Launched 2026-12-19 07:54:40 on `d3743f933` (the release `-0017` and three
+  documents commits) under the memory guard, after RGX's suite ended: `MIRROR-RC=2`, the guard `completed exit=2
+  peak_tree_rss=10195MB elapsed=20393s peak_used=81%`. Twelve replayed workflow commands passed (`prepare` and eleven
+  gates, the library suite, the books and the performance gate among them); `sota-exit-gate` failed. Its five failing
+  stages share one root: the SystemVerilog stimuli gate's closed-loop residual ratchet, `profile '2017' … 9 > pinned ceiling 0`,
+  `profile '2023' … 8 > pinned ceiling 0`; the aggregate, failure-context, round-trip and family-status gates fail only
+  on its missing report. Diagnosed 2026-12-21 (`ENGINE-UNIVERSAL-SERVICES.184`): the sample generator cannot write the
+  targets SystemVerilog `1.0.256` added; no parser verdict is involved. No push; the run directory
+  `rust/target/ci_workflow_local_gate/run.x6N5WH` is kept as the evidence until the repair's mirror runs. RGX, Nexsim and
+  GRAMORPH were told the push is delayed.
 - **Run 21 GREEN (2026-12-18 00:27:08).** Launched 2026-12-17 18:28:32 on `2ff4872cf` under the memory guard: `MIRROR-RC=0`, all 13 replayed workflow commands passed and the gate printed "Local GitHub workflow parity gate passed". 5 h 59 min (21,513 s), peak tree resident size 10,843 MB, peak host memory used 85 %. RGX compiled PGEN for about a minute at 22:10 beside it (3 GB, stopped by its own guard); no job of the run failed. Only documents were committed beside it (`018f1bcd7` to `2d3cc5ce0`). Pushed 2026-12-18 00:33 as `30723736d` (`5b86e2934..30723736d`, 52 commits; the push hook found no generated and no secret-shaped blob, and the doctrines passed in a fresh clone of the tip in 69 s). The six hosted workflows of that commit passed: `books-site`, `memory-architecture-gate`, `fixed-point-gate`, `branch-protection-contract-gate`, `lib-unit-test-gate`, `mdbook-docs-gate`.
   - **Sent 00:34:** RGX got the commit and "slot open", the rows to run again (`PGEN-RGX-0098`, `-0099`, `REGEX-0170`, `REGEX-0161` to `-0163`) and the faults beyond its reports (`REGEX-0176` and `REGEX-0184`, regressions of `1.1.117`; `REGEX-0183`, a wrong tree; the third form of `REGEX-0181`; PCRE2 10.50 gives 10.48's verdicts). Its first reading: the differences of its corpus go from 34 to 8. Nexsim was told that the run ended and when RGX's hour runs.
   - **A break of the promise, told at once:** from 00:46 to 00:48 a status gate of mine (`vhdl_parser_family_status_gate.sh`, which builds `ast_pipeline` three scripts down) compiled beside RGX's base build; stopped at 00:48. RGX: no harm.

@@ -805,6 +805,14 @@ pub struct ReachDirective {
     pub branch_index: usize,
 }
 
+/// ENGINE-UNIVERSAL-SERVICES.184(b): the `@emit_fact` specs of a rule that carries one on a
+/// top-level alternative: its rule-level specs, and each alternative's own.
+#[derive(Debug, Clone, Default)]
+struct BranchLocalEmits {
+    rule_level: Vec<SemanticFactSpec>,
+    per_branch: Vec<Vec<SemanticFactSpec>>,
+}
+
 /// SV-EXH-PROOF.7.4.6.12: which store gates a MANDATORY-descent walk (`mandatory_reach_gate` /
 /// `mandatory_node_gated`) counts as blocking. The two scopes read different maps, and the
 /// distinction is load-bearing, not cosmetic.
@@ -852,6 +860,18 @@ enum StoreGateScope {
     ///   never prunes on them (`.7.4.6.17`). But the PARSER does reject on them, and the parse is
     ///   exactly what this scope has to predict.
     ParseRejects,
+}
+
+/// ENGINE-UNIVERSAL-SERVICES.184(a): how the count-gate mandatory descent reads a choice whose
+/// alternatives are not all count gated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CountGateChoice {
+    /// Every alternative must cross a count gate; any other alternative is an escape. The
+    /// STIMULI-SIGNOFF.13.4 walk, unchanged.
+    EveryAlternativeCountGated,
+    /// An alternative the parser refuses on an empty store (a name gate, `ParseRejects`) is no
+    /// escape either: the generator would write it and the parser would refuse it.
+    RefusedAlternativesAreNoEscape,
 }
 
 /// SV-EXH-PROOF.7.2.1: where a rule reference occurs inside another rule's body,
@@ -2226,7 +2246,24 @@ pub struct StimuliGenerator<'a> {
     // byte-identical generation for predicate-free grammars (json/ebnf/SV/VHDL).
     store_aware_gen: bool,
     // STORE-AWARE-GEN.3: rule → its `@emit_fact` specs (literal-resolved), emitted on rule success.
+    // Every alternative's specs, flattened: the map the prelude analyses read ("which rules can
+    // emit kind K").
     gen_emit_facts: HashMap<String, Vec<SemanticFactSpec>>,
+    /// ENGINE-UNIVERSAL-SERVICES.184(b): for each rule with a BRANCH-LOCAL `@emit_fact`, its
+    /// rule-level specs and the specs of each top-level alternative, so a rule's success emits only
+    /// what the alternative it rendered emits (the parser's effect phase). Empty for every grammar
+    /// without a branch-local emit, which keeps their generation byte-identical.
+    gen_branch_local_emit_facts: HashMap<String, BranchLocalEmits>,
+    // ENGINE-UNIVERSAL-SERVICES.184: `parser_refuses_on_empty_store` per rule, computed once. Without
+    // it the count descent re-walked every alternative of every choice it met, once per plan: the
+    // SystemVerilog certificate's `cross_body` configuration ran for minutes inside that walk
+    // (measured with `sample`, 2026-12-21). A rule's verdict is read with a fresh visited set, so
+    // it does not depend on where the walk met the rule.
+    parse_refused_rule_cache: std::cell::RefCell<HashMap<String, bool>>,
+    /// ENGINE-UNIVERSAL-SERVICES.184(b): one slot per rule being generated, holding the top-level
+    /// alternative its root choice rendered (`generate_rule` pushes and pops; the root `Or` of the
+    /// same rule writes it).
+    root_branch_selection: Vec<(String, Option<usize>)>,
     /// ENGINE-UNIVERSAL-SERVICES.51: rules that cannot be RENDERED under the active profile —
     /// precomputed ONCE as a fixpoint in `new()`, never recomputed per query. Computing it lazily
     /// per node cost more than the BFS it serves: every alternative re-walked the referenced rules
@@ -2455,6 +2492,7 @@ impl<'a> StimuliGenerator<'a> {
         // vhdl) gate the whole store-aware path off ⇒ byte-unaffected.
         let (gen_emit_facts, gen_count_kinds, gen_count_literal_thresholds, gen_value_draws) =
             Self::compute_store_aware_gen_directives(annotations);
+        let gen_branch_local_emit_facts = Self::compute_branch_local_emit_facts(annotations);
         // STORE-AWARE-GEN.4b.2: precompute the per-rule NAME-matching store gates (the same annotation
         // parse) that drive the declare-then-use witness prelude. Empty for grammars without
         // `has_fact`/`fact_attribute_equals` predicates ⇒ the name-prelude path is inert there.
@@ -2554,6 +2592,9 @@ impl<'a> StimuliGenerator<'a> {
             gen_lexical_fact_kinds,
             store_aware_gen,
             gen_emit_facts,
+            gen_branch_local_emit_facts,
+            parse_refused_rule_cache: std::cell::RefCell::new(HashMap::new()),
+            root_branch_selection: Vec::new(),
             unrenderable_rules,
             structured_witness_mode: false,
             pending_head_pin: None,
@@ -4196,6 +4237,22 @@ impl<'a> StimuliGenerator<'a> {
             bypass_fuel,
             target_branch,
         )
+        // ENGINE-UNIVERSAL-SERVICES.184(f): a BRANCH target whose own alternative crosses a choice
+        // of a count gate and alternatives the parser refuses on an empty store (`(a)`'s choice)
+        // arms that count gate before any name gate. The name legs read the target's whole rule
+        // and arm the first name gate they meet: for `net_type_identifier := checked_nettype_identifier
+        // | unresolved_nettype_identifier`, branch 1, that is `checked_nettype_identifier`, the
+        // other alternative, so the prelude declared a name the forced branch never uses, the
+        // construct took the wildcard escape and the prune refused it. Only such a target moves.
+        .or_else(|| {
+            target_branch?;
+            let gated_rule = self.count_gate_via_targeted_alternative(
+                target_rule,
+                target_branch,
+                CountGateChoice::RefusedAlternativesAreNoEscape,
+            )?;
+            self.count_prelude_for_gated_rule(&gated_rule, quantifier_sites, bypass_fuel)
+        })
         .or_else(|| {
             self.compute_name_prelude(
                 hops,
@@ -4203,6 +4260,23 @@ impl<'a> StimuliGenerator<'a> {
                 quantifier_sites,
                 bypass_fuel,
                 target_branch,
+            )
+        })
+        // ENGINE-UNIVERSAL-SERVICES.184(a): tried LAST, so every target that armed a prelude
+        // before arms the same one. A choice whose every alternative the parser refuses on an
+        // empty store (SystemVerilog `1.0.256`'s `unresolved_type_identifier :=
+        // wildcard_escape_type_identifier | imported_type_identifier`, a count gate beside a
+        // name gate) is no escape from its count gate: the strict walk read the name-gated
+        // alternative as one and armed nothing, so the generator never wrote the `import p::*;`
+        // the count gate asks for.
+        .or_else(|| {
+            self.compute_count_prelude_with(
+                hops,
+                target_rule,
+                quantifier_sites,
+                bypass_fuel,
+                target_branch,
+                CountGateChoice::RefusedAlternativesAreNoEscape,
             )
         })
     }
@@ -4214,6 +4288,25 @@ impl<'a> StimuliGenerator<'a> {
         quantifier_sites: &[(String, String)],
         bypass_fuel: u32,
         target_branch: Option<(&str, usize)>,
+    ) -> Option<ReachPrelude> {
+        self.compute_count_prelude_with(
+            hops,
+            target_rule,
+            quantifier_sites,
+            bypass_fuel,
+            target_branch,
+            CountGateChoice::EveryAlternativeCountGated,
+        )
+    }
+
+    fn compute_count_prelude_with(
+        &self,
+        hops: &[(String, String)],
+        target_rule: &str,
+        quantifier_sites: &[(String, String)],
+        bypass_fuel: u32,
+        target_branch: Option<(&str, usize)>,
+        choice: CountGateChoice,
     ) -> Option<ReachPrelude> {
         if self.gen_count_kinds.is_empty() {
             return None;
@@ -4229,11 +4322,24 @@ impl<'a> StimuliGenerator<'a> {
             .chain(std::iter::once(target_rule))
             .find(|rule| self.gen_count_kinds.contains_key(*rule))
             .map(str::to_string)
-            .or_else(|| self.count_gate_via_mandatory_descent(target_rule, 0))
+            .or_else(|| self.count_gate_via_mandatory_descent(target_rule, 0, choice))
             // SV-EXH-PROOF.7.4.6.14: tried LAST, so every gate the two prior legs already find is
             // found identically — the new leg fires only where they both return `None`.
-            .or_else(|| self.count_gate_via_targeted_alternative(target_rule, target_branch))?;
-        let gated_rule = gated_rule.as_str();
+            .or_else(|| {
+                self.count_gate_via_targeted_alternative(target_rule, target_branch, choice)
+            })?;
+        self.count_prelude_for_gated_rule(&gated_rule, quantifier_sites, bypass_fuel)
+    }
+
+    /// The producer and host-site half of `compute_count_prelude_with`, once the count-gated rule
+    /// is known: the first producer of the gate's kind reachable from a quantifier site on the
+    /// reach path, innermost site first.
+    fn count_prelude_for_gated_rule(
+        &self,
+        gated_rule: &str,
+        quantifier_sites: &[(String, String)],
+        bypass_fuel: u32,
+    ) -> Option<ReachPrelude> {
         let kind = self.gen_count_kinds.get(gated_rule)?.first()?;
         let mut producers: Vec<&str> = self
             .gen_emit_facts
@@ -4271,6 +4377,8 @@ impl<'a> StimuliGenerator<'a> {
                 if let Some((or_path, branch_index)) =
                     self.producer_emitting_branch(producer, kind, None)
                 {
+                    // ENGINE-UNIVERSAL-SERVICES.184(c): as for the name prelude's producer.
+                    self.steer_leading_lookahead(producer, &or_path, branch_index, &mut sub_plan);
                     sub_plan
                         .directives
                         .insert(((*producer).to_string(), or_path), branch_index);
@@ -4317,7 +4425,12 @@ impl<'a> StimuliGenerator<'a> {
     /// skipped (never over-arms); rule references recurse depth-bounded. Returns the gated rule
     /// name. `None` leaves the plan exactly pre-prelude, so this is inert for every grammar whose
     /// count gates sit directly on hops/targets (the pre-13.4 universe).
-    fn count_gate_via_mandatory_descent(&self, rule: &str, depth: usize) -> Option<String> {
+    fn count_gate_via_mandatory_descent(
+        &self,
+        rule: &str,
+        depth: usize,
+        choice: CountGateChoice,
+    ) -> Option<String> {
         const COUNT_GATE_MANDATORY_DESCENT_DEPTH: usize = 8;
         if depth >= COUNT_GATE_MANDATORY_DESCENT_DEPTH {
             return None;
@@ -4326,7 +4439,7 @@ impl<'a> StimuliGenerator<'a> {
             return Some(rule.to_string());
         }
         let node = self.grammar_tree.get(rule)?;
-        self.count_gate_in_mandatory_node(node, depth)
+        self.count_gate_in_mandatory_node(node, depth, choice)
     }
 
     /// SV-EXH-PROOF.7.4.6.14: the BRANCH-SCOPED start for the same mandatory descent. A branch
@@ -4344,37 +4457,50 @@ impl<'a> StimuliGenerator<'a> {
         &self,
         target_rule: &str,
         target_branch: Option<(&str, usize)>,
+        choice: CountGateChoice,
     ) -> Option<String> {
         let (node_path, branch_index) = target_branch?;
         let alternative = self
             .or_alternatives_for_group_path(target_rule, node_path)?
             .get(branch_index)?;
-        self.count_gate_in_mandatory_node(alternative, 0)
+        self.count_gate_in_mandatory_node(alternative, 0, choice)
     }
 
     /// STIMULI-SIGNOFF.13.4: the structural walk behind `count_gate_via_mandatory_descent`.
-    fn count_gate_in_mandatory_node(&self, node: &ASTNode, depth: usize) -> Option<String> {
+    fn count_gate_in_mandatory_node(
+        &self,
+        node: &ASTNode,
+        depth: usize,
+        choice: CountGateChoice,
+    ) -> Option<String> {
         match node {
             ASTNode::Sequence { elements } => elements
                 .iter()
-                .find_map(|element| self.count_gate_in_mandatory_node(element, depth)),
+                .find_map(|element| self.count_gate_in_mandatory_node(element, depth, choice)),
             ASTNode::Or { alternatives } => {
                 let gates: Vec<Option<String>> = alternatives
                     .iter()
-                    .map(|alternative| self.count_gate_in_mandatory_node(alternative, depth))
+                    .map(|alternative| {
+                        self.count_gate_in_mandatory_node(alternative, depth, choice)
+                    })
                     .collect();
-                if gates.iter().any(|gate| gate.is_none()) {
+                let escapes = alternatives.iter().zip(&gates).any(|(alternative, gate)| {
+                    gate.is_none()
+                        && (choice == CountGateChoice::EveryAlternativeCountGated
+                            || !self.parser_refuses_on_empty_store(alternative))
+                });
+                if escapes {
                     return None; // an ungated escape ⇒ the generator can dodge the gate ⇒ no prelude.
                 }
                 gates.into_iter().flatten().next()
             }
             ASTNode::Atom { value } => match value {
-                ASTValue::Node(inner) => self.count_gate_in_mandatory_node(inner, depth),
+                ASTValue::Node(inner) => self.count_gate_in_mandatory_node(inner, depth, choice),
                 ASTValue::Token(parts) => {
                     let (token_type, token_value) = Self::extract_token_pair(parts)?;
                     if token_type == "rule_reference" && self.grammar_tree.contains_key(token_value)
                     {
-                        self.count_gate_via_mandatory_descent(token_value, depth + 1)
+                        self.count_gate_via_mandatory_descent(token_value, depth + 1, choice)
                     } else {
                         None
                     }
@@ -4382,6 +4508,207 @@ impl<'a> StimuliGenerator<'a> {
             },
             ASTNode::Quantified { .. } | ASTNode::Lookahead { .. } => None,
         }
+    }
+
+    /// ENGINE-UNIVERSAL-SERVICES.184(a): `true` when every way to render `node` crosses a POSITIVE
+    /// store gate that an empty store fails (`StoreGateScope::ParseRejects`: a name gate the parser
+    /// enforces, or a count gate). Such an alternative of a choice is no escape from a count gate
+    /// beside it: the generator can write it, and the parser refuses what it writes until a fact
+    /// exists. Pure analysis; no grammar identifiers.
+    fn parser_refuses_on_empty_store(&self, node: &ASTNode) -> bool {
+        // `mandatory_node_gated` under `ParseRejects` on an empty store, node by node, with each
+        // rule reference answered once per rule (`parse_refused_rule_cache`).
+        match node {
+            ASTNode::Or { alternatives } => {
+                !alternatives.is_empty()
+                    && alternatives
+                        .iter()
+                        .all(|alternative| self.parser_refuses_on_empty_store(alternative))
+            }
+            ASTNode::Sequence { elements } => elements
+                .iter()
+                .any(|element| self.parser_refuses_on_empty_store(element)),
+            ASTNode::Quantified {
+                element,
+                quantifier,
+            } => {
+                super::parse_quantifier_bounds(quantifier).is_some_and(|(min, _)| min >= 1)
+                    && self.parser_refuses_on_empty_store(element)
+            }
+            ASTNode::Lookahead { .. } => false,
+            ASTNode::Atom { value } => match value {
+                ASTValue::Node(inner) => self.parser_refuses_on_empty_store(inner),
+                ASTValue::Token(parts) => match Self::extract_token_pair(parts) {
+                    Some(("rule_reference", name)) => self.rule_parse_refused_on_empty_store(name),
+                    _ => false,
+                },
+            },
+        }
+    }
+
+    fn rule_parse_refused_on_empty_store(&self, rule: &str) -> bool {
+        if !self.grammar_tree.contains_key(rule) {
+            return true;
+        }
+        if let Some(&verdict) = self.parse_refused_rule_cache.borrow().get(rule) {
+            return verdict;
+        }
+        let empty: HashSet<String> = HashSet::new();
+        let mut visited: HashSet<String> = HashSet::new();
+        let verdict =
+            self.mandatory_reach_gate(rule, &empty, &mut visited, StoreGateScope::ParseRejects);
+        self.parse_refused_rule_cache
+            .borrow_mut()
+            .insert(rule.to_string(), verdict);
+        verdict
+    }
+
+    /// ENGINE-UNIVERSAL-SERVICES.184(c): a forced alternative that opens with a positive lookahead
+    /// `&( A ) C …` holds only when the text `C` renders satisfies `A`, and the generator writes
+    /// nothing for a lookahead. When an alternative of `A` is one rule reference `K` (SystemVerilog's
+    /// `ansi_header_takes_default_sv := kw_input_140f86aa | …`), force the path from `C` to `K`
+    /// so that `K` is what `C` renders first. Only a path whose every hop is LEADING (nothing but
+    /// lookaheads before the site) is taken, so `K` really opens the render. Existing directives
+    /// win. Inert when the alternative opens with no positive lookahead, or no alternative of `A`
+    /// qualifies. Pure analysis plus the sub-plan's forcing; no grammar identifiers.
+    fn steer_leading_lookahead(
+        &self,
+        rule: &str,
+        or_path: &str,
+        branch_index: usize,
+        sub_plan: &mut ActiveReachPlan,
+    ) {
+        let Some(hops) = self.leading_lookahead_steering(rule, or_path, branch_index) else {
+            return;
+        };
+        for (hop_rule, hop_path) in &hops {
+            for directive in Self::directives_along_path(hop_rule, hop_path) {
+                sub_plan
+                    .directives
+                    .entry((directive.rule_name, directive.node_path))
+                    .or_insert(directive.branch_index);
+            }
+            for site in Self::quantifier_sites_along_path(hop_rule, hop_path) {
+                sub_plan.forced_quantifier_min.entry(site).or_insert(1);
+            }
+        }
+        self.trace(
+            TraceLevel::Debug,
+            format_args!(
+                "ENGINE-UNIVERSAL-SERVICES.184 lookahead steering: rule='{}' or_path='{}' branch={} hops={:?}",
+                rule, or_path, branch_index, hops
+            ),
+        );
+    }
+
+    /// ENGINE-UNIVERSAL-SERVICES.184(c): the hop chain `steer_leading_lookahead` forces, or `None`.
+    fn leading_lookahead_steering(
+        &self,
+        rule: &str,
+        or_path: &str,
+        branch_index: usize,
+    ) -> Option<Vec<(String, String)>> {
+        let alternative = self
+            .or_alternatives_for_group_path(rule, or_path)?
+            .get(branch_index)?;
+        let ASTNode::Sequence { elements } = alternative else {
+            return None;
+        };
+        let mut assertion: Option<&str> = None;
+        let mut carrier: Option<&str> = None;
+        for element in elements {
+            match element {
+                ASTNode::Lookahead { element, positive } => {
+                    if *positive && assertion.is_none() {
+                        assertion = Self::lone_rule_reference(element);
+                    }
+                }
+                other => {
+                    carrier = Self::lone_rule_reference(other);
+                    break;
+                }
+            }
+        }
+        let (assertion, carrier) = (assertion?, carrier?);
+        let candidates: Vec<&ASTNode> = match self.grammar_tree.get(assertion)? {
+            ASTNode::Or { alternatives } => alternatives.iter().collect(),
+            other => vec![other],
+        };
+        candidates.into_iter().find_map(|candidate| {
+            let leading = Self::lone_rule_reference(candidate)?;
+            let hops = self.reach_hops(carrier, leading)?;
+            (!hops.is_empty()
+                && hops
+                    .iter()
+                    .all(|(hop_rule, hop_path)| self.site_is_leading(hop_rule, hop_path)))
+            .then_some(hops)
+        })
+    }
+
+    /// ENGINE-UNIVERSAL-SERVICES.184(c): the rule a node consists of, when it is one rule reference
+    /// (an atom, possibly wrapped in a one-element sequence or a node atom).
+    fn lone_rule_reference(node: &ASTNode) -> Option<&str> {
+        match node {
+            ASTNode::Atom {
+                value: ASTValue::Token(parts),
+            } => match Self::extract_token_pair(parts) {
+                Some(("rule_reference", name)) => Some(name),
+                _ => None,
+            },
+            ASTNode::Atom {
+                value: ASTValue::Node(inner),
+            } => Self::lone_rule_reference(inner),
+            ASTNode::Sequence { elements } if elements.len() == 1 => {
+                Self::lone_rule_reference(&elements[0])
+            }
+            _ => None,
+        }
+    }
+
+    /// ENGINE-UNIVERSAL-SERVICES.184(c): `true` when nothing but lookaheads precedes the site
+    /// `node_path` in `rule`, so the site renders first. A quantifier on the way counts (the
+    /// sub-plan forces it to expand); an optional element before the site does not.
+    fn site_is_leading(&self, rule: &str, node_path: &str) -> bool {
+        let Some(mut current) = self.grammar_tree.get(rule) else {
+            return false;
+        };
+        for segment in node_path.split('/') {
+            if segment.is_empty() || segment == "root" {
+                continue;
+            }
+            let next = match (segment, current) {
+                ("q", ASTNode::Quantified { element, .. }) => element.as_ref(),
+                ("a", ASTNode::Atom { value: ASTValue::Node(inner) }) => inner.as_ref(),
+                (segment, ASTNode::Sequence { elements }) if segment.starts_with('s') => {
+                    let Ok(index) = segment[1..].parse::<usize>() else {
+                        return false;
+                    };
+                    if !elements
+                        .iter()
+                        .take(index)
+                        .all(|element| matches!(element, ASTNode::Lookahead { .. }))
+                    {
+                        return false;
+                    }
+                    match elements.get(index) {
+                        Some(element) => element,
+                        None => return false,
+                    }
+                }
+                (segment, ASTNode::Or { alternatives }) if segment.starts_with('o') => {
+                    let Ok(index) = segment[1..].parse::<usize>() else {
+                        return false;
+                    };
+                    match alternatives.get(index) {
+                        Some(alternative) => alternative,
+                        None => return false,
+                    }
+                }
+                _ => return false,
+            };
+            current = next;
+        }
+        true
     }
 
     /// STORE-AWARE-GEN.4b.17: a count-prelude producer whose `@emit_fact` for the gated `kind` is
@@ -4583,6 +4910,15 @@ impl<'a> StimuliGenerator<'a> {
                         if let Some((or_path, branch_index)) =
                             self.producer_emitting_branch(producer, kind, gate.attribute_ref())
                         {
+                            // ENGINE-UNIVERSAL-SERVICES.184(c): the emitting alternative may open
+                            // with a lookahead the generator writes nothing for; steer the text
+                            // after it so the lookahead holds, or the parser takes a sibling.
+                            self.steer_leading_lookahead(
+                                producer,
+                                &or_path,
+                                branch_index,
+                                &mut sub_plan,
+                            );
                             sub_plan
                                 .directives
                                 .insert(((*producer).to_string(), or_path), branch_index);
@@ -9973,12 +10309,32 @@ impl<'a> StimuliGenerator<'a> {
     /// Cycle-safe (each rule enqueued once) and deterministic (a set whose only use is a membership
     /// test). Empty for a grammar with no `@emit_fact` annotations. GENERAL/parser-agnostic.
     fn emittable_kinds_within_closure(&self, entry_rule: &str) -> HashSet<String> {
+        self.emittable_kinds_from_rules(std::iter::once(entry_rule.to_string()))
+    }
+
+    /// ENGINE-UNIVERSAL-SERVICES.184(g): the kinds the rules a grammar NODE references can emit,
+    /// with their closure — `emittable_kinds_within_closure` for one alternative of a rule.
+    fn emittable_kinds_within_node_closure(&self, node: &ASTNode) -> HashSet<String> {
+        let mut sites: Vec<RuleReferenceSite> = Vec::new();
+        Self::collect_rule_reference_sites(node, "root", &mut sites);
+        self.emittable_kinds_from_rules(
+            sites
+                .into_iter()
+                .map(|site| site.referenced_rule)
+                .filter(|rule| self.grammar_tree.contains_key(rule.as_str())),
+        )
+    }
+
+    fn emittable_kinds_from_rules(&self, start: impl Iterator<Item = String>) -> HashSet<String> {
         use std::collections::VecDeque;
         let mut kinds: HashSet<String> = HashSet::new();
         let mut visited: HashSet<String> = HashSet::new();
         let mut queue: VecDeque<String> = VecDeque::new();
-        visited.insert(entry_rule.to_string());
-        queue.push_back(entry_rule.to_string());
+        for rule in start {
+            if visited.insert(rule.clone()) {
+                queue.push_back(rule);
+            }
+        }
         while let Some(rule) = queue.pop_front() {
             if let Some(specs) = self.gen_emit_facts.get(rule.as_str()) {
                 for spec in specs {
@@ -10086,6 +10442,49 @@ impl<'a> StimuliGenerator<'a> {
                         )
                     });
                 if alternative_blocked {
+                    return true;
+                }
+                // ENGINE-UNIVERSAL-SERVICES.184(e): a count gate whose only siblings in a choice
+                // are alternatives the parser refuses on an empty store (SystemVerilog 1.0.256's
+                // `unresolved_type_identifier := wildcard_escape_type_identifier |
+                // imported_type_identifier`). `GenerationPruned` reads the name-gated sibling as an
+                // escape, and a search would take it; the construct commit does not
+                // (`construct_mode` keeps the shortest alternative, the count-gated one, and the
+                // prune refuses it), so the own-rule attempt fails once and the target stays
+                // `selected_but_failed` (read in the code and in the replay stage's trace; the nine
+                // such branch targets of the two profiles were selected once each and failed on the
+                // prune). The raised entry's plan arms the count prelude for it
+                // (`compute_reach_prelude`'s last leg). Fail-safe as the raise is: it runs only after
+                // the own-rule attempt left the target unresolved.
+                // The kinds are read against the TARGETED ALTERNATIVE's closure, inside `available`:
+                // a producer elsewhere in the rule's closure cannot write before a gate the forced
+                // alternative renders (`package_or_generate_item_declaration_sv_2017`, branch 14, whose
+                // rule's closure holds an import producer that the alternative
+                // `unresolved_net_declaration_sv_2017` never reaches). Still anti-monotone in
+                // `available`, so the empty-store pre-filter stays sound.
+                let mixed_choice_blocked = self
+                    .count_gate_via_targeted_alternative(
+                        status.rule_name.as_str(),
+                        Some((node_path, branch_index)),
+                        CountGateChoice::RefusedAlternativesAreNoEscape,
+                    )
+                    .is_some_and(|gated_rule| {
+                        let Some(kinds) = self.gen_count_kinds.get(&gated_rule) else {
+                            return false;
+                        };
+                        let alternative_kinds: HashSet<String> = if available.is_empty() {
+                            HashSet::new()
+                        } else {
+                            self.or_alternatives_for_group_path(status.rule_name.as_str(), node_path)
+                                .and_then(|alternatives| alternatives.get(branch_index))
+                                .map(|alternative| self.emittable_kinds_within_node_closure(alternative))
+                                .unwrap_or_default()
+                        };
+                        kinds.iter().any(|kind| {
+                            !(available.contains(kind) && alternative_kinds.contains(kind))
+                        })
+                    });
+                if mixed_choice_blocked {
                     return true;
                 }
             }
@@ -12345,7 +12744,12 @@ impl<'a> StimuliGenerator<'a> {
         if is_atomic {
             self.atomic_token_depth += 1;
         }
+        self.root_branch_selection.push((rule_name.to_string(), None));
         let result = self.generate_node(rule_node, rule_name, depth + 1, call_stack, "root");
+        let rendered_root_branch = self
+            .root_branch_selection
+            .pop()
+            .and_then(|(_, branch)| branch);
         if is_atomic {
             self.atomic_token_depth -= 1;
         }
@@ -12363,7 +12767,7 @@ impl<'a> StimuliGenerator<'a> {
                 // against the count; STORE-AWARE-GEN.4b.2 additionally resolves an undotted `$ref`
                 // name to the rendered identifier so a declaration registers its real name.
                 if self.store_aware_gen {
-                    self.gen_emit_facts_for_rule(rule_name, sample);
+                    self.gen_emit_facts_for_rule(rule_name, sample, rendered_root_branch);
                 }
                 // GRAMMAR-WELLFORMED.C2.2 (phase 1): capture the count-gated rule's render
                 // + numeric `$ref` value for the prelude arming. Plan-scoped no-op
@@ -13033,6 +13437,15 @@ impl<'a> StimuliGenerator<'a> {
                         selected_global,
                     );
                     self.note_branch_selection(&group_key, alternatives.len(), selected_global);
+                    // ENGINE-UNIVERSAL-SERVICES.184(b): the rule's own root choice names the
+                    // alternative whose branch-local facts its success emits.
+                    if node_path == "root" {
+                        if let Some((rule, slot)) = self.root_branch_selection.last_mut() {
+                            if rule == current_rule {
+                                *slot = Some(selected_global);
+                            }
+                        }
+                    }
                     self.trace(
                         TraceLevel::High,
                         format_args!(
@@ -16208,6 +16621,66 @@ impl<'a> StimuliGenerator<'a> {
         regions
     }
 
+    /// ENGINE-UNIVERSAL-SERVICES.184(b): the `@emit_fact` / `@gen_emit_fact` specs of every rule
+    /// that carries one on a top-level alternative, kept apart by alternative. The same payload
+    /// parsers as `compute_store_aware_gen_directives`.
+    fn compute_branch_local_emit_facts(
+        annotations: Option<&Annotations>,
+    ) -> HashMap<String, BranchLocalEmits> {
+        fn emit_specs(anns: &[SemanticAnnotation]) -> Vec<SemanticFactSpec> {
+            let mut specs = Vec::new();
+            for annotation in anns {
+                if annotation
+                    .name()
+                    .is_some_and(|name| {
+                        name.trim().to_ascii_lowercase()
+                            == crate::ast_pipeline::semantic_runtime::GEN_EMIT_FACT_DIRECTIVE_NAME
+                    })
+                {
+                    if let Ok(spec) =
+                        crate::ast_pipeline::semantic_runtime::parse_gen_emit_fact_payload(
+                            annotation.ast(),
+                        )
+                    {
+                        specs.push(spec);
+                    }
+                }
+            }
+            if let Ok(directives) = parse_semantic_runtime_directives(anns.iter()) {
+                for directive in directives {
+                    if let SemanticRuntimeDirective::EmitFact(spec) = directive {
+                        specs.push(spec);
+                    }
+                }
+            }
+            specs
+        }
+        let mut out: HashMap<String, BranchLocalEmits> = HashMap::new();
+        let Some(annotations) = annotations else {
+            return out;
+        };
+        for (rule, branches) in &annotations.branch_semantic_annotations {
+            let per_branch: Vec<Vec<SemanticFactSpec>> =
+                branches.iter().map(|branch| emit_specs(branch)).collect();
+            if per_branch.iter().all(Vec::is_empty) {
+                continue;
+            }
+            let rule_level = annotations
+                .semantic_annotations
+                .get(rule)
+                .map(|anns| emit_specs(anns))
+                .unwrap_or_default();
+            out.insert(
+                rule.clone(),
+                BranchLocalEmits {
+                    rule_level,
+                    per_branch,
+                },
+            );
+        }
+        out
+    }
+
     fn compute_store_aware_gen_directives(
         annotations: Option<&Annotations>,
     ) -> (
@@ -16462,11 +16935,36 @@ impl<'a> StimuliGenerator<'a> {
     /// STORE-AWARE-GEN.3: emit a rule's `@emit_fact` facts into the generation-time store on rule
     /// success (mirrors the parser's effect phase). Regex's `@emit_fact { kind: regex_capture_group,
     /// name: capture }` has literal args, so the precomputed spec is emitted directly.
-    fn gen_emit_facts_for_rule(&mut self, rule_name: &str, render: &str) {
-        let Some(specs) = self.gen_emit_facts.get(rule_name) else {
-            return;
+    fn gen_emit_facts_for_rule(
+        &mut self,
+        rule_name: &str,
+        render: &str,
+        rendered_root_branch: Option<usize>,
+    ) {
+        // ENGINE-UNIVERSAL-SERVICES.184(b): a rule with a branch-local emit emits what the parser's
+        // effect phase emits for the alternative it rendered — that alternative's facts, then the
+        // rule's own. Emitting every alternative's facts (the flattened map) made the latest
+        // `ansi_port_header` fact of an SV port list read `defaults: no` after ANY header, so the
+        // default of a bare port was never generated. When the rendered alternative is unknown
+        // (a render that bypassed the root choice) the flattened specs are kept.
+        let specs: Vec<SemanticFactSpec> = match (
+            self.gen_branch_local_emit_facts.get(rule_name),
+            rendered_root_branch,
+        ) {
+            (Some(local), Some(branch)) => local
+                .per_branch
+                .get(branch)
+                .into_iter()
+                .flatten()
+                .chain(local.rule_level.iter())
+                .cloned()
+                .collect(),
+            _ => match self.gen_emit_facts.get(rule_name) {
+                Some(specs) => specs.clone(),
+                None => return,
+            },
         };
-        for mut spec in specs.clone() {
+        for mut spec in specs {
             // STORE-AWARE-GEN.4b.2: resolve an undotted `$ref` name (`name: $body`) to the rule's
             // WHOLE generated render — for a `declared_X := X_identifier -> {body:$1.body}` producer
             // the render IS the declared identifier, so the registered fact carries the real name the
@@ -31153,6 +31651,267 @@ mod tests {
         let attempt = generator.attempt_target_witness("program", None, true);
         let sample = attempt.result.expect("a witness renders");
         eus109_assert_ordered_and_accepted(&grammar_path, &sample);
+    }
+
+    /// ENGINE-UNIVERSAL-SERVICES.184: the interpreter's verdict on a planned witness.
+    #[cfg(all(feature = "ebnf_dual_run", feature = "generated_parsers"))]
+    fn eus184_assert_accepted(grammar_path: &std::path::Path, sample: &str) {
+        use crate::parse_harness_interpreter::{InterpretOptions, interpret_parse};
+        let outcome = interpret_parse(grammar_path, sample, &InterpretOptions::default())
+            .expect("the interpreter runs");
+        assert!(
+            outcome.accepted,
+            "the interpreter accepts the planned witness {sample:?}: {:?}",
+            outcome.error
+        );
+    }
+
+    #[cfg(all(feature = "ebnf_dual_run", feature = "generated_parsers"))]
+    #[test]
+    fn eus184_a_count_gate_beside_a_name_gate_arms_the_count_prelude() {
+        // ENGINE-UNIVERSAL-SERVICES.184(a) — SystemVerilog 1.0.256's `unresolved_type_identifier :=
+        // wildcard_escape_type_identifier | imported_type_identifier` in small: a choice whose one
+        // alternative holds a count gate and whose other holds a name gate. Through 1.0.256 the
+        // count descent read the name-gated alternative as an escape and armed nothing, so the
+        // generator never wrote the `import …::*;` the count gate asks for.
+        let text = "@entry: true\n@fact_kind: { name: wopen, attributes: [package], description: \"A wildcard import.\" }\n@fact_kind: { name: iname, attributes: [package], description: \"An imported name.\" }\nprogram := item+\nitem := imp | user\n@emit_fact: { kind: wopen, name: open }\nimp := \"import \" word \"::*;\" -> { body: $2.body }\nuser := \"use \" name_ref \";\" -> { body: $2 }\n      | \"skip;\" -> { body: [] }\nname_ref := escape | imported\n@predicate: { name: fact_count_at_least, args: [wopen, 1], phase: post }\nescape := word -> { body: $1.body }\n@predicate: { name: has_fact, args: [iname, $body], phase: post }\nimported := word -> { body: $1.body }\nword := /[a-z]+/ -> { body: $1 }\n";
+        let (grammar_tree, rule_order, annotations, grammar_path) =
+            eus109_grammar_from_text("eus184_count_beside_name", text);
+        let mut generator =
+            generator_with_annotations(&grammar_tree, &rule_order, annotations.as_ref(), 7);
+        // Six rules deep (program, item, user, name_ref, escape, word) at two depth units a rule:
+        // the helper's `max_depth: 8` stops at `escape`, and the forced `user` falls back to `imp`.
+        generator.config.max_depth = 16;
+        assert_eq!(
+            generator.count_gate_via_mandatory_descent(
+                "name_ref",
+                0,
+                CountGateChoice::EveryAlternativeCountGated
+            ),
+            None,
+            "CONTROL — the strict walk reads the name-gated alternative as an escape"
+        );
+        assert_eq!(
+            generator.count_gate_via_mandatory_descent(
+                "name_ref",
+                0,
+                CountGateChoice::RefusedAlternativesAreNoEscape
+            ),
+            Some("escape".to_string()),
+            "an alternative the parser refuses on an empty store is no escape"
+        );
+        // (e) the branch through the choice is store-entry blocked: `user`'s closure emits no
+        // `wopen`, and the name-gated sibling is no escape for the construct commit.
+        let branch_status = |rule: &str| TargetCoverageStatus {
+            id: format!("branch::{}::root#0", rule),
+            target_type: StimuliCoverageTargetType::Branch,
+            rule_name: rule.to_string(),
+            node_path: Some("root".to_string()),
+            branch_index: Some(0),
+            current_successes: 0,
+            required_successes: 1,
+            remaining_successes: 1,
+            priority_score: 0,
+            reason: String::new(),
+            depends_on: Vec::new(),
+        };
+        assert!(
+            generator.witness_target_is_store_entry_blocked(&branch_status("user")),
+            "a count gate beside a name gate blocks the branch from its own rule"
+        );
+        // (g) a producer in ANOTHER alternative of the rule cannot write before the gate the
+        // forced alternative renders: the branch stays blocked when `user` can also render `imp`.
+        // Before (g) the verdict read the kinds the whole rule's closure emits (read in the code).
+        let elsewhere = text.replace(
+            "      | \"skip;\" -> { body: [] }\n",
+            "      | \"skip;\" -> { body: [] }\n      | \"again \" imp -> { body: $2 }\n",
+        );
+        assert_ne!(elsewhere, text);
+        let (tree, order, elsewhere_annotations, _) =
+            eus109_grammar_from_text("eus184_producer_in_another_alternative", &elsewhere);
+        let other =
+            generator_with_annotations(&tree, &order, elsewhere_annotations.as_ref(), 7);
+        assert!(
+            other.emittable_kinds_within_closure("user").contains("wopen"),
+            "CONTROL — the rule's closure does emit the gated kind"
+        );
+        assert!(
+            other.witness_target_is_store_entry_blocked(&branch_status("user")),
+            "the forced alternative's own closure decides"
+        );
+        assert!(
+            generator.set_reach_plan_forcing_quantifiers_with_prelude(
+                "program", "user", "root", 0, 16
+            ),
+            "the raised plan for user@root#0 installs"
+        );
+        {
+            let plan = generator.reach_plan.as_ref().expect("plan installed");
+            let prelude = plan.prelude.as_ref().expect("a count prelude");
+            assert_eq!(prelude.gated_rule, "escape");
+            assert_eq!(prelude.iterations, 1, "the literal threshold arms at once");
+        }
+        let attempt = generator.attempt_target_witness("program", None, true);
+        let sample = attempt.result.expect("a witness renders");
+        assert!(
+            sample.find("import ") < sample.find("use "),
+            "the import comes before the use: {sample:?}"
+        );
+        eus184_assert_accepted(&grammar_path, &sample);
+
+        // CONTROL — an UNGATED sibling is a real escape: no prelude arms through the choice.
+        let ungated = text.replace(
+            "@predicate: { name: has_fact, args: [iname, $body], phase: post }\n",
+            "",
+        );
+        assert_ne!(ungated, text);
+        let (tree, order, annotations, _) =
+            eus109_grammar_from_text("eus184_count_beside_ungated", &ungated);
+        let generator = generator_with_annotations(&tree, &order, annotations.as_ref(), 7);
+        assert_eq!(
+            generator.count_gate_via_mandatory_descent(
+                "name_ref",
+                0,
+                CountGateChoice::RefusedAlternativesAreNoEscape
+            ),
+            None,
+            "an ungated alternative stays an escape"
+        );
+        assert!(
+            !generator.witness_target_is_store_entry_blocked(&branch_status("user")),
+            "and the branch is not blocked"
+        );
+    }
+
+    #[cfg(all(feature = "ebnf_dual_run", feature = "generated_parsers"))]
+    #[test]
+    fn eus184_f_a_branch_through_the_choice_arms_its_count_gate_before_a_sibling_name_gate() {
+        // ENGINE-UNIVERSAL-SERVICES.184(f) — SystemVerilog 1.0.256's `net_type_identifier :=
+        // checked_nettype_identifier | unresolved_nettype_identifier` in small. The name legs read
+        // the whole rule and arm the first name gate they meet, `checked`, the OTHER alternative:
+        // the plan for branch 1 then declared a name it never used, and the construct took the
+        // count-gated escape with no import before it. Before (f) the prelude was `checked` (read in
+        // the code: `gate_in_mandatory_prefix_node` takes the first name-gated alternative).
+        let text = "@entry: true\n@fact_kind: { name: wopen, attributes: [package], description: \"A wildcard import.\" }\n@fact_kind: { name: iname, attributes: [package], description: \"An imported name.\" }\n@fact_kind: { name: dname, attributes: [family], description: \"A declared name.\" }\nprogram := item+\nitem := imp | dcl | user\n@emit_fact: { kind: wopen, name: open }\nimp := \"import \" word \"::*;\" -> { body: $2.body }\n@emit_fact: { kind: dname, name: $body, family: d }\ndcl := \"decl \" word \";\" -> { body: $2.body }\nuser := \"use \" ref_site \";\" -> { body: $2 }\n      | \"skip;\" -> { body: [] }\nref_site := checked | name_ref\n@predicate: { name: has_fact, args: [dname, $body], phase: post }\nchecked := word -> { body: $1.body }\nname_ref := escape | imported\n@predicate: { name: fact_count_at_least, args: [wopen, 1], phase: post }\nescape := word -> { body: $1.body }\n@predicate: { name: has_fact, args: [iname, $body], phase: post }\nimported := word -> { body: $1.body }\nword := /[a-z]+/ -> { body: $1 }\n";
+        let (grammar_tree, rule_order, annotations, grammar_path) =
+            eus109_grammar_from_text("eus184_branch_beside_name_gate", text);
+        let mut generator =
+            generator_with_annotations(&grammar_tree, &rule_order, annotations.as_ref(), 7);
+        // Seven rules deep (program, item, user, ref_site, name_ref, escape, word).
+        generator.config.max_depth = 20;
+
+        // CONTROL — branch 0 renders `checked`: the name prelude still arms on it.
+        assert!(generator.set_reach_plan_forcing_quantifiers_with_prelude(
+            "program", "ref_site", "root", 0, 16
+        ));
+        assert_eq!(
+            generator
+                .reach_plan
+                .as_ref()
+                .and_then(|plan| plan.prelude.as_ref())
+                .map(|prelude| prelude.gated_rule.clone()),
+            Some("checked".to_string()),
+            "a branch whose alternative holds the name gate keeps its name prelude"
+        );
+
+        // THE FIX — branch 1 crosses `name_ref`: its count gate arms, not the sibling's name gate.
+        assert!(generator.set_reach_plan_forcing_quantifiers_with_prelude(
+            "program", "ref_site", "root", 1, 16
+        ));
+        assert_eq!(
+            generator
+                .reach_plan
+                .as_ref()
+                .and_then(|plan| plan.prelude.as_ref())
+                .map(|prelude| prelude.gated_rule.clone()),
+            Some("escape".to_string()),
+            "the prelude serves the alternative the plan forces"
+        );
+        let attempt = generator.attempt_target_witness("program", None, true);
+        let sample = attempt.result.expect("a witness renders");
+        assert!(
+            sample.contains("::*;") && sample.find("import ") < sample.find("use "),
+            "the wildcard import comes before the use: {sample:?}"
+        );
+        eus184_assert_accepted(&grammar_path, &sample);
+    }
+
+    #[cfg(all(feature = "ebnf_dual_run", feature = "generated_parsers"))]
+    #[test]
+    fn eus184_b_a_rule_emits_only_the_facts_of_the_alternative_it_rendered() {
+        // ENGINE-UNIVERSAL-SERVICES.184(b) — the `.109` producer with its alternatives in the other
+        // order (`defaults: yes` first, `defaults: no` last, as SystemVerilog's
+        // `ansi_port_declaration_sv_only` has them). The generator emitted EVERY alternative's
+        // facts on the rule's success, so the latest `hdr` fact always read `defaults: no` and the
+        // gated item was never generated.
+        let text = "@entry: true\n@fact_kind: { name: hdr, attributes: [defaults], description: \"A header.\" }\nprogram := item+\nitem := header | bare\nheader := @emit_fact: { kind: hdr, name: header, defaults: yes } \"reg \" word \";\" -> { kind: \"reg\", body: $2.body }\n        | @emit_fact: { kind: hdr, name: header, defaults: no } \"wire \" word \";\" -> { kind: \"wire\", body: $2.body }\n@predicate: { name: latest_fact_attribute_equals, args: [hdr, defaults, yes], phase: post }\nbare := word \"=1;\" -> { body: $1.body }\nword := /[a-z]+/ -> { body: $1 }\n";
+        let (grammar_tree, rule_order, annotations, grammar_path) =
+            eus109_grammar_from_text("eus184_branch_local_emits", text);
+        let mut generator =
+            generator_with_annotations(&grammar_tree, &rule_order, annotations.as_ref(), 7);
+        let local = generator
+            .gen_branch_local_emit_facts
+            .get("header")
+            .expect("`header` carries branch-local emits");
+        assert_eq!(local.per_branch.len(), 2);
+        assert!(local.rule_level.is_empty());
+        assert!(
+            !generator.gen_branch_local_emit_facts.contains_key("bare"),
+            "a rule without a branch-local emit keeps the flattened path"
+        );
+        assert!(generator.set_reach_plan_for_rule("program", "bare", 16));
+        let attempt = generator.attempt_target_witness("program", None, true);
+        let sample = attempt.result.expect("a witness renders");
+        eus109_assert_ordered_and_accepted(&grammar_path, &sample);
+    }
+
+    #[cfg(all(feature = "ebnf_dual_run", feature = "generated_parsers"))]
+    #[test]
+    fn eus184_c_a_forced_alternative_that_opens_with_a_lookahead_is_steered_to_hold_it() {
+        // ENGINE-UNIVERSAL-SERVICES.184(c) — SystemVerilog's `&( ansi_header_takes_default_sv )
+        // net_port_header …` in small: the producer's `defaults: yes` alternative holds only when
+        // the direction written after the lookahead is `in`. The generator writes nothing for a
+        // lookahead, so the forced alternative rendered whatever direction came first and the
+        // parser took the sibling.
+        let text = "@entry: true\n@fact_kind: { name: hdr, attributes: [defaults], description: \"A header.\" }\nprogram := item+\nitem := header | bare\nheader := @emit_fact: { kind: hdr, name: header, defaults: no } \"wire \" word \";\" -> { kind: \"wire\", body: $2.body }\n        | @emit_fact: { kind: hdr, name: header, defaults: yes } &( takes ) dir word \";\" -> { kind: \"dir\", body: $3.body }\ntakes := kin\ndir := kout | kin\nkout := \"out \"\nkin := \"in \"\n@predicate: { name: latest_fact_attribute_equals, args: [hdr, defaults, yes], phase: post }\nbare := word \"=1;\" -> { body: $1.body }\nword := /[a-z]+/ -> { body: $1 }\n";
+        let (grammar_tree, rule_order, annotations, grammar_path) =
+            eus109_grammar_from_text("eus184_leading_lookahead", text);
+        let mut generator =
+            generator_with_annotations(&grammar_tree, &rule_order, annotations.as_ref(), 7);
+        assert_eq!(
+            generator.leading_lookahead_steering("header", "root", 1),
+            Some(vec![("dir".to_string(), "root/o1".to_string())]),
+            "the path from the carrier `dir` to the assertion's `kin`"
+        );
+        assert_eq!(
+            generator.leading_lookahead_steering("header", "root", 0),
+            None,
+            "CONTROL — an alternative with no lookahead is not steered"
+        );
+        assert!(generator.set_reach_plan_for_rule("program", "bare", 16));
+        {
+            let plan = generator.reach_plan.as_ref().expect("plan installed");
+            let prelude = plan.prelude.as_ref().expect("an ordering prelude");
+            assert_eq!(
+                prelude
+                    .sub_plan
+                    .directives
+                    .get(&("dir".to_string(), "root".to_string()))
+                    .copied(),
+                Some(1),
+                "the prelude's sub-plan writes `in` after the lookahead"
+            );
+        }
+        let attempt = generator.attempt_target_witness("program", None, true);
+        let sample = attempt.result.expect("a witness renders");
+        let gated = sample
+            .find("=1;")
+            .unwrap_or_else(|| panic!("the witness reaches the gated item: {sample:?}"));
+        assert!(
+            sample[..gated].contains("in "),
+            "the header before the gated item writes `in`: {sample:?}"
+        );
+        eus184_assert_accepted(&grammar_path, &sample);
     }
 
     #[cfg(all(feature = "ebnf_dual_run", feature = "generated_parsers"))]

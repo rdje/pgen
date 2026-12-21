@@ -4,13 +4,13 @@
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
     "confirmed_by": "auto re-stamped by a GREEN verilog_2005_conformance_gate run: cert=1301/417/870/14 spf=0 prf=0 seeds=[0,7,42] lint_profile_orphans=0 corpus_checks=369/0_mismatches aliases=2",
-    "verified_at_commit": "aec7281597f2db8266070243f2387191cd925095",
+    "verified_at_commit": "6234fa5b53138fabb9110ad59be65f7f860c3ae6",
     "inputs": {
       "generated/systemverilog_parser.rs": "b8a2e24d432a172b7b6e7664e4e407a3d6ed30ed1c88f3e72ac6be522ad4623e",
       "grammars/systemverilog.ebnf": { "kind": "ebnf_raw_ast", "digest": "d13f1fbc5320eb1208cd3a9b367f730a988ba453af3876be54ea9e1fb1304a28" },
       "rust/src/ast_pipeline/grammar_wellformedness.rs": "19a8e4aac47bef78165ba32e80665946a760cb6dd08c3a774da295475ce8577d",
       "rust/src/ast_pipeline/indirect_lr_elimination.rs": "6f183d4dad98560ee574cd133bba7233cc88f1c906a3affb78087cfffe6e8680",
-      "rust/src/ast_pipeline/stimuli_generator.rs": "aad699d933259a721b7760b44cb37cd3b3c1172ad53bd8974d6b175a37b50ef7"
+      "rust/src/ast_pipeline/stimuli_generator.rs": "dd8ae90e112f1c39f8296094dd92183c6c0c869cf8e071c776cfa44aad59257c"
     }
   },
   "family": "systemverilog",

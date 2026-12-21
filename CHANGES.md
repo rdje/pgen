@@ -1,5 +1,24 @@
 # CHANGES.md
 
+## 2026-12-21 - PGEN-ENGINE-UNIVERSAL-SERVICES-0229 (the sample generator writes what SystemVerilog 1.0.256 reads: the closed-loop residual is 0 and 0 again; the release ceremony runs the stimuli gate)
+
+- **CI mirror run 22 was red** (`CI-PARITY-GATE-ROT.125`, 2026-12-19): the SystemVerilog stimuli gate's closed-loop residual
+  ratchet read 9 (2017) and 8 (2023) against pins of 0. No parser verdict moved: the sample generator could not write the
+  targets SystemVerilog `1.0.256` added. No push followed.
+- **The generator** (`ENGINE-UNIVERSAL-SERVICES.184`), six parts in `rust/src/ast_pipeline/stimuli_generator.rs`:
+  - a choice of a count-gated and a name-gated alternative (`unresolved_type_identifier := wildcard_escape_type_identifier |
+    imported_type_identifier`) is no escape from the count gate, so a plan writes the `import p::*;` it needs;
+  - a fact placed inside one alternative is emitted only when that alternative is the one written;
+  - a forced alternative that opens with a lookahead is steered to hold it (the port default `b = 2` after `input`);
+  - a branch target behind such a choice is planned from the file's entry, read against the forced alternative's own
+    closure, and given the count gate's prelude before any name gate of a sibling alternative.
+  The replay stage reads 0 and 0; the full `sv_stimuli_quality_gate` passes with 0 parser rejections. Four new unit tests,
+  `eus184_a_…`, `_b_…`, `_c_…`, `_f_…`. The certificate union found the first version slow (`cross_body` 1,038 s
+  against 183 s); a per-rule cache of the new verdict brings it to 191 s, with the same certificate.
+- **The release ceremony** (`ENGINE-UNIVERSAL-SERVICES.184`(d)): `scripts/svpp_release_ceremony.sh` runs
+  `sv_stimuli_quality_gate` among its mirror gates. The family status gate drives it off the pinned configuration, so its
+  ratchet read `skip` in all four reports of `1.0.256`.
+
 ## 2026-12-18 - PGEN-SV-AST-SHAPE-FIDELITY-0017 (SystemVerilog 1.0.256, preprocessor 1.0.30, VHDL 1.0.11, regex 1.1.122, JSON 1.0.1, rtl_frontend 1.0.6, rtl_const_expr 1.0.4: the tree says what the standard writes; memory in line with the depth; the license is Apache-2.0)
 
 - **SystemVerilog `1.0.256`, schema 34 → 35** (`SV-AST-SHAPE-FIDELITY.8` to `.18`, `SV-PARSE-STRICT.5` to `.8` and `.10`): a token is its

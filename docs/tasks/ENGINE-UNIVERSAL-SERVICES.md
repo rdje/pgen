@@ -23775,6 +23775,132 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ✅ `.184` — `done` 2026-12-21 (ENGINE (sample generator) tier, plus the SystemVerilog release ceremony; opened 2026-12-21 by CI mirror run 22, `CI-PARITY-GATE-ROT.125`) — the generator cannot write what SystemVerilog `1.0.256` added, and only the mirror reads it
+
+- **Found.** CI mirror run 22 on `d3743f933` (`MIRROR-RC=2`, 2026-12-19): the SystemVerilog stimuli gate's closed-loop residual
+  ratchet read `profile '2017' closed-loop residual REGRESSED: 9 > pinned ceiling 0` and `profile '2023' … 8 > pinned ceiling 0`.
+  Reproduced alone on 2026-12-21 with the replay stage (`docs/tasks/artifacts/sv_exh_proof/run_closed_loop_replay_stage.sh`),
+  the mirror's own inputs and the release's debug binary (`048cecc13aa5`): 9 residual targets under 2017, in 5 min 58 s.
+- **No parser verdict is involved.** The 2,504 attempts at the eight 2017 branch targets all failed inside the generator,
+  before any parse (the coverage file's `failure_reasons`): its count prune (`STORE-AWARE-GEN: rule 'wildcard_escape_…'
+  fact_count_at_least predicate unsatisfiable (zero source facts)`), its depth limit, or its target timeout.
+- **(a) A count gate beside a name gate.** `1.0.256` (SV-0142, `SV-PARSE-STRICT.5`/`.6`) wrote the unresolved name as a
+  choice, `unresolved_type_identifier := wildcard_escape_type_identifier | imported_type_identifier` (and the class, base
+  class and nettype forms); through `1.0.255` each use put the count gate in sequence, `wildcard_import_open_gate
+  wildcard_escape_type_identifier`. The count prelude's mandatory descent (`count_gate_in_mandatory_node`) read the
+  name-gated alternative as an escape, so no prelude wrote the `import p::*;` the count gate needs. Each of the nine
+  branch targets of the two profiles reaches its name through one of these choices, read in the grammar for each:
+  `block_data_type#16`, `class_scoped_call_prefix#1`, `dpi_result_data_type#7`, `interface_class_type_head#2`,
+  `known_unscoped_block_type_identifier#2`, `net_type_identifier#1`, `param_expression#3`, `typedef_class_type#1` and
+  `package_or_generate_item_declaration_sv_2023#14`.
+- **(b) The facts of every alternative.** Traced on the one target `rule::ansi_port_default_inherited_sv`: when the
+  generator renders one alternative of `ansi_port_declaration_sv_only`, it emits seven `ansi_port_header` facts, one for
+  each alternative that carries one, because `compute_store_aware_gen_directives` flattens branch-local `@emit_fact`s into
+  the rule. The last says `defaults: no`, so the latest fact read `false` after any header and the default of a bare port
+  was never generated. The `verilog_2005` twin was witnessed only because its `defaults: yes` alternative comes last.
+- **(c) A lookahead the generator does not write.** The forced `defaults: yes` alternative opens with `&(
+  ansi_header_takes_default_sv )`, and the generator rendered its header empty (`net_port_header` alternative 1, no
+  direction), which the lookahead refuses: the parser would take the sibling. Owner of the class: `.141`; this rule is in
+  its list with a declared witness (`.148`), which the certificate reads and the ratchet does not.
+- **(d) Why the release did not see it.** The SystemVerilog release ceremony runs the stimuli gate only inside the aggregate
+  gate, under `sv_parser_family_status_gate`, with one sample and one profile. That run is off the pinned configuration,
+  so each of its four reports read `closed_loop_replay_target_ceiling_status: skip`
+  (`rust/target/sv_parser_family_status_gate/work/sv_parser_aggregate_contract_gate/logs/*_aggregate_probe.log`, 2026-12-19).
+  Only the mirror's `sota-exit-gate` enforces the ratchet.
+- **(e) Why no planned attempt wrote the import.** Traced on the full replay (2026-12-21): the five raised-entry plans,
+  the ones that carry a prelude, were built for `unresolved_{type,class_type,base_class,nettype}_identifier#0` and
+  `ansi_port_default_inherited_sv`, never for the nine targets. They are raised only when judged store-entry blocked
+  (`witness_target_is_store_entry_blocked`), and that verdict reads the targeted alternative with
+  `StoreGateScope::GenerationPruned`, where the name-gated sibling is an escape. A search would take it. The own-rule
+  attempt does not search: under the min-length table `construct_mode` keeps one candidate (`ordered.truncate(1)`,
+  `SV-EXH-PROOF.7.4.6.3`), the shortest, which on a tie is alternative 0, the count-gated escape, and the prune refuses
+  it (`OR branch failed: rule='unresolved_type_identifier' path='root' branch=0 …`, then the rule exits).
+- **The repair** (`rust/src/ast_pipeline/stimuli_generator.rs`, written 2026-12-21):
+  (a) a last leg of `compute_reach_prelude` that reads an alternative the parser refuses on an empty store
+  (`StoreGateScope::ParseRejects`) as no escape (`CountGateChoice`), tried after every existing leg so a target that
+  armed a prelude arms the same one;
+  (b) `gen_branch_local_emit_facts`: a rule with a branch-local emit emits that alternative's facts, then its own, the
+  rendered alternative read from its root choice;
+  (c) `steer_leading_lookahead`: a forced producer alternative that opens with `&( A )` gets the path from the element
+  after it to a one-rule alternative of `A` (`kw_input_140f86aa`), when every hop is leading;
+  (e) `target_forces_positive_store_gate` counts a branch blocked when its alternative crosses such a choice and the
+  gated kind is not emitted in the rule's closure, so the target is raised to the run's entry with (a)'s prelude;
+  (f) for a branch target, a count gate behind such a choice in the targeted alternative arms before any name gate.
+  The name legs read the target's whole rule and arm the first name gate they meet. For
+  `net_type_identifier := checked_nettype_identifier | unresolved_nettype_identifier`, branch 1, that is
+  `checked_nettype_identifier`, the other alternative (read in the code: `gate_in_mandatory_prefix_node` takes the
+  first name-gated alternative of a choice whose alternatives are all gated), so the plan declared a name the forced
+  branch never used;
+  (g) (e) reads the gated kind against the closure of the targeted alternative, inside the rule's: a producer in another
+  alternative cannot write before the gate the forced one renders. `package_or_generate_item_declaration_sv_2017`,
+  branch 14 (`unresolved_net_declaration_sv_2017`), was never raised (`store_entry_raises=0` when replayed alone),
+  because its rule's closure holds an import producer.
+  Only SystemVerilog carries a branch-local emit (16, counted in `grammars/*.ebnf`), so (b) leaves every other grammar's
+  generation as it was; (a), (c) and (e) to (g) can move a target that armed no prelude before, so every other
+  grammar's certificate is read (below).
+- **Measured** (2026-12-21, the replay stage at the pinned configuration, inputs from mirror run 22's canonical gate):
+
+  | build | parts | 2017 | 2023 | what the reading found |
+  |---|---|---|---|---|
+  | `048cecc13aa5` (1.0.256) | none | 9 | 8 | the mirror's figures, reproduced for 2017 |
+  | `e8a676cf7eec` | a, b, c | 9 | — | the port default closed; `constructor_scope#1` entered; no planned attempt for the eight |
+  | `e0b7a4270111` | + e | 6 | 3 | four branch targets closed; the rest still failed on the prune (cause read in the code: (f)) |
+  | `48d7cb92c71a` | + f | 1 | 1 | `package_or_generate_item_declaration_sv_{2017,2023}#14`, never raised |
+  | `5bc7d3d639e5` | + g | **0** | **0** | the pins |
+  | `9b0e32cd63e3` | + h | **0** | **0** | the pins, with (h)'s cache |
+
+  Each build passed the generator's unit tests (256, then 257 with `eus184_f_…`). `eus184_a_…` first failed on its own
+  depth limit (six rules at two units a rule against the helper's `max_depth: 8`) and was raised to 16 in the test.
+  Which targets a run witnesses by chance moves with the generation stream, so a build can close one target and open
+  another; the last reading is the one the ratchet reads. The "before" behaviour the `(f)` and `(g)` tests describe is
+  read in the code, not run.
+- **(h) The slowdown the certificate found.** The first certificate-union run on `5bc7d3d639e5` was still on its first
+  seed after 53 min, where `1.0.256`'s generator ran that seed whole in 12 min 25 s (745 s, same command, measured beside
+  it). Alone, `cross_body` took 1,038 s; with `/usr/bin/sample`, all 2,122 samples were in (a)'s leg:
+  `parser_refuses_on_empty_store` re-walked each alternative of each choice the count descent met, once per plan, with no
+  memory. The repair caches the verdict per rule (`parse_refused_rule_cache`, each rule read with a fresh visited set).
+  Measured under the same load against `1.0.256`'s generator: `cross_body` 191 s against 183 s, `library_text` 98 against
+  97, `dpi_import_export` 72 against 70, with identical counts and residual lists in all three. The superseded gate run
+  ended on its step's timeout (rc 124) and stamped nothing.
+- **(d)'s repair.** `scripts/svpp_release_ceremony.sh` runs `sv_stimuli_quality_gate` among its mirror gates
+  (`MIRROR_GATES`), at the contract's pinned configuration, so a residual rise stops a release, not a push. The replay
+  stage alone cannot stand in: it reads the initial-stage gap report of a canonical run of the same gate. The ceremony's
+  self-test reads `pass=29 fail=0` after the edit.
+- **Done when.** The replay stage reads 0 and 0 on the repaired generator; `sv_stimuli_quality_gate` passes; the
+  SystemVerilog certificate keeps every witness; the regex, VHDL and JSON certificates are unchanged; no generated parser
+  moves; the ceremony step is in; a full mirror is green. All but the last hold (the checklist below); the mirror runs
+  before the push and is recorded in `CI-PARITY-GATE-ROT.125`.
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — the replay stage alone, at the pinned configuration, on the mirror's inputs and the
+    release's binary `048cecc13aa5`: 9 residual targets under 2017 (5 min 58 s), the mirror's figure.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: SystemVerilog `1.0.256` wrote unresolved names as a choice of a count-gated
+    and a name-gated alternative, and wrote port defaults behind a branch-local emit and a lookahead; the generator's
+    prelude, raise and emit logic read neither shape. WHERE: `compute_reach_prelude`, `target_forces_positive_store_gate`,
+    `gen_emit_facts_for_rule`, the producer directive of both preludes (parts (a) to (c), (e) to (g) above); the release
+    missed it because the ceremony runs the ratchet off its pinned configuration ((d)). Instruments: the replay stage's
+    coverage file (`failure_reasons`: the prune's `fact_count_at_least predicate unsatisfiable` for each branch target) and
+    its debug trace (`OR branch failed: rule='unresolved_type_identifier' path='root' branch=0`); for (h),
+    `/usr/bin/sample` on the live `--report-certificate-coverage` run (`cross_body`): call-graph samples, 2,122 of 2,122
+    under `compute_count_prelude_with` → `count_gate_in_mandatory_node`, walking `mandatory_node_gated`
+    (`parser_refuses_on_empty_store` named in 1,125 of them).
+  - [x] **FIX** — ENGINE tier, the sample generator only, no grammar identifier in the code (`check_engine_neutrality.sh`:
+    OK, 0 language tokens over 48 files); the ceremony runs `sv_stimuli_quality_gate`. Why not the grammar: the grammar is
+    right (the parser accepts what the repaired generator writes, 0 shadow rejections); a directive or family component
+    would teach the engine one grammar's shape that the neutral analysis already reads.
+  - [x] **ADDRESSED (verified)** — replay stage 9/8 → 0/0 on `5bc7d3d639e5` and on the final `9b0e32cd63e3`;
+    `sv_stimuli_quality_gate` passed (`closed_loop_replay_targets_total: 0` on both profiles, enforced, shadow parser
+    rejections 0, acceptance 100.00 %, 25 min); unit tests `eus184_a_…`, `_b_…`, `_c_…`, `_f_…`.
+  - [x] **NO REGRESSION** — `sv_cert_recognized_union_gate` passed (canonical 1654/24/1615/15, union UNKNOWN 0,
+    residual `[]`, deterministic over seeds 0/7/42, spf=0), `sv_syntax_closure_gate`, `sv_preprocessor_syntax_closure_gate`
+    and `verilog_2005_conformance_gate` (corpus 369 checks, 0 mismatches) passed and re-stamped their contracts, stamps
+    only; `report_grammar_certification.sh --check`: OK, the published table byte-identical to a fresh derivation for
+    every other grammar; time ((h)): three configurations within 5 % of `1.0.256`'s generator under the same load, the whole
+    union gate 35 min (42 min in the `1.0.256` ceremony); no generated parser moved (`git status`: no
+    `generated/` path); `clippy_on_rust_change` passed (3 min 36 s); the library suite `test result: ok. 1627 passed; 0 failed; 38 ignored` (20 min 41 s); the ceremony's self-test `pass=29 fail=0`.
+  - [x] **LOCKSTEP** — the generator, the ceremony script, four re-stamped contracts, `docs/book/src/stimuli-and-quality.md`
+    (what the generator reads since `.184`; where the ratchet is enforced), this leaf, `CI-PARITY-GATE-ROT.125`,
+    `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
+
 ### ⛔ `.183` — `todo` (ENGINE tier, contract; opened 2026-12-19 from the work for GRAMORPH) — the library API a Rust consumer calls has no contract of its own
 
 - **Found 2026-12-18**, answering GRAMORPH, the first consumer that calls the library rather than a released parser.

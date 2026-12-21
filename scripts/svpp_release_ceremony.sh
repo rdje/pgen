@@ -60,7 +60,11 @@ LANE_PROBE=$RELEASE_PROBE
 # (CI-PARITY-GATE-ROT.4(c)), and three grammar releases passed without their contracts being read; the first build of
 # 1.0.256 read 12 rules UNKNOWN in the certificate union, where the contract says 0. About 30 and 20 minutes.
 FAMILY_GATES="sv_preprocessor_quality_gate sv_preprocessor_aggregate_contract_gate sv_preprocessor_reachability_closure_gate sv_preprocessor_zero_plausible_gap_proof_gate sv_preprocessor_curated_differential_gate sv_preprocessor_template_differential_gate sv_preprocessor_syntax_closure_gate sv_syntax_closure_gate sv_preprocessor_formal_exhaustive_closure_gate systemverilog_preprocessor_parser_book_gate ast_shape_contract_gate annotation_differential_parity_gate return_parity_gate stimuli_module_parity_gate annotation_stimuli_quality_gate ebnf_stimuli_quality_gate sv_cert_recognized_union_gate verilog_2005_conformance_gate"
-MIRROR_GATES="ebnf_frontend_dual_run_diff stimuli_cross_family_platform_gate silent_success_sentinel_gate sv_parser_family_status_gate"
+# sv_stimuli_quality_gate since ENGINE-UNIVERSAL-SERVICES.184 (2026-12-21): the family status gate runs it inside the aggregate
+# gate with one sample and one profile, off the pinned configuration, so its closed-loop residual ratchet reads `skip` there
+# (four of four reports on 1.0.256). SystemVerilog 1.0.256 raised the residual to 9 and 8 against pins of 0, and only the
+# mirror's sota-exit-gate read it, after the release was committed.
+MIRROR_GATES="ebnf_frontend_dual_run_diff stimuli_cross_family_platform_gate silent_success_sentinel_gate sv_parser_family_status_gate sv_stimuli_quality_gate"
 
 S=""; PREVIOUS=""; LANE_JOBS=3; MESSAGES_FLAG=""; DECLARED_FLAG=""; MOVERS_VERDICT='REKEY-MOVERS: (IDENTICAL|VERDICTS-IDENTICAL)'; RESUME=0; DRY=0; RERUN_FROM=""; RERUN_REACHED=0
 declare -a ACCEPT=() DOCTRINE_MAY_FAIL=()

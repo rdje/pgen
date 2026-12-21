@@ -194,6 +194,17 @@ divergence rather than treating them alike:
 The grammar is deliberately *not* part of that configuration: a grammar change
 moving the residual is precisely what the ratchet exists to catch.
 
+### Where it is enforced
+
+The skip above has a cost: a run that only reaches this gate through another gate never reads the ratchet.
+The SystemVerilog release ceremony reached it only through `sv_parser_family_status_gate`, which drives the
+gate with one sample and one profile. So on release `1.0.256` all four of its reports read
+`closed_loop_replay_target_ceiling_status: skip`. The residual had risen to `9` and `8` against pins of `0`,
+because the sample generator could not write what the release added (`ENGINE-UNIVERSAL-SERVICES.184`). The
+first run to read it was the full CI mirror's `sota-exit-gate`, after the release was committed and before
+the push. Since then the ceremony runs `sv_stimuli_quality_gate` itself, at the pinned configuration, among
+its mirror gates, so a rise stops the release.
+
 ### The preprocess stages replay generated text, and say so
 
 The closed loop's two preprocess stages (`profile_<p>_closed_loop_initial_preprocess`,
@@ -1445,6 +1456,37 @@ consumer and lets the consumer render normally, while a generation-side prune on
 refuses the gated shape wherever no such header precedes it (a plan's directives are keyed on rule and
 path, so the mandatory first list item would otherwise be forced into the gated shape too). Any
 attribute key is producer-matchable now; it used to be `declaration_family` alone.
+
+**Since `ENGINE-UNIVERSAL-SERVICES.184` (2026-12-21)** the generator reads four more things the parser
+already did. Each was found because SystemVerilog `1.0.256` added rules the generator could not write.
+That moved no parser verdict; it was the stimuli gate's closed-loop residual ratchet that refused it.
+
+- *A fact belongs to the alternative that was written.* An `@emit_fact` placed inside one alternative
+  (*Semantic Store*, "Rule-level vs branch-local placement") is emitted, at generation time too, only
+  when that alternative is the one rendered. Before, the generator emitted the facts of every
+  alternative of the rule. In SystemVerilog's port list the last of them says `defaults: no`, so the
+  default of a bare port (`b` in `module m(input int a, b = 2);`) was never written.
+- *A choice of two guarded names is not an escape.* SystemVerilog reads a type name that the text does
+  not declare through this rule:
+
+  ```ebnf
+  unresolved_type_identifier := wildcard_escape_type_identifier | imported_type_identifier
+  ```
+
+  The first alternative needs an open `import p::*;` (a count gate), the second an `import p::T;` naming
+  it (a name gate). Neither can be written first, so a target behind the
+  choice gets the plan that writes the import before it: `import p::*;` and then the use.
+- *A forced alternative's own lookahead holds.* When the producer the plan forces opens with a lookahead,
+  `&( ansi_header_takes_default_sv ) net_port_header …`, the plan also forces what follows to start with
+  a text the lookahead accepts (`input`). The generator still writes nothing for a lookahead in
+  general; this covers the alternative a plan forces.
+- *The planned entry for such targets.* A branch target whose alternative crosses that choice is planned
+  from the file's entry rule, where the import has room to come first, instead of from its own rule. That
+  holds even when another alternative of the same rule could write an import: inside the forced
+  alternative, nothing comes before the name. The plan writes the import that this alternative needs.
+  Before, it could write a declaration for a sibling alternative. Under `net_type_identifier`, whose
+  alternatives are `checked_nettype_identifier` and `unresolved_nettype_identifier`, it declared a net type
+  for the first while the plan forced the second.
 ⚠️ **Honest bound** (`ENGINE-UNIVERSAL-SERVICES.115`, 2026-09-29): every prelude is hosted at a
 *quantifier* site on the reach path, so a name-gated consumer reached by a linear, unquantified path
 (`program := opener decl use closer`) gets no prelude and renders an unbound name — measured as
