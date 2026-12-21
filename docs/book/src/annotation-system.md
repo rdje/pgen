@@ -155,7 +155,11 @@ mark, UTF-16 with one, and ISO 8859-1 for bytes that are none of these. A langua
   UTF-8 and has no byte order mark in its grammar.
 - **A grammar without the directive has all four**, as before.
 - **It speaks of files.** A program that hands the parser a string has decoded it already.
-- **One definition, every reader.** The probe, the command line, the harness and the interpreter ask the same compiled value.
+- **One definition, every reader of a file.** `parseability_probe`, `generated_parse_probe` and `ast_pipeline`'s readers
+  (`--interpret-parse` among them) ask the same compiled value. The library's string entry points decode nothing: the
+  interpreter reads the string it is given, and since 2026-12-21 (`ENGINE-UNIVERSAL-SERVICES.185`) the parse harness
+  reads the file it writes for its probe back exactly. So `"\u{feff}a"` is the mark and then `a` to both backends, and a
+  grammar `document := "a"` refuses it on both; the file readers strip that leading mark, as the table says.
 - **A wrong payload stops generation**: an unknown name, a list without `utf_8`, or two different declarations in one grammar.
 
 #### Rule-level adjacency: `@glued` (GLUED-DIRECTIVE, `ENGINE-UNIVERSAL-SERVICES.103`)

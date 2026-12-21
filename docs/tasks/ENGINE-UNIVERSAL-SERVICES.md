@@ -23775,6 +23775,44 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ✅ `.185` — `done` 2026-12-21 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0231`; ENGINE tier; opened 2026-12-21 from GRAMORPH's report) — the parse harness dropped a leading U+FEFF from its input string
+
+- **Reported 2026-12-21** by GRAMORPH (ReasonBraid mail `msg_01a29952738574d083cd980187156ffe`, at PGEN `5b86e2934b9c`;
+  its reproduction `upstream-bug-reports/pgen/leading-byte-order-mark`): for the grammar `document := "a"`,
+  `compile_and_parse(…, "\u{feff}a", …)` accepts and `interpret_parse` rejects; `"a"`, `"b"` and `"a\u{feff}"` agree.
+  The `--interpret-parse` file reader also strips one mark, which PGEN documents for files; the report leaves it alone.
+- **Agreed and told 2026-12-21** (mail `msg_01a29a7d18cc77a08185624de51a7387`): the string API passes the mark through.
+- **Why.** `compile_and_parse` and `compile_and_drive` take a `&str` and write its bytes to `input.txt`; the probe program
+  read that file back with `pgen::source_text::read_source_file_as`, the reader of USER files, which strips one leading
+  UTF-8 mark unless the grammar's `@source_encoding` leaves that step out (`annotation-system.md`). The interpreter reads
+  the same string as given. A string cannot hold the bytes of a UTF-16 mark or any byte the ISO-8859-1 step reads (they
+  are no UTF-8), so stripping `EF BB BF` was the reader's only effect on the harness's own file.
+- **Done 2026-12-21**: both probe programs (the parse program, its refusal pass included, and the driven-entry program)
+  read the file with `std::fs::read_to_string`, the text exactly as the harness wrote it. The new combinator case
+  `atom_terminal_leading_mark` (`start := "hello"`; `"\u{feff}hello"` and `"hello\u{feff}"` refused, `"hello"`
+  accepted) holds both backends to it. The file readers (`ast_pipeline --interpret-parse`, `parseability_probe`,
+  `generated_parse_probe`) are unchanged.
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — the new case against HEAD's `parse_harness.rs` (the case added, the probe as it was;
+    `rust/target/eng171/eus185/stepA.sh`): `atom_terminal_leading_mark FAIL samples=3 diverge=1 … first: verdict:
+    interp=false oracle=true`, the gate `FAILED. 1 passed; 1 failed`; GRAMORPH's table at its pin reads the same.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: above. WHERE: the two `read_source_file_as(input_path, allowed)` calls of
+    `render_probe_main` and `render_drive_main`; `git log -S 'read_source_file(input_path'` names three commits:
+    `7b23c28f8` (`SV-CORPUS-GRAD.12c.1`, 2026-08-11), which gave the probe the file reader for user source,
+    `36cd08a1b` (`.121`/`.126`, 2026-11-12), which wrote the driven-entry program with the same reading, and `270c3deab`
+    (`JSON-RFC8259.6`, 2026-12-17), which narrowed it to the grammar's encodings.
+  - [x] **FIX** — ENGINE tier, the harness only; no grammar identifier (`check_engine_neutrality.sh` in the commit's
+    hook). Why not the reader: it is right for files, where a mark is the producer's statement of the encoding.
+  - [x] **ADDRESSED (verified)** — the combinator gate on the repaired tree: 40 of 40 cases CLEAN,
+    `atom_terminal_leading_mark CLEAN samples=3 diverge=0 anchor_miss=0`.
+  - [x] **NO REGRESSION** — `parse_harness_equivalence::gate` (4 passed) and `parse_harness_semantic_suite::gate` (2
+    passed); clippy passed (`clippy_on_rust_change`, 1 min 43 s); the library suite `test result: ok. 1620 passed; 0 failed; 38 ignored; 8 filtered out` (`lib_unit_test_gate`, 5 min 5 s; the 8 are the three gates above); no generated parser moved (`git status`: no `generated/` path).
+  - [x] **LOCKSTEP** — `docs/book/src/parse-harness.md` (the input is a string, read as given, with an example; the
+    case count 40 and the atom row), `docs/book/src/annotation-system.md` (which readers ask `@source_encoding`), this
+    leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
+- **GRAMORPH's driver** (`reproduce.sh`, read before it runs: it writes only under the scratch directory given) runs
+  after Nexsim's CI window; its reading is recorded here and told to GRAMORPH.
+
 ### ✅ `.184` — `done` 2026-12-21 (ENGINE (sample generator) tier, plus the SystemVerilog release ceremony; opened 2026-12-21 by CI mirror run 22, `CI-PARITY-GATE-ROT.125`) — the generator cannot write what SystemVerilog `1.0.256` added, and only the mirror reads it
 
 - **Found.** CI mirror run 22 on `d3743f933` (`MIRROR-RC=2`, 2026-12-19): the SystemVerilog stimuli gate's closed-loop residual

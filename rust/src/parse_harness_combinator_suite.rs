@@ -530,6 +530,18 @@ pub const COMBINATOR_CASES: &[CombinatorCase] = &[
         note: "a plain terminal atom must match exactly",
     },
     CombinatorCase {
+        name: "atom_terminal_leading_mark",
+        combinator: Combinator::AtomTerminal,
+        // `ENGINE-UNIVERSAL-SERVICES.185` (GRAMORPH's report): a U+FEFF is a character of the string, at the start as
+        // anywhere else. The harness's probe read its input file back through the source-file reader, which strips one
+        // leading mark, so it accepted `"\u{feff}hello"` where the interpreter rejected it.
+        grammar_body: "@entry: true\nstart := \"hello\"\n",
+        inputs: &[("\u{feff}hello", false), ("hello\u{feff}", false), ("hello", true)],
+        entry_rule: None,
+        requested_profile: None,
+        note: "a leading U+FEFF is input to both backends, never stripped from a string",
+    },
+    CombinatorCase {
         name: "atom_regex_token",
         combinator: Combinator::AtomRegexToken,
         grammar_body: "@entry: true\nstart := /[0-9]+/\n",

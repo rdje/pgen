@@ -274,6 +274,21 @@ match compile_and_parse(Path::new("profiles.ebnf"), "b", &opts) {
 }
 ```
 
+The input is a string, and both backends read it as given. The harness writes it to a file for its probe
+program, and since 2026-12-21 (`ENGINE-UNIVERSAL-SERVICES.185`, reported by GRAMORPH) the probe reads that file
+back exactly. Before, it read it through PGEN's source-file reader, which strips one leading byte order mark, so
+`"\u{feff}a"` was accepted by `compile_and_parse` and refused by the interpreter for a grammar `document := "a"`.
+Decoding a file (the mark, UTF-16, ISO 8859-1, `@source_encoding`) is the work of the programs that read files,
+such as `ast_pipeline --interpret-parse` and `parseability_probe`; a caller of the harness passes text it has
+decoded.
+
+```rust
+let opts = CompileAndParseOptions::default();
+// document.ebnf: `@entry: true` then `document := "a"`
+assert!(!compile_and_parse(Path::new("document.ebnf"), "\u{feff}a", &opts)?.accepted); // the mark is input
+assert!(compile_and_parse(Path::new("document.ebnf"), "a", &opts)?.accepted);
+```
+
 ### Driving rule methods on one parser: `compile_and_drive`
 
 `compile_and_parse` runs one parse from an entry rule. A second entry point of the same harness,
@@ -712,7 +727,7 @@ gate uses does not apply because these grammars are synthetic and never register
 Because the corpus is a *fixed curated input set* (not the seeded stimuli generator), the differential is
 `synthetic grammar × curated input` with no randomness — deterministic by construction.
 
-The 39 isolating cases cover the whole structural surface:
+The 40 isolating cases cover the whole structural surface:
 
 | Combinator | Isolating grammar (essence) | What it proves |
 |---|---|---|
@@ -727,7 +742,7 @@ The 39 isolating cases cover the whole structural surface:
 | quantifier **`{0,m}` behind a first-byte guard** | `start := "(" body? ")"`, `body := alt ( "\|" alt )*`, `alt := item{0,1}`, whitespace-sensitive | a counted repetition from zero may be absent, so `body` may open with `\|` and may be empty: `(\|x)` and `(\|)` **accept** in the generated parser as they do in the interpreter — since `BOUNDED-QUANT.2`. Before it the first-set analysis read the front end's spelling `0,1` as "at least one", guarded `body?` with the letter `x` alone, and the generated parser refused both |
 | quantifier **zero-length guard** | `start := item*`, `item := "x"?` | a `*` over a nullable element must stop at the first empty iteration |
 | lookahead **`!`** / **`&`** | `!"x" any` / `&digit rest` | zero-width negative / positive lookahead |
-| **atom** — terminal / regex-token | `"hello"` / `/[0-9]+/` | exact literal / anchored pattern match |
+| **atom** — terminal / regex-token | `"hello"` / `/[0-9]+/` | exact literal / anchored pattern match; a leading U+FEFF is input, never stripped (`"\u{feff}hello"` → **reject**, `ENGINE-UNIVERSAL-SERVICES.185`) |
 | **rule reference** | `start := a b` | dispatch to referenced rules |
 | **left recursion** (LR-eliminated) | `expr := wrapper \| term`, `wrapper := expr "+" term` | the wrapper form is rewritten to `base (suffix)*` |
 | **left recursion — folded AST** | the same form with `-> {type: "add", lhs: $1, rhs: $3}` on two distinct operators | the eliminated rule returns the **declared** left-nested AST (`ENGINE-UNIVERSAL-SERVICES.8`). ⛔ The annotation-free row above cannot see this: its AST is structural, which is why the suite was green while every LR-eliminated rule in every grammar published the eliminator's internal record. Byte-identity cannot judge it either — both sides leaked identically — so the gate asserts the **exact** value against the declaration. Measured: `left_recursion_folded_ast CLEAN samples=6 diverge=0` |
@@ -1048,7 +1063,7 @@ which runs against the real SystemVerilog grammar rather than a synthetic.
   `systemverilog_preprocessor` since `.5.1`, `ebnf` since `.5.2`, `return_annotation` since `.5.3`, and
   `rtl_const_expr` since `.5.5` — via a curated corpus for that un-generatable grammar); the DEFERRED
   ratchet is now empty. The combinator-complete corpus has now also landed in full: the **structural**
-  half (`.6.1`, *The structural combinator suite* above — 39 isolating cases: 16 at landing, plus the
+  half (`.6.1`, *The structural combinator suite* above — 40 isolating cases: 16 at landing, plus the
   four bounded-quantifier cases added when `BOUNDED-QUANT.1` closed that half-wire, the case of a counted
   repetition from zero behind a first-byte guard added by `BOUNDED-QUANT.2`, the three
   layout-policy cases added when `WS-DIRECTIVE.2` made whitespace-sensitivity a declarable,
@@ -1065,7 +1080,8 @@ which runs against the real SystemVerilog grammar rather than a synthetic.
   shape from a documented divergence into a certified combinator, and the INDIRECT left-recursion
   case added by `ENGINE-UNIVERSAL-SERVICES.13`, which this count had left out until `BOUNDED-QUANT.2`
   recounted the suite from its source, and the two profile-inclusion cases added by
-  `ENGINE-UNIVERSAL-SERVICES.149`, a text that only the second reading accepts, and the direction: the included profile is read alone)
+  `ENGINE-UNIVERSAL-SERVICES.149`, a text that only the second reading accepts, and the direction: the included profile is read alone,
+  and the leading-mark case added by `ENGINE-UNIVERSAL-SERVICES.185`, a string whose first character is U+FEFF)
   and the
   **semantic-directive orchestration** half (`.6.2`, *The semantic-directive orchestration suite* above —
   38 isolating grammars covering the store-gated-outcome surface (20 at landing, since grown by the

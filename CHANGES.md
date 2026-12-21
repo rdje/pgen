@@ -1,5 +1,16 @@
 # CHANGES.md
 
+## 2026-12-21 - PGEN-ENGINE-UNIVERSAL-SERVICES-0231 (leaf ENGINE-UNIVERSAL-SERVICES.185 done: the parse harness reads its input string as given, a leading U+FEFF included)
+
+- GRAMORPH reported that `compile_and_parse` accepted `"\u{feff}a"` for `document := "a"` while the interpreter
+  rejected it. The harness writes its input string to a file for its probe program, and the probe read that file back
+  through the source-file reader, which strips one leading byte order mark. It now reads the file exactly as written.
+  The file readers (`ast_pipeline --interpret-parse`, `parseability_probe`) keep stripping one mark.
+- Verified: the new combinator case `atom_terminal_leading_mark` failed against the old probe (`interp=false
+  oracle=true`) and is CLEAN now, 40 of 40 cases; the equivalence and semantic gates; clippy passed (`clippy_on_rust_change`, 1 min 43 s); the library
+  suite `test result: ok. 1620 passed; 0 failed; 38 ignored; 8 filtered out` (`lib_unit_test_gate`, 5 min 5 s; the 8 are the three gates above).
+- Books: `parse-harness.md`, `annotation-system.md`.
+
 ## 2026-12-21 - PGEN-OPS-MEMSAFE-0065 (leaf OPS-MEMSAFE.17 done: the cleanup tool stops on a running mirror, not on a finished run's kept directory)
 
 - `scripts/artifact_cleanup.py`: every verb stopped on any entry under `rust/target/ci_workflow_local_gate`, so the

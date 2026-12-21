@@ -669,15 +669,10 @@ fn main() {{
         .expect("usage: probe <input_file> [entry_rule] [requested_profile]");
     let entry: Option<&str> = args.get(2).map(|s| s.as_str()).filter(|s| !s.is_empty());
     let profile: Option<&str> = args.get(3).map(|s| s.as_str()).filter(|s| !s.is_empty());
-    // SV-CORPUS-GRAD.12c.1 — the probe reads USER SOURCE TEXT, so it decodes through the shared
-    // reader (Latin-1 / UTF-16 are read, not refused) exactly like the shipped probes do.
-    // `JSON-RFC8259.6`: with the encodings this parser's grammar allows its files.
-    let asked_arena = pgen::NodeArena::new();
-    let asked = generated::{struct_name}::new("", &asked_arena, Box::new(pgen::NoOpLogger));
-{guard}    let allowed = asked.semantic_runtime_annotations().source_encodings();
-    let input = pgen::source_text::read_source_file_as(input_path, allowed)
-        .expect("read input file")
-        .text;
+    // `ENGINE-UNIVERSAL-SERVICES.185`: the harness wrote this file from the string it was given, so it is read back
+    // exactly, a leading U+FEFF included, as the interpreter reads the same string. Decoding a user's file (one leading
+    // mark stripped, UTF-16 and ISO-8859-1 read, `@source_encoding`: `pgen::source_text`) is the file readers' work.
+{guard}    let input = std::fs::read_to_string(input_path).expect("read input file");
 
     // ENGINE-UNIVERSAL-SERVICES.149: one reading per parser; a second one, by a new parser, when the
     // grammar states that the profile includes another. The function every host calls.
@@ -786,13 +781,10 @@ fn main() {{
         .get(1)
         .expect("usage: probe <input_file> [unused] [requested_profile]");
     let profile: Option<String> = args.get(3).filter(|s| !s.is_empty()).cloned();
-    // `JSON-RFC8259.6`: with the encodings this parser's grammar allows its files.
-    let asked_arena = pgen::NodeArena::new();
-    let asked = generated::{struct_name}::new("", &asked_arena, Box::new(pgen::NoOpLogger));
-{guard}    let allowed = asked.semantic_runtime_annotations().source_encodings();
-    let input = pgen::source_text::read_source_file_as(input_path, allowed)
-        .expect("read input file")
-        .text;
+    // `ENGINE-UNIVERSAL-SERVICES.185`: the harness wrote this file from the string it was given, so it is read back
+    // exactly, a leading U+FEFF included, as the interpreter reads the same string. Decoding a user's file (one leading
+    // mark stripped, UTF-16 and ISO-8859-1 read, `@source_encoding`: `pgen::source_text`) is the file readers' work.
+{guard}    let input = std::fs::read_to_string(input_path).expect("read input file");
 
     // `ENGINE-UNIVERSAL-SERVICES.164`: on the parse stack every host gives its parser, so a deep text meets the
     // recursion guard and not the end of `main`'s stack.
