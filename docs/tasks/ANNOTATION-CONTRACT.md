@@ -271,6 +271,19 @@ blocking an emitter, 12 minor); this tree answers each of them.
   4. The rows above become a test on both backends.
   5. Changing `return_annotation.ebnf` moves the generated return-annotation parser. It owes its re-derivation and
      a release of that parser.
+- **Scope of the repair (read in the code, 2026-12-22).**
+  - **Which reader the loader takes.** There are two readers of a number literal:
+    - `parse_generated_number_literal_node` (`unified_return_ast.rs:2656`) parses the node's raw text with
+      `str::parse::<f64>`;
+    - the typed-JSON branch (`:509`) takes the transformed value with `n.as_f64()`.
+    The raw-text reader would give `9.223372036854776e18` for `9223372036854775808`, not `0`. So the measured `0`
+    shows that the loader takes the typed-JSON branch, after the grammar's `unwrap_or(0)`.
+  - **How wide the change is.** `NumberLiteral` is matched at 44 places in 14 files. Most are in
+    `unified_return_ast.rs` (15), `lr_chain_fold.rs` (5) and `fusibility_census.rs` (5).
+  - **The design.** Keep the variant's name and change its payload to an enum, `Int(i64)` or `Float(f64)`, rather
+    than add a variant. Then every one of the 44 places fails to compile until it is handled, and no `_ =>` arm can
+    swallow the new case without a word. The gen-AST dump keeps writing a JSON number, with a custom serializer, so
+    the census scripts read it as before.
 - **The documents** say what the table says from `PGEN-ANNOTATION-CONTRACT-0013`: the SPEC numbers row, the reference,
   the user guide §7, and the return-annotation book's *Number literals* and *AST Envelope*.
 - **Consumers.**
