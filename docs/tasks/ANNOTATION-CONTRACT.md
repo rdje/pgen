@@ -442,3 +442,6 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 - `2026-12-22`: `.14` (`-0009`): the priority directives answered; they break ties and do not group chains;
   an `@operator_levels` refusal is a panic (`ENGINE-UNIVERSAL-SERVICES.193`).
 - `2026-12-22`: `.14` (`-0010`): `min:number` answered: no labeled elements exist; the example uses the template form.
+- `2026-12-22`: interim answers sent to GRAMORPH by message, before the push: the `.14` points of `-0007` to `-0010`,
+  and the defects `ENGINE-UNIVERSAL-SERVICES.189`, `.192` and `.193` with how to avoid each while emitting. The SHA
+  follows with the push.
