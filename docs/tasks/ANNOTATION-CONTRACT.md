@@ -121,7 +121,16 @@ defect; the generated half and the code are read first.
       `rust/src/parse_harness_interpreter.rs`; read in the code, not run).
     - The parse harness's generated side: it passes `--eliminate-left-recursion` unless told not to
       (`CompileAndParseOptions::eliminate_left_recursion`, default `true`; read in the code).
-    - `ast_pipeline --generate-parser` without the flag: not yet read. That is the heart of GRAMORPH's question.
+    - `ast_pipeline --generate-parser` without the flag: measured 2026-12-22 05:0x on the same binary, code generation
+      only. On `e := e "+" num | num`, the parser source written without `--eliminate-left-recursion` and the one
+      written with it are byte-identical: 217,235 bytes each, sha256 `d842c54f2321dea3…`. Both hold the eliminated
+      shape, `parse_e_lr_base` and `parse_e_lr_suffix`.
+    - Read in the code, not run: `PipelineConfig::default()` sets `eliminate_left_recursion: true`
+      (`rust/src/ast_pipeline/mod.rs`), and the CLI flag can only set it to `true` (`rust/src/main.rs`, "Only override
+      left recursion elimination if explicitly specified"). The flag therefore changes nothing. Its help text, "Enable
+      left recursion elimination", says otherwise; the CLI has no switch that turns direct elimination off.
+    - So elimination is on with no flag on every path read here. The open half of point 9 is the tree: what the
+      generated parser returns for `1+2+3`. That needs a build.
   - Corrected 2026-12-22 (`-0002`): `-0001` said "elimination is on by default" in general, which only the lint
     measured.
   - The interpreter accepts `1`, `1+2` and `1+2+3`, and the tree of `1+2+3` is `"1"`: the operator and the operands
@@ -223,6 +232,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | tree | opened from GRAMORPH's report | `todo` |
 | `2026-12-22` | `.1` | `mdbook build` of `book`, `ebnf_parser_book`, `return_annotation_parser_book`, `semantic_annotation_parser_book`: rc 0 each; `book_stray_backticks.py` on each render: `backticks_outside_code=0` (33, 18, 14, 14 pages); the new text found in each rendered page; `check_table_arity.sh` on the nine staged documents: OK | `done` |
 | `2026-12-22` | `.2` to `.13` | the interpreter half, one minimal grammar per question (above) | measured; the generated half owed |
+| `2026-12-22` | `.10` | `ast_pipeline g.ebnf --generate-parser -o without.rs`, then the same with `--eliminate-left-recursion -o with.rs`; `cmp`: identical; sha256 `d842c54f2321dea3…` both | measured (code generation only) |
 
 ## Commit Log
 
@@ -231,6 +241,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | tree | `PGEN-ENGINE-UNIVERSAL-SERVICES-0236` | opened with `.177`'s commit |
 | `.1` | `PGEN-ANNOTATION-CONTRACT-0001` | the specification declared normative; the interpreter half recorded |
 | `.10` | `PGEN-ANNOTATION-CONTRACT-0002` | point 9's reading narrowed to what was read: the lint, the interpreter's loader, the harness's default |
+| `.10` | `PGEN-ANNOTATION-CONTRACT-0003` | `--generate-parser` with and without the flag: byte-identical source, the eliminated shape in both |
 
 ## Changelog
 
@@ -240,3 +251,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 - `2026-12-22`: point 9 corrected (`-0002`): `-0001` said left-recursion elimination is on by default in general;
   only the lint measured that. The interpreter's loader and the harness's default are read in the code, and
   `--generate-parser` without the flag is not yet read.
+- `2026-12-22`: point 9 (`-0003`): `--generate-parser` writes byte-identical source with and without
+  `--eliminate-left-recursion`, the eliminated shape in both; the flag changes nothing, against its help text.
