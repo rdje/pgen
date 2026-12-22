@@ -11,10 +11,13 @@ An annotation is, in full form, an optional arrow followed by an expression:
 return_annotation := arrow expression
                    | arrow
                    | expression
--> $2
 
 arrow := '->'
 ```
+
+The entry rule carries no return annotation. A rule-level `-> $2` that this page used to show after it was never
+applied: the frontend dropped it, and `EBNF-FRONTEND-SILENT-TRUNCATION.2` removed it from the grammar (2026-09-03),
+since `$2` is out of range for two of the three alternatives (corrected here 2026-12-22, `ANNOTATION-CONTRACT.14`).
 
 Before parsing, the host normalizes the input (this is the behavior captured in
 `grammars/builtin_return_annotation.ebnf` for the bootstrap backend):

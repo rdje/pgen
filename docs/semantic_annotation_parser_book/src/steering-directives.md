@@ -61,9 +61,18 @@ numerically:
 
 ```ebnf
 # Reject a descending character-class range ([z-a], [\x{100}-a]):
-@predicate: { name: value_compare_codepoint, args: [$1, le, $5], phase: post }
-class_range := class_atom "-" class_atom -> { start: $1, end: $5 }
+@predicate: { name: value_compare_codepoint, args: [$1, le, $3], phase: post }
+class_range := class_atom "-" class_atom -> { start: $1, end: $3 }
 ```
+
+With `class_atom := /[a-z]/`, `a-z` gives `{start: "a", end: "z"}`, `m-m` is accepted and `z-a` is refused (measured on
+the interpreter, 2026-12-22). The rule has three elements, so its end is `$3`. Until 2026-12-22 this page wrote `$5`,
+the index in `grammars/regex.ebnf`, whose range has five elements (`class_atom class_zero_width* "-"
+class_zero_width* class_atom`). With `$5` on three elements, every input is refused: "could not resolve attribute
+reference '$5'" (`ENGINE-UNIVERSAL-SERVICES.191`).
+
+The regex grammar writes the same check differently: a `gt` guard on its own rule, `descending_class_range`. There a
+range the predicate refuses would fall back to being read as three class members; its comment explains why.
 
 This matters where a textual comparison misleads — `"\x{100}"` sorts textually *before* `"\x{FF}"`
 (`'1' < 'F'`) though the code points are `256 > 255`. An operand that is not a single decodable
@@ -187,7 +196,7 @@ Three grammar-level directives say what the engine does not know (`ENGINE-UNIVER
 | --- | --- |
 | `@comments` | the comments the parser skips between two tokens, `[ { open: "//" }, { open: "/*", close: "*/" } ]`; without it, none |
 | `@character_spellings` | the spellings that stand for one character, such as `\n` and `\x41`; read by `value_compare_codepoint` |
-| `@source_encoding` | the encodings that a file of the language may have, such as `["utf_8"]`; without it, UTF-8, UTF-16 and ISO 8859-1 are tried |
+| `@source_encoding` | the encodings that a file of the language may have, such as `["utf_8"]`; without it, all four steps are taken: UTF-8, UTF-8 with a leading mark removed (`utf_8_bom`), UTF-16 and ISO 8859-1 |
 
 They are described with their rules and examples in the platform book, *The annotation system*.
 

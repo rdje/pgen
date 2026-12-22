@@ -23784,6 +23784,28 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.191` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` points 11 and `.14`) — a predicate argument that cannot resolve refuses every text, where the grammar should be refused when it loads
+
+- **Measured on the interpreter, 2026-12-22**, on the debug `ast_pipeline` of the `5303d412f` tree. Each case is a
+  grammar mistake, and each is read as a refusal of every input:
+  - `$5` on a three-element rule, in a post predicate (`class_range := class_atom "-" class_atom`, the semantic book's
+    example until `PGEN-ANNOTATION-CONTRACT-0006`): every input is refused with "Semantic runtime could not resolve
+    attribute reference '$5'".
+  - `$head` or `$text` among a predicate's arguments: "could not resolve attribute reference", and every input is
+    refused.
+  - A predicate with no `phase:` runs before the rule, where `$1` cannot resolve: every input is refused, with no
+    message.
+- **The generated parser is owed**; it needs a build, after the push. The interpreter mirrors the codegen.
+- **Class.** `.176`'s, a grammar mistake read as a refusal of the text. Nearby, the validator's out-of-range check for
+  return templates (`E_RET_POS_OUT_OF_RANGE`) runs only with a `max_capture_index`. Code generation passes `None`
+  (`ast_generator_direct.rs`; read in the code, not run), so it never fires there.
+- **To do.**
+  - When the grammar loads, check each predicate argument against its rule's shape and its phase: a positional index
+    in range, a name the runtime can resolve, and nothing positional before the rule.
+  - Refuse the grammar as a setup error, on both backends, naming the rule, the argument and why.
+  - Measure the shipped grammars first, so that no shipped predicate is refused.
+- **Owed to GRAMORPH** with the answer to point 11.
+
 ### ⛔ `.190` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — an annotation error is silent outside strict mode, and strict mode names neither code nor rule
 
 - **Measured 2026-12-22** on the debug `ast_pipeline` of the `5303d412f` tree, with the grammar

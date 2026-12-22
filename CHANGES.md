@@ -1,5 +1,18 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0006 (leaf ANNOTATION-CONTRACT.14: four minor points answered; ENGINE-UNIVERSAL-SERVICES.191 opened)
+
+- The annotation specification names the shaped variant `ParseContent::Shaped`, serialized as `"Json"`, as the code
+  does.
+- The semantic book's `@source_encoding` row names all four default steps, including `utf_8_bom`, as the code and
+  the specification do.
+- The return-annotation book's entry rule no longer shows a `-> $2` that the grammar never applied.
+- The semantic book's range example uses `$3` on its three-element rule. Measured on the interpreter: `a-z` is
+  accepted and `z-a` refused. The old `$5` refused every input.
+- `ENGINE-UNIVERSAL-SERVICES.191` opened: a predicate argument that cannot resolve refuses every text, where the
+  grammar should be refused when it loads.
+- No behaviour changed; documents only.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0005 (leaf ANNOTATION-CONTRACT.14, a minor point: E_RET_POS_ZERO is retired; the validator's code list is whole; ENGINE-UNIVERSAL-SERVICES.190 opened)
 
 - The annotation specification's list of validator codes is now every code the validator emits, read from the

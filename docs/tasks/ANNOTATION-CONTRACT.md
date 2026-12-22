@@ -91,6 +91,27 @@ blocking an emitter, 12 minor); this tree answers each of them.
   `ENGINE-UNIVERSAL-SERVICES.190`. The specification says how to see errors today:
   `PGEN_STRICT_ANNOTATION_VALIDATION=1` and `--trace`.
 
+- **`ParseContent::Json` against `ParseContent::Shaped`** (SPEC against SB/values-and-references.md:192). Answered
+  2026-12-22 (`-0006`), read in the code (`rust/src/ast_pipeline/mod.rs`, `pub enum ParseContent`). The variant is
+  `ParseContent::Shaped`. It serializes as `"Json"`, the wire tag of the retired owned-value variant it replaced. The
+  specification's three uses now read `ParseContent::Shaped`, serialized as `"Json"`; the semantic book already said so.
+- **The `@source_encoding` default**: four encodings at SPEC:327, three at SB/steering-directives.md:190. Answered
+  2026-12-22 (`-0006`), read in the code: `SourceEncodings::default()` (`rust/src/source_text.rs`) takes the whole
+  ladder, and the unit test `a_language_that_declares_nothing_is_read_as_before` pins its names: `utf_8`,
+  `utf_8_bom`, `utf_16`, `iso_8859_1`. The specification was right. The semantic book's row now names all four.
+- **The `-> $2` on the entry rule** (RB/grammar-and-scope.md:11-14 against `grammars/return_annotation.ebnf:17-20`).
+  Answered 2026-12-22 (`-0006`): the entry rule carries no return annotation. The book's snippet showed a `-> $2`
+  that the frontend dropped and `EBNF-FRONTEND-SILENT-TRUNCATION.2` removed from the grammar (2026-09-03). The
+  snippet now matches the grammar and says why.
+- **`$5` on three elements** (SB/steering-directives.md:64-65; `grammars/regex.ebnf` has five). Answered 2026-12-22
+  (`-0006`), measured on the interpreter.
+  - The page's three-element rule now uses `$3`. On it, `a-z` gives `{start: "a", end: "z"}`, `m-m` is accepted and
+    `z-a` is refused.
+  - The old `$5` refused every input with "could not resolve attribute reference '$5'", a grammar mistake read as a
+    refusal of the text. Owner: `ENGINE-UNIVERSAL-SERVICES.191`.
+  - The page also says why the regex grammar writes the check as a `gt` guard on `descending_class_range`, as the
+    grammar's own comment explains.
+
 ## Measurements: the interpreter half (2026-12-22)
 
 These readings are from the interpreter only, with one minimal grammar per question:
@@ -184,6 +205,7 @@ defect; the generated half and the code are read first.
   - With the forms that work, `decl := "t" ident ";"` emits `name: $2`, and `use := ident` queries it. `t foo;foo` is
     accepted and `t foo;bar` refused, so the fact holds `$2`'s text.
   - Candidate defects, of `ENGINE-UNIVERSAL-SERVICES.176`'s class: a grammar mistake is read as a refusal of the text.
+    Owner: `ENGINE-UNIVERSAL-SERVICES.191` (opened `-0006`).
     - `$head` or `$text` among a predicate's arguments gives "could not resolve attribute reference", and every input
       is refused.
     - With no `phase:`, the predicate runs before the rule. `$1` cannot resolve there, and every input is refused with
@@ -270,6 +292,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | `.2` to `.13` | the interpreter half, one minimal grammar per question (above) | measured; the generated half owed |
 | `2026-12-22` | `.10` | `ast_pipeline g.ebnf --generate-parser -o without.rs`, then the same with `--eliminate-left-recursion -o with.rs`; `cmp`: identical; sha256 `d842c54f2321dea3…` both | measured (code generation only) |
 | `2026-12-22` | `.14` | the codes emitted outside test modules counted from `rust/src/` (75: 11 return, 64 semantic); `$0` and `$0::1` generated under `PGEN_STRICT_ANNOTATION_VALIDATION=1 --trace`, without it, and strict without the trace: rc 0, rc 1 with the code under the trace, rc 0 silent, rc 1 counts only | measured |
+| `2026-12-22` | `.14` | the semantic book's range example on the interpreter with `$3` (`a-z`, `m-m` accepted; `z-a` refused) and with the old `$5` (every input refused, "could not resolve attribute reference '$5'"); the variant and the encodings read in the code | measured / read |
 
 ## Commit Log
 
@@ -281,6 +304,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.10` | `PGEN-ANNOTATION-CONTRACT-0003` | `--generate-parser` with and without the flag: byte-identical source, the eliminated shape in both |
 | `.4` | `PGEN-ANNOTATION-CONTRACT-0004` | point 3: the generated source read, the cause read in the code; the answer is "as a whole", the second application a defect, `ENGINE-UNIVERSAL-SERVICES.189` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0005` | `E_RET_POS_ZERO` retired; the specification's code list made whole (11 return, 64 semantic) and stable; `ENGINE-UNIVERSAL-SERVICES.190` opened |
+| `.14` | `PGEN-ANNOTATION-CONTRACT-0006` | four minor points answered (`ParseContent::Shaped`, the `@source_encoding` default, the dropped `-> $2`, `$5` on three elements); `ENGINE-UNIVERSAL-SERVICES.191` opened |
 
 ## Changelog
 
@@ -297,3 +321,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   `ENGINE-UNIVERSAL-SERVICES.189`.
 - `2026-12-22`: `.14`, `E_RET_POS_ZERO` (`-0005`): retired; the specification lists every emitted code as stable;
   an error silent outside strict mode is `ENGINE-UNIVERSAL-SERVICES.190`.
+- `2026-12-22`: `.14` (`-0006`): four more minor points answered; a predicate argument that cannot resolve is
+  `ENGINE-UNIVERSAL-SERVICES.191`.
