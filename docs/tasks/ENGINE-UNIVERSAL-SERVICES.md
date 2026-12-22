@@ -23935,6 +23935,22 @@ cross) and a new blocking doctrine.
   - **Not this class:** rtl_frontend's `package` holds 40 empty entries before `"p"`, the 40 `!kw_…` guards of
     `non_keyword_identifier`, which passes its raw sequence through. A lookahead child gives an empty node, as the
     platform book says.
+- **The two lookups, located (read in the code, not run, 2026-12-22).**
+  - Codegen: `generate_or_logic` (`rust/src/ast_pipeline/ast_based_generator.rs`) reads
+    `branch_return_annotations[rule][idx]` for every Or it emits. It already receives `top_level`: true from the rule
+    body (`generate_rule_body_inner`), false from `generate_node_parsing_logic` for a nested Or. Today that flag gates
+    only the FIRST-set prune guard (`RGX-0078.5.c.2`).
+  - Interpreter: `parse_or` does the same lookup. It is reached from `parse_rule_body` for the rule's own Or and from
+    `parse_node` for a nested one.
+  - **The repair's shape:** a nested Or takes no explicit template of its rule, only the default passthrough. Both
+    backends know which Or is which.
+  - **Its one risk, measured as absent:** a rule whose own alternation sits under a one-element Sequence is "nested" to
+    both backends, yet it gets its templates by index today. The gen-AST has no Group node (`ASTNode` has `Or`,
+    `Sequence`, `Atom`, `Quantified` and `Lookahead`). Of the nine grammars read, none has such a rule with templates.
+    The repair's tests pin `r := ("a" -> "x" | "b" -> "y")` all the same.
+- **Consumers told.** Nexsim (VHDL), 2026-12-22, answered that no Nexsim code reads `sign`, `condition_or_label` or
+  `binop_chain`: it has no VHDL front end yet. RTLSyn (rtl_frontend) has no session on this host; its record is the
+  rtl_frontend book's `import_declaration` row.
 - **To do, in order.**
   1. The census of `systemverilog` (702,041 bytes), after the push, under the guard. Its peak scales from regex's
      819 MB for 310,296 bytes; that is an estimate, not a measurement.
