@@ -785,10 +785,12 @@ Normative runtime leverage behavior for semantic annotations:
 ## Typed Annotation Validator Contract
 Validator diagnostics are part of normative generation-time behavior.
 
-Current stable diagnostic codes include:
+These are all the codes the validator emits, read from the source on 2026-12-22: `rust/src/`, outside test modules,
+11 return codes and 64 semantic codes. Each is stable, so renaming or removing one is a contract change named in
+`CHANGES.md` (decided 2026-12-22, `ANNOTATION-CONTRACT.14`). Until then this list lacked one return code and 30
+semantic codes that were already emitted, and it listed one retired code as stable.
 
 - Return:
-  - `E_RET_POS_ZERO`
   - `E_RET_POS_OUT_OF_RANGE`
   - `E_RET_EMPTY_PROPERTY`
   - `E_RET_EMPTY_OBJECT_KEY`
@@ -799,6 +801,9 @@ Current stable diagnostic codes include:
   - `W_RET_BRANCH_INDEX_OOB`
   - `W_RET_BRANCH_NOT_SEQUENCE`
   - `W_RET_POS_RULE_BOUND`
+  - `E_RET_WHOLE_MATCH_NOT_COMPOSABLE`
+- Retired: `E_RET_POS_ZERO`. Since `REGEX-SELF-HOSTING.3a`, `$0` is the whole match, so no positional reference
+  reaches index 0, and the code is never emitted.
 - Semantic:
   - `W_SEM_MARKER_IN_RAW`
   - `W_SEM_NON_CANONICAL_TRANSFORM`
@@ -834,6 +839,49 @@ Current stable diagnostic codes include:
   - `W_SEM_RECOVER_GLOBAL_BUDGET_WITHOUT_RECOVER`
   - `W_SEM_RECOVERY_HINT_WITHOUT_RECOVER`
   - `W_SEM_RELATIONAL_HINT_WITHOUT_CONSTRAINT`
+  - `W_SEM_DIRECTIVE_OVERRIDDEN`
+  - `W_SEM_INVALID_ASSOCIATIVITY_PAYLOAD`
+  - `W_SEM_INVALID_CHARACTER_SPELLINGS_PAYLOAD`
+  - `W_SEM_INVALID_CLOSE_SCOPE_PAYLOAD`
+  - `W_SEM_INVALID_COMMENTS_PAYLOAD`
+  - `W_SEM_INVALID_DEFAULT_PROFILE_PAYLOAD`
+  - `W_SEM_INVALID_EMIT_FACT_PAYLOAD`
+  - `W_SEM_INVALID_ENUM_PAYLOAD`
+  - `W_SEM_INVALID_GEN_EMIT_FACT_PAYLOAD`
+  - `W_SEM_INVALID_GEN_PREDICATE_PAYLOAD`
+  - `W_SEM_INVALID_GLUED_PAYLOAD`
+  - `W_SEM_INVALID_LEN_PAYLOAD`
+  - `W_SEM_INVALID_OPEN_SCOPE_PAYLOAD`
+  - `W_SEM_INVALID_PREDICATE_PAYLOAD`
+  - `W_SEM_INVALID_PRIORITY_PAYLOAD`
+  - `W_SEM_INVALID_PROFILE_ALIAS_PAYLOAD`
+  - `W_SEM_INVALID_PROFILE_INCLUDES_PAYLOAD`
+  - `W_SEM_INVALID_PROFILES_PAYLOAD`
+  - `W_SEM_INVALID_QUANTIFIED_SEPARATOR_PAYLOAD`
+  - `W_SEM_INVALID_RANGE_PAYLOAD`
+  - `W_SEM_INVALID_REFUSAL_PAYLOAD`
+  - `W_SEM_INVALID_REGEX_PAYLOAD`
+  - `W_SEM_INVALID_SOURCE_ENCODING_PAYLOAD`
+  - `W_SEM_INVALID_TREE_MEASURE_PAYLOAD`
+  - `W_SEM_INVALID_WHITESPACE_CHARACTERS_PAYLOAD`
+  - `W_SEM_INVALID_WHITESPACE_SENSITIVE_PAYLOAD`
+  - `W_SEM_INVALID_WITNESS_PAYLOAD`
+  - `W_SEM_PRIORITY_PRECEDENCE_CONFLICT`
+  - `W_SEM_UNKNOWN_DIRECTIVE`
+  - `W_SEM_UNSATISFIABLE_VALUE_DOMAIN`
+
+When a diagnostic is shown, today (measured 2026-12-22 on the debug `ast_pipeline` of the `5303d412f` tree, with
+`r := "a" "b" -> $0::1`, whose diagnostic is the error `E_RET_WHOLE_MATCH_NOT_COMPOSABLE`):
+
+- Outside strict mode, that is with neither `CI` nor `PGEN_STRICT_ANNOTATION_VALIDATION` set true, no diagnostic is
+  printed unless `--trace` is given, and generation goes on, even for an error: the grammar above generates with
+  exit 0 and no message.
+- In strict mode, generation fails with exit 1 and prints only the counts: "Annotation validation failed: 1
+  error(s), 0 warning(s)". The code and the rule are printed only under `--trace`.
+- An emitter that must see its mistakes sets `PGEN_STRICT_ANNOTATION_VALIDATION=1` and passes `--trace`; the
+  trace grows with the grammar, so on a large one it is long.
+- An error that is silent outside strict mode, and a failure that names neither code nor rule, are defects of
+  the tool, not of this contract: `ENGINE-UNIVERSAL-SERVICES.190`.
 
 Strict mode behavior:
 - Strict mode warning promotion is policy-controlled, not blanket:

@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0005 (leaf ANNOTATION-CONTRACT.14, a minor point: E_RET_POS_ZERO is retired; the validator's code list is whole; ENGINE-UNIVERSAL-SERVICES.190 opened)
+
+- The annotation specification's list of validator codes is now every code the validator emits, read from the
+  source: 11 return codes and 64 semantic codes. Each code is stable: renaming or removing one is a contract change
+  named here. Before, the list lacked `E_RET_WHOLE_MATCH_NOT_COMPOSABLE` and 30 semantic codes, and it listed the
+  retired `E_RET_POS_ZERO` as stable.
+- Measured on the current build: outside strict mode an annotation error is silent. `r := "a" "b" -> $0::1`
+  generates with exit 0 and no message. In strict mode (`PGEN_STRICT_ANNOTATION_VALIDATION=1`, or `CI`) generation
+  fails with the counts only; the code and the rule need `--trace`. The specification now says how to see an error
+  today. The repair is `ENGINE-UNIVERSAL-SERVICES.190`.
+- No behaviour changed; documents only.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0001 (leaf ANNOTATION-CONTRACT.1: the annotation specification is the normative text)
 
 - `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` is the normative contract for return and semantic annotations.

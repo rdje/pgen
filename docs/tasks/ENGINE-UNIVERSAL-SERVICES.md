@@ -23784,6 +23784,27 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.190` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — an annotation error is silent outside strict mode, and strict mode names neither code nor rule
+
+- **Measured 2026-12-22** on the debug `ast_pipeline` of the `5303d412f` tree, with the grammar
+  `r := "a" "b" -> $0::1`. Its diagnostic is the error `E_RET_WHOLE_MATCH_NOT_COMPOSABLE`.
+  - With neither `CI` nor `PGEN_STRICT_ANNOTATION_VALIDATION` set, `--generate-parser` exits 0 and prints only
+    "SOTA parser generated: …" and the inventory line. The error is not mentioned.
+  - With `PGEN_STRICT_ANNOTATION_VALIDATION=1`, it exits 1 with "Annotation validation failed: 1 error(s), 0
+    warning(s)…". The code and the rule appear only under `--trace`.
+- **Why (read in the code, not run).** `rust/src/ast_pipeline/ast_generator_direct.rs` prints each diagnostic only
+  when the trace is on (`trace_enabled(TraceLevel::Low)`). It fails generation only when
+  `strict_annotation_validation_enabled()` holds, which is the variable, else `CI`.
+- **Why it matters.** A grammar author, or an emitter such as GRAMORPH's, is not told that an annotation is wrong
+  unless it runs as CI does. This is `.176`'s class: a grammar mistake that the tool does not report.
+- **To do.**
+  - Print every error-class diagnostic, with its code, rule and annotation, on standard error in every mode. Then
+    decide, measured on the shipped grammars first, whether an error fails generation outside CI too.
+  - Warnings stay behind the trace unless a count shows they are few.
+  - The test is the grammar above, in both modes.
+- **Documented meanwhile** in `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` (*Typed Annotation Validator
+  Contract*): how to see the errors today.
+
 ### ⛔ `.189` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 3) — an inline group's alternative takes its rule's branch template of the same index
 
 - **Found** 2026-12-22 while answering GRAMORPH's point 3 (`docs/tasks/ANNOTATION-CONTRACT.md`). The grammar is

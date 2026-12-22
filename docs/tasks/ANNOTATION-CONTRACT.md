@@ -75,6 +75,22 @@ blocking an emitter, 12 minor); this tree answers each of them.
   - the main book's `annotation-system.md`.
 - The decision was taken and told to GRAMORPH on 2026-12-22 (see Decisions). This leaf writes it into the documents.
 
+### `.14` — `todo` — the minor points, answered one at a time
+
+- **`E_RET_POS_ZERO`** was retired at SPEC:122-123 and listed as stable at SPEC:772. Answered 2026-12-22 (`-0005`): it is
+  retired.
+  - Read in the code: only two comments name it (`rust/src/ast_pipeline/annotation_validator.rs`), and both say it is
+    retired.
+  - Measured, strict mode with `--trace`: `r := "a" "b" -> $0` gives no diagnostic, and `-> $0::1` gives
+    `E_RET_WHOLE_MATCH_NOT_COMPOSABLE`.
+  - The specification's list now holds every code the validator emits, read from the source: 11 return codes and 64
+    semantic codes, all from production code. Before, it lacked one return code and 30 semantic codes. Each code is
+    declared stable. That is my decision: the specification already said the validator's diagnostics are normative.
+  - `E_RET_POS_ZERO` now stands under "Retired".
+- **Found beside it.** An error is silent outside strict mode, and strict mode names neither code nor rule. Owner:
+  `ENGINE-UNIVERSAL-SERVICES.190`. The specification says how to see errors today:
+  `PGEN_STRICT_ANNOTATION_VALIDATION=1` and `--trace`.
+
 ## Measurements: the interpreter half (2026-12-22)
 
 These readings are from the interpreter only, with one minimal grammar per question:
@@ -253,6 +269,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | `.1` | `mdbook build` of `book`, `ebnf_parser_book`, `return_annotation_parser_book`, `semantic_annotation_parser_book`: rc 0 each; `book_stray_backticks.py` on each render: `backticks_outside_code=0` (33, 18, 14, 14 pages); the new text found in each rendered page; `check_table_arity.sh` on the nine staged documents: OK | `done` |
 | `2026-12-22` | `.2` to `.13` | the interpreter half, one minimal grammar per question (above) | measured; the generated half owed |
 | `2026-12-22` | `.10` | `ast_pipeline g.ebnf --generate-parser -o without.rs`, then the same with `--eliminate-left-recursion -o with.rs`; `cmp`: identical; sha256 `d842c54f2321dea3…` both | measured (code generation only) |
+| `2026-12-22` | `.14` | the codes emitted outside test modules counted from `rust/src/` (75: 11 return, 64 semantic); `$0` and `$0::1` generated under `PGEN_STRICT_ANNOTATION_VALIDATION=1 --trace`, without it, and strict without the trace: rc 0, rc 1 with the code under the trace, rc 0 silent, rc 1 counts only | measured |
 
 ## Commit Log
 
@@ -263,6 +280,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.10` | `PGEN-ANNOTATION-CONTRACT-0002` | point 9's reading narrowed to what was read: the lint, the interpreter's loader, the harness's default |
 | `.10` | `PGEN-ANNOTATION-CONTRACT-0003` | `--generate-parser` with and without the flag: byte-identical source, the eliminated shape in both |
 | `.4` | `PGEN-ANNOTATION-CONTRACT-0004` | point 3: the generated source read, the cause read in the code; the answer is "as a whole", the second application a defect, `ENGINE-UNIVERSAL-SERVICES.189` opened |
+| `.14` | `PGEN-ANNOTATION-CONTRACT-0005` | `E_RET_POS_ZERO` retired; the specification's code list made whole (11 return, 64 semantic) and stable; `ENGINE-UNIVERSAL-SERVICES.190` opened |
 
 ## Changelog
 
@@ -277,3 +295,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 - `2026-12-22`: point 3 (`-0004`): the generated source builds the interpreter's tree; the lookup keyed by rule and
   index gives an inline alternative its rule's template. Answer: annotated as a whole; the defect is
   `ENGINE-UNIVERSAL-SERVICES.189`.
+- `2026-12-22`: `.14`, `E_RET_POS_ZERO` (`-0005`): retired; the specification lists every emitted code as stable;
+  an error silent outside strict mode is `ENGINE-UNIVERSAL-SERVICES.190`.
