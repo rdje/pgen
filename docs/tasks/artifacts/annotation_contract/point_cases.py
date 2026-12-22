@@ -122,4 +122,8 @@ CASES = [
     # point 11: $head is a named reference; it resolves to the template's head key, and only then
     ("p11u_head_named_key", 'prog := decl use\n@emit_fact: { kind: k, name: $2 }\ndecl := "t" ident ";"\n@predicate: { name: has_fact, args: [k, $head], phase: post }\nuse := ident -> {head: $1}\nident := /[a-z]+/\n', "prog", ["t foo;foo", "t foo;bar"]),
     ("p11v_head_no_key", 'prog := decl use\n@emit_fact: { kind: k, name: $2 }\ndecl := "t" ident ";"\n@predicate: { name: has_fact, args: [k, $head], phase: post }\nuse := ident\nident := /[a-z]+/\n', "prog", ["t foo;foo", "t foo;bar"]),
+    # .15: an extraction index past usize (the shipped grammar read it as 1, the separators)
+    ("p15e_extraction_index_past_usize", 'l := num ("," num)* -> [$1, $2::99999999999999999999*]\nnum := /[0-9]+/\n', "l", ["1,2,3"]),
+    # .15: what an optional that did not match gives (the template grammar's `spread_suffix?`; read as [] by the interpreter)
+    ("p15s_absent_optional_suffix", 'e := "x" "::" t s? -> {target: $3, spread: $4}\nt := "last" | /[1-9][0-9]*/\ns := "*" -> "true"\n', "e", ["x::last", "x::last*", "x::2"]),
 ]

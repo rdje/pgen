@@ -31,6 +31,9 @@ This is why the README states that the annotation parsers are *"generated with b
 - **Always part of the published contract** — it has no build-feature prerequisite.
 - It applies the input normalization described in [Grammar and Scope](grammar-and-scope.md) (trim,
   strip a leading `->`, empty → passthrough).
+- It reads the template grammar's two number shapes only, exactly, and refuses a literal or an index that does not
+  fit (`ANNOTATION-CONTRACT.15`). Until 2026-12-22 it took any text an `f64` reads, so `1e3` was `1000` and `inf` a
+  float; now `1e3` is refused and `inf` is an identifier, as on the generated backend.
 
 ### Generated backend (`ParserBackend::Generated`)
 
@@ -39,6 +42,10 @@ This is why the README states that the annotation parsers are *"generated with b
   [Build Recipe](build-recipe.md)).
 - Part of the published contract **when `generated_parsers` support is present** in the build.
 - Implements the full `2.0.0` language surface this book describes.
+- Through the embedding API it reads the tree it parsed, as the pipeline's template loader does, so a template whose
+  number literal or index does not fit is refused with `E_PARSE_FAILURE`, as on the bootstrap backend. Until
+  2026-12-22 it only parsed, and accepted such a template (`ANNOTATION-CONTRACT.15`). The unit test
+  `embedding_api::tests::both_return_backends_give_one_verdict_on_a_number` holds both backends to one verdict.
 
 ## Which backend should I use?
 

@@ -8,7 +8,7 @@ Define the current downstream integration contract for PGEN's `return_annotation
   - `grammars/return_annotation.ebnf`
 - Bootstrap-safe grammar source:
   - `grammars/builtin_return_annotation.ebnf`
-- Tracked generated artifacts:
+- Generated artifacts (not tracked; `make -C rust SHELL=/bin/bash return_annotation_parser` writes them from the grammar):
   - `generated/return_annotation.json`
   - `generated/return_annotation_parser.rs`
 - Public host API:
@@ -52,6 +52,33 @@ Define the current downstream integration contract for PGEN's `return_annotation
 - When reporting downstream bugs, follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`; accepted released-parser bugs should then be logged in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md`.
 
 ## Notable Recent Shape Changes
+
+### 2026-12-22 — a number keeps its text, and the loader reads it exactly (`ANNOTATION-CONTRACT.15`)
+- **What was wrong.** Three `@transform` lines read a template's numbers with `str::parse::<T>().unwrap_or(D)`: an
+  integer past `i64` became `0`, `1.0e400` became infinity, an index `$99999999999999999999` became `$0` (the whole
+  match), and an extraction index past `usize` became `::1`. None of them said a word. An integer past 2^53 also lost
+  its last digits, because the value was kept as an `f64`.
+- **What it is now.** The transforms are gone. `number_literal` builds `{type: "number", text: "<the literal>"}`;
+  `positional_reference`'s `index` and `extraction_target`'s index are the literal's text. The template loader reads
+  that text exactly: an integer as an `i64`, a float as a finite `f64`, an index as an `i64` or a `usize`. A literal or
+  an index that does not fit refuses the grammar at load, naming the literal and the range.
+- ⛔ **Published-surface impact: a narrowing, the same on both backends.** `parse_annotation` (and `_result`,
+  `_named`) on `AnnotationFamily::Return` refuses, with `E_PARSE_FAILURE`, a template whose number literal or index
+  does not fit: `{n: 9223372036854775808}`, `{n: 1.0e400}`, `$99999999999999999999`, `$1::99999999999999999999*`.
+  - The Generated backend now reads the tree it parsed, as the pipeline's template loader does. Until this change it
+    only parsed, so it accepted all four (read in the code, not run).
+  - The Bootstrap backend reads the template grammar's two number shapes only. Until this change any text an `f64`
+    reads was a number there: `1e3`, which the grammar refuses, was `1000`, and `inf` and `NaN`, which the grammar
+    reads as identifiers, were floats (read in the code, not run). Now `1e3` is refused and `inf` is an identifier, on
+    both backends.
+  - A template whose numbers fit gives the verdict it gave before. The unit test
+    `embedding_api::tests::both_return_backends_give_one_verdict_on_a_number` holds the rows above on both backends.
+  - No consumer calls `parse_annotation` on this family: GRAMORPH, NEXSIM, RTLSyn and LinkedSpec were searched, read
+    only, and RGX searched its own crates and said none names it.
+- **Generated parsers: unchanged.** Every shipped grammar's literals fit. All 11 artifacts of `generated/`
+  re-derive byte-identically from the changed tree (`bash scripts/check_generated_reproducibility.sh --verify`).
+- **Regression locks.** The shape manifest `rust/test_data/ast_shape_contract/return_annotation_v1.json` tracks the
+  two new `number_literal` annotations (22, was 20).
 
 ### 2026-08-11 — LR-eliminated rules now return the DECLARED AST (`ENGINE-UNIVERSAL-SERVICES.8`)
 - **What was wrong.** `accessor_base` is left-recursive (`property_access_expression := accessor_base '.' identifier`, plus its array-access sibling), so PGEN eliminates the recursion. Until now the elimination's own internal record — `{initial, suffixes, type: "_pgen_lr_chain", wrapper_specs}` — was published *as the rule's typed AST*, instead of the declared `{type: "property_access", base: …, property: …}`. Measured on `$1.a.b`: the record carried `.a` inside its `initial` field and **never applied `.b` at all**.

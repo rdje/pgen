@@ -1247,10 +1247,17 @@ fn parse_generated_return(input: &str) -> Result<(), ParseDiagnostic> {
             &node_arena,
             crate::ast_pipeline::runtime_logger_box("embedding.generated.return_annotation"),
         );
-        parser
+        // The generated backend reads the tree it parsed, as the pipeline's template loader does
+        // (`AstPipeline`'s generated return-template load): a template the grammar accepts and the loader refuses,
+        // a number literal or an index that does not fit (`ANNOTATION-CONTRACT.15`), is refused here too, as the
+        // bootstrap backend refuses it.
+        let tree = parser
             .parse_full_return_annotation()
+            .map_err(|err| generated_parse_failure_diagnostic("return", input, err))?;
+        let logger = runtime_logger("embedding.generated.return_annotation.load");
+        UnifiedReturnAST::parse_generated_return_annotation(input, &tree, &logger)
             .map(|_| ())
-            .map_err(|err| generated_parse_failure_diagnostic("return", input, err))
+            .map_err(|err| parse_failure_diagnostic(format!("generated return template could not be read: {}", err)))
     }
     #[cfg(not(feature = "generated_parsers"))]
     {
@@ -5576,6 +5583,50 @@ mod tests {
         let outcome = parse_annotation(AnnotationFamily::Return, ParserBackend::Generated, "$1");
         assert_eq!(outcome.status, ParseStatus::Success);
         assert!(outcome.diagnostic.is_none());
+    }
+
+    /// `ANNOTATION-CONTRACT.15`: both backends give one verdict on a template's numbers. A literal or an index
+    /// that fits is accepted, one that does not is refused, a text the grammar does not read as a number is
+    /// not one (`inf` is an identifier, `1e3` is refused).
+    #[cfg(feature = "generated_parsers")]
+    #[test]
+    fn both_return_backends_give_one_verdict_on_a_number() {
+        let accepted = [
+            "{n: 9223372036854775807}",
+            "{n: -9223372036854775808}",
+            "{n: 9007199254740993}",
+            "{n: 1.5}",
+            "{n: 1.0e3}",
+            "{n: inf}",
+            "$2",
+            "$1::2*",
+        ];
+        let refused = [
+            "{n: 9223372036854775808}",
+            "{n: -9223372036854775809}",
+            "{n: 1.0e400}",
+            "{n: 1e3}",
+            "$99999999999999999999",
+            "$1::99999999999999999999*",
+        ];
+        for backend in [ParserBackend::Bootstrap, ParserBackend::Generated] {
+            for text in accepted {
+                let outcome = parse_annotation(AnnotationFamily::Return, backend, text);
+                assert_eq!(
+                    outcome.status,
+                    ParseStatus::Success,
+                    "{:?} refused `{}`: {:?}",
+                    backend,
+                    text,
+                    outcome.diagnostic
+                );
+            }
+            for text in refused {
+                let outcome = parse_annotation(AnnotationFamily::Return, backend, text);
+                assert_eq!(outcome.status, ParseStatus::Failure, "{:?} accepted `{}`", backend, text);
+                assert_eq!(outcome.diagnostic.as_ref().map(|d| d.code.as_str()), Some("E_PARSE_FAILURE"));
+            }
+        }
     }
 
     #[cfg(feature = "generated_parsers")]

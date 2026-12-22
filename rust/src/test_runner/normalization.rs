@@ -82,6 +82,7 @@ fn canonicalize_return_ast(ast: &UnifiedReturnAST) -> String {
             format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
         }
         UnifiedReturnAST::NumberLiteral { value } => {
+            let value = value.as_f64();
             if value.fract() == 0.0 {
                 format!("{:.0}", value)
             } else {

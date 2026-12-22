@@ -9,15 +9,15 @@ table of node shapes and a worked example. Every shape here is exactly what the 
 
 | You write | Parsed annotation node |
 | --- | --- |
-| `$N` | `{ "type": "positional", "index": <N> }` |
+| `$N` | `{ "type": "positional", "index": "<N>" }` (the index as written) |
 | `$text` / `$0` | `{ "type": "matched_text" }` |
 | `"…"` / `'…'` | `{ "type": "string", "value": "<inner text>" }` |
-| `42` / `-2.5` | a native JSON number (`i64` for integers, `f64` for floats); an integer outside `i64` is `0` today, see [Number literals](references-and-literals.md#number-literals--42--25) |
+| `42` / `-2.5` | `{ "type": "number", "text": "42" }` (the literal as written; the template loader reads it exactly, see [Number literals](references-and-literals.md#number-literals--42--25)) |
 | `true` / `false` | a native JSON boolean |
 | `null` | `{ "type": "null" }` |
 | `{ k: v, … }` | `{ "type": "object", "properties": [ { "key": <k>, "value": <v> }, … ] }` |
 | `[ e, … ]` | `{ "type": "array", "elements": [ <e>, … ] }` |
-| `$N::T` (`*`) | `{ "type": "extraction", "base": <ref>, "target": <T>, "spread": "true"? }` |
+| `$N::T` (`*`) | `{ "type": "extraction", "base": <ref>, "target": "<T>", "spread": "true" }`, and `"spread": []` without the `*` |
 | `$N*` | `{ "type": "spread", "base": <expr> }` |
 | `$N**` | `{ "type": "flat_spread", "base": <expr> }` |
 | `$N.field` | `{ "type": "property_access", "base": <expr>, "property": "field" }` |
@@ -26,10 +26,15 @@ table of node shapes and a worked example. Every shape here is exactly what the 
 
 Notes:
 
-- `index` (of `positional`) and number literals are real numbers, not strings.
-- `target` (of `extraction`) is a number for an index target, or the string `"first"` / `"last"`.
-- `spread` is present (and equal to the string `"true"`) only when the extraction carried a trailing
-  `*`; otherwise the key is absent.
+- `index` (of `positional`), `text` (of `number`) and an index `target` (of `extraction`) are the digits as written,
+  as a string: `"2"`, `"-2.5"`. The template loader reads each exactly, and refuses one that does not fit its type
+  (`i64`, a finite `f64`, `usize`), so no value becomes `0` or `1` without a word. Until 2026-12-22 the grammar
+  read them with `@transform` defaults and they were JSON numbers here (`ANNOTATION-CONTRACT.15`).
+- `target` (of `extraction`) is an index as text, or the string `"first"` / `"last"`.
+- `spread` is the string `"true"` when the extraction carried a trailing `*`, and `[]` when it did not: `[]` is the
+  value of an optional (`spread_suffix?`) that did not match (read on the interpreter on the template grammar, and
+  on both backends on a grammar of the same shape, case `p15s`, 2026-12-22; until then this page said the key was
+  absent).
 - `properties` and `elements` are **flat, source-order lists** because the grammar builds them with the
   `[$1, $2::2*]` extraction-spread idiom (see [Objects and Arrays](objects-and-arrays.md)).
 - nested nodes (`base`, `value`, `index`, …) are themselves nodes of these same shapes — the AST is
@@ -48,22 +53,22 @@ The annotation
    }
 ```
 
-parses to (abridged):
+parses to (the `expression` node, read on the interpreter on 2026-12-22; the `->` before it is left out):
 
 ```json
 {
   "type": "object",
   "properties": [
     { "key": "type",   "value": { "type": "string", "value": "function" } },
-    { "key": "name",   "value": { "type": "positional", "index": 1 } },
+    { "key": "name",   "value": { "type": "positional", "index": "1" } },
     { "key": "params", "value": {
         "type": "array",
         "elements": [
-          { "type": "positional", "index": 3 },
-          { "type": "extraction", "base": { "type": "positional", "index": 4 },
-            "target": 2, "spread": "true" }
+          { "type": "positional", "index": "3" },
+          { "type": "extraction", "base": { "type": "positional", "index": "4" },
+            "target": "2", "spread": "true" }
         ] } },
-    { "key": "body",   "value": { "type": "positional", "index": 6 } }
+    { "key": "body",   "value": { "type": "positional", "index": "6" } }
   ]
 }
 ```

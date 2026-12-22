@@ -1,7 +1,7 @@
 // AST-based Return Annotation Transformer
 // Uses syn/quote to generate proper return value transformations
 
-use crate::ast_pipeline::unified_return_ast::{ExtractionTarget, UnifiedReturnAST};
+use crate::ast_pipeline::unified_return_ast::{ExtractionTarget, NumberValue, UnifiedReturnAST};
 use anyhow::Result;
 use proc_macro2::TokenStream;
 use quote::quote;
@@ -31,15 +31,13 @@ impl AstReturnTransformer {
                 // `serde_json::Value::from(i64)`, and `from_f64` mirrors
                 // `Value::from(f64)`'s non-finite → Null rule, so the emitted
                 // bytes are unchanged.
-                if value.is_finite() && value.fract() == 0.0
-                    && *value >= i64::MIN as f64
-                    && *value <= i64::MAX as f64
-                {
-                    let int_value = *value as i64;
-                    Ok(quote! { ParseContent::Shaped(PgenValue::Int(#int_value)) })
-                } else {
-                    let v = *value;
-                    Ok(quote! { ParseContent::Shaped(PgenValue::from_f64(#v)) })
+                match value.emitted_form() {
+                    NumberValue::Int(int_value) => {
+                        Ok(quote! { ParseContent::Shaped(PgenValue::Int(#int_value)) })
+                    }
+                    NumberValue::Float(v) => {
+                        Ok(quote! { ParseContent::Shaped(PgenValue::from_f64(#v)) })
+                    }
                 }
             }
             UnifiedReturnAST::BooleanLiteral { value } => {
@@ -558,14 +556,9 @@ impl AstReturnTransformer {
                 // min/max counts in counted_quantifier_body) want integers and
                 // would otherwise mix `0.0` (literal) with `2` (from a
                 // `digits` capture) in the same field.
-                if value.is_finite() && value.fract() == 0.0
-                    && *value >= i64::MIN as f64
-                    && *value <= i64::MAX as f64
-                {
-                    let int_value = *value as i64;
-                    Ok(quote! { PgenValue::Int(#int_value) })
-                } else {
-                    Ok(quote! { PgenValue::from_f64(#value) })
+                match value.emitted_form() {
+                    NumberValue::Int(int_value) => Ok(quote! { PgenValue::Int(#int_value) }),
+                    NumberValue::Float(v) => Ok(quote! { PgenValue::from_f64(#v) }),
                 }
             }
             UnifiedReturnAST::BooleanLiteral { value } => {
@@ -650,7 +643,7 @@ impl AstReturnTransformer {
 
         let index_code = match index {
             UnifiedReturnAST::NumberLiteral { value } => {
-                let idx = *value as usize;
+                let idx = value.as_index();
                 quote! { #idx }
             }
             _ => quote! { 0usize },

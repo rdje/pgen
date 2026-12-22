@@ -14,12 +14,13 @@ positional_reference := '$' integer
 
 | You write | Means | Parsed node |
 | --- | --- | --- |
-| `$1` | the first captured element | `{type: "positional", index: 1}` |
-| `$3` | the third captured element | `{type: "positional", index: 3}` |
-| `$42` | the 42nd captured element | `{type: "positional", index: 42}` |
+| `$1` | the first captured element | `{type: "positional", index: "1"}` |
+| `$3` | the third captured element | `{type: "positional", index: "3"}` |
+| `$42` | the 42nd captured element | `{type: "positional", index: "42"}` |
 
-The index is a true number (the `integer` rule carries a `@transform` that parses the digits to an
-`i64`), not a string. Indices count the **top-level elements of the rule body** — a sequence
+The index is the digits as written, a string; the template loader reads it as an `i64` and refuses an index past
+that range at load (`ANNOTATION-CONTRACT.15`; until 2026-12-22 a `@transform` read it, and `$99999999999999999999`
+became `$0`). Indices count the **top-level elements of the rule body** — a sequence
 `a b c` exposes `$1 $2 $3`; what a group or quantifier exposes is covered in
 [Operators](operators.md).
 
@@ -87,36 +88,39 @@ single-quoted strings briefly produced a raw sequence shape. Consumers should ex
 ## Number literals — `42`, `-2.5`
 
 ```ebnf
-number_literal := float | integer
+number_literal := float -> {type: "number", text: $1}
+                | integer -> {type: "number", text: $1}
 
-@transform: str::parse::<f64>().unwrap_or(0.0)
 float := /[-+]?[0-9]+\.[0-9]+(?:[eE][-+]?[0-9]+)?/
 
-@transform: str::parse::<i64>().unwrap_or(0)
 integer := /[-+]?[0-9]+/
 ```
 
-- An **integer** (`42`, `-7`, `+3`) parses to an `i64`.
-- A **float** (`-2.5`, `1.0e9`) parses to an `f64`. A float requires a fractional part — `2.` and `.5`
+- An **integer** (`42`, `-7`, `+3`) is read as an `i64`, exactly.
+- A **float** (`-2.5`, `1.0e9`) is read as a finite `f64`. A float requires a fractional part — `2.` and `.5`
   are not floats; `2` is an integer. The optional exponent (`e`/`E` with optional sign) is supported; `1e3`
-  has no fractional part and is refused.
+  has no fractional part and is refused. A float that is whole is written as an integer: `1.0e3` gives `1000`.
 
-> ⛔ **What the `unwrap_or` defaults do today** (measured 2026-12-22, the same on the interpreter and the
-> generated parser; `ANNOTATION-CONTRACT.15`, re-run with
-> `docs/tasks/artifacts/annotation_contract/number_probe.py`):
->
-> | Template | Value in the tree |
-> | --- | --- |
-> | `{n: 9007199254740993}` | `9007199254740992`: the value is stored as an `f64` after this rule |
-> | `{n: 9223372036854775808}` | `0`: outside `i64`, `unwrap_or(0)` |
-> | `{n: -9223372036854775809}` | `0` |
-> | `{n: 1.0e400}` | the string `"inf"` |
-> | `{n: $99999999999999999999}` on `ab` | `"ab"`: the index became `0`, and `$0` is the whole match |
->
-> None of these says anything. The repair refuses them at load and keeps an integer exact.
+The grammar keeps the literal's text, and the template loader reads it (`ANNOTATION-CONTRACT.15`). A literal that
+does not fit refuses the grammar at load, on both backends, and the message names it. Measured 2026-12-22 with
+`docs/tasks/artifacts/annotation_contract/number_probe.py`, the same on the interpreter and the generated parser:
 
-Number literals lower to native JSON numbers in the annotation AST (see
-[AST Envelope](ast-envelope.md)). Use them for constant fields, e.g. `{min: 0, max: 7}`.
+| Template | Value in the tree, or the refusal |
+| --- | --- |
+| `{n: 9007199254740993}` | `9007199254740993`, exact |
+| `{n: 9223372036854775807}` | `9223372036854775807` |
+| `{n: -9223372036854775808}` | `-9223372036854775808` |
+| `{n: 9223372036854775808}` | refused: "the integer literal '9223372036854775808' is outside the 64-bit range, -9223372036854775808 to 9223372036854775807" |
+| `{n: 1.0e400}` | refused: "the number literal '1.0e400' is outside the range of a 64-bit float" |
+| `{n: $99999999999999999999}` on `ab` | refused: "the reference '$99999999999999999999' is outside the 64-bit range, at most 9223372036854775807" |
+| `[$1, $2::99999999999999999999*]` | refused: "the extraction index '::99999999999999999999' is outside the range of a usize, at most 18446744073709551615" |
+
+Until 2026-12-22 three `@transform` lines read these values with `unwrap_or` defaults: an integer past 2^53 was
+rounded, one outside `i64` became `0`, `1.0e400` became the string `"inf"`, `$99999999999999999999` became `$0`, the
+whole match, and `::99999999999999999999` became `::1`, the separators. None of these said anything.
+
+In the template parser's own tree a number is `{type: "number", text: "42"}` (see [AST Envelope](ast-envelope.md)).
+Use number literals for constant fields, e.g. `{min: 0, max: 7}`.
 
 ## Boolean and null literals
 

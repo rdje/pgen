@@ -75,7 +75,7 @@ use super::indirect_lr_plan::{
     render_elements, survey_indirect_left_recursion,
 };
 use super::lr_chain_fold;
-use super::unified_return_ast::{LrChainWrapperSpec, UnifiedReturnAST};
+use super::unified_return_ast::{LrChainWrapperSpec, NumberValue, UnifiedReturnAST};
 use super::{
     ASTNode, Annotations, BranchAnnotation, FollowRestriction, MidSequenceSemanticAnnotation,
     RustASTPipeline, SemanticAnnotation,
@@ -2088,7 +2088,7 @@ fn apply_plan(
         properties.insert(
             "alt_index".to_string(),
             Box::new(UnifiedReturnAST::NumberLiteral {
-                value: alt_index as f64,
+                value: NumberValue::Int(alt_index as i64),
             }),
         );
         properties.insert(
@@ -2936,7 +2936,7 @@ mod tests {
             route_record,
             object(vec![
                 ("type", literal(lr_chain_fold::CHAIN_ALT_TYPE_MARKER)),
-                ("alt_index", UnifiedReturnAST::NumberLiteral { value: 0.0 }),
+                ("alt_index", UnifiedReturnAST::NumberLiteral { value: NumberValue::Int(0) }),
                 (
                     "captures",
                     UnifiedReturnAST::Array {

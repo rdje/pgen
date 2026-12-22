@@ -106,10 +106,11 @@ spread_base := return_value
 string_literal := "\"" dq_char* "\""
 dq_char := /./
 
-# Delegated to Rust f64::from_str on the fully-trimmed token.
-# This includes standard float/integer formats accepted by Rust.
-number_literal := rust_f64_number
-rust_f64_number := /[-+0-9eE.]+/
+# The template grammar's two number shapes (`grammars/return_annotation.ebnf`, `integer` and `float`), read exactly by
+# `UnifiedReturnAST::is_number_literal_shape` and `NumberValue::from_literal_text` (`ANNOTATION-CONTRACT.15`): an
+# integer as an `i64`, a float as a finite `f64`; a literal that does not fit is refused. Until 2026-12-22 the reader
+# took any text Rust's `f64::from_str` reads, so `1e3` was `1000` and `inf` a float.
+number_literal := /[-+]?[0-9]+(?:\.[0-9]+(?:[eE][-+]?[0-9]+)?)?/
 
 boolean_literal := "true" | "false"
 unsigned_integer := /[0-9]+/

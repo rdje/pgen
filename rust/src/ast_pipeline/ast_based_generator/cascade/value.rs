@@ -51,7 +51,7 @@ use super::super::AstBasedGenerator;
 use crate::ast_pipeline::fusibility_census::{
     self as census, PositionalTarget, TransformFoldClass,
 };
-use crate::ast_pipeline::unified_return_ast::UnifiedReturnAST;
+use crate::ast_pipeline::unified_return_ast::{NumberValue, UnifiedReturnAST};
 use anyhow::Result;
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -1475,12 +1475,9 @@ fn dv_ast_contains_passthrough(ast: &UnifiedReturnAST) -> bool {
 /// The value form of a number literal — integer-preserving exactly as the
 /// eager emission (`ParseContent::Shaped(PgenValue::Int/from_f64)`) and the
 /// extraction path emit it.
-fn dv_number_value_expr(value: f64) -> TokenStream {
-    if value.is_finite() && value.fract() == 0.0 && value >= i64::MIN as f64 && value <= i64::MAX as f64
-    {
-        let int_value = value as i64;
-        quote! { PgenValue::Int(#int_value) }
-    } else {
-        quote! { PgenValue::from_f64(#value) }
+fn dv_number_value_expr(value: NumberValue) -> TokenStream {
+    match value.emitted_form() {
+        NumberValue::Int(int_value) => quote! { PgenValue::Int(#int_value) },
+        NumberValue::Float(value) => quote! { PgenValue::from_f64(#value) },
     }
 }

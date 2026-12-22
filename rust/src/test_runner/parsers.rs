@@ -12,6 +12,7 @@ pub fn unparse_return_ast(ast: &UnifiedReturnAST) -> String {
         UnifiedReturnAST::MatchedText => "$text".to_string(),
         UnifiedReturnAST::StringLiteral { value } => format!("\"{}\"", value),
         UnifiedReturnAST::NumberLiteral { value } => {
+            let value = value.as_f64();
             if value.fract() == 0.0 {
                 format!("{:.0}", value)
             } else {

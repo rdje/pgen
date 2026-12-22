@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0025 (leaf ANNOTATION-CONTRACT.15, slice 1: a template's number is read exactly, and one that does not fit is refused)
+
+- A return template's number literal is now read exactly. An integer is a 64-bit integer, so `9007199254740993` stays `9007199254740993`. A literal or an index that does not fit refuses the grammar when it loads, on both backends, with a message that names it. Until now these values changed without a word: `9223372036854775808` became `0`, `1.0e400` the string `"inf"`, `$99999999999999999999` became `$0` (the whole match), and `$2::99999999999999999999*` became `$2::1*` (the separators).
+- How: `grammars/return_annotation.ebnf` loses its three `@transform` lines, so each number reaches the template loader as its text (`{type: "number", text: "42"}`), and the loader reads it. In the template parser's own tree a number, a `$N` index and an extraction index are now that text.
+- The embedding API's two backends now give one verdict on a return template. The Generated backend reads the tree it parsed, as the pipeline does. The Bootstrap backend reads the grammar's two number shapes only: `1e3` is refused and `inf` is an identifier on both. No consumer calls this API on templates (GRAMORPH, NEXSIM, RTLSyn, LinkedSpec searched, read only; RGX checked its own crates).
+- Every shipped generated parser is byte-identical; only the return-annotation parser itself moved. The specification, REF, the user guide, the return-annotation book (number literals, AST Envelope, operators, backends) and the integration contract say so.
+- Corrected: an extraction written without `*` gives `"spread": []`, the value of an optional that did not match, on both backends; the AST Envelope page said the key was absent. The specification now says what an optional that did not match gives.
+- Found and scheduled: the bootstrap grammar `builtin_return_annotation.ebnf` refuses every object (`.16`). Still owed in `.15`: `$N` past a branch's elements becomes an error (slice 2).
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0024 (leaf ANNOTATION-CONTRACT.15: the repair's one claim measured; documents only)
 
 - `.15`'s plan rested on one claim read in the code: without its three `@transform` lines, the template grammar gives each number as its text. Measured on the interpreter, on a copy of `grammars/return_annotation.ebnf`: `{n: 9223372036854775808}` gives `"9223372036854775808"` where the shipped grammar gives `0`, and both indices arrive as text too.

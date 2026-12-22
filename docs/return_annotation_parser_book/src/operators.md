@@ -16,8 +16,7 @@ extraction_target := positive_integer   # 1-based index
                    | 'first'
                    | 'last'
 
-@transform: str::parse::<usize>().unwrap_or(1)
-positive_integer := /[1-9][0-9]*/
+positive_integer := /[1-9][0-9]*/   # kept as text; the loader reads a usize and refuses one past it
 
 spread_suffix := '*'
 -> "true"
@@ -93,8 +92,8 @@ array_access_expression := accessor_base '[' expression ']'
 -> {type: "array_access", base: $1, index: $3}
 ```
 
-Access an element by index: `$1[0]` → `{type: "array_access", base: $1, index: 0}`. The index is an
-expression (usually a non-negative integer literal).
+Access an element by index: `$1[0]` → `{type: "array_access", base: {type: "positional", index: "1"}, index: {type: "number", text: "0"}}`
+(read on the interpreter on 2026-12-22). The index is an expression (usually a non-negative integer literal).
 
 ## Chaining access
 

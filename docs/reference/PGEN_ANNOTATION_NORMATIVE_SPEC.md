@@ -120,16 +120,22 @@ read there too; the loader is one for both backends.
   interpreter and by code generation.
 - **References.** A reference names a position or a field of the rule's own template. There are no labeled elements;
   `min:number` in a rule body is refused at load.
-- **Numbers and null.** A number literal is read once, by `grammars/return_annotation.ebnf`, for both backends, and
-  stored as an `f64` (`UnifiedReturnAST::NumberLiteral`). It is written as an integer when it is whole and within `i64`,
-  else as a float (`1.0e3` gives `1000`). A float needs a fractional part: `1e3` is refused at load. `null` is JSON
-  `null` (`PgenValue::Null`). The interpreter and the generated parser give the same value for every literal measured.
-  Today the following changes are made without a word; they are defects with an owning leaf (`ANNOTATION-CONTRACT.15`),
-  not part of the contract:
-  - an integer past 2^53 is rounded (`9007199254740993` gives `9007199254740992`);
-  - an integer outside `i64` gives `0`, and an index `$N` outside it reads as `$0`;
-  - a float that overflows gives the string `"inf"`;
-  - `$N` past a branch's elements gives the marker `"<invalid_sequence_access>"`, with a warning only.
+- **Numbers and null.** A number literal is read once, for both backends: `grammars/return_annotation.ebnf` keeps its
+  text (`{type: "number", text: "42"}`), and the template loader reads that text exactly (`UnifiedReturnAST::NumberLiteral`,
+  `ANNOTATION-CONTRACT.15`). An integer is an `i64`, exact (`9007199254740993` stays `9007199254740993`). A float is a
+  finite `f64`, written as an integer when it is whole and within `i64` (`1.0e3` gives `1000`, `-0.0` gives `0`). A float
+  needs a fractional part: `1e3` is refused at load. The index of `$N` is an `i64`, and an extraction index `::N` a
+  `usize`. `null` is JSON `null` (`PgenValue::Null`). The interpreter and the generated parser give the same value for
+  every literal measured.
+  - A literal or an index that does not fit refuses the grammar at load, on both backends, and the message names it:
+    `{n: 9223372036854775808}` gives "the integer literal '9223372036854775808' is outside the 64-bit range,
+    -9223372036854775808 to 9223372036854775807"; `{n: 1.0e400}` gives "the number literal '1.0e400' is outside the
+    range of a 64-bit float"; `$99999999999999999999` gives "the reference '$99999999999999999999' is outside the 64-bit
+    range, at most 9223372036854775807"; `$2::99999999999999999999*` gives "the extraction index
+    '::99999999999999999999' is outside the range of a usize, at most 18446744073709551615". Until 2026-12-22 these
+    became `0`, the string `"inf"`, `$0` and `::1` without a word.
+  - Defect, with an owning leaf (`ANNOTATION-CONTRACT.15`, its second slice), not part of the contract: `$N` past a
+    branch's elements gives the marker `"<invalid_sequence_access>"`, with a warning only.
 - **Tie directives and operator levels:** see *Semantic Leverage Contract*, after `@branch_policy`.
 
 ## The Shape of a Rule's Result (Normative)
@@ -171,6 +177,9 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
    - Without the spread, `-> [$1, $2]` gives the group as one element: `["1", [[",", "2"], [",", "3"]]]`.
    - A rule that calls itself for the rest of a list nests instead: `l := num "," l -> [$1, $3*] | num` gives
      `["1", ["2", "3"]]` for `1,2,3`, a head and the tail's value.
+   - An optional `X?` that did not match gives `[]`, the value of a repetition with no iteration: `e := "x" "::" t s? ->
+     {target: $3, spread: $4}` (with `s := "*" -> "true"`) gives `{"spread": [], "target": "last"}` for `x::last`
+     and `"spread": "true"` for `x::last*` (both backends, case `p15s` of `point_cases.py`, 2026-12-22).
 5. **Extraction indices** (point 5). `$N::K*` takes the K-th element of each iteration of the group at `$N`, and K
    counts from 1.
    - On `l := num ("," num)*` and `1,2,3`: `$2::1*` gives the separators, `[$1, $2::1*]` giving `["1", ",", ","]`;

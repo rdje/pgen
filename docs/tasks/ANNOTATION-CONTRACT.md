@@ -46,7 +46,8 @@ blocking an emitter, 12 minor); this tree answers each of them.
   Status: `active`
   Goal: the 24 points answered in the documents
   Children: `.1` (the specification declared normative), `.2` to `.13` (blocking points 1 to 12), `.14` (the minor
-  points), `.15` (a template's number or index changed without a word)
+  points), `.15` (a template's number or index changed without a word), `.16` (the bootstrap grammar refuses every
+  object)
 
 ## Current Frontier
 
@@ -55,7 +56,8 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | 1 | `ANNOTATION-CONTRACT.1` | ✅ `done` 2026-12-22 (`-0001`) | the specification declared normative; documents only, written while CI mirror run 24 runs |
 | 2 | `.2` to `.13` | ✅ `done` 2026-12-22 | answered in the specification (`-0019`), *The Shape of a Rule's Result*, both backends measured; every cited document corrected (`-0020`, `-0021`); the defects have leaves (`ENGINE-UNIVERSAL-SERVICES.189`, `.191`, `.199`, `.200`; `.15` for point 5) |
 | 3 | `.14` | ✅ `done` 2026-12-22 (`-0005` to `-0012`, `-0022`) | the minor points; each answer stands in every document cited |
-| 4 | `.15` | `todo` | numbers and indices changed without a word; a code repair after the push |
+| 4 | `.15` | slice 1 ✅ `done` 2026-12-22 (`-0025`); slice 2 `todo` | numbers read exactly, out-of-range refused at load (slice 1); `$N` past a branch and an extraction past an iteration become errors (slice 2) |
+| 5 | `.16` | `todo` | the bootstrap grammar refuses every object; after `.15` slice 2 |
 
 ## Leaves
 
@@ -278,7 +280,7 @@ backends (`point_cases.py`).
   - `references-and-literals.md` said `null` lowers to a `{type: "null"}` node. It now separates the grammar's own
     node from the value a user's tree holds, JSON `null`, with the two measured trees.
 
-### ⛔ `.15` — `todo` (opened 2026-12-22 from GRAMORPH's question on `.14`'s number reading) — a template's number or index is changed without a word
+### ⏳ `.15` — slice 1 `done` 2026-12-22 (`-0025`), slice 2 `todo` (opened 2026-12-22 from GRAMORPH's question on `.14`'s number reading) — a template's number or index is changed without a word
 
 - **The question.** GRAMORPH asked whether the interpreter and the generated parser build different trees for a
   whole number between 2^53 and 2^63. They do not, but both change some literals without saying so.
@@ -393,6 +395,108 @@ backends (`point_cases.py`).
         `$2::99999999999999999999*` silently reads as `$2::1*`, the separators. It joins the table's class and the
         repair's step 2.
       - The generated template parser is measured when it is regenerated, as part of the repair.
+- ✅ **Slice 1, `done` 2026-12-22 (`-0025`): repair steps 1, 2, 4 and 5.** A number is read exactly, and a literal or
+  an index that does not fit refuses the grammar at load.
+  - **Grammar.** `grammars/return_annotation.ebnf` loses its three `@transform` lines. `number_literal` builds
+    `{type: "number", text: $1}`; `positional_reference`'s `index` and `positive_integer` are the digits as written.
+  - **Loader.** `NumberLiteral { value: NumberValue }`, `NumberValue` = `Int(i64)` or `Float(f64)`
+    (`unified_return_ast.rs`). `NumberValue::from_literal_text` reads an integer's text as an `i64` and a float's as a
+    finite `f64`, and refuses with the literal and the range. The typed reader's `"number"` arm, the node walker and
+    the bootstrap reader all call it. The positional and extraction readers name the index and the range in their
+    refusal.
+    - The serializer writes a value within ±2^53 as the `f64` it wrote before (`{"NumberLiteral":{"value":0.0}}`), so
+      the `_pgen_lr_chain` wrapper specs frozen in generated parsers keep their bytes; an integer past 2^53 is written
+      as a JSON integer.
+    - `ast_return_transform.rs`, `cascade/value.rs`, `parse_harness_interpreter.rs` and `lr_chain_fold.rs` emit
+      `PgenValue::Int` for a whole value, as before (`emitted_form`), and take an index with `as_index`.
+  - **The bootstrap reader** (`parse_value`) took any text `f64` reads as a number: `1e3` was `1000`, and `inf` and
+    `NaN` were floats, where the grammar refuses `1e3` and reads `inf` as an identifier. It now reads the template
+    grammar's two shapes only (`is_number_literal_shape`). `grammars/builtin_return_annotation.ebnf`, which
+    documents it, says the same.
+  - **The embedding API's Generated backend** only parsed, and accepted a template the loader refuses. It now reads
+    the tree it parsed, as the pipeline's loader does (`parse_generated_return`). The unit test
+    `embedding_api::tests::both_return_backends_give_one_verdict_on_a_number` holds both backends to one verdict on
+    8 accepted and 6 refused templates.
+  - **Measured 2026-12-22**, debug `ast_pipeline` `0c26e697bc13` (the tree of this commit), `number_probe.py`, the
+    interpreter run and the generated source read:
+
+    | Template | Interpreter (run) | Generated source (read) |
+    | --- | --- | --- |
+    | `{n: 9007199254740993}` | `9007199254740993` | `PgenValue::Int(9007199254740993i64)` |
+    | `{n: 9223372036854775807}` | `9223372036854775807` | `PgenValue::Int(9223372036854775807i64)` |
+    | `{n: 9223372036854775808}` | refused at load: "the integer literal '9223372036854775808' is outside the 64-bit range, -9223372036854775808 to 9223372036854775807" | the same refusal |
+    | `{n: 18446744073709551616}` | refused at load, the same message | the same refusal |
+    | `{n: -9223372036854775809}` | refused at load, the same message | the same refusal |
+    | `{n: 1.0e400}` | refused at load: "the number literal '1.0e400' is outside the range of a 64-bit float" | the same refusal |
+    | `{n: $99999999999999999999}` on `ab` | refused at load: "the reference '$99999999999999999999' is outside the 64-bit range, at most 9223372036854775807" | the same refusal |
+    | `[$1, $2::99999999999999999999*]` (case `p15e`) | refused at load: "the extraction index '::99999999999999999999' is outside the range of a usize, at most 18446744073709551615" | — |
+
+    The other nine rows of the table above are unchanged (`42`, `1.5`, `007`, `-0.0`, `1.0e3`, `1e3`, `$2`, `$3`,
+    `$9223372036854775807`).
+  - **No regression.**
+    - All 11 artifacts of `generated/` re-derive byte-identically from this tree (`bash
+      scripts/check_generated_reproducibility.sh --verify`, run twice, the second after the bootstrap change: 3 min 46
+      s, peak 3,550 MB). The return-annotation parser moved (sha `002dc1f28c05e994` before, `1c25776c409a0970` after),
+      and its re-derivation matches.
+    - The library suite, `make -C rust SHELL=/bin/bash lib_unit_test_gate`'s command: 1,631 passed, 1 failed, 38
+      ignored, in 6 min 23 s at 6,692 MB. The failure was the shape manifest, which tracked 20 declared annotations;
+      `rust/test_data/ast_shape_contract/return_annotation_v1.json` now tracks the two `number_literal` ones, and the
+      test passes, with the 54 others of `ast_shape_contract`, `unified_return_ast` and the new test.
+    - Both backends, `both_backends.py` in full (the harness rebuilt from this tree, 8 min, peak 4,536 MB): 272
+      inputs, 0 unexpected differences. The compiled generated parser gives `9007199254740993`,
+      `9223372036854775807` and `-9223372036854775808` exactly, and both backends refuse at load the six `n15_*` rows
+      and `p15e` the table refuses.
+    - Owed before the push, not run here: `rust/scripts/ebnf_stimuli_quality_gate.sh`, which reads
+      `grammars/builtin_return_annotation.ebnf` (its number rule changed); it rebuilds the debug generator, a 7 GB
+      compile, so it runs after RGX's release builds.
+    - Consumers: GRAMORPH, NEXSIM, RTLSyn and LinkedSpec name neither `UnifiedReturnAST` nor `parse_annotation`
+      (searched, read only); RGX searched its own crates and said none names `parse_annotation` or `AnnotationFamily`.
+  - **Found on the way, scheduled.**
+    - The bootstrap grammar refuses every object: `raw_key := /[^,]+/` takes `n: 42}` whole (`.16`).
+    - An optional that did not match gives `[]` (`e := "x" "::" t s? -> {target: $3, spread: $4}` gives `spread: []`
+      for `x::last`), on both backends (case `p15s`). The AST Envelope page said the key was absent; it now says
+      `[]`, and the specification's item 4 says what an optional that did not match gives.
+  - **Acceptance checklist (`TASK-ACCEPTANCE`):**
+    - [x] **REPRODUCE / ISSUE** — `number_probe.py` on the `5303d412f` tree: `{n: 9223372036854775808}` gives `0` on
+      the interpreter and `PgenValue::Int(0i64)` in the generated source; `{n: $99999999999999999999}` gives `"ab"`;
+      `$2::99999999999999999999*` reads as `$2::1*` (`-0024`).
+    - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the notation's only transform, `str::parse::<T>().unwrap_or(D)`, turns a
+      failed read into its default, and the value was kept as an `f64`. WHERE: the three `@transform` lines of
+      `grammars/return_annotation.ebnf` and `NumberLiteral { value: f64 }` in `unified_return_ast.rs`. Signature: the
+      interpreter on the committed template grammar (`1e94a1cb6`), entry `return_annotation`, text
+      `{n: 9223372036854775808}`: `INTERPRET-PARSE: … accepted=true furthest_position=3`, and the template's own tree
+      holds `{"key": "n", "value": 0}`: the `integer` rule's `unwrap_or(0)` gave the `0` before any loader read it.
+    - [x] **FIX** — ENGINE tier: the transforms dropped, the text read exactly by `NumberValue::from_literal_text`,
+      `NumberLiteral { value: NumberValue }`; the embedding API's two backends given one verdict.
+    - [x] **ADDRESSED (verified)** — before → after, same probe: `0` → refused at load with "the integer literal
+      '9223372036854775808' is outside the 64-bit range"; `9007199254740992` → `9007199254740993`; the both-backends
+      run gives the same on the compiled generated parser.
+    - [x] **NO REGRESSION** — `check_generated_reproducibility.sh --verify`: all 11 artifacts re-derive
+      byte-identically (0 sites); the library suite 1,631 passed, the one failure the shape manifest, fixed and
+      passing; `both_backends.py` 272 inputs, 0 unexpected differences.
+    - [x] **LOCKSTEP** — the grammar + the loader + the embedding API + the manifest + the specification, REF, the
+      user guide, the return book's four pages, the integration contract, this leaf, `docs/TASK_TREE.md`,
+      `MEMORY.md`, `CHANGES.md`; the per-frame census record re-stamped (`mod.rs` moved by one line;
+      `derive_margins.sh` on both census files unchanged, debug 2.12x, release 16.57x).
+- **Slice 2, `todo`: repair steps 3 and 3b.** `$N` past a branch's slots, and an extraction index past an iteration's
+  elements, become errors. `grammars/ebnf.ebnf:563`'s `import_statement` is fixed first (`alias: $3`).
+  - **A second population, measured 2026-12-22.** A branch of one element is not checked against the bound: the
+    validator reports `W_RET_BRANCH_NOT_SEQUENCE` and goes on (`annotation_validator.rs`, the `bound == 0` arm). So `r
+    := "a" -> $2` gives the marker `"<invalid_sequence_access>"` for `a`, with that warning only, and so does `[$1,
+    $3]`. Step 3 covers it: on a branch of one element, `$2` and above are past the bound.
+  - **Census of that population.** The nine traces of `posbound_census.sh` (07:01 to 07:05; no grammar committed
+    since) hold 581 `W_RET_BRANCH_NOT_SEQUENCE`, and every one reads `up to $1`: ebnf 93, json 4, regex 97,
+    rtl_const_expr 7, rtl_frontend 49, semantic_annotation 123, systemverilog_preprocessor 96, vhdl 112. None would
+    become an error. SystemVerilog's census is owed before the slice lands (a heavy run under the guard).
+  - **Where the refusal goes (read in the code, 2026-12-22).** Not in the annotation validator: its errors refuse only
+    under strict mode (`PGEN_STRICT_ANNOTATION_VALIDATION`, CI's default), and only on the generation path
+    (`ast_generator_direct.rs`). Not in `detect_lookahead_slot_templates` either: it runs under `--lint-grammar` alone
+    (`run_grammar_lint`). The one load path both backends share is `RustASTPipeline::transform_from_raw_ast`, called
+    by the interpreter's loader (`load_normalized_gen_ast_for_interpret`) and by the generator (`main.rs`); slice 1's
+    refusals are raised inside it. The plan: the validator's bound computation (`positional_capture_bound`, one slot
+    for a branch of one element) becomes one function, called by the validator and by a check at the end of
+    `transform_from_raw_ast` that refuses, naming the rule, the branch, `$N` and the bound. Engine records
+    (`_pgen_lr_chain_synthetic`) are skipped, as the lookahead check skips them.
 - **The documents** say what the table says from `PGEN-ANNOTATION-CONTRACT-0013`: the SPEC numbers row, the reference,
   the user guide §7, and the return-annotation book's *Number literals* and *AST Envelope*.
 - **Consumers.**
@@ -429,6 +533,20 @@ backends (`point_cases.py`).
       `W_RET_BRANCH_NOT_SEQUENCE` and still no `W_RET_POS_RULE_BOUND`, so the one bound hit stands. The other eight
       guard logs hold no such notice. `posbound_census.sh` now reads with `grep -a`, and it says when a row is not
       measured.
+
+### `.16` — `todo` (opened 2026-12-22, found in `.15`) — the bootstrap grammar refuses every object
+
+- **Measured 2026-12-22**, the interpreter on `grammars/builtin_return_annotation.ebnf`, entry
+  `bootstrap_return_annotation`, debug `ast_pipeline` `0c26e697bc13`, the committed copy and the changed one alike:
+  `{n: 42}` and `{"n": 42}` are refused; `42`, `-2.5`, `[42, $1]` and `$12` are accepted.
+- **Root cause (read in the grammar).** `raw_key := non_empty_raw_key`, `non_empty_raw_key := /[^,]+/`: the regex
+  takes `n: 42}` whole, and a choice takes the longest alternative, so `quoted_key` loses to it too. `property_text :=
+  /.+/` has the same form.
+- **Why it matters.** The grammar documents the bootstrap reader (`ParserBackend::Bootstrap`); a reader of it is
+  told every object is refused, which the reader accepts. `rust/test_data/grammar_quality/ebnf_stimuli_contract.json`
+  requires its parseability.
+- **Repair.** A key and a property name end where the reader ends them; then the grammar is read on the bootstrap
+  reader's own test templates. Scheduled after `.15` slice 2.
 
 ## Measurements: the interpreter half (2026-12-22)
 

@@ -3,12 +3,12 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "PGEN-ENGINE-UNIVERSAL-SERVICES-0236, 2026-12-22: derive_margins.sh re-run on both census files, its output unchanged (debug 2.12x, release 16.57x, separations 5.55x and 7.32x, as every anchor publishes). rust/src/dedicated_parse_stack.rs changed with ENGINE-UNIVERSAL-SERVICES.187 (run_scoped_where_the_stack_suffices; the calling-thread route moved into one function); DEDICATED_PARSE_STACK_BYTES, the one value derive_margins.sh reads from it, is unchanged at 96 MiB. Whether a parser frame's size moved was not measured here: the two census files describe the trees of 2026-08-30 and -31.",
-    "verified_at_commit": "bf00dc79efb36c25ec57ae7062c099529b9ae775",
+    "confirmed_by": "PGEN-ANNOTATION-CONTRACT-0025, 2026-12-22: derive_margins.sh re-run on both census files, its output unchanged (debug 2.12x, release 16.57x, separations 5.55x and 7.32x, as every anchor publishes). rust/src/ast_pipeline/mod.rs changed with ANNOTATION-CONTRACT.15 (an alternative's index is built as NumberValue::Int, at generation time); no value derive_margins.sh reads moved. Whether a parser frame's size moved was not measured here: the two census files describe the trees of 2026-08-30 and -31.",
+    "verified_at_commit": "1e94a1cb6b5056533521ac501a6c519e7abb77db",
     "inputs": {
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt": "c59db06daa8f67559c0c1145790d4b69de7d45f0d666bb80ddc2db1bd6d9689b",
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_release_96MiB.txt": "9e0af14d880a68a704e59e50f55db16ee494c43996a51faa56243d094b926713",
-      "rust/src/ast_pipeline/mod.rs": "26bc31beffbc1107c94c03e4d75bea03582270df2e2d659399cd1a153a70ed58",
+      "rust/src/ast_pipeline/mod.rs": "5f4a003aa85145b17d883942817f50871fc3501956a3d821a619076e5910541b",
       "rust/src/dedicated_parse_stack.rs": "6524e327bf3c8392dffe7e1a846de29e00f2d5ce3d297e11e77642ec6de54db9"
     }
   },

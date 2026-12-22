@@ -6910,7 +6910,7 @@ mod tests {
             "acc".to_string(),
             vec![branch_of(U::ArrayAccess {
                 base: Box::new(U::PositionalRef { index: 1 }),
-                index: Box::new(U::NumberLiteral { value: 0.0 }),
+                index: Box::new(U::NumberLiteral { value: crate::ast_pipeline::unified_return_ast::NumberValue::Int(0) }),
             })],
         );
         let plan = compute_direct_value_build_plan(&tree, Some(&annotations), Some("entry"))

@@ -5260,7 +5260,7 @@ impl RustASTPipeline {
                 props.insert(
                     "alt_index".to_string(),
                     Box::new(UnifiedReturnAST::NumberLiteral {
-                        value: alt_index as f64,
+                        value: unified_return_ast::NumberValue::Int(alt_index as i64),
                     }),
                 );
                 let captures_array_elements: Vec<UnifiedReturnAST> = (1..=*captures_count)

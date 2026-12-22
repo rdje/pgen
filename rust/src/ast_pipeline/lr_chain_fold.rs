@@ -56,7 +56,7 @@
 use std::sync::{Mutex, OnceLock};
 
 use super::pgen_value::{PgenValue, insert_object_pair};
-use super::unified_return_ast::{ChainLevel, ChainLevelEntry, ChainOperator, LrChainWrapperSpec, UnifiedReturnAST};
+use super::unified_return_ast::{ChainLevel, ChainLevelEntry, ChainOperator, LrChainWrapperSpec, NumberValue, UnifiedReturnAST};
 use super::NodeArena;
 
 /// The `type:` discriminator the eliminator stamps on a chain record.
@@ -475,7 +475,7 @@ fn substitute<'input>(
         }
         UnifiedReturnAST::ArrayAccess { base, index } => {
             let position = match index.as_ref() {
-                UnifiedReturnAST::NumberLiteral { value } => *value as usize,
+                UnifiedReturnAST::NumberLiteral { value } => value.as_index(),
                 _ => 0usize,
             };
             match substitute(arena, base, running, captures) {
@@ -503,15 +503,10 @@ fn substitute<'input>(
 /// The emitters' number encoding: an integral literal in `i64` range is `Int`
 /// (mirroring `dv_number_value_expr` / `generate_transform`'s `NumberLiteral`
 /// arm), anything else takes `Value::from(f64)`'s non-finite → `Null` rule.
-fn number_value<'input>(value: f64) -> PgenValue<'input> {
-    if value.is_finite()
-        && value.fract() == 0.0
-        && value >= i64::MIN as f64
-        && value <= i64::MAX as f64
-    {
-        PgenValue::Int(value as i64)
-    } else {
-        PgenValue::from_f64(value)
+fn number_value<'input>(value: NumberValue) -> PgenValue<'input> {
+    match value.emitted_form() {
+        NumberValue::Int(i) => PgenValue::Int(i),
+        NumberValue::Float(f) => PgenValue::from_f64(f),
     }
 }
 

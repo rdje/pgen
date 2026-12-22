@@ -69,7 +69,7 @@ use crate::ast_pipeline::semantic_directive_registry::{
     effective_rule_value_constraints, parse_semantic_branch_priorities,
 };
 use crate::ast_pipeline::stimuli_generator::BranchSelectionLogEntry;
-use crate::ast_pipeline::unified_return_ast::{ExtractionTarget, UnifiedReturnAST};
+use crate::ast_pipeline::unified_return_ast::{ExtractionTarget, NumberValue, UnifiedReturnAST};
 use crate::ast_pipeline::pgen_value::insert_object_pair;
 use crate::ast_pipeline::{
     late_choice, ASTNode, ASTValue, Annotations, BranchAnnotation, CompiledSemanticRuntimeAnnotations, GroupChild, NodeArena,
@@ -3607,7 +3607,7 @@ impl<'g, 'i> Interp<'g, 'i> {
             }
             UnifiedReturnAST::ArrayAccess { base: inner, index } => {
                 let idx = match index.as_ref() {
-                    UnifiedReturnAST::NumberLiteral { value } => *value as usize,
+                    UnifiedReturnAST::NumberLiteral { value } => value.as_index(),
                     _ => 0usize,
                 };
                 match self.fold_return(inner, base, start_pos) {
@@ -3867,15 +3867,10 @@ fn number_to_json(value: f64) -> serde_json::Value {
 /// The [`number_to_json`] twin on the arena carrier (RGX-0078.5.i.7 `-0105`, matching
 /// `AstReturnTransformer`'s Shaped emission): an integral `f64` becomes `Int`, otherwise
 /// `from_f64` (whose non-finite → `Null` rule mirrors `serde_json::Value::from(f64)`).
-fn number_to_shaped(value: f64) -> PgenValue<'static> {
-    if value.is_finite()
-        && value.fract() == 0.0
-        && value >= i64::MIN as f64
-        && value <= i64::MAX as f64
-    {
-        PgenValue::Int(value as i64)
-    } else {
-        PgenValue::from_f64(value)
+fn number_to_shaped(value: NumberValue) -> PgenValue<'static> {
+    match value.emitted_form() {
+        NumberValue::Int(i) => PgenValue::Int(i),
+        NumberValue::Float(f) => PgenValue::from_f64(f),
     }
 }
 

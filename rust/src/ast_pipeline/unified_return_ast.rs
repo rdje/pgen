@@ -55,6 +55,135 @@ where
     serializer.collect_map(sorted)
 }
 
+/// A number literal of a return template, as written (`ANNOTATION-CONTRACT.15`). A literal with no
+/// fractional part is an `Int`, read into `i64` with every digit; a literal with one is a `Float`.
+/// Before, every literal was an `f64`, so an integer past 2^53 was rounded, and the template grammar's
+/// transform turned one past `i64` into `0` without a word.
+///
+/// Serialized as a JSON number. An `Int` within ±2^53 is written as the `f64` it used to be (`0.0`), so
+/// the `_pgen_lr_chain` blob frozen into generated parsers keeps its bytes; only a larger one is
+/// written as an integer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum NumberValue {
+    Int(i64),
+    Float(f64),
+}
+
+const EXACT_F64_INTEGER_LIMIT: u64 = 1u64 << 53;
+
+impl NumberValue {
+    /// The value as an `f64`, for a reader that needs one; an `Int` past 2^53 rounds here.
+    pub fn as_f64(self) -> f64 {
+        match self {
+            NumberValue::Int(i) => i as f64,
+            NumberValue::Float(f) => f,
+        }
+    }
+
+    /// The form a generated parser and the interpreter build: an `Int` as it is, and a `Float` with no
+    /// fractional part as the `Int` it equals (the decided rule: `1.0e3` gives `1000`), by the test every
+    /// builder used before this type (`value as i64` past `i64::MAX` saturates, as it did).
+    pub fn emitted_form(self) -> NumberValue {
+        match self {
+            NumberValue::Float(f)
+                if f.is_finite() && f.fract() == 0.0 && f >= i64::MIN as f64 && f <= i64::MAX as f64 =>
+            {
+                NumberValue::Int(f as i64)
+            }
+            other => other,
+        }
+    }
+
+    /// The value as an index into a sequence. A negative or fractional value reads as before: the
+    /// `as usize` of its `f64`.
+    pub fn as_index(self) -> usize {
+        match self {
+            NumberValue::Int(i) if i >= 0 => i as usize,
+            other => other.as_f64() as usize,
+        }
+    }
+
+    /// Read a literal's text exactly, as the template grammar matched it: an integer
+    /// (`[-+]?[0-9]+`) into `i64`, a float (with a fractional part) into a finite `f64`. A text that
+    /// does not fit is refused, naming the literal and the range.
+    pub fn from_literal_text(raw: &str) -> Result<Self, String> {
+        let text = raw.trim();
+        let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+        if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
+            let unsigned = text.strip_prefix('+').unwrap_or(text);
+            return unsigned.parse::<i64>().map(NumberValue::Int).map_err(|_| {
+                format!(
+                    "the integer literal '{}' is outside the 64-bit range, {} to {}",
+                    text,
+                    i64::MIN,
+                    i64::MAX
+                )
+            });
+        }
+        match text.parse::<f64>() {
+            Ok(value) if value.is_finite() => Ok(NumberValue::Float(value)),
+            Ok(_) => Err(format!(
+                "the number literal '{}' is outside the range of a 64-bit float",
+                text
+            )),
+            Err(e) => Err(format!("Invalid number literal '{}': {}", text, e)),
+        }
+    }
+
+    /// A JSON number read back: an integer is an `Int`; a whole `f64` within ±2^53 is an `Int` too,
+    /// since every `Int` in that range is written as one.
+    pub fn from_json_number(n: &serde_json::Number) -> Self {
+        if let Some(i) = n.as_i64() {
+            return NumberValue::Int(i);
+        }
+        let f = n.as_f64().unwrap_or(0.0);
+        if f.fract() == 0.0 && f.abs() <= EXACT_F64_INTEGER_LIMIT as f64 {
+            NumberValue::Int(f as i64)
+        } else {
+            NumberValue::Float(f)
+        }
+    }
+
+    /// The JSON number this value is written as, by the rule of the serializer.
+    pub fn to_json_value(self) -> serde_json::Value {
+        match self {
+            NumberValue::Int(i) if i.unsigned_abs() > EXACT_F64_INTEGER_LIMIT => {
+                serde_json::Value::Number(i.into())
+            }
+            other => serde_json::Number::from_f64(other.as_f64())
+                .map(serde_json::Value::Number)
+                .unwrap_or(serde_json::Value::Null),
+        }
+    }
+}
+
+impl std::fmt::Display for NumberValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            NumberValue::Int(i) => write!(f, "{}", i),
+            NumberValue::Float(x) => write!(f, "{}", x),
+        }
+    }
+}
+
+impl Serialize for NumberValue {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match *self {
+            NumberValue::Int(i) if i.unsigned_abs() > EXACT_F64_INTEGER_LIMIT => {
+                serializer.serialize_i64(i)
+            }
+            other => serializer.serialize_f64(other.as_f64()),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for NumberValue {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let n = serde_json::Number::deserialize(deserializer)?;
+        Ok(NumberValue::from_json_number(&n))
+    }
+}
+
 /// The unified AST representation of a return annotation
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum UnifiedReturnAST {
@@ -67,8 +196,8 @@ pub enum UnifiedReturnAST {
     /// String literal: "array", "object", etc.
     StringLiteral { value: String },
 
-    /// Number literal: 42, 3.14
-    NumberLiteral { value: f64 },
+    /// Number literal: 42, 3.14, read exactly (`NumberValue`)
+    NumberLiteral { value: NumberValue },
 
     /// Boolean literal: true or false
     BooleanLiteral { value: bool },
@@ -432,8 +561,10 @@ impl UnifiedReturnAST {
                                     let trimmed = s.trim().trim_start_matches('+');
                                     trimmed.parse::<i64>().map_err(|err| {
                                         format!(
-                                            "typed positional 'index' string parse failed: '{}' ({})",
-                                            s, err
+                                            "the reference '${}' is outside the 64-bit range, at most {} ({})",
+                                            s,
+                                            i64::MAX,
+                                            err
                                         )
                                     })?
                                 }
@@ -462,6 +593,17 @@ impl UnifiedReturnAST {
                             }
                             Ok(UnifiedReturnAST::PositionalRef {
                                 index: signed as usize,
+                            })
+                        }
+                        // `ANNOTATION-CONTRACT.15`: the template grammar gives a number literal as its text,
+                        // `{type: "number", text: "42"}`, and it is read here exactly, or refused.
+                        "number" => {
+                            let text = map
+                                .get("text")
+                                .and_then(|v| v.as_str())
+                                .ok_or_else(|| "typed number missing 'text' field".to_string())?;
+                            Ok(UnifiedReturnAST::NumberLiteral {
+                                value: NumberValue::from_literal_text(text)?,
                             })
                         }
                         "string" => {
@@ -506,10 +648,9 @@ impl UnifiedReturnAST {
                     _ => Ok(UnifiedReturnAST::StringLiteral { value: s.clone() }),
                 }
             }
-            serde_json::Value::Number(n) => {
-                let f = n.as_f64().unwrap_or(0.0);
-                Ok(UnifiedReturnAST::NumberLiteral { value: f })
-            }
+            serde_json::Value::Number(n) => Ok(UnifiedReturnAST::NumberLiteral {
+                value: NumberValue::from_json_number(n),
+            }),
             serde_json::Value::Bool(b) => Ok(UnifiedReturnAST::BooleanLiteral { value: *b }),
             serde_json::Value::Null => Ok(UnifiedReturnAST::Passthrough),
             serde_json::Value::Array(arr) => {
@@ -551,8 +692,10 @@ impl UnifiedReturnAST {
                 other => {
                     let user_idx = other.parse::<usize>().map_err(|err| {
                         format!(
-                            "typed extraction 'target' string parse failed: '{}' ({})",
-                            s, err
+                            "the extraction index '::{}' is outside the range of a usize, at most {} ({})",
+                            s,
+                            usize::MAX,
+                            err
                         )
                     })?;
                     convert_one_based(user_idx)
@@ -766,11 +909,7 @@ impl UnifiedReturnAST {
             UnifiedReturnAST::StringLiteral { value } => {
                 Ok(serde_json::Value::String(value.clone()))
             }
-            UnifiedReturnAST::NumberLiteral { value } => {
-                Ok(serde_json::Number::from_f64(*value)
-                    .map(serde_json::Value::Number)
-                    .unwrap_or(serde_json::Value::Null))
-            }
+            UnifiedReturnAST::NumberLiteral { value } => Ok(value.to_json_value()),
             UnifiedReturnAST::BooleanLiteral { value } => Ok(serde_json::Value::Bool(*value)),
             UnifiedReturnAST::NullLiteral => Ok(serde_json::Value::Null),
             UnifiedReturnAST::Identifier { name } => Ok(serde_json::Value::String(name.clone())),
@@ -1002,9 +1141,14 @@ impl UnifiedReturnAST {
             return Self::parse_array(&trimmed[1..trimmed.len() - 1], logger);
         }
 
-        // Check for number
-        if let Ok(num) = trimmed.parse::<f64>() {
-            return Ok(UnifiedReturnAST::NumberLiteral { value: num });
+        // Check for number: the template grammar's two literal shapes only, read exactly and refused when they do
+        // not fit (`ANNOTATION-CONTRACT.15`). Until 2026-12-22 any text `f64` reads was a number here, so `1e3`,
+        // which the grammar refuses, was `1000`, and `inf` or `NaN`, which the grammar reads as identifiers, was a
+        // float: the bootstrap backend and the generated one gave two readings of one template.
+        if Self::is_number_literal_shape(trimmed) {
+            return Ok(UnifiedReturnAST::NumberLiteral {
+                value: NumberValue::from_literal_text(trimmed)?,
+            });
         }
 
         // Check for boolean
@@ -1031,6 +1175,27 @@ impl UnifiedReturnAST {
         }
 
         Err(format!("Unable to parse return value: '{}'", trimmed))
+    }
+
+    /// The template grammar's number literals: `integer := /[-+]?[0-9]+/` and
+    /// `float := /[-+]?[0-9]+\.[0-9]+(?:[eE][-+]?[0-9]+)?/` (`grammars/return_annotation.ebnf`).
+    fn is_number_literal_shape(text: &str) -> bool {
+        fn digits(s: &str) -> bool {
+            !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
+        }
+        let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
+        match unsigned.split_once('.') {
+            None => digits(unsigned),
+            Some((whole, rest)) => {
+                let (fraction, exponent) = match rest.split_once(['e', 'E']) {
+                    Some((fraction, exponent)) => (fraction, Some(exponent)),
+                    None => (rest, None),
+                };
+                digits(whole)
+                    && digits(fraction)
+                    && exponent.map_or(true, |e| digits(e.strip_prefix(['+', '-']).unwrap_or(e)))
+            }
+        }
     }
 
     fn parse_positional_ref(input: &str, logger: &dyn Logger) -> Result<UnifiedReturnAST, String> {
@@ -2664,9 +2829,7 @@ impl UnifiedReturnAST {
             node
         };
         let raw = Self::node_text(input, numeric_node)?.trim();
-        let value = raw
-            .parse::<f64>()
-            .map_err(|e| format!("Invalid number literal '{}': {}", raw, e))?;
+        let value = NumberValue::from_literal_text(raw)?;
         Ok(UnifiedReturnAST::NumberLiteral { value })
     }
 
@@ -3174,7 +3337,7 @@ mod tests {
             UnifiedReturnAST::StringLiteral {
                 value: "test".to_string(),
             },
-            UnifiedReturnAST::NumberLiteral { value: 4.0 },
+            UnifiedReturnAST::NumberLiteral { value: NumberValue::Int(4) },
             UnifiedReturnAST::BooleanLiteral { value: true },
             UnifiedReturnAST::NullLiteral,
             UnifiedReturnAST::Identifier {
@@ -3194,7 +3357,7 @@ mod tests {
             },
             UnifiedReturnAST::ArrayAccess {
                 base: pos1(),
-                index: Box::new(UnifiedReturnAST::NumberLiteral { value: 0.0 }),
+                index: Box::new(UnifiedReturnAST::NumberLiteral { value: NumberValue::Int(0) }),
             },
             UnifiedReturnAST::QuantifiedExtraction {
                 base: pos1(),
@@ -3533,7 +3696,7 @@ mod tests {
                 base: Box::new(UnifiedReturnAST::MatchedText),
                 property: "A".to_string(),
             }),
-            index: Box::new(UnifiedReturnAST::NumberLiteral { value: 0.0 }),
+            index: Box::new(UnifiedReturnAST::NumberLiteral { value: NumberValue::Int(0) }),
         };
         assert_eq!(result, expected);
     }
@@ -4064,5 +4227,81 @@ mod tests {
             checked > 0,
             "expected at least one generated-pass return corpus case"
         );
+    }
+
+    /// `ANNOTATION-CONTRACT.15`: a template's number literal is read exactly, or refused with the
+    /// literal and the range. Before, an integer past 2^53 was rounded and one past `i64` became `0`.
+    #[test]
+    fn a_number_literal_is_read_exactly_or_refused() {
+        let ok = |t: &str| NumberValue::from_literal_text(t).unwrap();
+        assert_eq!(ok("42"), NumberValue::Int(42));
+        assert_eq!(ok("+7"), NumberValue::Int(7));
+        assert_eq!(ok("007"), NumberValue::Int(7));
+        assert_eq!(ok("9007199254740993"), NumberValue::Int(9_007_199_254_740_993));
+        assert_eq!(ok("9223372036854775807"), NumberValue::Int(i64::MAX));
+        assert_eq!(ok("-9223372036854775808"), NumberValue::Int(i64::MIN));
+        assert_eq!(ok("1.5"), NumberValue::Float(1.5));
+        for refused in ["9223372036854775808", "-9223372036854775809", "18446744073709551616"] {
+            let err = NumberValue::from_literal_text(refused).unwrap_err();
+            assert!(err.contains(refused) && err.contains("64-bit range"), "{err}");
+        }
+        let err = NumberValue::from_literal_text("1.0e400").unwrap_err();
+        assert!(err.contains("1.0e400") && err.contains("64-bit float"), "{err}");
+    }
+
+    /// The decided rule: a whole float is built as the integer it equals (`1.0e3` gives `1000`,
+    /// `-0.0` gives `0`); an `Int` is built as it is.
+    #[test]
+    fn a_whole_float_is_built_as_an_integer() {
+        assert_eq!(NumberValue::Float(1000.0).emitted_form(), NumberValue::Int(1000));
+        assert_eq!(NumberValue::Float(-0.0).emitted_form(), NumberValue::Int(0));
+        assert_eq!(NumberValue::Float(1.5).emitted_form(), NumberValue::Float(1.5));
+        assert_eq!(NumberValue::Int(i64::MAX).emitted_form(), NumberValue::Int(i64::MAX));
+    }
+
+    /// The serialized form keeps the bytes of every number a shipped grammar holds: an `Int` within
+    /// ±2^53 is written as the `f64` it used to be (`0.0`), so the `_pgen_lr_chain` blob frozen into
+    /// generated parsers does not move. A larger one is written whole, and reads back exactly.
+    #[test]
+    fn a_number_serializes_as_before_within_two_to_the_fifty_three() {
+        let ser = |v: NumberValue| serde_json::to_string(&v).unwrap();
+        assert_eq!(ser(NumberValue::Int(0)), "0.0");
+        assert_eq!(ser(NumberValue::Int(42)), "42.0");
+        assert_eq!(ser(NumberValue::Float(1.5)), "1.5");
+        assert_eq!(ser(NumberValue::Int(9_007_199_254_740_993)), "9007199254740993");
+        for v in [
+            NumberValue::Int(0),
+            NumberValue::Int(-16),
+            NumberValue::Int(i64::MAX),
+            NumberValue::Int(i64::MIN),
+            NumberValue::Float(1.5),
+        ] {
+            let back: NumberValue = serde_json::from_str(&ser(v)).unwrap();
+            assert_eq!(back, v);
+        }
+        let ast = UnifiedReturnAST::NumberLiteral { value: NumberValue::Int(0) };
+        assert_eq!(serde_json::to_string(&ast).unwrap(), r#"{"NumberLiteral":{"value":0.0}}"#);
+    }
+
+    /// The template grammar gives a literal as its text (`{type: "number", text: …}`) and an index as
+    /// its text; the typed reader refuses what does not fit, where it used to read `0`, `$0` or `::1`.
+    #[test]
+    fn the_typed_reader_refuses_a_literal_or_index_that_does_not_fit() {
+        let read = |v: serde_json::Value| UnifiedReturnAST::parse_typed_return_value(&v);
+        assert_eq!(
+            read(serde_json::json!({"type": "number", "text": "9223372036854775807"})).unwrap(),
+            UnifiedReturnAST::NumberLiteral { value: NumberValue::Int(i64::MAX) }
+        );
+        let err = read(serde_json::json!({"type": "number", "text": "9223372036854775808"})).unwrap_err();
+        assert!(err.contains("9223372036854775808"), "{err}");
+        let err = read(serde_json::json!({"type": "positional", "index": "99999999999999999999"})).unwrap_err();
+        assert!(err.contains("$99999999999999999999") && err.contains("64-bit range"), "{err}");
+        assert_eq!(
+            read(serde_json::json!({"type": "positional", "index": "2"})).unwrap(),
+            UnifiedReturnAST::PositionalRef { index: 2 }
+        );
+        let err = UnifiedReturnAST::parse_typed_extraction_target(&serde_json::json!("99999999999999999999"))
+            .unwrap_err();
+        assert!(err.contains("::99999999999999999999"), "{err}");
     }
 }
