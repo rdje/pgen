@@ -127,9 +127,11 @@ null_literal    := 'null'
 ```
 
 - `true` / `false` are boolean literals and lower to native JSON booleans.
-- `null` is the language's sixth value type and lowers to a `{type: "null"}` node (JSON `null`). It is
-  used by typed-AST shape annotations to mark an absent/unbounded field explicitly — e.g.
-  `{min: $1, max: null}` for an open-ended `{n,}` quantifier in `regex.ebnf`.
+- `null` is the language's sixth value type. In a user's tree it is JSON `null`: `r := "a" -> null` gives `null`,
+  and `r := "a" -> {min: $1, max: null}` gives `{"max": null, "min": "a"}` (measured 2026-12-22 on both backends,
+  `ANNOTATION-CONTRACT.14`). The `{type: "null"}` above is the node the return-annotation grammar's own tree writes
+  for the literal, not the value a user's tree holds. Typed-AST shape annotations use `null` to mark an absent or
+  unbounded field, for example `{min: $1, max: null}` for an open-ended `{n,}` quantifier in `regex.ebnf`.
 
 ## Identifiers
 

@@ -119,12 +119,21 @@ JSONPath (no wildcards, slices, filters, or descendant selectors).
 
 A few real, tool-confirmed constraints to design around:
 
-- **No mixed flatten-spread in an array.** `[$1**]` works, but the **mixed** forms `[a, $X**]` and
-  `[$X**, a]` do **not** work. Workaround: avoid mixing a `**` element with sibling elements — keep the
-  list either all-spread or restructure the grammar.
+- **A flatten-spread mixes with other elements.** On `l := num ("," num)*` and `1,2,3`:
+
+  | Template | Result |
+  | --- | --- |
+  | `[$2**]` | `[",", "2", ",", "3"]` |
+  | `[$1, $2**]` | `["1", ",", "2", ",", "3"]` |
+  | `[$2**, $1]` | `[",", "2", ",", "3", "1"]` |
+
+  Measured 2026-12-22 on both backends, with the same tree on each (`ANNOTATION-CONTRACT.14`, cases `m_flat_*` of
+  `docs/tasks/artifacts/annotation_contract/both_backends.py`). Until that date this bullet said the mixed forms do
+  not work. The separators stay in the list; `[$1, $2::2*]` keeps only the items.
 - **Binary-operator / op-chain lists need a named op-rule.** For a `next (OP next)*` op-chain, using an
   **inline alternation** as the iteration lead corrupts the positional model and yields
-  `<invalid_sequence_access>`. The fix is to lift the operator to a *named* rule
+  `<invalid_sequence_access>` (the defect `ENGINE-UNIVERSAL-SERVICES.189`: the rule's annotation is applied again
+  inside the group's first alternative). The fix is to lift the operator to a *named* rule
   (e.g. `additive_op := plus | minus`, the `systemverilog.ebnf` `binary_operator` idiom) and capture a
   bare `rest: $2` — not `$2*` / `$2**` / `$2::2*`.
 - **Pure lists use `::N*`.** For a plain `X (sep X)*` list, the flat idiom `[$1, $2::2*]` is the

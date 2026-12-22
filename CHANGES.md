@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0022 (leaves ANNOTATION-CONTRACT.14 and .15: the minor points stand in every document cited; .15's repair planned; documents only)
+
+- The return-annotation book's *Known limitations of spread forms* said the mixed flatten-spread forms `[$1, $2**]` and `[$2**, $1]` do not work. Both backends give `["1", ",", "2", ",", "3"]` and `[",", "2", ",", "3", "1"]` on `1,2,3`; the page now has the three measured trees. Its op-chain bullet names its defect, `ENGINE-UNIVERSAL-SERVICES.189`.
+- The same book's *Boolean and null literals* said `null` lowers to a `{type: "null"}` node. That is the return-annotation grammar's own node; a user's tree holds JSON `null` (`-> null` gives `null`, `{min: $1, max: null}` gives `{"max": null, "min": "a"}`).
+- `ANNOTATION-CONTRACT.14` is done. Of GRAMORPH's 24 points, only `.15`, a code repair, is left.
+- `.15`'s plan, read in the code: the notation's only transform turns a failed read into its default, so the literal's text must reach the loader. Drop the three number transforms of `return_annotation.ebnf`, wrap `number_literal` as `{type: "number", text: $1}`, read it exactly, and refuse what does not fit. The two index readers already refuse an index given as text. One claim is measured before any code: that a rule with no transform gives its text.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0021 and PGEN-ENGINE-UNIVERSAL-SERVICES-0250 (leaves ANNOTATION-CONTRACT.4 to .13 and ENGINE-UNIVERSAL-SERVICES.201: points 3 to 12 corrected in every document cited; one defect opened; documents only)
 
 - Point 3: the main book's broadcast principle now covers a group that is the whole body or a whole alternative. A group inside a longer sequence belongs to the whole sequence, and the book gives its defect and a measured workaround.

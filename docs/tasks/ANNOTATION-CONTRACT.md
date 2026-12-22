@@ -54,7 +54,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | --- | --- | --- | --- |
 | 1 | `ANNOTATION-CONTRACT.1` | ✅ `done` 2026-12-22 (`-0001`) | the specification declared normative; documents only, written while CI mirror run 24 runs |
 | 2 | `.2` to `.13` | ✅ `done` 2026-12-22 | answered in the specification (`-0019`), *The Shape of a Rule's Result*, both backends measured; every cited document corrected (`-0020`, `-0021`); the defects have leaves (`ENGINE-UNIVERSAL-SERVICES.189`, `.191`, `.199`, `.200`; `.15` for point 5) |
-| 3 | `.14` | `todo` | the minor points |
+| 3 | `.14` | ✅ `done` 2026-12-22 (`-0005` to `-0012`, `-0022`) | the minor points; each answer stands in every document cited |
 | 4 | `.15` | `todo` | numbers and indices changed without a word; a code repair after the push |
 
 ## Leaves
@@ -97,7 +97,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | 11, the store directives | `.12` | SB `semantic-store.md` (a complete grammar, measured `p11y`), `steering-directives.md` (the example, the object form, the directive table), `grammar-and-scope.md`, `welcome.md`; EB `semantic-annotations.md` (two fragments and the worked shape, measured `p11z`), `grammar-file-structure.md`; the `@open_scope: {name: module}` cell (refused at load) became `{ kind: module }`; a new defect, `ENGINE-UNIVERSAL-SERVICES.201` | ✅ `done` 2026-12-22 (`-0021`) |
 | 12, `@fact_kind` | `.13` | SB `semantic-store.md` and `steering-directives.md` (`{kind: …}` became `{ name: …, attributes: [...] }`); EB's worked shape gains `attributes` | ✅ `done` 2026-12-22 (`-0021`) |
 
-### `.14` — `todo` — the minor points, answered one at a time
+### ✅ `.14` — `done` 2026-12-22 (`-0005` to `-0012`, `-0022`) — the minor points, answered one at a time
 
 - **`E_RET_POS_ZERO`** was retired at SPEC:122-123 and listed as stable at SPEC:772. Answered 2026-12-22 (`-0005`): it is
   retired.
@@ -242,6 +242,14 @@ blocking an emitter, 12 minor); this tree answers each of them.
     - RB's `{type: "null"}` is how the return-annotation grammar's own tree writes the literal (`null_literal := 'null'
       -> {type: "null"}`), not the value a user's tree holds.
 
+- **The last two documents (`-0022`).** Read against the readings above on 2026-12-22. REF's template-size and number
+  passages already agreed (`-0012`). Two passages of the return-annotation book did not:
+  - `operators.md` said the mixed flatten-spread forms do not work. It now gives the three measured trees of
+    `[$2**]`, `[$1, $2**]` and `[$2**, $1]`, read again from the both-backends run of `-0018`. Its op-chain bullet
+    names its defect, `ENGINE-UNIVERSAL-SERVICES.189`.
+  - `references-and-literals.md` said `null` lowers to a `{type: "null"}` node. It now separates the grammar's own
+    node from the value a user's tree holds, JSON `null`, with the two measured trees.
+
 ### ⛔ `.15` — `todo` (opened 2026-12-22 from GRAMORPH's question on `.14`'s number reading) — a template's number or index is changed without a word
 
 - **The question.** GRAMORPH asked whether the interpreter and the generated parser build different trees for a
@@ -315,6 +323,33 @@ blocking an emitter, 12 minor); this tree answers each of them.
     than add a variant. Then every one of the 44 places fails to compile until it is handled, and no `_ =>` arm can
     swallow the new case without a word. The gen-AST dump keeps writing a JSON number, with a custom serializer, so
     the census scripts read it as before.
+  - **Where the text is lost, and the plan** (read in the code 2026-12-22, `-0022`; nothing here is run yet).
+    - The only transform the notation has is `str::parse::<T>().unwrap_or(D)` (`semantic_transform.rs`). A failed
+      read always becomes the default, and nothing reports it. So the fix is not a better transform. The literal's
+      text has to reach the loader.
+    - The loader's fast path reads the template parser's typed value (`parse_generated_return_annotation`, the
+      `ParseContent::Shaped` arm). By then the transform has already run.
+    - Two readers already parse text exactly and refuse what does not fit. The positional reader (the `"positional"`
+      arm of `parse_typed_return_value`) takes a string `index` and parses it as `i64`. The extraction reader
+      (`parse_typed_extraction_target`) takes a string and parses it as `usize`.
+    - **Grammar** (`grammars/return_annotation.ebnf`):
+      - Drop the three `@transform` lines, on `float`, `integer` and `positive_integer`. Each rule then gives its
+        matched text, and the two index readers refuse what does not fit.
+      - Write each alternative of `number_literal` as `-> {type: "number", text: $1}`. Without that wrapper the
+        loader would read a number's text as a string literal.
+    - **Loader.** The typed `"number"` object is read exactly. With no `.` it is an `i64`, and a text outside that
+      range is refused. Otherwise it is an `f64`, and a value that is not finite is refused. Each refusal names the
+      literal and the range. The node walker (`parse_generated_number_literal_node`) and the bootstrap reader
+      (`parse_value`) read the same way.
+    - **The AST.** `NumberLiteral { value: NumberValue }`, where `NumberValue` is `Int(i64)` or `Float(f64)`.
+      `dv_number_value_expr` and the interpreter's `number_to_shaped` emit `PgenValue::Int` for `Int`. A whole
+      `Float` keeps the decided rule (`1.0e3` gives `1000`).
+    - **Byte-identity.** The shipped grammars' largest literal is `16`. So every shipped grammar's generated parser
+      should be byte-identical before and after, which keeps this out of the emission chain. Only the
+      return-annotation parser itself moves.
+    - **To measure before any code.** The plan depends on one claim, read in the code and not run: with no
+      `@transform`, the template parser gives `integer` as its text, a JSON string. Measure it on the interpreter, on
+      a copy of the grammar, with `{n: 9223372036854775808}`, `$99999999999999999999` and `::99999999999999999999`.
 - **The documents** say what the table says from `PGEN-ANNOTATION-CONTRACT-0013`: the SPEC numbers row, the reference,
   the user guide §7, and the return-annotation book's *Number literals* and *AST Envelope*.
 - **Consumers.**
@@ -606,6 +641,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.2` to `.13` | `PGEN-ANNOTATION-CONTRACT-0019` | the 12 blocking points answered in the specification, *The Shape of a Rule's Result*; points 8 and 9 read in the code; `ENGINE-UNIVERSAL-SERVICES.199` and `.200` opened; `.15` takes the extraction index |
 | `.2`, `.3` | `PGEN-ANNOTATION-CONTRACT-0020` | points 1 and 2 corrected in REF, the EBNF book and the return book; the grouped choice measured on both backends |
 | `.4` to `.13` | `PGEN-ANNOTATION-CONTRACT-0021` | points 3 to 12 corrected in every document cited; the books' store examples rewritten as complete grammars, measured; `ENGINE-UNIVERSAL-SERVICES.201` opened |
+| `.14`, `.15` | `PGEN-ANNOTATION-CONTRACT-0022` | the last two documents of the minor points corrected (the return book's mixed `**` and `null`); `.14` done; `.15`'s repair planned, read in the code |
 
 ## Changelog
 
@@ -649,3 +685,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 - `2026-12-22`: `.2` and `.3` done (`-0020`): points 1 and 2 say the same in every document cited.
 - `2026-12-22`: `.4` to `.13` done (`-0021`): points 3 to 12 say the same in every document cited; the 12 blocking points
   are closed.
+- `2026-12-22`: `.14` done (`-0022`): the return book's mixed `**` and `null` passages say what was measured; every
+  minor point now stands in the documents cited. Left: `.15`, a code repair.
