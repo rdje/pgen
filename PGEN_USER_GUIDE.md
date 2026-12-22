@@ -922,8 +922,11 @@ Common constructs:
     `9223372036854775808` (past the 64-bit range), `1.0e400` (past a 64-bit float), an index `$99999999999999999999`
     or `$2::99999999999999999999*`. Until 2026-12-22 these became `0`, `"inf"`, `$0` and `::1` without a word
     (`ANNOTATION-CONTRACT.15`).
-  - ⛔ Defect today, the same on both backends (`ANNOTATION-CONTRACT.15`, its second slice): `$N` past the branch's
-    elements gives `"<invalid_sequence_access>"` in the tree, and a warning shown only with `--trace`.
+  - `$N` names a part of its own alternative: one for each top-level element of a sequence, and one for any other
+    alternative. A template that reads past it, or an extraction `$N::K*` past the parts of its group, refuses the
+    grammar when it loads, on both backends, and the message names the rule, the alternative and the count. Until
+    2026-12-22 it gave `"<invalid_sequence_access>"` in the tree, with a warning shown only with `--trace`
+    (`ANNOTATION-CONTRACT.15`).
 - References name a position (`$2`) or a field of the rule's own template (`$min` with `-> {min: $2, max: $4}`).
   There are no labeled elements: `min:number` in a rule body is refused when the grammar loads.
 - Measured 2026-12-22 (`ANNOTATION-CONTRACT.14`); the rules where a directive goes are in section 8.1, and the tie

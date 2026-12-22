@@ -38,6 +38,12 @@ The canonical use is the **`X (sep X)*` flat-list idiom**: `[$1, $2::2*]` builds
 `X`s (see [Objects and Arrays](objects-and-arrays.md)). Here `$2` is the list of `(sep, X)` tuples and
 `::2` selects the `X` (index 1 = the separator, index 2 = the item).
 
+An index past the group's parts refuses the grammar when it loads, on both backends: `l := id ("," id)* -> [$1,
+$2::3*]` gives "the return template `[$1, $2::3*]` of rule 'l', alternative 1, reads `$2::3*`, part 3 of the repeated
+group at $2, and that group has 2 part(s)" (`ANNOTATION-CONTRACT.15`). `::first` and `::last` name no fixed part and
+are not checked. An optional group is read the same way: `("as" id)?` with `$3::2*` gives `["ns"]` after `as ns`, and
+`[]` without it.
+
 ## Spread — `$N*`
 
 ```ebnf

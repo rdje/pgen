@@ -53,6 +53,23 @@ Define the current downstream integration contract for PGEN's `return_annotation
 
 ## Notable Recent Shape Changes
 
+### 2026-12-22 — a grammar whose template reads past its alternative is refused at load (`ANNOTATION-CONTRACT.15`, slice 2)
+- **This parser does not move.** `grammars/return_annotation.ebnf` is unchanged, so every template parses to the tree it
+  parsed to before; `parse_annotation` reads a template without a grammar and gives the verdict it gave.
+- **What narrows is the load of a grammar,** on both backends: a template that reads `$N` past the parts of its own
+  alternative (one per top-level element of a sequence, one for any other alternative), or `$N::K*` past the parts of
+  the repeated group at `$N`, refuses the grammar, naming the rule, the alternative and the count. Until this change the
+  tree held `"<invalid_sequence_access>"`. `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`, *The Notation's Edges*, item *Numbers and null*, states the rule and quotes its messages.
+- **Shipped grammars.** One template read past its alternative: `grammars/ebnf.ebnf`'s `import_statement` read `$4` of
+  three parts, and now reads `$3::2*`. The rule is reachable from no other rule, so no text read from the EBNF parser's
+  entry meets it. The census of ten shipped grammars finds no other: that was the one `W_RET_POS_RULE_BOUND`, every
+  `W_RET_BRANCH_NOT_SEQUENCE` names `$1` only (SystemVerilog 1,055, eight others 581), and `--lint-grammar` finds no
+  extraction past its group in any grammar it reads. The load itself is the last proof: every shipped artifact
+  re-derives byte-identically through it (`check_generated_reproducibility.sh --verify`, all 11).
+- **Consumers.** A grammar written outside this repository with such a template is refused at load where it used to
+  build. GRAMORPH, which writes grammars for PGEN, was told and searched its own writers: none writes a return
+  template, and its two hand-written probe fixtures read within their alternatives.
+
 ### 2026-12-22 — a number keeps its text, and the loader reads it exactly (`ANNOTATION-CONTRACT.15`)
 - **What was wrong.** Three `@transform` lines read a template's numbers with `str::parse::<T>().unwrap_or(D)`: an
   integer past `i64` became `0`, `1.0e400` became infinity, an index `$99999999999999999999` became `$0` (the whole

@@ -531,6 +531,104 @@ pub fn detect_lookahead_slot_templates(
     out
 }
 
+/// `ANNOTATION-CONTRACT.15`, slice 2: every return template that names a part its alternative does not have,
+/// one message each, in the grammar's rule order. The loader (`RustASTPipeline::transform_from_raw_ast`)
+/// refuses the grammar when this is not empty, so both backends refuse it alike. Two readings:
+///
+/// - **`$N` past the alternative.** An alternative that is a sequence has one part per element; any other
+///   alternative is one part, which `$1` names (`r := "a" -> $1`). A template whose largest `$N`
+///   ([`max_positional_ref`], the number the validator's `W_RET_POS_RULE_BOUND` reads) is past that count
+///   read `"<invalid_sequence_access>"` until now.
+/// - **`$N::K*` past the group.** `K` past the parts of the repeated group at `$N`: the `slice_arity` kind of
+///   [`detect_lookahead_slot_templates`], which ran under `--lint-grammar` alone.
+///
+/// The engine's own record of a left-recursive step (`_pgen_lr_chain_synthetic`) is skipped, as that lint skips
+/// it: it is no template an author wrote. The lint's other kinds (`la_slot`, `slice_child`, `slice_base`,
+/// `raw_guarded`) stay lint findings.
+pub fn template_slot_overreach(
+    grammar: &HashMap<String, ASTNode>,
+    rule_order: &[String],
+    annotations: &Annotations,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut names: Vec<&String> = rule_order.iter().collect();
+    let mut extra: Vec<&String> = annotations
+        .branch_return_annotations
+        .keys()
+        .filter(|name| !rule_order.iter().any(|r| r == *name))
+        .collect();
+    extra.sort();
+    names.extend(extra);
+    for rule_name in names {
+        let Some(branch_annotations) = annotations.branch_return_annotations.get(rule_name) else {
+            continue;
+        };
+        let Some(rule_ast) = grammar.get(rule_name) else {
+            continue;
+        };
+        let branches: Vec<&ASTNode> = match rule_ast {
+            ASTNode::Or { alternatives } => alternatives.iter().collect(),
+            other => vec![other],
+        };
+        for (idx, branch_annotation) in branch_annotations.iter().enumerate() {
+            let Some(annotation) = branch_annotation else {
+                continue;
+            };
+            if annotation.annotation_type == "_pgen_lr_chain_synthetic" {
+                continue;
+            }
+            let Some(template) = annotation.parsed_ast.as_ref() else {
+                continue;
+            };
+            let Some(branch_ast) = branches.get(idx) else {
+                continue; // W_RET_BRANCH_INDEX_OOB's population
+            };
+            let slots: &[ASTNode] = match branch_ast {
+                ASTNode::Sequence { elements } => elements.as_slice(),
+                other => std::slice::from_ref(*other),
+            };
+            let alternative = idx + 1;
+            let text = annotation.annotation_content.trim();
+            let max_ref = super::annotation_validator::max_positional_ref(template);
+            if max_ref > slots.len() {
+                let parts = match slots.len() {
+                    1 => "one part, which `$1` names".to_string(),
+                    n => format!("{n} parts, `$1` to `${n}`"),
+                };
+                out.push(format!(
+                    "the return template `{text}` of rule '{rule_name}', alternative {alternative}, reads ${max_ref}, and that alternative has {parts}"
+                ));
+                continue;
+            }
+            let mut refs = Vec::new();
+            collect_template_slot_refs(template, false, &mut refs);
+            for (index, extraction) in refs {
+                let Some(k) = extraction else {
+                    continue;
+                };
+                if index == 0 || index > slots.len() {
+                    continue;
+                }
+                let group = match &slots[index - 1] {
+                    ASTNode::Sequence { elements } => elements.as_slice(),
+                    other => repeated_group_children(other).unwrap_or(&[]),
+                };
+                if group.is_empty() || matches!(group, [ASTNode::Or { .. }]) {
+                    continue; // `slice_base`, a lint finding
+                }
+                if k >= group.len() {
+                    let spelled = k + 1;
+                    out.push(format!(
+                        "the return template `{text}` of rule '{rule_name}', alternative {alternative}, reads `${index}::{spelled}*`, part {spelled} of the repeated group at ${index}, and that group has {} part(s)",
+                        group.len()
+                    ));
+                }
+            }
+        }
+    }
+    out
+}
+
 /// The children of a repeated group, when `node` IS one: a `Quantified` whose element is a
 /// `Sequence`. A quantified single element has one child and is returned as such, so
 /// `$N::1*` on it is in range and `$N::2*` is an arity finding.

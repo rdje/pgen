@@ -2326,40 +2326,46 @@ impl AnnotationValidator {
     }
 
     fn max_positional_ref(&self, ast: &UnifiedReturnAST) -> usize {
-        match ast {
-            UnifiedReturnAST::PositionalRef { index } => *index,
-            UnifiedReturnAST::Spread { base }
-            | UnifiedReturnAST::FlattenSpread { base }
-            | UnifiedReturnAST::PropertyAccess { base, .. }
-            | UnifiedReturnAST::QuantifiedExtraction { base, .. } => self.max_positional_ref(base),
-            UnifiedReturnAST::ArrayAccess { base, index } => self
-                .max_positional_ref(base)
-                .max(self.max_positional_ref(index)),
-            UnifiedReturnAST::Object { properties } => properties
-                .values()
-                .map(|value| self.max_positional_ref(value))
-                .max()
-                .unwrap_or(0),
-            UnifiedReturnAST::Array { elements } => elements
-                .iter()
-                .map(|value| self.max_positional_ref(value))
-                .max()
-                .unwrap_or(0),
-            // ENGINE-UNIVERSAL-SERVICES.8 — only `initial`/`suffixes` index THIS
-            // rule's body; a wrapper template's `$N` indexes the suffix captures.
-            UnifiedReturnAST::LrChainFold {
-                initial, suffixes, ..
-            } => self
-                .max_positional_ref(initial)
-                .max(self.max_positional_ref(suffixes)),
-            UnifiedReturnAST::StringLiteral { .. }
-            | UnifiedReturnAST::NumberLiteral { .. }
-            | UnifiedReturnAST::BooleanLiteral { .. }
-            | UnifiedReturnAST::NullLiteral
-            | UnifiedReturnAST::Identifier { .. }
-            | UnifiedReturnAST::Passthrough
-            | UnifiedReturnAST::MatchedText => 0,
+        max_positional_ref(ast)
+    }
+}
+
+/// The largest `$N` a return template reads off its own alternative, wherever it stands: a property's
+/// value, a `.prop`'s or `[i]`'s base, an index, an extraction's base. `0` when it reads none (`$0` is
+/// the whole match). The validator's `W_RET_POS_RULE_BOUND` and the loader's refusal
+/// (`grammar_wellformedness::template_slot_overreach`, `ANNOTATION-CONTRACT.15`) read the same number.
+pub(crate) fn max_positional_ref(ast: &UnifiedReturnAST) -> usize {
+    match ast {
+        UnifiedReturnAST::PositionalRef { index } => *index,
+        UnifiedReturnAST::Spread { base }
+        | UnifiedReturnAST::FlattenSpread { base }
+        | UnifiedReturnAST::PropertyAccess { base, .. }
+        | UnifiedReturnAST::QuantifiedExtraction { base, .. } => max_positional_ref(base),
+        UnifiedReturnAST::ArrayAccess { base, index } => {
+            max_positional_ref(base).max(max_positional_ref(index))
         }
+        UnifiedReturnAST::Object { properties } => properties
+            .values()
+            .map(|value| max_positional_ref(value))
+            .max()
+            .unwrap_or(0),
+        UnifiedReturnAST::Array { elements } => elements
+            .iter()
+            .map(|value| max_positional_ref(value))
+            .max()
+            .unwrap_or(0),
+        // ENGINE-UNIVERSAL-SERVICES.8 — only `initial`/`suffixes` index THIS
+        // rule's body; a wrapper template's `$N` indexes the suffix captures.
+        UnifiedReturnAST::LrChainFold {
+            initial, suffixes, ..
+        } => max_positional_ref(initial).max(max_positional_ref(suffixes)),
+        UnifiedReturnAST::StringLiteral { .. }
+        | UnifiedReturnAST::NumberLiteral { .. }
+        | UnifiedReturnAST::BooleanLiteral { .. }
+        | UnifiedReturnAST::NullLiteral
+        | UnifiedReturnAST::Identifier { .. }
+        | UnifiedReturnAST::Passthrough
+        | UnifiedReturnAST::MatchedText => 0,
     }
 }
 

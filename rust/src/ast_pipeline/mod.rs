@@ -4432,6 +4432,14 @@ impl RustASTPipeline {
         };
         *self.left_recursion_elimination.borrow_mut() = elimination_outcome;
 
+        // `ANNOTATION-CONTRACT.15`, slice 2: a template that names a part its alternative does not have is refused
+        // here, the one load both backends share, so the interpreter and the generator refuse it alike.
+        let overreach =
+            grammar_wellformedness::template_slot_overreach(&grammar_tree, &rule_order, &annotations);
+        if !overreach.is_empty() {
+            return Err(anyhow!("{}", overreach.join("\n")));
+        }
+
         crate::pgen_trace_debug!("🎉  TRANSFORMATION COMPLETE");
         crate::pgen_trace_debug!("📊  Generated grammar with {} rules", grammar_tree.len());
         crate::pgen_trace_debug!("📋  Rule execution order: {:?}", rule_order);
@@ -8040,7 +8048,9 @@ mod tests {
             ["return_scalar", "$1"],
             ["operator", "|"],
             ["quoted_string", "b"],
-            ["return_scalar", "$2"],
+            // `$0`, the whole match: a label the first branch's does not share. It read `$2` until
+            // `ANNOTATION-CONTRACT.15` slice 2, past this one-part alternative, which the load now refuses.
+            ["return_scalar", "$0"],
             ["group_close", ")"]
         ])];
 
@@ -8060,7 +8070,7 @@ mod tests {
         );
         assert_eq!(
             branches[1].as_ref().map(|a| a.annotation_content.as_str()),
-            Some("$2")
+            Some("$0")
         );
     }
 
@@ -8364,6 +8374,64 @@ mod tests {
                 assert!(matches!(&elements[1], ASTNode::Atom { .. }));
             }
             other => panic!("expected lookahead sequence, got {:?}", other),
+        }
+    }
+
+    /// `ANNOTATION-CONTRACT.15`, slice 2: the grammar text through the frontend and the load both backends share.
+    /// The frontend is compiled with `ebnf_dual_run` only, so this helper and its two tests are too.
+    #[cfg(feature = "ebnf_dual_run")]
+    fn load_grammar_text(text: &str) -> Result<()> {
+        let envelope = crate::ebnf_frontend::parse_ebnf_text_to_raw_ast_envelope(text, "slots", None)
+            .expect("the frontend reads the grammar text");
+        let raw_ast = envelope["raw_ast"].as_array().expect("envelope.raw_ast").clone();
+        RustASTPipeline::new(PipelineConfig::default())
+            .transform_from_raw_ast(&raw_ast)
+            .map(|_| ())
+    }
+
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn a_template_that_names_a_part_its_alternative_lacks_is_refused_at_load() {
+        let refused = |text: &str, wanted: &str| {
+            let err = load_grammar_text(text).expect_err(text).to_string();
+            assert!(err.contains(wanted), "{text}: {err}");
+        };
+        let words = "q := /\"[^\"]*\"/\nid := /[a-z]+/\n";
+        // The committed `import_statement` of `grammars/ebnf.ebnf` until this slice.
+        refused(
+            &format!("imp := \"import\" q (\"as\" id)? -> {{path: $2, alias: $4}}\n{words}"),
+            "of rule 'imp', alternative 1, reads $4, and that alternative has 3 parts, `$1` to `$3`",
+        );
+        refused("r := \"a\" -> $2\n", "reads $2, and that alternative has one part, which `$1` names");
+        refused(
+            &format!("r := \"a\" id -> {{v: $3.name}}\n{words}"),
+            "reads $3, and that alternative has 2 parts",
+        );
+        refused(
+            &format!("l := id (\",\" id)* -> [$1, $2::3*]\n{words}"),
+            "reads `$2::3*`, part 3 of the repeated group at $2, and that group has 2 part(s)",
+        );
+        refused(
+            &format!("l := id \"x\" | id (\",\" id)* -> [$1, $2::3*]\n{words}"),
+            "of rule 'l', alternative 2, reads `$2::3*`",
+        );
+    }
+
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn a_template_within_its_alternative_still_loads() {
+        let words = "q := /\"[^\"]*\"/\nid := /[a-z]+/\n";
+        for text in [
+            format!("imp := \"import\" q (\"as\" id)? -> {{path: $2, alias: $3::2*}}\n{words}"),
+            "r := \"a\" -> $1\n".to_string(),
+            "r := \"a\" -> $0\n".to_string(),
+            format!("l := id (\",\" id)* -> [$1, $2::2*]\n{words}"),
+            format!("l := (\",\" id)* -> $1::2*\n{words}"),
+            format!("l := id (\",\" id)* -> [$1, $2::last]\n{words}"),
+            // Left recursion: the engine's own record of each step is skipped, the author's templates read.
+            format!("e := e \"+\" id -> {{l: $1, r: $3}} | id -> $1\n{words}"),
+        ] {
+            load_grammar_text(&text).unwrap_or_else(|err| panic!("{text}: {err}"));
         }
     }
 }

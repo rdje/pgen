@@ -126,4 +126,10 @@ CASES = [
     ("p15e_extraction_index_past_usize", 'l := num ("," num)* -> [$1, $2::99999999999999999999*]\nnum := /[0-9]+/\n', "l", ["1,2,3"]),
     # .15: what an optional that did not match gives (the template grammar's `spread_suffix?`; read as [] by the interpreter)
     ("p15s_absent_optional_suffix", 'e := "x" "::" t s? -> {target: $3, spread: $4}\nt := "last" | /[1-9][0-9]*/\ns := "*" -> "true"\n', "e", ["x::last", "x::last*", "x::2"]),
+    # .15 slice 2: a reference past its alternative, and an extraction past its group, refuse the grammar at load;
+    # the same templates within bounds load and give the alias, or [] without it
+    ("p15b_ref_past_sequence", 'imp := "import" q ("as" id)? -> {path: $2, alias: $4}\nq := /"[^"]*"/\nid := /[a-z]+/\n', "imp", ['import "g" as ns']),
+    ("p15b_ref_past_one_part", 'r := "a" -> $2\n', "r", ["a"]),
+    ("p15b_extraction_past_group", 'l := num ("," num)* -> [$1, $2::3*]\nnum := /[0-9]+/\n', "l", ["1,2,3"]),
+    ("p15b_alias_within_bounds", 'imp := "import" q ("as" id)? -> {path: $2, alias: $3::2*}\nq := /"[^"]*"/\nid := /[a-z]+/\n', "imp", ['import "g" as ns', 'import "g"']),
 ]

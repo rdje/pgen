@@ -222,6 +222,11 @@ complex := '(' identifier operator number ')' -> {
 - **Whitespace patterns count**: `/\s*/` is an element and gets a position
 - **Literals count**: Every quoted string gets a position
 - **Groups count as one**: `(a b c)` is one element, not three
+- **A reference past the alternative refuses the grammar.** An alternative that is not a sequence (`r := "a"`) is
+  one element, `$1`. `pair := key ':' value -> {v: $4}` refuses the grammar when it loads: "the return template
+  `{v: $4}` of rule 'pair', alternative 1, reads $4, and that alternative has 3 parts, `$1` to `$3`". So does an
+  extraction past its group: `$2::3*` on `item (',' item)*`, whose group has two parts. Until 2026-12-22 the tree
+  held `"<invalid_sequence_access>"` (`ANNOTATION-CONTRACT.15`).
 - **There are no labeled elements.** A reference names a position (`$2`) or a field of the rule's own template
   (`$min` with `-> {min: $2, max: $4}`). `min:number` in a rule body is refused when the grammar loads ("`:number …`
   is no element of the notation"; measured 2026-12-22).

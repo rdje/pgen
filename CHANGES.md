@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0027 (leaf ANNOTATION-CONTRACT.15, slice 2: a template that reads past its alternative refuses the grammar at load)
+
+- A return template that reads `$N` past the parts of its own alternative now refuses the grammar when it loads, on both backends, and the message names the rule, the alternative and the count. A sequence has one part per top-level element; any other alternative is one part, `$1`. So does `$N::K*` past the parts of the repeated group at `$N`. Until now the tree held `"<invalid_sequence_access>"`, with a warning shown only under `--trace`.
+- The EBNF meta-grammar's `import_statement` read `$4` of three parts; it now reads `alias: $3::2*`, which gives `["ns"]` after `as ns` and `[]` without. The rule is reachable from no other rule.
+- Measured: every shipped artifact re-derives byte-identically; the library suite, both harness suites and clippy pass; both backends agree on 277 inputs. The census found no other such template in ten shipped grammars.
+- Opened `.17`: the left-recursion pass leaves the templates of the helper rules it deletes, 19 warnings on SystemVerilog that no author can act on.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0026 (leaf ANNOTATION-CONTRACT.15, slice 1's follow-up: embedding API `2.4.2`, and the gates `-0025` owed)
 
 - The embedding API is now `2.4.2`, a patch. `-0025` narrowed `parse_annotation`'s verdict on a return template whose number does not fit, and left the version at `2.4.1`. The constant's entry, the API contract, the platform book's *Embedding* page and services register, the integration contract and the codebase analysis now say so.

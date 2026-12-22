@@ -24,6 +24,20 @@ became `$0`). Indices count the **top-level elements of the rule body** — a se
 `a b c` exposes `$1 $2 $3`; what a group or quantifier exposes is covered in
 [Operators](operators.md).
 
+An alternative that is not a sequence is one element: `r := "a" -> $1` names the `"a"`. A reference past the
+alternative refuses the grammar when it loads, on both backends, with a message that names the rule, the alternative
+and its count:
+
+| Rule | Message at load |
+| --- | --- |
+| `imp := "import" q ("as" id)? -> {path: $2, alias: $4}` | the return template `{path: $2, alias: $4}` of rule 'imp', alternative 1, reads $4, and that alternative has 3 parts, `$1` to `$3` |
+| `r := "a" -> $2` | the return template `$2` of rule 'r', alternative 1, reads $2, and that alternative has one part, which `$1` names |
+
+A `$N` counts the same under `.prop`, `[i]` or an extraction (`$3.name` on two parts is refused). Until 2026-12-22
+such a reference gave `"<invalid_sequence_access>"` in the tree and a warning under `--trace` only
+(`ANNOTATION-CONTRACT.15`). The EBNF meta-grammar's own `import_statement` read `$4` of three parts; it now reads
+`$3::2*`.
+
 ## Whole-match text — `$text` (and `$0`)
 
 `$text` references the rule's **entire matched source text** as a single string — the native

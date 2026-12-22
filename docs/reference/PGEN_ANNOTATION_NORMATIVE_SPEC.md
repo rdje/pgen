@@ -134,8 +134,17 @@ read there too; the loader is one for both backends.
     range, at most 9223372036854775807"; `$2::99999999999999999999*` gives "the extraction index
     '::99999999999999999999' is outside the range of a usize, at most 18446744073709551615". Until 2026-12-22 these
     became `0`, the string `"inf"`, `$0` and `::1` without a word.
-  - Defect, with an owning leaf (`ANNOTATION-CONTRACT.15`, its second slice), not part of the contract: `$N` past a
-    branch's elements gives the marker `"<invalid_sequence_access>"`, with a warning only.
+  - A reference names a part of its own alternative. An alternative that is a sequence has one part for each of its
+    top-level elements; any other alternative is one part, which `$1` names. A template that reads past its
+    alternative refuses the grammar at load, on both backends: `imp := "import" q ("as" id)? -> {path: $2, alias: $4}`
+    gives "the return template `{path: $2, alias: $4}` of rule 'imp', alternative 1, reads $4, and that alternative
+    has 3 parts, `$1` to `$3`", and `r := "a" -> $2` gives "… reads $2, and that alternative has one part, which `$1`
+    names". A `$N` under `.prop`, `[i]` or an extraction counts the same way. Until 2026-12-22 such a reference
+    gave the marker `"<invalid_sequence_access>"` in the tree, with a warning shown only under `--trace`
+    (`ANNOTATION-CONTRACT.15`, slice 2).
+  - An extraction index names a part of the repeated group it reads: `l := id ("," id)* -> [$1, $2::3*]` refuses the
+    grammar at load with "… reads `$2::3*`, part 3 of the repeated group at $2, and that group has 2 part(s)".
+    `::first` and `::last` name no fixed part and are not checked.
 - **Tie directives and operator levels:** see *Semantic Leverage Contract*, after `@branch_policy`.
 
 ## The Shape of a Rule's Result (Normative)

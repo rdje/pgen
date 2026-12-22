@@ -47,7 +47,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
   Goal: the 24 points answered in the documents
   Children: `.1` (the specification declared normative), `.2` to `.13` (blocking points 1 to 12), `.14` (the minor
   points), `.15` (a template's number or index changed without a word), `.16` (the bootstrap grammar refuses every
-  object)
+  object), `.17` (the left-recursion pass leaves the templates of the rules it deletes)
 
 ## Current Frontier
 
@@ -56,8 +56,9 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | 1 | `ANNOTATION-CONTRACT.1` | ✅ `done` 2026-12-22 (`-0001`) | the specification declared normative; documents only, written while CI mirror run 24 runs |
 | 2 | `.2` to `.13` | ✅ `done` 2026-12-22 | answered in the specification (`-0019`), *The Shape of a Rule's Result*, both backends measured; every cited document corrected (`-0020`, `-0021`); the defects have leaves (`ENGINE-UNIVERSAL-SERVICES.189`, `.191`, `.199`, `.200`; `.15` for point 5) |
 | 3 | `.14` | ✅ `done` 2026-12-22 (`-0005` to `-0012`, `-0022`) | the minor points; each answer stands in every document cited |
-| 4 | `.15` | slice 1 ✅ `done` 2026-12-22 (`-0025`); slice 2 `todo` | numbers read exactly, out-of-range refused at load (slice 1); `$N` past a branch and an extraction past an iteration become errors (slice 2) |
+| 4 | `.15` | ✅ `done` 2026-12-22 (`-0025`, `-0026`, `-0027`) | numbers read exactly, out-of-range refused at load (slice 1); `$N` past a branch and an extraction past an iteration become errors (slice 2) |
 | 5 | `.16` | `todo` | the bootstrap grammar refuses every object; after `.15` slice 2 |
+| 6 | `.17` | `todo` | the left-recursion pass leaves the templates of the rules it deletes: 19 warnings on SystemVerilog no author can act on; after `.16` |
 
 ## Leaves
 
@@ -280,7 +281,7 @@ backends (`point_cases.py`).
   - `references-and-literals.md` said `null` lowers to a `{type: "null"}` node. It now separates the grammar's own
     node from the value a user's tree holds, JSON `null`, with the two measured trees.
 
-### ⏳ `.15` — slice 1 `done` 2026-12-22 (`-0025`, its follow-up `-0026`: API `2.4.2` and the owed gates), slice 2 `todo` (opened 2026-12-22 from GRAMORPH's question on `.14`'s number reading) — a template's number or index is changed without a word
+### ✅ `.15` — `done` 2026-12-22: slice 1 (`-0025`, its follow-up `-0026`: API `2.4.2` and the owed gates), slice 2 (`-0027`) (opened 2026-12-22 from GRAMORPH's question on `.14`'s number reading) — a template's number or index is changed without a word
 
 - **The question.** GRAMORPH asked whether the interpreter and the generated parser build different trees for a
   whole number between 2^53 and 2^63. They do not, but both change some literals without saying so.
@@ -531,8 +532,71 @@ backends (`point_cases.py`).
       a constant and comments).
     - [x] **LOCKSTEP** — `embedding_api.rs`, `rust/docs/EMBEDDING_API_CONTRACT.md`, the platform book's *Embedding*
       page and services register, the integration contract, `RUST_CODEBASE_ANALYSIS.md`, this leaf, `CHANGES.md`.
-- **Slice 2, `todo`: repair steps 3 and 3b.** `$N` past a branch's slots, and an extraction index past an iteration's
-  elements, become errors. `grammars/ebnf.ebnf:563`'s `import_statement` is fixed first (`alias: $3`).
+- ✅ **Slice 2, `-0027` (2026-12-22): repair steps 3 and 3b.** `$N` past a branch's slots, and an extraction index past
+  an iteration's elements, refuse the grammar at load, on both backends.
+  - **What changed.**
+    - `grammar_wellformedness::template_slot_overreach` lists every template that names a part its alternative lacks.
+      An alternative that is a sequence has one part per top-level element; any other alternative is one part, `$1`.
+      Two readings: the largest `$N`, through `annotation_validator::max_positional_ref`, the number the validator's
+      `W_RET_POS_RULE_BOUND` reads (that method now calls this one function); and `$N::K*` with `K` past the parts of
+      the group at `$N`, through the lint's own `collect_template_slot_refs` and `repeated_group_children` (its
+      `slice_arity` kind). The engine's `_pgen_lr_chain_synthetic` records are skipped.
+    - `RustASTPipeline::transform_from_raw_ast` refuses the grammar when that list is not empty, after the
+      left-recursion pass, so the interpreter and the generator refuse alike.
+    - `grammars/ebnf.ebnf`'s `import_statement` reads `alias: $3::2*`, not `$4`. The plan said `$3`, measured first:
+      `$3` gives the whole group, `["as", "ns"]`, and `$3::2*` gives `["ns"]`, the grammar's own `X (sep X)*` form;
+      `[]` without `as` either way. `generated/ebnf.rs` reseeded as `rust/Makefile` spells it.
+    - `posbound_census.sh` reads the trace at `PGEN_TRACE_VERBOSITY=low`: json's trace falls from 50 MB to 17.7 MB
+      with the same row.
+    - Two unit tests in `ast_pipeline::tests` (under `ebnf_dual_run`, which compiles the frontend they read through);
+      four both-backends cases `p15b_*`.
+  - **Measured (debug `ast_pipeline` `18157052467b`; chain `rust/target/eng171/ac0027/`, one step at a time under the
+    guard, 17:45 to 18:51).**
+
+    | Check | Verdict | Peak, time |
+    | --- | --- | --- |
+    | `4eecca533`'s `ebnf.ebnf` on the new binary, `--interpret-parse` and `--generate-parser` | both refused: "the return template `{type: "import", path: $2, alias: $4}` of rule 'import_statement', alternative 1, reads $4, and that alternative has 3 parts, `$1` to `$3`" | 8 s each |
+    | the library suite (`lib_unit_test_gate`'s command) | 1,634 passed, 0 failed, 38 ignored (first run: one failure, below) | 7,768 MB, 422 s |
+    | `parse_harness_combinator_suite::gate` | pass | 1,999 MB, 278 s |
+    | `parse_harness_semantic_suite::gate` | pass | 2,153 MB, 1,434 s |
+    | `check_generated_reproducibility.sh --verify` | all 11 artifacts re-derive byte-identically (0 sites), `ebnf` among them | 5,383 MB, 182 s |
+    | `ebnf_stimuli_quality_gate.sh`, `grammars/ebnf.ebnf` | 73 targets, 73 resolved, 0 left; stage 3: 177 of 177 samples parse | 5,298 MB, 65 s |
+    | `both_backends.py` | 277 inputs, 0 unexpected differences; the three `p15b` refusals both refused at load, one message | 4,714 MB, 268 s |
+    | `check_grammar_certification.sh --restamp` | the table equals a fresh derivation; nothing to record | 134 MB, 86 s |
+    | `make -C rust clippy_on_rust_change` | pass, both stages | 9,883 MB, 143 s |
+
+  - **The one failing test, and what it was.** `whole_body_group_per_branch_annotations_keep_their_branches` built
+    `lit := ("a" -> $1 | "b" -> $2)` to show that each alternative keeps its own template; its `$2` was a label, and
+    it reads past a one-part alternative. The load refused it, as it should. The label is now `$0`, the whole match.
+  - **Two runs the guard stopped.** Clippy's first two attempts were stopped by my own `--used-stop-pct 80`, at 86 % and
+    84 % used with my tree at 2.0 and 4.5 GB; the third, at the guard's default, passed at 89 % used. The first chain
+    launch stopped at compile on my own error (an object's values are `Box`es); the clippy source stage stopped once on
+    the tests reading `ebnf_frontend` without `ebnf_dual_run`, now gated.
+  - **The first commit attempt was refused** by `GENERATED-REPRODUCIBILITY`: "the EMISSION SOURCES moved". Tier 2 had
+    rewritten the record at 18:37, and the `#[cfg]` on the two tests landed in `mod.rs` after it. Re-recorded with
+    `make -C rust SHELL=/bin/bash generated_reproducibility_rebaseline` (147 s, 1,474 MB): all 11 artifacts re-derive
+    byte-identically (0 sites), and the record is rewritten.
+  - **Acceptance checklist (`TASK-ACCEPTANCE`), for `-0027`:**
+    - [x] **REPRODUCE / ISSUE** — `r := "a" -> $2` and `import_statement`'s `$4` give `"<invalid_sequence_access>"`
+      with a warning shown only under `--trace` (measured earlier in this leaf).
+    - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the bound is a warning of the validator, which refuses only in strict
+      mode and only when generating, and which never checked an alternative of one part. WHERE:
+      `annotation_validator.rs`'s `bound == 0` arm and the load, which had no check. Signature: the pinned debug binary
+      `048cecc13aa5` on `4eecca533`'s `ebnf.ebnf`, entry `import_statement`, text `import "g.ebnf" as ns`:
+      `INTERPRET-PARSE: … accepted=true furthest_position=18`, tree `"alias": "<invalid_sequence_access>"`.
+    - [x] **FIX** — ENGINE tier: one refusal at the shared load; the meta-grammar's one site corrected.
+    - [x] **ADDRESSED (verified)** — the old grammar refused on both paths with the message above; the new binary on the
+      changed grammar: `INTERPRET-PARSE: … accepted=true furthest_position=18`, `"alias": [{"name": "ns", "type":
+      "identifier"}]`.
+    - [x] **NO REGRESSION** — `check_generated_reproducibility.sh --verify`: all 11 artifacts byte-identical (0 sites);
+      the library suite and both harness suites pass; `clippy` strict pass; both backends 277 inputs, 0 unexpected;
+      the EBNF stimuli gate 73/73 with `sample_parse_failures=0` (177/177).
+    - [x] **LOCKSTEP** — the loader, the validator, the well-formedness module, the meta-grammar, the specification, the
+      reference, the user guide, the return book's two pages, the integration contract, the census script, the case
+      list, this leaf (and `.17`, opened from the census), `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`; the
+      per-frame census record re-stamped (`mod.rs` moved; `derive_margins.sh` on both census files unchanged, debug
+      2.12x, release 16.57x, separations 5.55x and 7.32x).
+  - **The plan as it was written, kept for its census and its reading of the code:**
   - **A second population, measured 2026-12-22.** A branch of one element is not checked against the bound: the
     validator reports `W_RET_BRANCH_NOT_SEQUENCE` and goes on (`annotation_validator.rs`, the `bound == 0` arm). So `r
     := "a" -> $2` gives the marker `"<invalid_sequence_access>"` for `a`, with that warning only, and so does `[$1,
@@ -606,6 +670,21 @@ backends (`point_cases.py`).
   requires its parseability.
 - **Repair.** A key and a property name end where the reader ends them; then the grammar is read on the bootstrap
   reader's own test templates. Scheduled after `.15` slice 2.
+
+### `.17` — `todo` (opened 2026-12-22, found in `.15` slice 2's census) — the left-recursion pass leaves the templates of the rules it deletes
+
+- **Measured 2026-12-22**, the debug `ast_pipeline` `289dfc7f9a5e` on `grammars/systemverilog.ebnf`, `--generate-parser
+  --trace` at `PGEN_TRACE_VERBOSITY=low`, under the guard (459 s, 1,797 MB): 19 `W_RET_RULE_NOT_FOUND`, each on a rule
+  named `<rule>_lr_alt<N>` (`expression_lr_alt1` to `_alt5`, `constant_expression_lr_alt1` and `_alt2`, 12 more). The
+  other nine grammars of the census have none.
+- **Root cause (read in the code).** The direct-left-recursion normalization creates `<rule>_lr_alt<N>` rules with
+  templates; `retract_consumed_normalization_rules` (`ast_pipeline/mod.rs`, `GRAMMAR-WELLFORMED.A2.5`) deletes those
+  rules from the tree and the rule order once the plan has baked their templates into the base rule, and leaves their
+  entries in `branch_return_annotations`. The validator then reports each as a template of a missing rule.
+- **Why it matters.** The warning names a rule no author wrote, so it cannot be acted on, and 19 of them stand
+  beside any `W_RET_RULE_NOT_FOUND` an author's own grammar would earn.
+- **Repair.** Retract the entries with the rules, then show the generated parsers byte-identical and the warning gone.
+  Scheduled after `.16`.
 
 ## Measurements: the interpreter half (2026-12-22)
 

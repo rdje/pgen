@@ -560,8 +560,10 @@ grammar_inheritance := "grammar" identifier_literal "extends" identifier_literal
     -> {type: "grammar_inheritance", name: $2, parent: $4}
 
 # Import statements: import "grammar.ebnf" as namespace
+# The body has three parts; the alias is the second part of the optional group, so `$3::2*` gives
+# `["ns"]` with `as ns` and `[]` without. `$4` read past the body (ANNOTATION-CONTRACT.15).
 import_statement := "import" quoted_string ("as" identifier_literal)?
-    -> {type: "import", path: $2, alias: $4}
+    -> {type: "import", path: $2, alias: $3::2*}
 
 # Optimization hints for parser generators
 optimization_hint := optimization_directive "(" optimization_parameters? ")"
