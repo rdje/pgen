@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0010 (leaf ANNOTATION-CONTRACT.14: the labeled element `min:number`)
+
+- The semantic book's `value_compare` example no longer shows a labeled element. The notation has none, and
+  `min:number` is refused when the grammar loads.
+- The example names the fields of the rule's own template, `-> {min: $2, max: $4}`, as the shipped regex grammar does.
+  Its verdicts were measured on the interpreter: `{2,5}` and `{05,5}` are accepted, and `{5,2}` and `{05,4}` refused.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0009 (leaf ANNOTATION-CONTRACT.14: the priority directives; ENGINE-UNIVERSAL-SERVICES.193 opened)
 
 - The annotation specification states what `@priority`, `@precedence` and `@associativity` do, measured on the

@@ -183,6 +183,18 @@ blocking an emitter, 12 minor); this tree answers each of them.
     table gains `nonassoc`, the list form and a measured table, and its envelope example a note. The guide's §8.4 B
     names `@operator_levels` and the warnings.
   - The generated half of the tie table joins the probe build after the push.
+- **The labeled element `min:number`** (SB/steering-directives.md:45, "documented nowhere else"). Answered 2026-12-22
+  (`-0010`), measured on the interpreter:
+  - There are no labeled elements. The book's rule is refused when the grammar loads: "`:number "," max:number "}"`
+    at byte 7 of the rule body is no element of the notation". The book showed notation that does not exist.
+  - The shipped idiom (`counted_quantifier_range`, `grammars/regex.ebnf:710-711`) names the fields of the rule's own
+    template: `-> {min: $1, max: $5}` with `args: [$min, le, $max]`. Named references resolve against the produced
+    object, falling back across views (the platform book's `semantic-store.md`, `FINAL-PHASE-PREDICATE.3`).
+  - On `counted_quantifier := "{" number "," number "}" -> {min: $2, max: $4}`, with and without `view: shaped`, the
+    same verdicts appear: `{2,5}` and `{05,5}` are accepted, and `{5,2}` and `{05,4}` refused.
+  - The positional form `[$2, le, $4]` without a template takes `{2,5}`, `{3,3}` and `{05,5}`, and refuses `{5,2}` and
+    `{10,9}`.
+  - The book's example now uses the template form, with these verdicts and the refusal of the old form.
 - **Read on the interpreter only, the generated half owed** (2026-12-22, `docs/tasks/artifacts/annotation_contract/minor_probe.py`):
   - **`**` mixed into an array.** REF:293's form, and RB/operators.md:120-122, which says the mixed forms "do not
     work".
@@ -388,6 +400,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | `.14` | `minor_probe.py`, 14 cases on the interpreter; `--generate-parser` on the `$2+` grammar: rc 1, the same refusal, no parser written | measured |
 | `2026-12-22` | `.14` | `rewrite_ug.py --verify`: 27 blocks, 0 BAD; four claimed warnings under `--trace`; the interpreter on 21 inputs of five examples; the §8.13.4 stimuli, 8 with `--seed 1` | measured |
 | `2026-12-22` | `.14` | 18 tie grammars, 3 length grammars, 10 chain readings and the panicking levels grammar on the interpreter; strict `--generate-parser --trace` on 9 payloads | measured |
+| `2026-12-22` | `.14` | the book's labeled rule (refused at load, 3 texts); the template form with and without `view: shaped`, 4 texts each; the positional form, 5 texts | measured |
 
 ## Commit Log
 
@@ -403,6 +416,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0007` | `$N+` and `$N?` refused at load on both paths; the EBNF book's row corrected; four more points read on the interpreter |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0008` | the user guide's syntax forms answered; 27 example blocks rewritten and each loaded; `ANNOTATION-PLACEMENT` cells and `ENGINE-UNIVERSAL-SERVICES.192` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0009` | the priority directives and `nonassoc` answered; the platform book's left-fold sentence corrected; `ENGINE-UNIVERSAL-SERVICES.193` opened |
+| `.14` | `PGEN-ANNOTATION-CONTRACT-0010` | the labeled element answered: it does not exist; the semantic book's example rewritten in the shipped template form |
 
 ## Changelog
 
@@ -427,3 +441,4 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   after an element dropped (`ANNOTATION-PLACEMENT`); the interpreter ignores `@constraint` (`ENGINE-UNIVERSAL-SERVICES.192`).
 - `2026-12-22`: `.14` (`-0009`): the priority directives answered; they break ties and do not group chains;
   an `@operator_levels` refusal is a panic (`ENGINE-UNIVERSAL-SERVICES.193`).
+- `2026-12-22`: `.14` (`-0010`): `min:number` answered: no labeled elements exist; the example uses the template form.

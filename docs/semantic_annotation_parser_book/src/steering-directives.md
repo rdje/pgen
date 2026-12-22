@@ -42,8 +42,25 @@ are ordinary payload references (`$1`, `$name`, dotted/indexed):
 
 ```ebnf
 @predicate: { name: value_compare, args: [$min, le, $max], phase: post }
-counted_quantifier := "{" min:number "," max:number "}"
+counted_quantifier := "{" number "," number "}" -> {min: $2, max: $4}
+number := /[0-9]+/
 ```
+
+`$min` and `$max` name the fields of the rule's own template. A named reference resolves against the object the
+`->` produces, as the platform book's *Semantic store* chapter describes (*Named-reference resolution falls back
+across views*). The notation has no labeled elements: `min:number` in a rule body is refused when the grammar loads
+("`:number "," max:number "}"` at byte 7 of the rule body is no element of the notation"). Until 2026-12-22 this page
+showed that form. Measured on the interpreter (2026-12-22):
+
+| Text | Verdict |
+| --- | --- |
+| `{2,5}` | accepted, `{min: "2", max: "5"}` |
+| `{5,2}` | refused |
+| `{05,5}` | accepted: `05` equals `5` |
+| `{05,4}` | refused |
+
+The positional form, `args: [$2, le, $4]` on the rule without a template, gives the same verdicts. The shipped
+regex grammar writes the template form, with `view: shaped` (`counted_quantifier_range` in `grammars/regex.ebnf`).
 
 The comparison is value-oriented: numeric for every op when both operands parse as integers (`05`
 equals `5`, `05 < 4` is false), with a deterministic lexical/textual fallback otherwise. It lets a
