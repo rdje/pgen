@@ -273,6 +273,13 @@ blocking an emitter, 12 minor); this tree answers each of them.
      a release of that parser.
 - **The documents** say what the table says from `PGEN-ANNOTATION-CONTRACT-0013`: the SPEC numbers row, the reference,
   the user guide §7, and the return-annotation book's *Number literals* and *AST Envelope*.
+- **Consumers.**
+  - GRAMORPH, 2026-12-22: its seeds write no return templates yet, so nothing there is affected. When they start
+    writing typed trees, integers will stay source text in tokens until the exact integer ships. Its report (gramorph
+    `e0a1ddb`) withdraws its "they differ above 2^53" line. It lists this leaf with the workaround: keep whole literals
+    within ±2^53 and every `$N` within its branch. At the push it will check the four documents against the table.
+  - The shipped grammars: none was read for these literals yet. The repair's census of `W_RET_POS_RULE_BOUND` is
+    step 3 above.
 
 ## Measurements: the interpreter half (2026-12-22)
 
