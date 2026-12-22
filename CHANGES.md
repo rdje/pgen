@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0243 (leaf ENGINE-UNIVERSAL-SERVICES.190: the shipped grammars' diagnostics counted and the repair prepared)
+
+- No shipped grammar prints an annotation error in either mode; together they print 3,073 warnings.
+- So errors can be printed in every mode at no cost to a shipped grammar, while warnings stay behind the trace.
+- The edit is prepared as an anchored script, and
+  `docs/tasks/artifacts/engine_universal_services/c190_annotation_diag_census.sh` reproduces the count.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0016 (leaf ANNOTATION-CONTRACT.15: the regex row of the bound census corrected)
 
 - The census read regex as having no `W_RET_` warning, because grep treated its trace as binary.

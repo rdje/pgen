@@ -23890,6 +23890,42 @@ cross) and a new blocking doctrine.
   - The test is the grammar above, in both modes.
 - **Documented meanwhile** in `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` (*Typed Annotation Validator
   Contract*): how to see the errors today.
+- **The shipped grammars, measured 2026-12-22.**
+  - **How.** `bash docs/tasks/artifacts/engine_universal_services/c190_annotation_diag_census.sh`: the debug
+    `ast_pipeline` under `--trace`, in the default mode and in strict mode, one run at a time under the guard, about
+    8 min. Its regex row was read again with `grep -a` (see `ANNOTATION-CONTRACT.15`, `-0016`). The tracked script
+    was checked on `json`, with the same row.
+
+    | Grammar | Errors, default | Errors, strict | Warnings, both modes |
+    | --- | --- | --- | --- |
+    | ebnf | 0 | 0 | 109 |
+    | json | 0 | 0 | 8 |
+    | regex | 0 | 0 | 2,494 |
+    | return_annotation | 0 | 0 | 8 |
+    | rtl_const_expr | 0 | 0 | 12 |
+    | rtl_frontend | 0 | 0 | 71 |
+    | semantic_annotation | 0 | 0 | 158 |
+    | systemverilog_preprocessor | 0 | 0 | 101 |
+    | vhdl | 0 | 0 | 112 |
+
+  - **Read from it.**
+    - No shipped grammar has an error-class diagnostic in either mode. So printing errors in every mode changes no
+      shipped grammar's output. Failing generation on an error outside CI would refuse none of them either.
+    - The warnings are not few: 3,073 in all. Regex's 2,494 are mostly `W_GRAM_FIRST_SET_OVERLAP` (2,279). Then
+      `W_RET_BRANCH_NOT_SEQUENCE` 97, `W_SEM_UNKNOWN_DIRECTIVE` 60, `W_GRAM_NULLABLE_BRANCH_SHADOW` 22,
+      `W_GRAM_AMBIGUOUS_PREFIX` 17, `W_SEM_DIRECTIVE_OVERRIDDEN` 15 and `W_SEM_INVALID_PRIORITY_PAYLOAD` 4.
+    - So warnings stay behind the trace, as the leaf's condition says.
+    - Regex's 60 `W_SEM_UNKNOWN_DIRECTIVE` match `.169`: its 42 unread lines, plus `@fact_kind` 11 and
+      `@predicate_def` 7, which other parts read without the registry.
+    - SystemVerilog follows after the push, with `.189`'s census.
+- **The repair, prepared (not applied; no tracked source changes beside the mirror).** One edit to
+  `rust/src/ast_pipeline/ast_generator_direct.rs` is written as an anchored script under `rust/target/` (ignored),
+  and its dry run finds the anchor once.
+  - Before the strict check, every `AnnotationSeverity::Error` diagnostic is printed on standard error as
+    `error[CODE]: rule 'R', annotation N: message`, with the annotation's text beneath it.
+  - The strict failure's message adds "each error is printed above".
+  - Whether an error then fails generation outside CI too is the director's call. The measurement above says it would
+    refuse no shipped grammar.
 
 ### ⛔ `.189` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 3) — an inline group's alternative takes its rule's branch template of the same index
 
