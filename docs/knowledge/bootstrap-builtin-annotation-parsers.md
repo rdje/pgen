@@ -51,6 +51,13 @@ is implementation behavior in `unified_semantic_ast.rs`"*, *"intentionally permi
 *"not equivalent to `grammars/semantic_annotation.ebnf`"*. Editing a `builtin_*.ebnf` does
 **not** change bootstrap behaviour — the Rust does.
 
+The return pair differs since 2026-12-22 (`ANNOTATION-CONTRACT.16`): the return reader reads the language of
+`grammars/return_annotation.ebnf`, with its verdict and tree, and `builtin_return_annotation.ebnf` holds that grammar's
+productions without their templates. Three tests hold them together:
+`the_bootstrap_grammar_is_the_template_grammar_without_its_templates` (the two raw trees, templates taken out),
+`the_bootstrap_reader_reads_the_template_grammars_language` and
+`every_template_of_every_tracked_grammar_reads_the_same_on_both_readers` (the reader against the generated parser). Before, this file was an inferred sketch that refused every object and every string.
+
 ## ⭐ `parse_bootstrap` is TOTAL — it never fails
 
 Three-way classification of the trimmed payload, in order, with no error path:

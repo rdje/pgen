@@ -53,6 +53,26 @@ Define the current downstream integration contract for PGEN's `return_annotation
 
 ## Notable Recent Shape Changes
 
+### 2026-12-22 — the bootstrap backend reads the template grammar's language (`ANNOTATION-CONTRACT.16`, `PGEN-ANNOTATION-CONTRACT-0028`)
+- **The generated parser does not move.** `grammars/return_annotation.ebnf` is unchanged; `ParserBackend::Generated`
+  gives the verdict and the tree it gave.
+- **The bootstrap backend now gives the same verdict and tree** (embedding API `2.4.2` → `2.4.3`, a patch). It refuses
+  what the grammar refuses: a key that is neither an identifier nor a string (`{a-b: 1}`, `{1: 2}`), an accessor after an
+  extraction or a spread (`$2::first.x`, `$1**.a`), an extraction after an accessor or a parenthesis (`$1.a::2`,
+  `($1)::2`), `"a\"b"`, a spread of a literal (`[1*]`, `[{a: 1}*]`), `$1::01`. It accepts what the grammar accepts:
+  white space and comments between the tokens of a reference (`$1 . a`, `$ 1`, `$ text`, `$1 /* c */`), `$1::2***`,
+  `["a\", $1]`. It reads `$1::2**` as a spread of `$1::2*`, as the grammar does, where it read a flat spread of `$1::2`.
+- **Shipped grammars.** None moves. Measured before the repair: every template of the 134 grammars the frontend reads
+  under `grammars/`, `tests/`, `test/` and `docs/tasks/` (2,393 distinct) already read the same on both readers; the
+  differences lay at the edges no tracked grammar writes. Every shipped artifact re-derives byte-identically
+  (`check_generated_reproducibility.sh --verify`), and the fixed-point gate's two cycles of the annotation pair match.
+- **`grammars/builtin_return_annotation.ebnf`** refused every object and every string the bootstrap backend accepted. It
+  now holds the template grammar's 33 productions without their templates, and a test holds the two raw trees equal.
+  Its name and its registry row (an alias of `return_annotation`'s) are unchanged.
+- **Consumers.** A caller of `parse_annotation` that pins `ParserBackend::Bootstrap` sees the verdicts above change; one
+  that uses the default or `Generated` sees nothing. A grammar loaded with `--bootstrap-mode` reads its templates as a
+  normal load does.
+
 ### 2026-12-22 — a grammar whose template reads past its alternative is refused at load (`ANNOTATION-CONTRACT.15`, slice 2)
 - **This parser does not move.** `grammars/return_annotation.ebnf` is unchanged, so every template parses to the tree it
   parsed to before; `parse_annotation` reads a template without a grammar and gives the verdict it gave.

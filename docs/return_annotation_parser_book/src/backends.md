@@ -13,10 +13,11 @@ is circular.
 
 PGEN breaks the cycle with a **bootstrap path**:
 
-- `grammars/builtin_return_annotation.ebnf` is a **bootstrap-safe** grammar contract. It is an
-  *implementation-accurate* (deliberately not idealized) description of a small, hand-written parser —
-  it documents the accepted syntax and the known parser constraints, with its source of truth being the
-  Rust implementation in `rust/src/ast_pipeline/unified_return_ast.rs`.
+- The hand-written reader in `rust/src/ast_pipeline/unified_return_ast.rs` reads the template language of
+  `grammars/return_annotation.ebnf` without any generated parser. `grammars/builtin_return_annotation.ebnf` names that
+  language: since 2026-12-22 (`ANNOTATION-CONTRACT.16`) it holds the template grammar's productions without their
+  templates, and the test `the_bootstrap_grammar_is_the_template_grammar_without_its_templates` holds the two equal.
+  Until then it was a sketch of the reader that refused every object and every string.
 - Because the bootstrap parser is hand-written, it does **not** depend on a generated
   return-annotation parser, so PGEN can use it to generate everything else.
 
@@ -27,13 +28,29 @@ This is why the README states that the annotation parsers are *"generated with b
 ### Bootstrap backend (`ParserBackend::Bootstrap`)
 
 - The hand-written parser in `rust/src/ast_pipeline/unified_return_ast.rs`.
-- Documented by `grammars/builtin_return_annotation.ebnf`.
+- Its language is named by `grammars/builtin_return_annotation.ebnf`, which is the template grammar's.
 - **Always part of the published contract** — it has no build-feature prerequisite.
 - It applies the input normalization described in [Grammar and Scope](grammar-and-scope.md) (trim,
   strip a leading `->`, empty → passthrough).
 - It reads the template grammar's two number shapes only, exactly, and refuses a literal or an index that does not
   fit (`ANNOTATION-CONTRACT.15`). Until 2026-12-22 it took any text an `f64` reads, so `1e3` was `1000` and `inf` a
   float; now `1e3` is refused and `inf` is an identifier, as on the generated backend.
+- It reads the template grammar's language, with that grammar's verdict and tree (`ANNOTATION-CONTRACT.16`, embedding
+  API `2.4.3`). Until 2026-12-22 it differed at the edges of the language:
+
+  | Template | Before | Now, as on the generated backend |
+  | --- | --- | --- |
+  | `{a-b: 1}`, `{1: 2}` (a key that is neither an identifier nor a string) | accepted | refused |
+  | `$2::first.x`, `$1**.a` (an accessor after an extraction or a spread) | accepted | refused |
+  | `$1.a::2`, `($1)::2` (an extraction after an accessor or a parenthesis) | accepted | refused |
+  | `"a\"b"` (the grammar's strings have no escapes) | accepted | refused |
+  | `[1*]`, `[{a: 1}*]` (a spread of a literal) | accepted | refused |
+  | `$1 . a`, `$ 1`, `$1 /* c */` (layout inside a reference) | refused | accepted |
+  | `$1::2**` | a flat spread of `$1::2` | a spread of `$1::2*` |
+
+  The unit tests `the_bootstrap_reader_reads_the_template_grammars_language` (a corpus of the language's edges) and
+  `every_template_of_every_tracked_grammar_reads_the_same_on_both_readers` hold the two readers to one verdict and one
+  tree.
 
 ### Generated backend (`ParserBackend::Generated`)
 
@@ -53,8 +70,7 @@ You normally should **not** choose a backend by linking a parser module directly
 embedding API (`parse_annotation` / `parse_annotation_result` / `parse_annotation_named`) with
 `AnnotationFamily::Return`, and let the host route to a backend; pass an explicit `ParserBackend` only
 when you specifically need to pin one (for example, to compare bootstrap vs. generated behavior in a
-test). The two backends are kept in agreement by the annotation contract gates — both are expected to
-accept the same language and produce the same shapes for the published surface.
+test). The two backends accept the same language and give the same tree: the unit tests named above hold them to it.
 
 See [Public API](public-api.md) for the entry points and selectors, and
 [Schema and Versioning](schema-and-versioning.md) for the backend contract and notable shape changes.

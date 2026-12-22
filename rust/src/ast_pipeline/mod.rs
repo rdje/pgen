@@ -8434,6 +8434,60 @@ mod tests {
             load_grammar_text(&text).unwrap_or_else(|err| panic!("{text}: {err}"));
         }
     }
+    /// `ANNOTATION-CONTRACT.16`: the bootstrap reader keeps a copy of the template grammar's comment forms, since it
+    /// cannot read the grammar it bootstraps; the copy is the grammar's `@comments` directive, in the same order.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn the_bootstrap_comment_forms_are_the_template_grammars() {
+        use crate::ast_pipeline::layout_comments::CommentForm;
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../grammars/return_annotation.ebnf");
+        let envelope = crate::ebnf_frontend::parse_ebnf_file_to_raw_ast_envelope(path)
+            .expect("the frontend reads the template grammar");
+        let raw_ast = envelope["raw_ast"].as_array().expect("envelope.raw_ast").clone();
+        let (_, _, annotations) = RustASTPipeline::new(PipelineConfig::default())
+            .transform_from_raw_ast(&raw_ast)
+            .expect("the template grammar loads");
+        let declared = crate::ast_pipeline::layout_comments::comment_forms_of(annotations.as_ref());
+        let copied: Vec<CommentForm<String>> = crate::ast_pipeline::unified_return_ast::TEMPLATE_COMMENT_FORMS
+            .iter()
+            .map(|form| CommentForm { open: form.open.to_string(), close: form.close.map(str::to_string) })
+            .collect();
+        assert!(!declared.is_empty(), "the template grammar declares its comments");
+        assert_eq!(declared, copied);
+    }
+    /// `ANNOTATION-CONTRACT.16`: `grammars/builtin_return_annotation.ebnf` names the bootstrap reader's language, which
+    /// is the template grammar's, so it holds the template grammar's productions and none of its templates. Their two
+    /// raw trees are equal once every template (`return_object`, `return_array`, `return_scalar`) is taken out. Until
+    /// 2026-12-22 the file was a sketch that refused every object and every string the reader accepted.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn the_bootstrap_grammar_is_the_template_grammar_without_its_templates() {
+        fn without_templates(value: &serde_json::Value) -> serde_json::Value {
+            match value {
+                serde_json::Value::Array(items) => serde_json::Value::Array(
+                    items
+                        .iter()
+                        .filter(|item| {
+                            !matches!(item.as_array().map(Vec::as_slice),
+                                Some([serde_json::Value::String(tag), _]) if tag.starts_with("return"))
+                        })
+                        .map(without_templates)
+                        .collect(),
+                ),
+                other => other.clone(),
+            }
+        }
+        let raw = |file: &str| {
+            let path = format!("{}/../grammars/{file}", env!("CARGO_MANIFEST_DIR"));
+            let envelope = crate::ebnf_frontend::parse_ebnf_file_to_raw_ast_envelope(&path)
+                .unwrap_or_else(|err| panic!("the frontend reads {file}: {err}"));
+            without_templates(&envelope["raw_ast"])
+        };
+        let bootstrap = raw("builtin_return_annotation.ebnf");
+        let template = raw("return_annotation.ebnf");
+        assert!(bootstrap.as_array().is_some_and(|rules| rules.len() >= 30), "{bootstrap}");
+        assert_eq!(bootstrap, template);
+    }
 }
 
 pub mod annotation_validator;

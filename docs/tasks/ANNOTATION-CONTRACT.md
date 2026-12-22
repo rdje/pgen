@@ -57,8 +57,8 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | 2 | `.2` to `.13` | ✅ `done` 2026-12-22 | answered in the specification (`-0019`), *The Shape of a Rule's Result*, both backends measured; every cited document corrected (`-0020`, `-0021`); the defects have leaves (`ENGINE-UNIVERSAL-SERVICES.189`, `.191`, `.199`, `.200`; `.15` for point 5) |
 | 3 | `.14` | ✅ `done` 2026-12-22 (`-0005` to `-0012`, `-0022`) | the minor points; each answer stands in every document cited |
 | 4 | `.15` | ✅ `done` 2026-12-22 (`-0025`, `-0026`, `-0027`) | numbers read exactly, out-of-range refused at load (slice 1); `$N` past a branch and an extraction past an iteration become errors (slice 2) |
-| 5 | `.16` | `todo` | the bootstrap grammar refuses every object; after `.15` slice 2 |
-| 6 | `.17` | `todo` | the left-recursion pass leaves the templates of the rules it deletes: 19 warnings on SystemVerilog no author can act on; after `.16` |
+| 5 | `.16` | ✅ `done` 2026-12-22 (`-0028`) | the bootstrap reader reads the template grammar's language (slice 1); the bootstrap grammar is that grammar's productions without their templates, held equal by a test (slice 2) |
+| 6 | `.17` | `todo`, next | the left-recursion pass leaves the templates of the rules it deletes: 19 warnings on SystemVerilog no author can act on |
 
 ## Leaves
 
@@ -657,7 +657,7 @@ backends (`point_cases.py`).
       guard logs hold no such notice. `posbound_census.sh` now reads with `grep -a`, and it says when a row is not
       measured.
 
-### `.16` — `todo` (opened 2026-12-22, found in `.15`) — the bootstrap grammar refuses every object
+### `.16` — ✅ `done` 2026-12-22 (`-0028`; opened 2026-12-22, found in `.15`) — the bootstrap grammar refuses every object, and the bootstrap reader is another language
 
 - **Measured 2026-12-22**, the interpreter on `grammars/builtin_return_annotation.ebnf`, entry
   `bootstrap_return_annotation`, debug `ast_pipeline` `0c26e697bc13`, the committed copy and the changed one alike:
@@ -668,8 +668,142 @@ backends (`point_cases.py`).
 - **Why it matters.** The grammar documents the bootstrap reader (`ParserBackend::Bootstrap`); a reader of it is
   told every object is refused, which the reader accepts. `rust/test_data/grammar_quality/ebnf_stimuli_contract.json`
   requires its parseability.
-- **Repair.** A key and a property name end where the reader ends them; then the grammar is read on the bootstrap
-  reader's own test templates. Scheduled after `.15` slice 2.
+- **Repair, as first planned.** A key and a property name end where the reader ends them; then the grammar is read on
+  the bootstrap reader's own test templates. Scheduled after `.15` slice 2.
+- **Measured 2026-12-22, second reading** (debug `ast_pipeline` `18157052467b`, a build of `d01dc240a`). The grammar
+  misses more than objects. On the interpreter, entry `bootstrap_return_annotation`, it also refuses every string
+  (`"abc"`, `""`), `null`, an identifier, `$text`, `( $1 )`, `$1[0].a`, `$1**` and a property access inside an object or an
+  array. Three rules run past their end: `non_empty_raw_key := /[^,]+/`, `property_text := /.+/`, `dq_char := /./` (it
+  takes the closing quote); `positional_suffix?` allows one suffix where the reader chains them; `return_value` lists
+  neither `null`, identifiers, `$text` nor parentheses.
+- **Why no gate saw it.** `ebnf_stimuli_quality_gate.sh` parses this grammar's samples with "the matching generated
+  parser", and `parser_registry.rs` aliases `builtin_return_annotation` to the generated `return_annotation` row ("a
+  strict subset of the generated return_annotation parser"). So the grammar's own verdict is never read. The gate
+  also keeps only the samples it accepts: in `-0026`'s run, 12 of 17 were accepted and the 5 it dropped all held an
+  object or a string.
+- **The reader is not that subset either: a backend divergence.** One template on three readings: the reader (a
+  grammar `r := "a" "b" "c" -> T` loaded with `--bootstrap-mode`), the template grammar's parser (the same, loaded
+  normally), and the bootstrap grammar on the interpreter. Over 110 templates the reader and the template grammar
+  disagreed in both directions:
+
+  | Kind | Templates | Reader | Template grammar |
+  | --- | --- | --- | --- |
+  | a key that is neither an identifier nor a string | `{a-b: 1}`, `{mT>L: true}`, `{1: 2}`, `{a b: 1}` | accepts | refuses |
+  | an accessor after an extraction or a spread | `$2::first.x`, `$1::2*.a`, `$1**.a` | accepts | refuses |
+  | an extraction after an accessor or a parenthesis | `$1.a::2`, `$1[0]::2`, `($1)::2` | accepts | refuses |
+  | a `\` before a quote; `::01` | `"a\"b"`, `$1::01` | accepts | refuses |
+  | white space inside a reference | `$ 1`, `$1 :: 2`, `$1 *`, `$1 [ 0 ]`, `$1 . a`, `$ text` | refuses | accepts |
+  | three stars after an extraction | `$1::2***` | refuses | accepts |
+
+  Of the 64 templates both accepted, 63 emitted byte-identical parsers in the two modes; `$1::2**` did not.
+  `--interpret-parse` on `r := ("(" val+ ")")+ -> [$1::2**]`, `val := "x" -> "x"`, input `(xx)(x)`: both modes print
+  `INTERPRET-PARSE: … accepted=true`, and the trees differ (sha `89a8e11d` normally, as for `[$1::2*]` and
+  `[$1::2* *]`; `e80ac342` with `--bootstrap-mode`, as for `[$1::2***]`). The template grammar reads the first `*` as the
+  extraction's own (`spread_suffix`), so `$1::2**` is a spread of `$1::2*`; the reader read a flat spread of `$1::2`.
+  Comments do not reach either reader from a grammar file (the EBNF frontend drops `//` and `#`, and refuses `/*` in a
+  template); through `parse_annotation` they do.
+- **Root cause (read in the code).** `UnifiedReturnAST::parse_bootstrap` read a value as a whole trimmed string: a
+  reference by a suffix loop that took `::`, `*`, `**`, `.name` and `[…]` in any order and no white space between
+  them; an object key as any text before the first lone `:`; an array element's trailing `*` off any element; a string
+  as the text between a first and a last quote, with `\` as an escape in the splitters.
+- **Plan.** Slice 1: the reader reads the template grammar's productions. Slice 2: the bootstrap grammar describes that
+  language. Both land in `-0028`, under one chain of gates.
+- **Slice 1 (`-0028`), the reader follows the template grammar.**
+  - **What changed.** `unified_return_ast.rs`: one function, `parse_reference_expression`, reads a reference by the
+    grammar's productions (a base `$N`, `$text` or `( expression )`; the accessors of `accessor_base`; the extraction on
+    a bare `$N` with its own `*`; one `*` or `**`, then nothing), with the grammar's layout between tokens. A comment
+    stands for a space (`blank_template_comments`, over `TEMPLATE_COMMENT_FORMS`, the grammar's `@comments` copied). A
+    key is an identifier or a quoted string. An array element is an expression. A string has no escapes. The layout
+    trim is ` \t\n\r`, not Unicode white space. The two functions it replaces (`parse_positional_ref`,
+    `parse_postfix_chain`) are gone. Embedding API `2.4.3`: the bootstrap backend's verdicts move toward the generated
+    backend's, which is unchanged.
+  - **Tests.** `the_bootstrap_reader_reads_the_template_grammars_language`: 196 templates of the language's edges, same
+    verdict and same tree on both readers. `every_template_of_every_tracked_grammar_reads_the_same_on_both_readers`:
+    every template of the grammars under `grammars/`, `tests/`, `test/` and `docs/tasks/`.
+    `the_bootstrap_comment_forms_are_the_template_grammars` (`mod.rs`): the copied comment table equals the directive.
+    `both_return_backends_give_one_verdict_on_the_template_language` (`embedding_api.rs`): 9 accepted, 11 refused, on
+    both backends.
+  - **Before and after, measured 2026-12-22** (`rust/target/eng171/ac0028/phase_a.sh`; the new tests compiled on the
+    reader of `d01dc240a`, then on the repair; 96 s at 3,811 MB, 91 s at 4,403 MB). Before: the corpus test failed, "the
+    two readers disagree on 49 of 196 templates", and the census test passed. So no template of a tracked grammar was
+    read differently by the old reader, and none moves. After: 5 tests passed, 0 failed.
+- **Slice 2 (`-0028`), the bootstrap grammar names that language.**
+  - **The choice.** The reader's language is now the template grammar's, so the file holds that grammar's productions
+    without their templates. Retiring the file was weighed and not taken: the name is public (the embedding API's
+    grammar list, the registry, the stimuli contract, the done-bar, neutrality and equivalence registers, two audit
+    scripts), and the copy is held equal by a test, so it cannot drift.
+  - **What changed.** `grammars/builtin_return_annotation.ebnf`: 33 rules, those of `grammars/return_annotation.ebnf`,
+    with its `@comments` and `@glued` directives, and a header that says why the file exists and what holds it. The new
+    test `the_bootstrap_grammar_is_the_template_grammar_without_its_templates` (`mod.rs`) compares the two raw trees with
+    every `return_object`, `return_array` and `return_scalar` taken out. `parser_registry.rs`: the comment said "a strict
+    subset"; it is the same language.
+  - **Measured 2026-12-22** (`rust/target/debug/ast_pipeline` `65a0a04f278d`, built 18:56 local, `--interpret-parse`,
+    one process per template, under the guard: 288 s, 46 MB). The new file and `grammars/return_annotation.ebnf` give the same verdict on all 196 corpus
+    templates and all 2,393 census templates. The two raw trees, templates taken out, are equal (33 rules each).
+  - **Why no gate changes.** The stimuli gate parses this grammar's samples with the template parser, through the
+    registry's alias; that was the blind spot while the two languages differed. With the files held equal by the test,
+    the alias is the grammar's own parser.
+- **The first gates run stopped on two tests that encoded the old behaviour** (`rust/target/eng171/ac0028/phase_b.sh`,
+  21:11 to 21:23). The build (127 s, 5,035 MB), the stimuli gate on the new grammar (31 targets, 31 resolved; 198 of 198
+  samples parse; 15 s) and the census test ("template census: 134 grammars read, 4 refused, 2393 distinct templates";
+  117 s, 4,462 MB) passed. The library suite gave 1,637 passed, 2 failed, 38 ignored (452 s, 6,333 MB):
+  - `test_parse_extraction_operators`: "Expected FlattenSpread" for `$2::1**`. `SV-EXH-PROOF.3.3.4.b.6.2.36.5`
+    (`PGEN-RGX-0077`, 2026-05-25) made the reader give `FlattenSpread(QuantifiedExtraction)` there, saying the generated
+    parser did. That holds for `$N**` on a bare `$N`, the form the regex grammar uses, and not for an extraction, which
+    takes its own `*` first: the generated parser gives `Spread(Spread(QuantifiedExtraction))` (the corpus test compares
+    the two readers' typed trees on `$1::2**`). The test asserts that tree again; the old leaf carries a correction.
+  - `tracked_grammars_expose_parseable_standalone_return_annotations`: "grammars missing standalone return
+    annotations: ["builtin_return_annotation.ebnf"]". The test wants a `->` template in every grammar under
+    `grammars/`; the bootstrap grammar has none by construction, and joins the two annotation grammars the test
+    excludes, with the reason in the code.
+  - Phase A ran only the five new tests, so it could not see either.
+- **The suites that read templates with the bootstrap reader, run after the fix** (each under the guard):
+  `test_runner --parser return`, every return suite under `rust/test_data/return_annotation/`, 107 of 107 on the
+  bootstrap reader (20 s, 1,401 MB) and 107 of 107 with `generated_parsers` (192 s, 5,812 MB); the differential gate's
+  return half (`differential_regression_gate`'s command) compared 117 cases, matched 117, mismatched 0, against a
+  baseline that allows none (allowed 0, new 0, resolved 0). The fixed-point gate (CI `fixed-point-gate.yml`), which
+  regenerates both annotation parsers through the reader and compares the cycles (two locally, three in CI), joins
+  the restarted chain.
+- **Measured 2026-12-22, the restarted chain** (`rust/target/eng171/ac0028/phase_b2.sh`, 21:31 to 22:28, one step at a
+  time under the guard; the debug `ast_pipeline` the suites read built at 21:32, `00fb3b7bdc26`).
+
+  | Check | Verdict | Peak, time |
+  | --- | --- | --- |
+  | the library suite (`lib_unit_test_gate`'s command; the five new tests and the two corrected ones among them) | 1,639 passed, 0 failed, 38 ignored | 7,083 MB, 733 s |
+  | `cargo test --lib embedding_api`, with `generated_parsers ebnf_dual_run` and without | 73 passed (19 ignored); 22 passed | 1,074 MB, 15 s |
+  | `parse_harness_combinator_suite::gate` | pass | 1,326 MB, 248 s |
+  | `parse_harness_semantic_suite::gate` | pass | 1,329 MB, 1,657 s |
+  | `both_backends.py` | 277 inputs, 0 unexpected differences | 5,010 MB, 346 s |
+  | `make -C rust fixed_point_gate` (two cycles) | "all compared bootstrap artifacts are byte-identical" | 1,716 MB, 35 s |
+  | `make -C rust clippy_on_rust_change` | pass, both stages | 5,608 MB, 132 s |
+  | `check_generated_reproducibility.sh --verify` | all 11 artifacts re-derive byte-identically (0 sites), `return_annotation` and `semantic_annotation` among them | 1,656 MB, 151 s |
+
+  With the first run's build, stimuli gate and census test, and the test runner's suites and the differential gate
+  above.
+- **Acceptance checklist (`TASK-ACCEPTANCE`), for `-0028`:**
+  - [x] **REPRODUCE / ISSUE** — the bootstrap grammar refused `{n: 42}` and `"abc"` on the interpreter; the reader and
+    the template grammar disagreed on 49 of the 196 corpus templates (`readers_disagree_on`, phase A before).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the reader was written as a string splitter, not from the template grammar,
+    and the bootstrap grammar was a sketch of it that no gate read. WHERE: `UnifiedReturnAST::parse_bootstrap`'s
+    `parse_positional_ref` and `parse_postfix_chain`, `split_object_property` and the splitters' escapes;
+    `builtin_return_annotation.ebnf`'s `non_empty_raw_key`, `property_text` and `dq_char`. Signature:
+    `--interpret-parse` on `r := ("(" val+ ")")+ -> [$1::2**]`, input `(xx)(x)`: `INTERPRET-PARSE: … accepted=true` in
+    both modes, tree sha `89a8e11d` normally and `e80ac342` with `--bootstrap-mode`.
+  - [x] **FIX** — ENGINE tier: one reader function for a reference by the grammar's productions, the object, array and
+    string readers narrowed to the grammar's, the comment and layout forms of its directive; the bootstrap grammar
+    replaced by the template grammar's productions.
+  - [x] **ADDRESSED (verified)** — 196 of 196 corpus templates and all 2,393 census templates read the same on both
+    readers; the new grammar and the template grammar give one verdict on all of them on the interpreter.
+  - [x] **NO REGRESSION** — `check_generated_reproducibility.sh --verify`: all 11 artifacts byte-identical (0 sites);
+    the fixed-point gate byte-identical; the library suite and both harness suites pass; `clippy` strict pass; both
+    backends 277 inputs, 0 unexpected; the stimuli gate on the new grammar 31/31 with `sample_parse_failures=0`
+    (198/198); the return suites 107/107 on each reader; the differential gate 117/117.
+  - [x] **LOCKSTEP** — the reader, the bootstrap grammar, the registry's comments and test, the embedding API (`2.4.3`)
+    and its contract, the specification, the codebase analysis, the user guide, the return book's four pages, the
+    EBNF book's bootstrap page, the regex book's glossary, the platform book's *Embedding* page and services register,
+    the knowledge card, the integration contract, `SV-EXH-PROOF.3.3.4.b.6.2.36.5`'s correction, this leaf,
+    `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`; the per-frame census record re-stamped (`mod.rs` moved;
+    `derive_margins.sh` on both census files unchanged, debug 2.12x, release 16.57x, separations 5.55x and 7.32x).
 
 ### `.17` — `todo` (opened 2026-12-22, found in `.15` slice 2's census) — the left-recursion pass leaves the templates of the rules it deletes
 

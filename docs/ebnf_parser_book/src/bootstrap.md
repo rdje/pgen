@@ -17,8 +17,12 @@ generated annotation parsers are unavailable (a clean build from scratch) or whe
 - `--bootstrap-mode` forces the bootstrap path for regeneration workflows and proof gates.
 
 The annotation parsers themselves are generated in bootstrap mode **only**, so an annotation parser is
-never asked to parse the annotations that define itself. The bootstrap-safe grammar contracts used for
-that path are `grammars/builtin_return_annotation.ebnf` and `grammars/builtin_semantic_annotation.ebnf`.
+never asked to parse the annotations that define itself. On that path the annotations are read by two hand-written
+readers (`unified_return_ast.rs`, `unified_semantic_ast.rs`); `grammars/builtin_return_annotation.ebnf` and
+`grammars/builtin_semantic_annotation.ebnf` name their languages, and neither file is read when a parser is generated
+(the stimuli gate draws samples from them). The
+return one is the template grammar's productions without their templates, held equal by a test
+(`ANNOTATION-CONTRACT.16`).
 
 ## Why an author cares: the flat-structure limit
 

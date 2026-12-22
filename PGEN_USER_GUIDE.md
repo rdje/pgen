@@ -32,7 +32,8 @@ For annotation grammars specifically:
 ### Return annotations
 - Return annotations shape parse output ASTs for grammar rules.
 - Main grammar: `grammars/return_annotation.ebnf`.
-- Bootstrap/inferred grammar: `grammars/builtin_return_annotation.ebnf`.
+- Bootstrap grammar: `grammars/builtin_return_annotation.ebnf`, the language of the hand-written bootstrap reader,
+  which is the main grammar's productions without their templates (`ANNOTATION-CONTRACT.16`).
 
 ### Semantic annotations
 - Semantic annotations express metadata/transform intent used by the Rust AST pipeline.
@@ -933,10 +934,12 @@ Common constructs:
   directives in section 8.4 B.
 
 Bootstrap behavior notes:
-- Bootstrap parser is intentionally permissive and has known quirks.
-- For implementation-accurate bootstrap behavior, see:
-  - `grammars/builtin_return_annotation.ebnf`
-  - `rust/src/ast_pipeline/unified_return_ast.rs`
+- The bootstrap return reader (`--bootstrap-mode`, `ParserBackend::Bootstrap`) reads the template language of
+  `grammars/return_annotation.ebnf`, with that grammar's verdict and tree on every template (`ANNOTATION-CONTRACT.16`).
+  Until 2026-12-22 it differed at the edges: it took keys such as `{a-b: 1}` and an accessor after a spread, and it
+  refused white space inside a reference (`$1 . a`).
+- `grammars/builtin_return_annotation.ebnf` names that language: the template grammar's productions without their
+  templates, held equal by a test. The reader is `rust/src/ast_pipeline/unified_return_ast.rs`.
 
 ## 8) Semantic Annotation Features
 
@@ -966,7 +969,9 @@ Normative contract: `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`. Where th
   - The examples in §8.8–§8.17 follow these rules. Each loads, and each directive lands on the rule it names.
 
 ### 8.2 Bootstrap vs Generated Semantic Parsers
-- Bootstrap mode is intentionally limited/permissive and exists only to break the chicken-and-egg dependency for annotation parser generation.
+- Bootstrap mode exists only to break the chicken-and-egg dependency for annotation parser generation. Its semantic
+  reader is intentionally limited and permissive; its return reader reads the full template language (section 8.1's
+  bootstrap notes).
 - Generated parser is the long-term behavior target.
 - Bootstrap references:
   - `grammars/builtin_semantic_annotation.ebnf`

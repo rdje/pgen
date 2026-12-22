@@ -110,7 +110,15 @@ use std::str::FromStr;
 /// template grammar's two number shapes only (`1e3` refused, `inf` an identifier). Until `2.4.1` such a template was
 /// accepted by the generated backend, and its value became `0`, `"inf"`, `$0` or `::1` where it was used. Every
 /// template whose numbers fit keeps its verdict; no signature, tree or dump byte changes.
-pub const EMBEDDING_API_VERSION: &str = "2.4.2";
+///
+/// `2.4.3` (`ANNOTATION-CONTRACT.16`): a defect fix of the bootstrap backend, which now gives the generated backend's
+/// verdict on every return template. [`parse_annotation`] on [`AnnotationFamily::Return`] with
+/// [`ParserBackend::Bootstrap`] refuses what `grammars/return_annotation.ebnf` refuses: a key that is neither an
+/// identifier nor a string (`{a-b: 1}`), an accessor after an extraction or a spread (`$2::first.x`, `$1**.a`), an
+/// extraction after an accessor or a parenthesis (`$1.a::2`, `($1)::2`), a `\` before a quote (`"a\"b"`), a spread of a
+/// literal (`[1*]`); it accepts what the grammar accepts: white space and comments between the tokens of a reference
+/// (`$1 . a`, `$ text`, `$1 /* c */`), `$1::2***`. The generated backend is unchanged; no signature or dump byte changes.
+pub const EMBEDDING_API_VERSION: &str = "2.4.3";
 
 /// Stable schema version for serialized embedding API metadata.
 pub const EMBEDDING_API_SCHEMA_VERSION: u32 = 3;
@@ -5616,6 +5624,56 @@ mod tests {
             "{n: 1e3}",
             "$99999999999999999999",
             "$1::99999999999999999999*",
+        ];
+        for backend in [ParserBackend::Bootstrap, ParserBackend::Generated] {
+            for text in accepted {
+                let outcome = parse_annotation(AnnotationFamily::Return, backend, text);
+                assert_eq!(
+                    outcome.status,
+                    ParseStatus::Success,
+                    "{:?} refused `{}`: {:?}",
+                    backend,
+                    text,
+                    outcome.diagnostic
+                );
+            }
+            for text in refused {
+                let outcome = parse_annotation(AnnotationFamily::Return, backend, text);
+                assert_eq!(outcome.status, ParseStatus::Failure, "{:?} accepted `{}`", backend, text);
+                assert_eq!(outcome.diagnostic.as_ref().map(|d| d.code.as_str()), Some("E_PARSE_FAILURE"));
+            }
+        }
+    }
+
+    /// `ANNOTATION-CONTRACT.16` (API `2.4.3`): both backends give one verdict on the template language. The bootstrap
+    /// backend refuses what `grammars/return_annotation.ebnf` refuses and accepts what it accepts; until `2.4.2` it
+    /// took the first list and refused the second.
+    #[cfg(feature = "generated_parsers")]
+    #[test]
+    fn both_return_backends_give_one_verdict_on_the_template_language() {
+        let accepted = [
+            "$1 . a",
+            "$ 1",
+            "$1 :: 2 *",
+            "$1 [ 0 ]",
+            "$ text",
+            "$1::2***",
+            "$1 /* a comment */",
+            "[\"a\\\", $1]",
+            "{'a b': 'c,d'}",
+        ];
+        let refused = [
+            "{a-b: 1}",
+            "{1: 2}",
+            "{a b: 1}",
+            "$2::first.x",
+            "$1**.a",
+            "$1.a::2",
+            "($1)::2",
+            "\"a\\\"b\"",
+            "[1*]",
+            "[{a: 1}*]",
+            "$1::01",
         ];
         for backend in [ParserBackend::Bootstrap, ParserBackend::Generated] {
             for text in accepted {

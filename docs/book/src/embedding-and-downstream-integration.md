@@ -32,8 +32,11 @@ which public items are undocumented, then the recipe, a chapter in this book, th
 
 ### Current API surface
 
-The embedding API version is **`2.4.2`**. `2.4.2` fixes a defect of the return-annotation family, the same on both
-backends: `parse_annotation` refuses a template whose number literal or index does not fit (`{n: 9223372036854775808}`,
+The embedding API version is **`2.4.3`**. `2.4.3` fixes a defect of the bootstrap return backend, which now gives the
+generated backend's verdict on every template: it refuses what `grammars/return_annotation.ebnf` refuses (`{a-b: 1}`,
+`$2::first.x`, `[1*]`) and accepts what it accepts, white space and comments between the tokens of a reference among them
+(`$1 . a`, `$1 /* c */`) (`ANNOTATION-CONTRACT.16`). `2.4.2` fixes a defect of the return-annotation family, the same on
+both backends: `parse_annotation` refuses a template whose number literal or index does not fit (`{n: 9223372036854775808}`,
 `$99999999999999999999`), where the generated backend accepted it and the value became `0` or `$0` when the template was
 used (`ANNOTATION-CONTRACT.15`). `2.4.1` keeps the promise below for an AST dump too: a deep input no longer ends
 the host process while its tree is written out. `2.4.0` makes the SystemVerilog parser and its preprocessor report their

@@ -53,8 +53,18 @@ Root-level parser-family handoff docs (`PGEN_*_PARSER_INTEGRATION_CONTRACT.md`) 
   - default via `AstDumpOptions::default()`
 
 ## Versioning
-- Contract version constant: `EMBEDDING_API_VERSION = "2.4.2"` (this line read `2.0.0` through `2.1.0` — corrected
+- Contract version constant: `EMBEDDING_API_VERSION = "2.4.3"` (this line read `2.0.0` through `2.1.0` — corrected
   forward 2026-10-18)
+  - `2.4.3` (2026-12-22, `ANNOTATION-CONTRACT.16`): a defect fix of the bootstrap backend, which now gives the generated
+    backend's verdict on every return template, measured on 2,393 templates of the tracked grammars and a corpus of
+    the language's edges. `parse_annotation` on `AnnotationFamily::Return` with `ParserBackend::Bootstrap` refuses
+    (`E_PARSE_FAILURE`) what `grammars/return_annotation.ebnf` refuses: a key that is neither an identifier nor a
+    string (`{a-b: 1}`, `{1: 2}`), an accessor after an extraction or a spread (`$2::first.x`, `$1**.a`), an extraction
+    after an accessor or a parenthesis (`$1.a::2`, `($1)::2`), a `\` before a quote (`"a\"b"`; the grammar's strings
+    have no escapes), a spread of a literal (`[1*]`, `[{a: 1}*]`), `$1::01`. It accepts what the grammar accepts: white
+    space and comments between the tokens of a reference (`$1 . a`, `$ 1`, `$ text`, `$1 /* c */`), `$1::2***`, and a
+    string whose last character is `\` (`["a\", $1]`). The generated backend is unchanged; no signature or dump byte
+    changes.
   - `2.4.2` (2026-12-22, `ANNOTATION-CONTRACT.15`): a defect fix, the same on both backends. `parse_annotation` on
     `AnnotationFamily::Return` refuses (`E_PARSE_FAILURE`) a template whose number literal or index does not fit:
     `{n: 9223372036854775808}`, `{n: 1.0e400}`, `$99999999999999999999`, `$1::99999999999999999999*`. The generated

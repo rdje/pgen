@@ -22,9 +22,10 @@ since `$2` is out of range for two of the three alternatives (corrected here 202
 Before parsing, the host normalizes the input (this is the behavior captured in
 `grammars/builtin_return_annotation.ebnf` for the bootstrap backend):
 
-1. trim leading whitespace;
-2. if the input starts with `-> ` or `->`, strip that prefix;
-3. trim leading/trailing whitespace;
+1. trim leading layout: the white space ` `, tab, line feed and carriage return, and the grammar's comments
+   (`/* … */`, `// …`, `# …`), which may also stand between any two tokens of a template, a reference's included;
+2. if the input starts with `->`, strip that prefix;
+3. trim leading/trailing layout;
 4. if the result is empty, return **passthrough**.
 
 So, inside the annotation parser, the first two of these are equivalent. Each gives *passthrough*, the rule's

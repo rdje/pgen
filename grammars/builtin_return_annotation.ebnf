@@ -1,140 +1,98 @@
 # builtin_return_annotation.ebnf
-# Inferred EBNF for the hand-written bootstrap return parser.
-# Source of truth for this spec is implementation behavior in:
-#   rust/src/ast_pipeline/unified_return_ast.rs
+# The language of the hand-written bootstrap return-template reader (`UnifiedReturnAST::parse_bootstrap`,
+# rust/src/ast_pipeline/unified_return_ast.rs), which is the language of grammars/return_annotation.ebnf.
 #
-# IMPORTANT:
-# - This grammar is intentionally implementation-accurate (not idealized).
-# - It documents accepted syntax + known parser constraints.
-
-# ============================================================================
-# ENTRY / NORMALIZATION
-# ============================================================================
-
-# The parser first applies this normalization:
-# 1) Trim leading whitespace.
-# 2) If normalized input starts with "-> " or "->", strip that prefix.
-# 3) Trim leading/trailing whitespace.
-# 4) If result is empty, return Passthrough.
+# Why two files. The reader exists so that PGEN can generate the template parser without one (the template grammar's
+# own templates must be read first); this grammar names the language that reader reads. Since 2026-12-22
+# (ANNOTATION-CONTRACT.16) the reader reads the template grammar's productions, with that grammar's verdict and tree, so
+# this file holds those productions and none of the templates that type their results. Three tests hold the copy:
+# - `the_bootstrap_grammar_is_the_template_grammar_without_its_templates` (rust/src/ast_pipeline/mod.rs): the two raw
+#   trees are equal once the templates are taken out;
+# - `the_bootstrap_reader_reads_the_template_grammars_language` and
+#   `every_template_of_every_tracked_grammar_reads_the_same_on_both_readers` (unified_return_ast.rs): the reader gives
+#   the template grammar's verdict and tree.
+# A change to the template language is made in grammars/return_annotation.ebnf, then here, then in the reader.
 #
-# This is procedural behavior, represented here as two accepted forms.
+# Until 2026-12-22 this file was an "implementation-accurate" sketch that described neither: its regexes for a key, a
+# property name and a string character ran past their end, so it refused every object and every string the reader
+# accepted (ANNOTATION-CONTRACT.16).
+@comments: [ { open: "#" }, { open: "//" }, { open: "/*", close: "*/" } ]
 @entry: true
-bootstrap_return_annotation := arrow_form | bare_form
--> $1
+return_annotation := arrow expression
+                 | arrow
+                 | expression
 
-# Arrow form is recognized after leading whitespace normalization.
-arrow_form := ws* "->" ws* return_value?
+arrow := '->'
 
-# Bare form is fully trimmed before parsing.
-bare_form := ws* return_value? ws*
+expression := flat_spread_expression
+            | spread_expression
+            | extraction_expression
+            | property_access_expression
+            | array_access_expression
+            | primary_expression
 
-# ============================================================================
-# VALUE DISPATCH (matches parse_value order)
-# ============================================================================
+primary_expression := object_literal
+                    | array_literal
+                    | matched_text_reference
+                    | positional_reference
+                    | string_literal
+                    | number_literal
+                    | boolean_literal
+                    | null_literal
+                    | identifier
+                    | '(' expression ')'
 
-return_value := positional_reference
-              | string_literal
-              | object_literal
-              | array_literal
-              | number_literal
-              | boolean_literal
-
-# ============================================================================
-# POSITIONAL REFERENCES
-# ============================================================================
-
-positional_reference := "$" unsigned_integer positional_suffix?
-
-positional_suffix := extraction_suffix
-                   | spread_suffix
-                   | property_suffix
-                   | array_index_suffix
-
-# Extraction: $2::2, $2::first, $2::last, $2::2*
-extraction_suffix := "::" extraction_target spread_suffix?
-extraction_target := positive_integer | "first" | "last"
+# Extraction follows a bare `$N` only, with its own optional `*`: `$2::first`, `$2::2*`.
+extraction_expression := positional_reference '::' extraction_target spread_suffix?
+extraction_target := positive_integer
+                   | 'first'
+                   | 'last'
 positive_integer := /[1-9][0-9]*/
 
-# Spread: $2*
-spread_suffix := "*"
+# One spread ends an expression: nothing follows it.
+flat_spread_expression := spreadable_expression '**'
+spread_expression := spreadable_expression '*'
+spreadable_expression := extraction_expression
+                       | positional_reference
+                       | property_access_expression
+                       | array_access_expression
+                       | '(' expression ')'
+spread_suffix := '*'
 
-# Property access: $1.value
-# Implementation accepts any non-empty tail after '.'
-property_suffix := "." property_text
-property_text := /.+/
+property_access_expression := accessor_base '.' identifier
+array_access_expression := accessor_base '[' expression ']'
+accessor_base := positional_reference
+               | property_access_expression
+               | array_access_expression
+               | '(' expression ')'
 
-# Array access: $1[0], $1[$2], etc.
-# Trailing text after ']' is rejected.
-array_index_suffix := "[" return_value "]"
+# `$0` (any index-0 spelling) is the whole match; a negative index is refused when the template is read.
+positional_reference := '$' integer
+matched_text_reference := '$' 'text'
 
-# ============================================================================
-# OBJECTS
-# ============================================================================
+# No escapes: a string ends at its next quote of the same kind.
+string_literal := ('"' string_content_double '"'
+                 | "'" string_content_single "'")
+@glued: true
+string_content_double := /[^"]*/
+@glued: true
+string_content_single := /[^']*/
 
-object_literal := "{" ws* object_properties? ws* "}"
-object_properties := object_property (ws* "," ws* object_property)*
-object_property := object_key ws* ":" ws* return_value
+number_literal := float
+                | integer
+float := /[-+]?[0-9]+\.[0-9]+(?:[eE][-+]?[0-9]+)?/
+integer := /[-+]?[0-9]+/
+boolean_literal := 'true' | 'false'
+null_literal := 'null'
+identifier := /[a-zA-Z_][a-zA-Z0-9_]*/
 
-# Object keys:
-# - quoted key: "name"
-# - raw key: unquoted text segment (trimmed by parser, must be non-empty)
-object_key := quoted_key | raw_key
-quoted_key := "\"" dq_char* "\""
-raw_key := non_empty_raw_key
-non_empty_raw_key := /[^,]+/
+object_literal := '{' object_properties? '}'
+object_properties := object_property (',' object_property)*
+object_property := property_key ':' expression
+property_key := identifier | string_literal
 
-# ============================================================================
-# ARRAYS
-# ============================================================================
+array_literal := '[' array_elements? ']'
+array_elements := array_element (',' array_element)*
+array_element := expression
 
-array_literal := "[" ws* array_elements? ws* "]"
-array_elements := array_element (ws* "," ws* array_element)*
-
-# Array spread behavior is implementation-specific:
-# if raw element text ends with '*' and does NOT start with '"',
-# parser treats it as spread(base_without_star).
-array_element := array_spread_element | return_value
-array_spread_element := spread_base "*"
-spread_base := return_value
-
-# ============================================================================
-# LITERALS
-# ============================================================================
-
-# Double-quoted only (single-quoted strings are not parsed as strings here).
-# Content is taken verbatim; no escape validation is performed.
-string_literal := "\"" dq_char* "\""
-dq_char := /./
-
-# The template grammar's two number shapes (`grammars/return_annotation.ebnf`, `integer` and `float`), read exactly by
-# `UnifiedReturnAST::is_number_literal_shape` and `NumberValue::from_literal_text` (`ANNOTATION-CONTRACT.15`): an
-# integer as an `i64`, a float as a finite `f64`; a literal that does not fit is refused. Until 2026-12-22 the reader
-# took any text Rust's `f64::from_str` reads, so `1e3` was `1000` and `inf` a float.
-number_literal := /[-+]?[0-9]+(?:\.[0-9]+(?:[eE][-+]?[0-9]+)?)?/
-
-boolean_literal := "true" | "false"
-unsigned_integer := /[0-9]+/
-
-ws := /[ \t\r\n]*/
-
-# ============================================================================
-# IMPLEMENTATION NOTES (QUIRKS TO PRESERVE)
-# ============================================================================
-#
-# 1) Leading whitespace before "->" is normalized.
-#    Example: "  -> $1" is treated as arrow form and parses.
-#
-# 2) In positional spread form, "$1*anything" is rejected.
-#
-# 3) In array access, "$1[0]anything" is rejected.
-#
-# 4) Top-level comma/colon splitting is nesting-aware only for:
-#      - {} and []
-#      - double-quoted strings
-#    It does not track parentheses depth.
-#
-# 5) Positional index "$0" is accepted by bootstrap parser behavior.
-#
-# 6) For objects/arrays, leading/trailing/consecutive top-level commas are rejected.
-#
-# 7) Duplicate object keys are allowed; later entries overwrite earlier ones.
+parenthesized := '(' expression ')'

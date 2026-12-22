@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0028 (leaf ANNOTATION-CONTRACT.16: the bootstrap reader reads the template grammar's language, and the bootstrap grammar names it)
+
+- The hand-written bootstrap return reader (`--bootstrap-mode`, the embedding API's `ParserBackend::Bootstrap`) now reads the language of `grammars/return_annotation.ebnf`, with that grammar's verdict and tree. Until now it differed on 49 of 196 test templates: it refused white space and comments inside a reference (`$1 . a`, `$1 /* c */`), took keys such as `{a-b: 1}` and `{1: 2}`, read `\"` as an escape, and took an accessor after a spread or `::` after an accessor. Templates of the tracked grammars were not affected: all 2,393 read the same on both readers before and after.
+- `grammars/builtin_return_annotation.ebnf` refused every object and every string the reader accepted. It now holds the template grammar's 33 productions without their templates, and a test holds the two raw trees equal.
+- The embedding API is now `2.4.3`, a patch: the bootstrap backend's verdict moves on the templates above, the generated backend's does not.
+- Measured: every shipped artifact re-derives byte-identically, and the fixed-point gate's two cycles of the annotation pair match; the library suite (1,639 passed), both harness suites, clippy and the stimuli gate on the new grammar pass; both backends agree on 277 inputs; the return suites pass 107 of 107 on each reader. Two old tests encoded the old behaviour and now assert the template grammar's: `$2::1**` is a spread of `$2::1*`, and the bootstrap grammar has no template of its own.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0027 (leaf ANNOTATION-CONTRACT.15, slice 2: a template that reads past its alternative refuses the grammar at load)
 
 - A return template that reads `$N` past the parts of its own alternative now refuses the grammar when it loads, on both backends, and the message names the rule, the alternative and the count. A sequence has one part per top-level element; any other alternative is one part, `$1`. So does `$N::K*` past the parts of the repeated group at `$N`. Until now the tree held `"<invalid_sequence_access>"`, with a warning shown only under `--trace`.

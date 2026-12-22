@@ -865,7 +865,8 @@ macro_rules! generated_parser_row {
 // `builtin_semantic_annotation` — NOT an alias of the generated semantic_annotation parser: it is
 // the engine's hand-written BOOTSTRAP surface for its own annotation language (permissive,
 // marker-based — the contract the annotation pair is seeded through), so it keeps its own row.
-// `builtin_return_annotation` IS a strict subset of return_annotation and aliases that row.
+// `builtin_return_annotation` IS return_annotation's language (its productions without their templates, held by
+// `the_bootstrap_grammar_is_the_template_grammar_without_its_templates`) and aliases that row.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 fn parse_with_builtin_semantic_annotation_detail(sample: &str) -> Result<(), String> {
@@ -903,8 +904,9 @@ fn registry() -> &'static [GeneratedParserRegistryEntry] {
     static TABLE: std::sync::OnceLock<Vec<GeneratedParserRegistryEntry>> = std::sync::OnceLock::new();
     TABLE.get_or_init(|| {
         let mut rows = derived_rows();
-        // The built-in annotation grammars: `builtin_return_annotation` is a strict subset of the
-        // generated return_annotation parser (build.rs lists the pair like any other artifact) and
+        // The built-in annotation grammars: `builtin_return_annotation` is the language of the
+        // generated return_annotation parser (since ANNOTATION-CONTRACT.16 it holds that grammar's
+        // productions without their templates; build.rs lists the pair like any other artifact) and
         // aliases its row without a witness-verification hook; `builtin_semantic_annotation` is the
         // engine's bootstrap surface and carries its own row (above). A build without the pair does
         // not get here: build.rs refuses it with the remedy.
@@ -5713,7 +5715,14 @@ identifier := /([a-zA-Z_][a-zA-Z0-9_]*)/"#;
             .expect("repo root")
             .to_path_buf();
         let grammar_dir = repo_root.join("grammars");
-        let excluded = ["return_annotation.ebnf", "semantic_annotation.ebnf"];
+        // `builtin_return_annotation.ebnf` is the template grammar's productions without their templates
+        // (ANNOTATION-CONTRACT.16, held by `the_bootstrap_grammar_is_the_template_grammar_without_its_templates`),
+        // so it has no template to read.
+        let excluded = [
+            "return_annotation.ebnf",
+            "semantic_annotation.ebnf",
+            "builtin_return_annotation.ebnf",
+        ];
         let mut missing = Vec::new();
         let mut invalid = Vec::new();
 

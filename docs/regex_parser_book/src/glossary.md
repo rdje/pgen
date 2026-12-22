@@ -24,7 +24,7 @@ A build mode where the EBNF grammar parser (used to read other grammars) is itse
 
 ## Builtin return annotation parser
 
-A hand-written parser in `rust/src/ast_pipeline/builtin_return_annotation_parser.rs` that handles the subset of the return-annotation language sufficient to bootstrap. Its accepted grammar is documented in `grammars/builtin_return_annotation.ebnf`. The full annotation language is parsed by the generated parser (built from `grammars/return_annotation.ebnf`) once available.
+A hand-written reader, `UnifiedReturnAST::parse_bootstrap` in `rust/src/ast_pipeline/unified_return_ast.rs`, that reads the return-annotation language without a generated parser, so that the generated one can be built. Since 2026-12-22 (`ANNOTATION-CONTRACT.16`) it reads the whole language of `grammars/return_annotation.ebnf`, with that grammar's verdict and tree; `grammars/builtin_return_annotation.ebnf` names the same language. (This entry named a file `builtin_return_annotation_parser.rs`, which does not exist, and called the language a subset; corrected 2026-12-22.)
 
 ## Byte-equivalence
 

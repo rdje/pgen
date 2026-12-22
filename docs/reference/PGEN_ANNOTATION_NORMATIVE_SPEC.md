@@ -267,7 +267,8 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
 ## Scope Layers
 PGEN annotation behavior is defined in three layers:
 
-1. Bootstrap parser contract (built-in, intentionally limited/permissive):
+1. Bootstrap parser contract (built-in; the semantic one intentionally limited and permissive, the return one the
+   template grammar's language since `ANNOTATION-CONTRACT.16`, see *Bootstrap Return Annotation Contract*):
    - `grammars/builtin_return_annotation.ebnf`
    - `grammars/builtin_semantic_annotation.ebnf`
    - These builtin grammars are the bootstrap-safe annotation contracts used to generate `generated/return_annotation_parser.rs` and `generated/semantic_annotation_parser.rs` in bootstrap mode, which is how PGEN avoids the annotation-parser chicken-and-egg problem.
@@ -281,11 +282,16 @@ PGEN annotation behavior is defined in three layers:
    - `rust/src/ast_pipeline/annotation_validator.rs`
 
 ## Bootstrap Return Annotation Contract
-Normative input/output behavior for bootstrap return parsing:
+Normative input/output behavior for bootstrap return parsing. Since 2026-12-22 (`ANNOTATION-CONTRACT.16`) the bootstrap
+reader reads the language of `grammars/return_annotation.ebnf`, with that grammar's verdict and tree on every template;
+two unit tests hold it there, one on a corpus of the language's edges and one on every template of the tracked grammars
+(`unified_return_ast::tests::the_bootstrap_reader_reads_the_template_grammars_language`,
+`every_template_of_every_tracked_grammar_reads_the_same_on_both_readers`).
 
-- Leading whitespace is normalized before optional arrow stripping (`trim_start()` first).
-- Optional arrow stripping is recognized when that leading-whitespace-normalized input starts with `->` or `-> `.
-- Leading/trailing whitespace is then trimmed after optional arrow stripping.
+- Layout is the template grammar's: the white space ` `, tab, line feed and carriage return, and the comments of its
+  `@comments` directive (`/* … */`, `// …`, `# …`), between any two tokens, a reference's included (`$1 . a`, `$ 1`,
+  `$1 :: 2 *`, `$1 /* c */`). A string holds its text as written: no comment is read inside it.
+- An optional leading `->` is taken after leading layout; layout is then trimmed.
 - Empty payload after normalization maps to passthrough (`$1` on round-trip).
 - Positional refs (`$N`) are 1-based (`$1` = first child).
 - Whole-match text (`$text`, alias `$0`) is supported — returns the rule's full matched source text as one
@@ -299,17 +305,23 @@ Normative input/output behavior for bootstrap return parsing:
   access on it (`$0::first`, `$0.field`, `$0[i]`, likewise for `$text`) is a semantic error
   (`E_RET_WHOLE_MATCH_NOT_COMPOSABLE`) — there is no "0th child" to index. (The former `E_RET_POS_ZERO` is
   retired: index 0 is now the meaningful whole-match, not an error.)
-- Extraction (`::first`, `::last`, `::N`) is supported, with `::0` rejected.
-- Spread suffix (`*`) is supported for positional/extraction forms.
-- Property/array access forms are supported.
-- Known permissive quirks are part of contract:
-  - leading whitespace before `->` does trigger arrow normalization
-  - property access remains permissive after `.` because bootstrap parser accepts any non-empty property tail
-  - duplicate object keys keep the last value
-- Known strictness quirks are also part of contract:
-  - trailing text after positional spread is rejected (`$1*trailing`)
-  - trailing text after array access is rejected (`$1[0]trailing`)
-  - leading/trailing/consecutive top-level commas in arrays/objects are rejected
+- Extraction (`::first`, `::last`, `::N` with `N` a positive integer written without a leading zero) follows a bare
+  `$N` only: `$1.a::2` and `($1)::2` are refused, as are `::0` and `::01`.
+- The accessors `.name` (an identifier) and `[expression]` follow `$N`, `( expression )` or another accessor; nothing
+  follows an extraction but its own `*`, and nothing follows a spread (`$2::first.x` and `$1**.a` are refused).
+- One `*` (spread) or `**` (flat spread) may end `$N`, an accessor, a parenthesis or an extraction. After an extraction
+  the first `*` is the extraction's own, so `$1::2**` is a spread of `$1::2*` and `$1::2***` a flat spread of it. A
+  literal is not spread: `[1*]`, `["a"*]` and `[{a: 1}*]` are refused.
+- An object key is an identifier or a quoted string (`property_key := identifier | string_literal`): `{a-b: 1}`,
+  `{1: 2}` and `{a b: 1}` are refused. Duplicate keys keep the last value.
+- A string is quoted with `"` or `'` and has no escapes: it ends at its next quote of the same kind, so `"a\"b"` is
+  refused and `["a\", $1]` holds the string `a\`.
+- Trailing text is refused: after a spread (`$1*trailing`), after an access (`$1[0]trailing`), after a whole value.
+- Leading, trailing and consecutive top-level commas in arrays and objects are refused.
+- Until 2026-12-22 the reader took keys of any text, accessors after an extraction or a spread, extractions after an
+  accessor, a `\` before a quote and a spread of any array element; it refused white space inside a reference and
+  `$1::2***`; and it read `$1::2**` as a flat spread of `$1::2`. Templates of the tracked grammars were not affected
+  (the census test above).
 
 Source contract references:
 - `grammars/builtin_return_annotation.ebnf`

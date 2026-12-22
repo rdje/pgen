@@ -92,8 +92,10 @@ Two important constraints:
   `\"` decoding.
 - **No embedded matching quote, and `\"` is not an escape.** Because the content stops at the first
   closing quote, you cannot place a `"` inside a `"…"` string. The annotation language does **not**
-  support a `\"` escape (the bootstrap parser silently fails on it). If you need a sentinel that would
-  contain a quote, use a plain identifier/text label form instead of an embedded-quote string.
+  support a `\"` escape: `"a\"b"` is refused on both backends. Until 2026-12-22 the bootstrap backend read it as the
+  string `a\"b`, where the generated one refused it (`ANNOTATION-CONTRACT.16`). A string may end with a backslash:
+  `["a\", $1]` holds the string `a\` and `$1`. If you need a sentinel that would contain a quote, use the other quote
+  form (`'a"b'`) or a plain identifier/text label instead of an embedded-quote string.
 
 Both quote forms produce the *same* typed `{type: "string", value: …}` node. (This was not always
 true — see the `string_literal` broadcast fix in [Schema and Versioning](schema-and-versioning.md);

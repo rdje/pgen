@@ -68,8 +68,9 @@ the notable shape changes.
 ## Authoritative sources behind this book
 
 - `grammars/return_annotation.ebnf` — the language (currently version `2.0.0`).
-- `grammars/builtin_return_annotation.ebnf` — the bootstrap-safe variant (implementation-accurate to
-  `rust/src/ast_pipeline/unified_return_ast.rs`).
+- `grammars/builtin_return_annotation.ebnf` — the bootstrap reader's language
+  (`rust/src/ast_pipeline/unified_return_ast.rs`): the template grammar's productions without their templates, held
+  equal by a test (`ANNOTATION-CONTRACT.16`).
 - `docs/contracts/PGEN_RETURN_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md` — the downstream contract.
 - `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` — the normative contract. This book explains it; where
   they differ, the specification decides (decided 2026-12-22, `ANNOTATION-CONTRACT.1`). The points still being

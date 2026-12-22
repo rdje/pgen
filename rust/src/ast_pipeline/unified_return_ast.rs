@@ -13,6 +13,35 @@ use std::collections::HashMap;
 use std::fmt;
 
 use super::{Logger, ParseContent, ParseNode, runtime_logger};
+use super::layout_comments::{comment_form_at, CommentForm};
+
+/// The comment forms of `grammars/return_annotation.ebnf`'s `@comments` directive, longest opening first, as the
+/// parser generated from it holds them (`ANNOTATION-CONTRACT.16`). The bootstrap reader cannot read the grammar it
+/// bootstraps, so it keeps this copy; `the_bootstrap_comment_forms_are_the_template_grammars` (`ast_pipeline/mod.rs`)
+/// holds the copy to the directive.
+pub(crate) const TEMPLATE_COMMENT_FORMS: [CommentForm<&str>; 3] = [
+    CommentForm { open: "/*", close: Some("*/") },
+    CommentForm { open: "//", close: None },
+    CommentForm { open: "#", close: None },
+];
+
+/// The white space the template grammar skips between two tokens: ` `, `\t`, `\n` and `\r`, and no other. `str::trim`
+/// also takes Unicode white space, which the grammar refuses.
+fn is_template_layout(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r')
+}
+
+fn trim_layout(text: &str) -> &str {
+    text.trim_matches(is_template_layout)
+}
+
+fn skip_layout(text: &str, mut at: usize) -> usize {
+    let bytes = text.as_bytes();
+    while at < bytes.len() && is_template_layout(bytes[at] as char) {
+        at += 1;
+    }
+    at
+}
 
 /// Extraction target for quantified groups
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -584,7 +613,7 @@ impl UnifiedReturnAST {
                             }
                             // REGEX-SELF-HOSTING.3a: `$0` is the whole-match (Perl5 convention).
                             // Any index-0 spelling (`$0`, `$00`, `$+0`) lowers to `MatchedText` —
-                            // mirroring the bootstrap `parse_positional_ref` so both surfaces agree.
+                            // mirroring the bootstrap `parse_reference_expression` so both surfaces agree.
                             // Valid only as a base value; composing extraction/accessor on it is
                             // rejected by the annotation validator (a flat whole-match has no
                             // children to index). Positional refs are 1-indexed (`$1` = first child).
@@ -1062,16 +1091,11 @@ impl UnifiedReturnAST {
             );
         }
 
-        // Remove leading "-> " if present after leading whitespace normalization.
-        let normalized_leading = annotation.trim_start();
-        let cleaned = if normalized_leading.starts_with("-> ") {
-            &normalized_leading[3..]
-        } else if normalized_leading.starts_with("->") {
-            &normalized_leading[2..]
-        } else {
-            annotation
-        }
-        .trim();
+        // The grammar's layout: a comment stands for a space (`blank_template_comments`), and white space is ` \t\n\r`.
+        // `return_annotation := arrow expression | arrow | expression`: an optional leading `->`.
+        let uncommented = Self::blank_template_comments(annotation);
+        let leading = trim_layout(&uncommented);
+        let cleaned = trim_layout(leading.strip_prefix("->").unwrap_or(leading));
 
         // Empty annotation means passthrough
         if cleaned.is_empty() {
@@ -1092,7 +1116,7 @@ impl UnifiedReturnAST {
     }
 
     fn parse_value(input: &str, logger: &dyn Logger) -> Result<UnifiedReturnAST, String> {
-        let trimmed = input.trim();
+        let trimmed = trim_layout(input);
 
         if logger.is_enabled() {
             logger.log_debug(
@@ -1102,28 +1126,10 @@ impl UnifiedReturnAST {
             );
         }
 
-        // REGEX-SELF-HOSTING.3: `$text` — the rule's full matched text as one string Terminal
-        // (native equivalent of a `/.../` capture). Checked before the positional-ref path (`$text`
-        // is not a digit run). The `$0` alias is DEFERRED (it collides with positional-index-0 in
-        // extraction/accessor/multi-digit forms; see the typed-JSON path note).
-        if trimmed == "$text" {
-            return Ok(UnifiedReturnAST::MatchedText);
-        }
-
-        // Check for positional reference $N (with potential modifiers)
-        if trimmed.starts_with('$') {
-            return Self::parse_positional_ref(trimmed, logger);
-        }
-
-        // Parenthesized expression, potentially followed by postfix accessors
-        if trimmed.starts_with('(') {
-            if let Some(close_idx) = Self::find_matching_closer(trimmed, '(', ')') {
-                if close_idx == trimmed.len() - 1 {
-                    return Self::parse_value(&trimmed[1..close_idx], logger);
-                }
-                let base = Self::parse_value(&trimmed[1..close_idx], logger)?;
-                return Self::parse_postfix_chain(base, &trimmed[close_idx + 1..], logger);
-            }
+        // `$N`, `$text` and `( expression )`, with what may follow each (`parse_reference_expression`). A spread is one
+        // of these forms, so it is read here wherever an expression stands: at the top, in an array, in an object.
+        if trimmed.starts_with('$') || trimmed.starts_with('(') {
+            return Self::parse_reference_expression(trimmed, logger);
         }
 
         // Check for string literal ("..." or '...')
@@ -1131,13 +1137,13 @@ impl UnifiedReturnAST {
             return Ok(UnifiedReturnAST::StringLiteral { value });
         }
 
-        // Check for object {...}
-        if trimmed.starts_with('{') && trimmed.ends_with('}') {
+        // Check for object {...}: the brace that closes the first one is the last character.
+        if Self::find_matching_closer(trimmed, '{', '}') == Some(trimmed.len() - 1) {
             return Self::parse_object(&trimmed[1..trimmed.len() - 1], logger);
         }
 
-        // Check for array [...]
-        if trimmed.starts_with('[') && trimmed.ends_with(']') {
+        // Check for array [...], the same way.
+        if Self::find_matching_closer(trimmed, '[', ']') == Some(trimmed.len() - 1) {
             return Self::parse_array(&trimmed[1..trimmed.len() - 1], logger);
         }
 
@@ -1198,285 +1204,233 @@ impl UnifiedReturnAST {
         }
     }
 
-    fn parse_positional_ref(input: &str, logger: &dyn Logger) -> Result<UnifiedReturnAST, String> {
+    /// One reference expression of `grammars/return_annotation.ebnf`, read as its productions read it
+    /// (`ANNOTATION-CONTRACT.16`):
+    /// - a base: `$N` (`positional_reference := '$' integer`; an index-0 spelling is the whole match), `$text`
+    ///   (`matched_text_reference`), or `( expression )`;
+    /// - the accessors `.name` and `[expression]` (`accessor_base` is `$N`, `( expression )` or another accessor, never
+    ///   `$text`);
+    /// - on a bare `$N` only, the extraction `::target` (`first`, `last` or a positive integer) and its own `*`
+    ///   (`extraction_expression ... spread_suffix?`);
+    /// - one `*` or `**` (`spread_expression`, `flat_spread_expression`), after which nothing follows.
+    ///
+    /// The grammar's layout may stand between any two tokens. After an extraction the first `*` is the extraction's
+    /// own, so `$1::2**` is a spread of `$1::2*`, as the generated parser reads it. Until 2026-12-22 the reader took
+    /// accessors after an extraction or a spread, an extraction after an accessor, and no white space inside the
+    /// expression, and it read `$1::2**` as a flat spread of `$1::2`.
+    fn parse_reference_expression(text: &str, logger: &dyn Logger) -> Result<UnifiedReturnAST, String> {
         if logger.is_enabled() {
             logger.log_debug(
                 "unified_return_ast.rs",
                 line!(),
-                &format!("Parsing positional reference: '{}'", input),
+                &format!("Parsing reference expression: '{}'", text),
             );
         }
-
-        let without_dollar = &input[1..];
-        let mut index_end = 0usize;
-        let mut chars = without_dollar.char_indices();
-
-        if let Some((_, first)) = chars.next() {
-            if first == '+' || first == '-' {
-                index_end = 1;
+        let fail = |message: String| -> String {
+            if logger.is_enabled() {
+                logger.log_error("unified_return_ast.rs", line!(), &message);
             }
+            message
+        };
+        let bytes = text.as_bytes();
+
+        enum Base {
+            Index,
+            MatchedText,
+            Parenthesized,
         }
-
-        let digit_start = index_end;
-        for (idx, ch) in without_dollar[digit_start..].char_indices() {
-            if ch.is_ascii_digit() {
-                index_end = digit_start + idx + ch.len_utf8();
-            } else {
-                break;
-            }
-        }
-
-        let num_str = &without_dollar[..index_end];
-        let remaining = &without_dollar[index_end..];
-
-        if logger.is_enabled() {
-            logger.log_debug(
-                "unified_return_ast.rs",
-                line!(),
-                &format!(
-                    "  Extracted number: '{}', remaining: '{}'",
-                    num_str, remaining
-                ),
-            );
-        }
-
-        if num_str.is_empty() || index_end == digit_start {
-            logger.log_error(
-                "unified_return_ast.rs",
-                line!(),
-                &format!("Invalid positional reference: '{}'", input),
-            );
-            return Err(format!("Invalid positional reference: '{}'", input));
-        }
-
-        let signed_index = num_str.parse::<i64>().map_err(|_| {
-            logger.log_error(
-                "unified_return_ast.rs",
-                line!(),
-                &format!("Invalid positional index: '{}'", num_str),
-            );
-            format!("Invalid positional index: '{}'", num_str)
-        })?;
-        if signed_index < 0 {
-            logger.log_error(
-                "unified_return_ast.rs",
-                line!(),
-                &format!("Invalid positional index: '{}'", num_str),
-            );
-            return Err(format!("Invalid positional index: '{}'", num_str));
-        }
-
-        // REGEX-SELF-HOSTING.3a: `$0` is the whole-match (Perl5 convention: `$0` = whole match,
-        // `$1`..`$N` = captures). Any index-0 spelling (`$0`, `$00`, `$+0`) lowers to `MatchedText`.
-        // It is valid only as a BASE VALUE; composing extraction/accessor on it (`$0::first`,
-        // `$0.x`, `$0[i]`) is caught downstream by the annotation validator (you cannot index a flat
-        // whole-match string). Mirrors the typed-JSON path (`parse_typed_return_value`).
-        let base = if signed_index == 0 {
-            UnifiedReturnAST::MatchedText
+        let (mut value, base, mut at) = if bytes.first() == Some(&b'(') {
+            let close = Self::find_matching_closer(text, '(', ')')
+                .ok_or_else(|| fail(format!("Unclosed parenthesis: '{}'", text)))?;
+            (Self::parse_value(&text[1..close], logger)?, Base::Parenthesized, close + 1)
         } else {
-            UnifiedReturnAST::PositionalRef {
-                index: signed_index as usize,
+            let start = skip_layout(text, 1);
+            let rest = &text[start..];
+            let after_text = rest.strip_prefix("text");
+            if after_text.is_some_and(|after| !after.starts_with(|c: char| c == '_' || c.is_ascii_alphanumeric())) {
+                (UnifiedReturnAST::MatchedText, Base::MatchedText, start + 4)
+            } else {
+                let sign = usize::from(rest.starts_with(['+', '-']));
+                let digits = rest[sign..].bytes().take_while(u8::is_ascii_digit).count();
+                if digits == 0 {
+                    return Err(fail(format!("Invalid positional reference: '{}'", text)));
+                }
+                let number = &rest[..sign + digits];
+                let index = number
+                    .parse::<i64>()
+                    .map_err(|_| fail(format!("Invalid positional index: '{}'", number)))?;
+                if index < 0 {
+                    return Err(fail(format!("Invalid positional index: '{}'", number)));
+                }
+                // REGEX-SELF-HOSTING.3a: `$0` is the whole match (Perl5 convention: `$0` = whole match, `$1`..`$N` =
+                // captures). Any index-0 spelling (`$0`, `$00`, `$+0`) lowers to `MatchedText`. It is valid only as a
+                // base value; composing extraction/accessor on it (`$0::first`, `$0.x`, `$0[i]`) is caught downstream
+                // by the annotation validator. Mirrors the typed-JSON path (`parse_typed_return_value`).
+                let value = if index == 0 {
+                    UnifiedReturnAST::MatchedText
+                } else {
+                    UnifiedReturnAST::PositionalRef { index: index as usize }
+                };
+                (value, Base::Index, start + sign + digits)
             }
         };
-        let parsed = Self::parse_postfix_chain(base, remaining, logger)?;
 
-        if logger.is_enabled() {
-            logger.log_debug(
-                "unified_return_ast.rs",
-                line!(),
-                &format!("  Returning: {}", parsed.pretty_print(0).trim()),
-            );
+        // `$text` is a primary expression, not an accessor base: nothing follows it.
+        if matches!(base, Base::MatchedText) {
+            if skip_layout(text, at) != bytes.len() {
+                return Err(fail(format!("Invalid positional reference: '{}'", text)));
+            }
+            return Ok(value);
         }
 
-        Ok(parsed)
+        let mut accessed = false;
+        loop {
+            let next = skip_layout(text, at);
+            match bytes.get(next) {
+                Some(b'.') => {
+                    let start = skip_layout(text, next + 1);
+                    let length = text[start..]
+                        .bytes()
+                        .enumerate()
+                        .take_while(|&(i, b)| {
+                            b == b'_' || if i == 0 { b.is_ascii_alphabetic() } else { b.is_ascii_alphanumeric() }
+                        })
+                        .count();
+                    if length == 0 {
+                        return Err(fail(format!(
+                            "Invalid positional reference modifier: '{}'",
+                            &text[at..]
+                        )));
+                    }
+                    value = UnifiedReturnAST::PropertyAccess {
+                        base: Box::new(value),
+                        property: text[start..start + length].to_string(),
+                    };
+                    at = start + length;
+                    accessed = true;
+                }
+                Some(b'[') => {
+                    let close = next
+                        + Self::find_matching_closer(&text[next..], '[', ']')
+                            .ok_or_else(|| fail(format!("Unclosed array access: '{}'", &text[next..])))?;
+                    let index = Self::parse_value(&text[next + 1..close], logger)?;
+                    value = UnifiedReturnAST::ArrayAccess {
+                        base: Box::new(value),
+                        index: Box::new(index),
+                    };
+                    at = close + 1;
+                    accessed = true;
+                }
+                _ => break,
+            }
+        }
+
+        let next = skip_layout(text, at);
+        if text[next..].starts_with("::") {
+            if accessed || !matches!(base, Base::Index) {
+                return Err(fail(format!(
+                    "Invalid extraction base: '{}': `::` follows a bare `$N` only",
+                    text
+                )));
+            }
+            let start = skip_layout(text, next + 2);
+            let length = text[start..]
+                .bytes()
+                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                .count();
+            let target_text = &text[start..start + length];
+            let target = match target_text {
+                "first" => ExtractionTarget::First,
+                "last" => ExtractionTarget::Last,
+                _ if target_text.starts_with(|c: char| ('1'..='9').contains(&c))
+                    && target_text.bytes().all(|b| b.is_ascii_digit()) =>
+                {
+                    let position = target_text
+                        .parse::<usize>()
+                        .map_err(|_| fail(format!("Invalid extraction target: '{}'", target_text)))?;
+                    ExtractionTarget::Index(position - 1)
+                }
+                _ => {
+                    return Err(fail(format!("Invalid extraction target: '{}'", &text[start..])));
+                }
+            };
+            value = UnifiedReturnAST::QuantifiedExtraction {
+                base: Box::new(value),
+                target,
+            };
+            at = start + length;
+            let next = skip_layout(text, at);
+            if bytes.get(next) == Some(&b'*') {
+                value = UnifiedReturnAST::Spread { base: Box::new(value) };
+                at = next + 1;
+            }
+        }
+
+        let next = skip_layout(text, at);
+        let mut reported_from = at;
+        if text[next..].starts_with("**") {
+            value = UnifiedReturnAST::FlattenSpread { base: Box::new(value) };
+            reported_from = next;
+            at = next + 2;
+        } else if bytes.get(next) == Some(&b'*') {
+            value = UnifiedReturnAST::Spread { base: Box::new(value) };
+            reported_from = next;
+            at = next + 1;
+        }
+
+        if skip_layout(text, at) != bytes.len() {
+            return Err(fail(format!(
+                "Invalid positional reference modifier: '{}'",
+                &text[reported_from..]
+            )));
+        }
+        Ok(value)
     }
 
-    fn parse_postfix_chain(
-        mut base: UnifiedReturnAST,
-        mut remaining: &str,
-        logger: &dyn Logger,
-    ) -> Result<UnifiedReturnAST, String> {
-        while !remaining.is_empty() {
-            if let Some(after_extraction_prefix) = remaining.strip_prefix("::") {
-                let mut target_end = 0usize;
-                for (idx, ch) in after_extraction_prefix.char_indices() {
-                    if ch.is_ascii_alphanumeric() || ch == '_' {
-                        target_end = idx + ch.len_utf8();
-                    } else {
-                        break;
-                    }
+    /// The template with each comment of `TEMPLATE_COMMENT_FORMS` that stands outside a string replaced by one space,
+    /// which is what the generated parser's layout makes of it. A string has no escapes in the template grammar
+    /// (`string_content_double := /[^"]*/`), so it ends at its next quote. An unclosed block comment is left in
+    /// place, and the text is refused, as the generated parser refuses it.
+    fn blank_template_comments(text: &str) -> std::borrow::Cow<'_, str> {
+        let bytes = text.as_bytes();
+        let mut blanked: Option<String> = None;
+        let mut copied = 0usize;
+        let mut quote: Option<u8> = None;
+        let mut at = 0usize;
+        while at < bytes.len() {
+            let byte = bytes[at];
+            if let Some(open) = quote {
+                if byte == open {
+                    quote = None;
                 }
-                if target_end == 0 {
-                    logger.log_error(
-                        "unified_return_ast.rs",
-                        line!(),
-                        &format!("Invalid extraction target: '{}'", after_extraction_prefix),
-                    );
-                    return Err(format!(
-                        "Invalid extraction target: '{}'",
-                        after_extraction_prefix
-                    ));
-                }
-
-                let target_str = &after_extraction_prefix[..target_end];
-                let target = match target_str {
-                    "first" => ExtractionTarget::First,
-                    "last" => ExtractionTarget::Last,
-                    _ => match target_str.parse::<usize>() {
-                        Ok(user_idx) if user_idx > 0 => ExtractionTarget::Index(user_idx - 1),
-                        _ => {
-                            logger.log_error(
-                                "unified_return_ast.rs",
-                                line!(),
-                                &format!("Invalid extraction target: '{}'", target_str),
-                            );
-                            return Err(format!("Invalid extraction target: '{}'", target_str));
-                        }
-                    },
-                };
-
-                base = UnifiedReturnAST::QuantifiedExtraction {
-                    base: Box::new(base),
-                    target,
-                };
-                remaining = &after_extraction_prefix[target_end..];
+                at += 1;
                 continue;
             }
-
-            // SV-EXH-PROOF.3.3.4.b.6.2.36.5 — FIX FOR PGEN-RGX-0077 LATENT
-            // REGRESSION: previously this branch matched a SINGLE `*` and
-            // produced `Spread`; if the input was `**` (flatten-spread, e.g.
-            // `[$1**]` from `regex.ebnf`'s `concatenation = piece+ -> [$1**]`),
-            // the loop iterated and produced `Spread(Spread(base))` — i.e.
-            // double-spread — instead of `FlattenSpread(base)`. The generated
-            // codegen then emitted `spread_element` strings instead of
-            // `flatten_spread_element`, so the FlattenSpread peel-Alternative
-            // + Json(Array) spread path in `ast_return_transform.rs` was
-            // unreachable. This manifested as the PGEN-RGX-0077 regression:
-            // `\Qab*\E{2,}` produced `[[a,b,*]]` (1 extra wrap) instead of
-            // `[a,b,*]` flat in the concatenation. Fix: peek for `**` FIRST
-            // and produce FlattenSpread; fall back to single-`*` Spread.
-            // The grammar (`return_annotation.ebnf`) correctly lists
-            // `flat_spread_expression` BEFORE `spread_expression` per PEG
-            // ordered choice; the bootstrap parser must follow the same rule.
-            if let Some(rest) = remaining.strip_prefix("**") {
-                if !rest.is_empty()
-                    && !rest.starts_with('.')
-                    && !rest.starts_with('[')
-                    && !rest.starts_with(',')
-                    && !rest.starts_with(']')
-                    && !rest.starts_with(')')
-                    && !rest.starts_with('}')
-                    && !rest.starts_with(' ')
-                    && !rest.starts_with('\t')
-                    && !rest.starts_with('\n')
-                {
-                    logger.log_error(
-                        "unified_return_ast.rs",
-                        line!(),
-                        &format!("Invalid positional reference flatten-spread modifier suffix: '{}'", remaining),
-                    );
-                    return Err(format!(
-                        "Invalid positional reference flatten-spread modifier suffix: '{}'",
-                        remaining
-                    ));
-                }
-                base = UnifiedReturnAST::FlattenSpread {
-                    base: Box::new(base),
-                };
-                remaining = rest;
+            if byte == b'"' || byte == b'\'' {
+                quote = Some(byte);
+                at += 1;
                 continue;
             }
-
-            if let Some(rest) = remaining.strip_prefix('*') {
-                if !rest.is_empty()
-                    && !rest.starts_with('.')
-                    && !rest.starts_with('[')
-                {
-                    logger.log_error(
-                        "unified_return_ast.rs",
-                        line!(),
-                        &format!("Invalid positional reference modifier: '{}'", remaining),
-                    );
-                    return Err(format!(
-                        "Invalid positional reference modifier: '{}'",
-                        remaining
-                    ));
-                }
-                base = UnifiedReturnAST::Spread {
-                    base: Box::new(base),
+            if let Some(form) = comment_form_at(&TEMPLATE_COMMENT_FORMS, &bytes[at..]) {
+                let Some(length) = form.length_at(&bytes[at..]) else {
+                    break;
                 };
-                remaining = rest;
+                let buffer = blanked.get_or_insert_with(|| String::with_capacity(text.len()));
+                buffer.push_str(&text[copied..at]);
+                buffer.push(' ');
+                at += length;
+                copied = at;
                 continue;
             }
-
-            if let Some(property_source) = remaining.strip_prefix('.') {
-                let mut property_end = 0usize;
-                for (idx, ch) in property_source.char_indices() {
-                    let valid = if idx == 0 {
-                        ch == '_' || ch.is_ascii_alphabetic()
-                    } else {
-                        ch == '_' || ch.is_ascii_alphanumeric()
-                    };
-                    if valid {
-                        property_end = idx + ch.len_utf8();
-                    } else {
-                        break;
-                    }
-                }
-                if property_end == 0 {
-                    logger.log_error(
-                        "unified_return_ast.rs",
-                        line!(),
-                        &format!("Invalid positional reference modifier: '{}'", remaining),
-                    );
-                    return Err(format!(
-                        "Invalid positional reference modifier: '{}'",
-                        remaining
-                    ));
-                }
-
-                let property = property_source[..property_end].to_string();
-                base = UnifiedReturnAST::PropertyAccess {
-                    base: Box::new(base),
-                    property,
-                };
-                remaining = &property_source[property_end..];
-                continue;
-            }
-
-            if remaining.starts_with('[') {
-                let Some(close_idx) = Self::find_matching_closer(remaining, '[', ']') else {
-                    logger.log_error(
-                        "unified_return_ast.rs",
-                        line!(),
-                        &format!("Unclosed array access: '{}'", remaining),
-                    );
-                    return Err(format!("Unclosed array access: '{}'", remaining));
-                };
-
-                let index_expr = &remaining[1..close_idx];
-                let index = Self::parse_value(index_expr, logger)?;
-                base = UnifiedReturnAST::ArrayAccess {
-                    base: Box::new(base),
-                    index: Box::new(index),
-                };
-                remaining = &remaining[close_idx + 1..];
-                continue;
-            }
-
-            logger.log_error(
-                "unified_return_ast.rs",
-                line!(),
-                &format!("Invalid positional reference modifier: '{}'", remaining),
-            );
-            return Err(format!(
-                "Invalid positional reference modifier: '{}'",
-                remaining
-            ));
+            at += 1;
         }
-
-        Ok(base)
+        match blanked {
+            None => std::borrow::Cow::Borrowed(text),
+            Some(mut buffer) => {
+                buffer.push_str(&text[copied..]);
+                std::borrow::Cow::Owned(buffer)
+            }
+        }
     }
 
     fn find_matching_closer(input: &str, open: char, close: char) -> Option<usize> {
@@ -1485,19 +1439,12 @@ impl UnifiedReturnAST {
         }
         let mut depth = 0usize;
         let mut string_delim: Option<char> = None;
-        let mut escape_next = false;
 
+        // A string has no escapes in the template grammar: it ends at its next quote.
         for (idx, ch) in input.char_indices() {
-            if escape_next {
-                escape_next = false;
-                continue;
-            }
-
             if let Some(delim) = string_delim {
-                match ch {
-                    '\\' => escape_next = true,
-                    c if c == delim => string_delim = None,
-                    _ => {}
+                if ch == delim {
+                    string_delim = None;
                 }
                 continue;
             }
@@ -1542,12 +1489,24 @@ impl UnifiedReturnAST {
                 return Err(format!("Invalid object property: '{}'", pair));
             };
 
-            // Parse key (remove quotes if present)
-            let key = raw_key.trim();
-            let key = Self::parse_quoted_string(key).unwrap_or_else(|| key.to_string());
+            // `property_key := identifier | string_literal`. Until 2026-12-22 any text before the colon was a key here,
+            // so `{a-b: 1}` and `{1: 2}`, which the grammar refuses, were read (`ANNOTATION-CONTRACT.16`).
+            let key_text = trim_layout(&raw_key);
+            let key = match Self::parse_quoted_string(key_text) {
+                Some(key) => key,
+                None if Self::is_identifier_literal(key_text) => key_text.to_string(),
+                None => {
+                    let message = format!(
+                        "Invalid object key: '{}': a key is an identifier or a quoted string",
+                        key_text
+                    );
+                    logger.log_error("unified_return_ast.rs", line!(), &message);
+                    return Err(message);
+                }
+            };
 
             // Parse value
-            let value = Self::parse_value(raw_value.trim(), logger)?;
+            let value = Self::parse_value(&raw_value, logger)?;
             properties.insert(key, Box::new(value));
         }
 
@@ -1565,37 +1524,11 @@ impl UnifiedReturnAST {
 
         let mut elements = Vec::new();
 
-        if !content.trim().is_empty() {
-            let items = Self::split_respecting_nesting_strict(content, ',')?;
-
-            for item in items {
-                let trimmed = item.trim();
-
-                // SV-EXH-PROOF.3.3.4.b.6.2.36.5 — peek for `**` (flatten-spread)
-                // BEFORE single `*` (spread). Pre-fix this path stripped a
-                // single trailing `*` and re-parsed via parse_value, so input
-                // `$N**` produced `Spread(Spread(PositionalRef(N)))` — the
-                // PGEN-RGX-0077 latent regression on `[$1**]` array
-                // annotations (regex.ebnf::concatenation, modifier_group,
-                // conditional_branch, piece_quoted_run_quantified). Mirrors
-                // the EBNF surface: return_annotation.ebnf orders
-                // flat_spread_expression BEFORE spread_expression per PEG
-                // ordered choice.
-                if trimmed.ends_with("**") && !Self::is_quoted_literal(trimmed) {
-                    let base_str = &trimmed[..trimmed.len() - 2];
-                    let base = Self::parse_value(base_str, logger)?;
-                    elements.push(UnifiedReturnAST::FlattenSpread {
-                        base: Box::new(base),
-                    });
-                } else if trimmed.ends_with('*') && !Self::is_quoted_literal(trimmed) {
-                    let base_str = &trimmed[..trimmed.len() - 1];
-                    let base = Self::parse_value(base_str, logger)?;
-                    elements.push(UnifiedReturnAST::Spread {
-                        base: Box::new(base),
-                    });
-                } else {
-                    elements.push(Self::parse_value(trimmed, logger)?);
-                }
+        // `array_element := expression`: a spread is read by `parse_value` like any expression. Until 2026-12-22 a
+        // trailing `*` was taken off any element here, so `[1*]` and `[{a: 1}*]`, which the grammar refuses, were read.
+        if !trim_layout(content).is_empty() {
+            for item in Self::split_respecting_nesting_strict(content, ',')? {
+                elements.push(Self::parse_value(&item, logger)?);
             }
         }
 
@@ -1652,31 +1585,24 @@ impl UnifiedReturnAST {
         let mut current = String::new();
         let mut depth = 0;
         let mut string_delim: Option<char> = None;
-        let mut escape_next = false;
         let mut seen_delimiter = false;
 
+        // A string has no escapes in the template grammar: it ends at its next quote.
         for ch in input.chars() {
-            if escape_next {
-                current.push(ch);
-                escape_next = false;
-                continue;
-            }
-
             match ch {
-                '\\' if string_delim.is_some() => escape_next = true,
                 '"' | '\'' if string_delim.is_none() => string_delim = Some(ch),
                 c if Some(c) == string_delim => string_delim = None,
                 '[' | '{' if string_delim.is_none() => depth += 1,
                 ']' | '}' if string_delim.is_none() => depth -= 1,
                 c if c == delimiter && depth == 0 && string_delim.is_none() => {
                     seen_delimiter = true;
-                    if current.trim().is_empty() {
+                    if trim_layout(&current).is_empty() {
                         return Err(format!(
                             "Empty segment in '{}' separated list: '{}'",
                             delimiter, input
                         ));
                     }
-                    result.push(current.trim().to_string());
+                    result.push(trim_layout(&current).to_string());
                     current.clear();
                     continue;
                 }
@@ -1685,7 +1611,7 @@ impl UnifiedReturnAST {
             current.push(ch);
         }
 
-        if current.trim().is_empty() {
+        if trim_layout(&current).is_empty() {
             if seen_delimiter {
                 return Err(format!(
                     "Empty segment in '{}' separated list: '{}'",
@@ -1693,7 +1619,7 @@ impl UnifiedReturnAST {
                 ));
             }
         } else {
-            result.push(current.trim().to_string());
+            result.push(trim_layout(&current).to_string());
         }
 
         Ok(result)
@@ -1704,18 +1630,10 @@ impl UnifiedReturnAST {
     fn split_object_property(input: &str) -> Option<(String, String)> {
         let mut depth = 0;
         let mut string_delim: Option<char> = None;
-        let mut escape_next = false;
 
+        // A string has no escapes in the template grammar: it ends at its next quote.
         for (idx, ch) in input.char_indices() {
-            if escape_next {
-                escape_next = false;
-                continue;
-            }
-
             match ch {
-                '\\' if string_delim.is_some() => {
-                    escape_next = true;
-                }
                 '"' | '\'' if string_delim.is_none() => {
                     string_delim = Some(ch);
                 }
@@ -1739,8 +1657,8 @@ impl UnifiedReturnAST {
                         continue;
                     }
 
-                    let key = input[..idx].trim().to_string();
-                    let value = input[idx + 1..].trim().to_string();
+                    let key = trim_layout(&input[..idx]).to_string();
+                    let value = trim_layout(&input[idx + 1..]).to_string();
                     if key.is_empty() || value.is_empty() {
                         return None;
                     }
@@ -2270,7 +2188,13 @@ impl UnifiedReturnAST {
         let first = input.chars().next()?;
         let last = input.chars().last()?;
         if (first == '"' || first == '\'') && first == last {
-            return Some(input[1..input.len() - 1].to_string());
+            // `string_content_double := /[^"]*/`, `string_content_single := /[^']*/`: no escapes, no inner quote of
+            // the string's own kind. Until 2026-12-22 `"a\"b"` was the string `a\"b` here (`ANNOTATION-CONTRACT.16`).
+            let body = &input[1..input.len() - 1];
+            if body.contains(first) {
+                return None;
+            }
+            return Some(body.to_string());
         }
         None
     }
@@ -3571,29 +3495,32 @@ mod tests {
             _ => panic!("Expected Spread"),
         }
 
-        // Test $2::1** — flat-spread modifier on extraction, parses to a single
-        // FlattenSpread wrapping QuantifiedExtraction. (SV-EXH-PROOF.3.3.4.b.6.2.36.5
-        // PGEN-RGX-0077 fix: the bootstrap previously parsed `**` as two
-        // consecutive `*` producing `Spread(Spread(QuantifiedExtraction))`,
-        // which diverged from the generated grammar's ordered-choice
-        // `flat_spread_expression` BEFORE `spread_expression`. Now both
-        // surfaces agree on `FlattenSpread(QuantifiedExtraction)`.)
+        // Test $2::1** — the template grammar reads the first `*` as the extraction's own
+        // (`spread_suffix`) and the second as a spread of it: `Spread(Spread(QuantifiedExtraction))`,
+        // the tree of `$2::1* *`. `$2::1***` is the flat spread of `$2::1*`.
+        // History: SV-EXH-PROOF.3.3.4.b.6.2.36.5 (PGEN-RGX-0077) made the bootstrap reader give
+        // `FlattenSpread(QuantifiedExtraction)` here, saying the generated parser did. Measured
+        // 2026-12-22 (ANNOTATION-CONTRACT.16), it does not: the generated parser and
+        // `--interpret-parse` give the tree above, and no template of a tracked grammar has this form.
         let ast = UnifiedReturnAST::parse_bootstrap("$2::1**", &logger).unwrap();
         match ast {
-            UnifiedReturnAST::FlattenSpread { base } => match base.as_ref() {
-                UnifiedReturnAST::QuantifiedExtraction {
-                    base: inner_base,
-                    target,
-                } => {
-                    assert!(matches!(
-                        inner_base.as_ref(),
-                        UnifiedReturnAST::PositionalRef { index: 2 }
-                    ));
-                    assert_eq!(*target, ExtractionTarget::Index(0));
-                }
-                _ => panic!("Expected QuantifiedExtraction inside FlattenSpread"),
+            UnifiedReturnAST::Spread { base } => match base.as_ref() {
+                UnifiedReturnAST::Spread { base: extraction } => match extraction.as_ref() {
+                    UnifiedReturnAST::QuantifiedExtraction {
+                        base: inner_base,
+                        target,
+                    } => {
+                        assert!(matches!(
+                            inner_base.as_ref(),
+                            UnifiedReturnAST::PositionalRef { index: 2 }
+                        ));
+                        assert_eq!(*target, ExtractionTarget::Index(0));
+                    }
+                    _ => panic!("Expected QuantifiedExtraction inside Spread(Spread)"),
+                },
+                _ => panic!("Expected Spread inside Spread"),
             },
-            _ => panic!("Expected FlattenSpread"),
+            _ => panic!("Expected Spread"),
         }
     }
 
@@ -4303,5 +4230,156 @@ mod tests {
         let err = UnifiedReturnAST::parse_typed_extraction_target(&serde_json::json!("99999999999999999999"))
             .unwrap_err();
         assert!(err.contains("::99999999999999999999"), "{err}");
+    }
+
+    /// One template on the two readers of the template language: the parser generated from
+    /// `grammars/return_annotation.ebnf` with its typed reading (the default backend), and the bootstrap reader.
+    #[cfg(feature = "generated_parsers")]
+    fn read_on_both_readers(template: &str) -> (Result<UnifiedReturnAST, String>, Result<UnifiedReturnAST, String>) {
+        use crate::generated_parsers::return_annotation::Return_annotationParser;
+        let logger = crate::test_runner::NoOpLogger;
+        let node_arena = crate::ast_pipeline::NodeArena::new();
+        let mut parser = Return_annotationParser::new(template, &node_arena, Box::new(crate::NoOpLogger));
+        let generated = parser
+            .parse_full_return_annotation()
+            .map_err(|err| err.to_string())
+            .and_then(|tree| UnifiedReturnAST::parse_generated_return_annotation(template, &tree, &logger));
+        (generated, UnifiedReturnAST::parse_bootstrap(template, &logger))
+    }
+
+    /// The templates on which the two readers disagree: a different verdict, or a different tree.
+    #[cfg(feature = "generated_parsers")]
+    fn readers_disagree_on<'t>(templates: impl IntoIterator<Item = &'t str>) -> Vec<String> {
+        let mut disagreements = Vec::new();
+        for template in templates {
+            match read_on_both_readers(template) {
+                (Ok(generated), Ok(bootstrap)) if generated == bootstrap => {}
+                (Err(_), Err(_)) => {}
+                (generated, bootstrap) => disagreements.push(format!(
+                    "{template:?}: generated {generated:?}, bootstrap {bootstrap:?}"
+                )),
+            }
+        }
+        disagreements
+    }
+
+    /// `ANNOTATION-CONTRACT.16`: the bootstrap reader reads the template grammar's language, with the grammar's own
+    /// verdict and tree. Measured 2026-12-22 before the repair: the reader took a key that is neither an identifier nor
+    /// a string (`{a-b: 1}`), an accessor after an extraction or a spread (`$2::first.x`, `$1**.a`), an extraction after
+    /// an accessor (`$1.a::2`), an escaped quote (`"a\"b"`) and a spread of any array element (`[1*]`); it refused white
+    /// space inside a reference (`$1 . a`, `$ 1`) and `$1::2***`; and it read `$1::2**` as a flat spread of `$1::2`.
+    #[cfg(feature = "generated_parsers")]
+    #[test]
+    fn the_bootstrap_reader_reads_the_template_grammars_language() {
+        let corpus = [
+            // literals
+            "\"abc\"", "'abc'", "\"\"", "\"a,b\"", "'a'", "'a\"b'", "\"a'b\"", "\"a\\\"b\"", "\" a \"", "\"# a\"",
+            "\"/* x */\"", "\"a // b\"", "\"", "'", "null", "nullx", "true", "false", "True", "foo", "_x1", "inf",
+            "-2.5", "1e3", "-0", "+1.5e-3", "007", "1.", ".5", "1.5e", "--1", "9223372036854775808",
+            // objects and arrays
+            "{n: 42}", "{\"n\": 42}", "{n: $1}", "{n: 1, m: 2}", "{a-b: 1}", "{mT>L: true}", "{1: 2}", "{a b: 1}",
+            "{}", "{ }", "{v: $1.name, w: 2}", "{a: [1, 2]}", "{a: $2::first}", "{\"a b\": 1}", "{'k': 1}",
+            "{_x: 1}", "{true: 1}", "{a: 1,}", "{a::2}", "{ a : 1 }", "{'a b': 'c,d'}", "{\"k\": \"v:w\"}",
+            "{a: {b: [$1*]}}", "{a: $1*}", "{a: $1, a: $2}", "{a: 1}{b: 2}", "{a: 1}.x", "{\"a\\\"b\": 1}", "{\u{e9}: 1}",
+            "[$1, $2]", "[$1.a, $2]", "[$1*, $2]", "[]", "[ ]", "[1,]", "[,]", "[1*]", "[{a: 1}*]", "[\"a\"*]",
+            "[null*]", "[$text*]", "[\"$1*\"]", "['$1*']", "[ $1 , $2 ]", "[$1, [$2, {k: $3}]]", "[$1**, $2]",
+            "[$1, $2*, $3**]", "[($1, $2)]", "[([$1, $2])]", "[\"a\\\", $1]", "[1] [2]", "[$1][0]",
+            // references
+            "$1", "$0", "$00", "$+0", "$-0", "$+2", "$01", "$-1", "$", "$+", "$text", "$ text", "$textx",
+            "$text.a", "$text*", "$99999999999999999999", "$1.name", "$1.a.b", "$1.a[0]", "$1[0].a", "$1[0]",
+            "$1[$2]", "$1[0][1].a", "$1[$2::first]", "$1.", "$1[", "$1]", "$1.5", "$1.a-b", "$1.0", "$1.x y",
+            "$0.a", "$1.\u{e9}", "$+0.A.A000[($0::first)[$00]]", "$1*trailing", "$1[0]trailing",
+            // extractions and spreads
+            "$2::first", "$1::last", "$1::2*", "$1::first*", "$1::2**", "$1::2***", "$1::2****", "$1::2* *",
+            "$1::2 **", "$1::2* **", "$1::2*.a", "$2::first.x", "$1::0", "$1::01", "$1::", "$1::first*x",
+            "$1::last**", "$1::99999999999999999999", "$1.a::2", "$1[0]::2", "($1)::2", "$1*", "$1**", "$1***",
+            "$1* *", "$1 *", "$1 **", "$1.a*", "$1.a**", "$1[0]*", "$1.a.b*", "$1**.a",
+            // parentheses
+            "($1)", "( $1 )", "(($1))", "($1).a", "($1)*", "($1)**", "($1::2).a", "(\"a\")", "(\"a\")*",
+            "(\"a\").x", "([1, 2])", "($1)[0]::2", "(", ")", "($1, $2)", "-> (($1)).field[($2::first)]",
+            // layout and comments
+            "$ 1", "$1 ::2", "$1:: 2", "$1 :: first", "$1 [ 0 ]", "$1 . a", "$1.a .b", "{\"a\" : $1 . b}",
+            "$1 ::2 *", "$1 /* c */", "$1 // c", "$1 # c\n", "/* a */ -> $1", "{a /* , */ : 1}",
+            "[$1 /* , */, $2]", "$/* c */1", "$1 /* unclosed", "-> # only a comment", "$1\u{a0}", "\u{a0}$1",
+            "\t$1\r\n",
+            // arrows
+            "->", "-> ", "->$1", "-> $1", "  -> $1", "- > $1", "-> -> $1",
+        ];
+        let disagreements = readers_disagree_on(corpus);
+        assert!(
+            disagreements.is_empty(),
+            "the two readers disagree on {} of {} templates:\n{}",
+            disagreements.len(),
+            corpus.len(),
+            disagreements.join("\n")
+        );
+    }
+
+    /// `ANNOTATION-CONTRACT.16`: every template of every grammar under `grammars/`, `tests/`, `test/` and `docs/tasks/`
+    /// reads the same on both readers. Measured 2026-12-22: 2,393 distinct templates in the 134 grammars of these folders
+    /// the frontend reads (138 files, 4 refused); a file it refuses is skipped and counted, so a shrinking census shows.
+    /// On the reader before the repair this test passed too: no template of a tracked grammar was read differently.
+    #[cfg(all(feature = "generated_parsers", feature = "ebnf_dual_run"))]
+    #[test]
+    fn every_template_of_every_tracked_grammar_reads_the_same_on_both_readers() {
+        fn grammar_files(folder: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+            let Ok(entries) = std::fs::read_dir(folder) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    grammar_files(&path, found);
+                } else if path.extension().is_some_and(|extension| extension == "ebnf") {
+                    found.push(path);
+                }
+            }
+        }
+        fn templates(value: &serde_json::Value, found: &mut std::collections::BTreeSet<String>) {
+            match value {
+                serde_json::Value::Array(items) => {
+                    if let [serde_json::Value::String(tag), serde_json::Value::String(text)] = items.as_slice() {
+                        if tag.starts_with("return") {
+                            found.insert(text.trim().to_string());
+                        }
+                    }
+                    items.iter().for_each(|item| templates(item, found));
+                }
+                serde_json::Value::Object(fields) => fields.values().for_each(|item| templates(item, found)),
+                _ => {}
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut files = Vec::new();
+        for folder in ["grammars", "tests", "test", "docs/tasks"] {
+            grammar_files(&root.join(folder), &mut files);
+        }
+        files.sort();
+        let mut found = std::collections::BTreeSet::new();
+        let (mut read, mut refused) = (0usize, 0usize);
+        for file in &files {
+            match crate::ebnf_frontend::parse_ebnf_file_to_raw_ast_envelope(&file.to_string_lossy()) {
+                Ok(envelope) => {
+                    read += 1;
+                    templates(&envelope["raw_ast"], &mut found);
+                }
+                Err(_) => refused += 1,
+            }
+        }
+        found.remove("");
+        eprintln!("template census: {read} grammars read, {refused} refused, {} distinct templates", found.len());
+        assert!(
+            read >= 120 && found.len() >= 2_200,
+            "the census shrank: {read} grammars read ({refused} refused), {} distinct templates",
+            found.len()
+        );
+        let disagreements = readers_disagree_on(found.iter().map(String::as_str));
+        assert!(
+            disagreements.is_empty(),
+            "the two readers disagree on {} of {} templates ({read} grammars):\n{}",
+            disagreements.len(),
+            found.len(),
+            disagreements.join("\n")
+        );
     }
 }
