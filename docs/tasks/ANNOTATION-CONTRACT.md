@@ -112,6 +112,33 @@ blocking an emitter, 12 minor); this tree answers each of them.
   - The page also says why the regex grammar writes the check as a `gt` guard on `descending_class_range`, as the
     grammar's own comment explains.
 
+- **`$N+` and `$N?`**: EB/return-annotations.md:58 offers them, and RB/operators.md:21 defines only `*`. GRAMORPH's note
+  names `rules-and-expressions.md`; the line is in `return-annotations.md`. Answered 2026-12-22 (`-0007`), measured:
+  - `l := num ("," num)+ -> [$1, $2+]` is refused when the grammar loads, and so is `[$1, $2?]`: "the return template
+    `[$1, $2+]` is refused by grammars/return_annotation.ebnf: Backtrack at position 0".
+  - `--interpret-parse` exits 1. `--generate-parser` also exits 1 with the same line and writes no parser.
+  - `*` is the only spread suffix, and the EBNF book's row now says so.
+- **Read on the interpreter only, the generated half owed** (2026-12-22, `rust/target/eng171/ac/minor/minor_probe.py`):
+  - **`**` mixed into an array.** REF:293's form, and RB/operators.md:120-122, which says the mixed forms "do not
+    work".
+    - On `l := num ("," num)*` and `1,2,3`, `[$2**]` gives the four flattened children `, 2 , 3`.
+    - `[$1, $2**]` gives `1 , 2 , 3`, and `[$2**, $1]` gives `, 2 , 3 1`.
+    - So the interpreter flattens the mixed forms without complaint. Whether the generated parser does, as RB says
+      it does not, is the open half.
+  - **Template size**: REF:492-497 says depth 1 and 3 properties, SPEC:74-78 says no subset.
+    - `{p: $1, q: $2, r: $3, s: {t: $4, u: {v: $1}}}`, four properties nested three deep, gives
+      `{"p":"a","q":"b","r":"c","s":{"t":"d","u":{"v":"a"}}}`.
+    - REF's limits stand under its heading "Bootstrap Mode Limitations", which was not measured here.
+  - **Numbers**: integer-preserving at REF:162, `f64` at REF:532.
+    - `-> 42`, `3.14`, `0` and `-2` give `42`, `3.14`, `0` and `-2`.
+    - `-> 9007199254740993` gives `9007199254740992`.
+    - So a number is an `f64` (`UnifiedReturnAST::NumberLiteral { value: f64 }`), written without a fraction when it
+      is whole. An integer beyond 2^53 is rounded.
+  - **`null`**: `null` at REF:164, `{type: "null"}` at RB/references-and-literals.md:115.
+    - `-> null` gives JSON `null`, and `{min: $1, max: null}` gives `{"max":null,"min":"a"}`.
+    - RB's `{type: "null"}` is how the return-annotation grammar's own tree writes the literal (`null_literal := 'null'
+      -> {type: "null"}`), not the value a user's tree holds.
+
 ## Measurements: the interpreter half (2026-12-22)
 
 These readings are from the interpreter only, with one minimal grammar per question:
@@ -293,6 +320,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | `.10` | `ast_pipeline g.ebnf --generate-parser -o without.rs`, then the same with `--eliminate-left-recursion -o with.rs`; `cmp`: identical; sha256 `d842c54f2321dea3…` both | measured (code generation only) |
 | `2026-12-22` | `.14` | the codes emitted outside test modules counted from `rust/src/` (75: 11 return, 64 semantic); `$0` and `$0::1` generated under `PGEN_STRICT_ANNOTATION_VALIDATION=1 --trace`, without it, and strict without the trace: rc 0, rc 1 with the code under the trace, rc 0 silent, rc 1 counts only | measured |
 | `2026-12-22` | `.14` | the semantic book's range example on the interpreter with `$3` (`a-z`, `m-m` accepted; `z-a` refused) and with the old `$5` (every input refused, "could not resolve attribute reference '$5'"); the variant and the encodings read in the code | measured / read |
+| `2026-12-22` | `.14` | `minor_probe.py`, 14 cases on the interpreter; `--generate-parser` on the `$2+` grammar: rc 1, the same refusal, no parser written | measured |
 
 ## Commit Log
 
@@ -305,6 +333,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.4` | `PGEN-ANNOTATION-CONTRACT-0004` | point 3: the generated source read, the cause read in the code; the answer is "as a whole", the second application a defect, `ENGINE-UNIVERSAL-SERVICES.189` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0005` | `E_RET_POS_ZERO` retired; the specification's code list made whole (11 return, 64 semantic) and stable; `ENGINE-UNIVERSAL-SERVICES.190` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0006` | four minor points answered (`ParseContent::Shaped`, the `@source_encoding` default, the dropped `-> $2`, `$5` on three elements); `ENGINE-UNIVERSAL-SERVICES.191` opened |
+| `.14` | `PGEN-ANNOTATION-CONTRACT-0007` | `$N+` and `$N?` refused at load on both paths; the EBNF book's row corrected; four more points read on the interpreter |
 
 ## Changelog
 
@@ -323,3 +352,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   an error silent outside strict mode is `ENGINE-UNIVERSAL-SERVICES.190`.
 - `2026-12-22`: `.14` (`-0006`): four more minor points answered; a predicate argument that cannot resolve is
   `ENGINE-UNIVERSAL-SERVICES.191`.
+- `2026-12-22`: `.14` (`-0007`): `$N+` and `$N?` answered (refused at load); `**` mixed, template size, numbers and
+  `null` read on the interpreter.

@@ -60,7 +60,7 @@ flatten it:
 
 | Operator | Effect |
 | --- | --- |
-| `$N*` (also `$N+`, `$N?`) | spread the quantified capture's elements into the surrounding array |
+| `$N*` | spread the quantified capture's elements into the surrounding array; `*` is the only spread suffix: `$N+` and `$N?` are refused when the grammar loads ("the return template `[$1, $2+]` is refused by grammars/return_annotation.ebnf", measured 2026-12-22, `ANNOTATION-CONTRACT.14`) |
 | `$N**` | **flatten-spread** — spread one level deeper (recursive-spread) |
 | `$N::n*` | **extraction-spread** — take element `n` (or `first` / `last`) from each iteration, then spread |
 
