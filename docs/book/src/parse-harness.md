@@ -289,6 +289,57 @@ assert!(!compile_and_parse(Path::new("document.ebnf"), "\u{feff}a", &opts)?.acce
 assert!(compile_and_parse(Path::new("document.ebnf"), "a", &opts)?.accepted);
 ```
 
+A text nested deeper than a backend can follow gets **no verdict**, neither an acceptance nor a rejection: since
+2026-12-22 (`ENGINE-UNIVERSAL-SERVICES.177`, asked for by GRAMORPH) each backend says so with an error of its own.
+
+- **The generated parser** stops where its parse stack runs out (`.164`). The harness returns
+  `HarnessError::Resource { kind: ResourceKind::Depth, position, limit, stack_bytes }`: `position` is the byte where
+  the stack ran out, `limit` the parser frames live then (a generated parser has no depth setting, only its stack),
+  `stack_bytes` the stack the probe parsed on. The probe parses on the stack every host gives its parser:
+  `PGEN_PARSE_STACK_BYTES`, by default the host's memory divided by 64 and at least 96 MiB. Before `.177` it parsed on
+  `main`'s own stack, where a deep text could end the process instead.
+- **The interpreter** stops at 2000 nested rule entries (`INTERPRETER_DEPTH_LIMIT`, not configurable) and returns
+  `InterpretError::Resource { kind: ResourceKind::Depth, position, limit }`: `position` is the byte where the ceiling
+  was first met, `limit` is 2000. A cycle no longer costs depth: a rule entered again at the byte where it is already
+  open is refused there, by the check the generated parser makes (`check_cycle_id`), so the ceiling means only that
+  the text is too deep. The interpreter recurses on Rust's stack, about 18 KB a rule entry in a debug build, so since
+  `.187` its readings run where the stack suffices: on the calling thread when it has `INTERPRETER_STACK_BYTES`
+  (128 MiB) left, otherwise on a dedicated parse stack of at least that size. A caller on `main` or in a test thread
+  gets the verdict or `Resource`; before, its process ended at 114 levels of the text below on a 2 MiB stack.
+- **Nothing is kept after a stop.** If the bound is met anywhere in a reading, the whole reading has no verdict, under
+  either kind of choice. Under ordered choice an alternative cut by the bound could have matched, so a later
+  alternative's success would give another tree than an unbounded reading.
+
+The two bounds differ, so one text can be no verdict on one backend and a verdict on the other. A comparison of the
+two backends counts a resource stop apart, never as a disagreement. On GRAMORPH's grammar:
+
+```rust
+// nested.ebnf: `@entry: true` then `nested := "(" nested ")" | "x"`
+let deep = format!("{}x{}", "(".repeat(2200), ")".repeat(2200));
+match interpret_parse(Path::new("nested.ebnf"), &deep, &InterpretOptions::default()) {
+    // the 2001st entry of `nested`, at byte 2000
+    Err(InterpretError::Resource { kind: ResourceKind::Depth, position, limit }) => assert_eq!((position, limit), (2000, 2000)),
+    other => panic!("{other:?}"),
+}
+// the generated parser's stack follows 2200 levels
+assert!(compile_and_parse(Path::new("nested.ebnf"), &deep, &CompileAndParseOptions::default())?.accepted);
+```
+
+A tree comes back whole whatever its depth, and it can be freed on any stack (since 2026-12-22,
+`ENGINE-UNIVERSAL-SERVICES.186`). The tree of a nested text is as deep as the text: five JSON levels for each level
+of `nested`, so 2200 levels give a tree 11,003 deep. `serde_json` frees a value recursively, and a 2 MiB stack frees
+the tree of 509 levels of `nested` and no more (debug build); `ParseOutcome` therefore frees its own tree without
+recursion. A field cannot be moved out of
+an outcome: take the tree with `take()`, and free a deep one with `free_tree`:
+
+```rust
+use pgen::parse_harness::free_tree;
+let mut outcome = compile_and_parse(Path::new("nested.ebnf"), &deep, &CompileAndParseOptions::default())?;
+let tree = outcome.ast_json.take().expect("an accepted text has a tree");
+// … read `tree` …
+free_tree(tree); // dropping it as a `serde_json::Value` would recurse 11,003 levels
+```
+
 ### Driving rule methods on one parser: `compile_and_drive`
 
 `compile_and_parse` runs one parse from an entry rule. A second entry point of the same harness,
@@ -457,16 +508,20 @@ ast_pipeline my_grammar.ebnf --interpret-parse rust/target/in.txt
 It exits **0 on accept, 1 on reject**, prints the verdict line on stdout in both cases, exits **2** with no
 verdict line when the request is refused before any reading (since 2026-12-21, `ENGINE-UNIVERSAL-SERVICES.176`: a
 `--grammar-profile` the grammar does not declare, *"Error: Grammar 'profiles': profile 'unknown' is not
-declared by this grammar, which declares extended, stable"*), and takes
+declared by this grammar, which declares extended, stable"*), exits **3** with no verdict line when the reading
+met the interpreter's depth limit (since 2026-12-22, `ENGINE-UNIVERSAL-SERVICES.177`: the text is neither accepted
+nor rejected, see above), and takes
 `--interpret-entry-rule <RULE>` to start from a mid-grammar symbol (the fastest way to isolate which
 rule in a chain is failing) and `--interpret-parse-ast-json <FILE>` for the typed AST.
 
-⛔ **Its authority is the interpreter's — by verification, and the verification has a measured hole.**
-On a grammar whose `--lint-grammar` reports `left_recursion_unhandled > 0`, the two implementations
-have been measured returning **opposite verdicts** (the generated parsers block on `check_cycle_id`;
-the interpreter has no cycle guard at all, only a whole-stack depth ceiling). Cross-check such a
-grammar against the compile-and-run harness or the scratch slot before quoting a verdict. Tracked as
-`ENGINE-UNIVERSAL-SERVICES.14`.
+⛔ **Its authority is the interpreter's — by verification.** On a grammar whose `--lint-grammar` reports
+`left_recursion_unhandled > 0`, the two implementations were measured returning **opposite verdicts**
+until 2026-12-22: the generated parsers block on `check_cycle_id`, and the interpreter had no cycle
+guard, only a depth ceiling. Since `ENGINE-UNIVERSAL-SERVICES.177` the interpreter makes the same check,
+and the two banks that measured the divergence agree on every row on both oracles (20 of 20 and 26 of
+26). The sweep of the shipped grammars' surviving cycles (`ENGINE-UNIVERSAL-SERVICES.14`) is still
+owed; until it closes, cross-check such a grammar against the compile-and-run harness or the scratch
+slot before quoting a verdict.
 
 ### Why it is trustworthy — "by verification" (the hard case)
 
@@ -520,17 +575,20 @@ corpus needs it), and the full-corpus, all-registered-grammars byte-identity. As
 this platform, the honest statement is *divergence-free over the tested corpus with a shared core* — not
 a formal all-inputs proof.
 
-⛔ **One shape is now a MEASURED exception rather than an untested corner: an un-eliminated
-left-recursive cycle.** A generated parser breaks such a cycle with `check_cycle_id`, whose verdict
-names one blocking frame; the interpreter has no cycle guard at all and reaches the same situations
-through a whole-stack depth ceiling. On a six-rule indirect-left-recursive synthetic the two return
-**opposite verdicts on two of five inputs, in both directions**
-(`ENGINE-UNIVERSAL-SERVICES.13` slice 3, artifacts under
-`docs/tasks/artifacts/engine_universal_services/indirect_lr/`). The suites stay green because their
-one indirect-LR case has an escape hop that no probe input needs to traverse twice. Until
-`ENGINE-UNIVERSAL-SERVICES.14` closes, treat the interpreter's verdict on a grammar whose
-`--lint-grammar` reports `left_recursion_unhandled > 0` as **unverified**, and cross-check it against
-the compile-and-run harness or the scratch slot.
+⛔ **One shape was a MEASURED exception, and its cause is gone: an un-eliminated left-recursive
+cycle.** A generated parser breaks such a cycle with `check_cycle_id`, whose verdict names one
+blocking frame; until 2026-12-22 the interpreter had no cycle guard and reached the same situations
+through its depth ceiling. On a six-rule indirect-left-recursive synthetic the two returned
+**opposite verdicts on two of five inputs, in both directions** (`ENGINE-UNIVERSAL-SERVICES.13`
+slice 3, artifacts under `docs/tasks/artifacts/engine_universal_services/indirect_lr/`). Since
+`ENGINE-UNIVERSAL-SERVICES.177` the interpreter refuses a rule entered again at a byte where a live
+frame of the same rule began at or after it, and keeps out of its memo any failure that refusal
+touched, as the generated parser does; on both oracles the synthetic agrees on every row, verdict and
+byte, and the `guard_parses` bank on every verdict. A text past the interpreter's 2000 entries is no verdict (see
+*No verdict* above), never a rejection. Until `ENGINE-UNIVERSAL-SERVICES.14`'s sweep of the shipped
+grammars' surviving cycles closes, cross-check the interpreter's verdict on a grammar whose
+`--lint-grammar` reports `left_recursion_unhandled > 0` against the compile-and-run harness or the
+scratch slot.
 
 ## The differential-equivalence gate
 

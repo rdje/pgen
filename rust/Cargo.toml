@@ -89,7 +89,9 @@ path = "src/bin/coverage_gap_triage.rs"
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+# `unbounded_depth`: `ENGINE-UNIVERSAL-SERVICES.186`, the parse harness reads back a generated tree of any depth (five JSON
+# levels per level of a nested text; the default stops at 128). The feature adds `disable_recursion_limit` and nothing else.
+serde_json = { version = "1.0", features = ["unbounded_depth"] }
 anyhow = "1.0"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4.0", features = ["derive"] }

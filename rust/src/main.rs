@@ -926,12 +926,13 @@ fn main() -> Result<()> {
         pipeline_main,
     );
     // `ENGINE-UNIVERSAL-SERVICES.176`: a refused request exits 2, every other error 1 (what returning the error
-    // does), with the text returning it prints.
-    if let Err(err) = &result
-        && exit_code_for(err) == 2
-    {
-        eprintln!("Error: {err:?}");
-        std::process::exit(2);
+    // does), with the text returning it prints. `.177`: a reading that met a resource bound exits 3.
+    if let Err(err) = &result {
+        let code = exit_code_for(err);
+        if code != 1 {
+            eprintln!("Error: {err:?}");
+            std::process::exit(code);
+        }
     }
     result
 }
@@ -950,9 +951,29 @@ impl std::fmt::Display for UndeclaredProfile {
 
 impl std::error::Error for UndeclaredProfile {}
 
+/// `ENGINE-UNIVERSAL-SERVICES.177`: `--interpret-parse` met a resource bound (the interpreter's depth ceiling) and
+/// reached no verdict on the text. `main` exits 3 on it: neither a rejection (1) nor a refused request (2), so a caller
+/// may retry, or read the text another way. No `accepted=` line is printed.
+#[derive(Debug)]
+struct NoVerdict(String);
+
+impl std::fmt::Display for NoVerdict {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for NoVerdict {}
+
 /// The process's exit code for an error `pipeline_main` returned.
 fn exit_code_for(err: &anyhow::Error) -> i32 {
-    if err.chain().any(|cause| cause.is::<UndeclaredProfile>()) { 2 } else { 1 }
+    if err.chain().any(|cause| cause.is::<UndeclaredProfile>()) {
+        2
+    } else if err.chain().any(|cause| cause.is::<NoVerdict>()) {
+        3
+    } else {
+        1
+    }
 }
 
 /// `ENGINE-UNIVERSAL-SERVICES.176`: `check_requested_profile`'s refusal as `main` reports it, with `.171`'s text:
@@ -4827,11 +4848,15 @@ fn run_interpret_parse(
         entry,
         &input,
     )
-    .map_err(|err| {
-        anyhow::anyhow!(
+    .map_err(|err| match err {
+        // `ENGINE-UNIVERSAL-SERVICES.177`: no verdict, exit 3, with the byte where the bound was first met.
+        pgen::parse_harness_interpreter::InterpretError::Resource { .. } => {
+            anyhow::Error::new(NoVerdict(format!("Grammar '{}': {err}", grammar.grammar_name)))
+        }
+        err => anyhow::anyhow!(
             "interpreter could not run on grammar '{}': {err}",
             grammar.grammar_name
-        )
+        ),
     })?;
 
     // ⭐ Printed BEFORE the reject `bail!`, and on stdout, so the measurement is greppable in BOTH
@@ -7226,6 +7251,41 @@ mod tests {
         let failed = super::run_interpret_parse(&fixture(true), "/nonexistent/pgen_171.txt", Some("strict"), None, None)
             .expect_err("a declared profile, a missing input file");
         assert_eq!(super::exit_code_for(&failed), 1, "{failed:?}");
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177` (GRAMORPH's `depth-result`): `--interpret-parse` on a text nested past the
+    /// interpreter's ceiling reaches no verdict: exit 3, a line naming the depth limit and the byte where it was met,
+    /// and no `accepted=` line (the error returns before it is printed). A rejection keeps exit 1. On a large stack, as
+    /// the command line itself runs (`run_cli_main_on_dedicated_parse_stack`).
+    #[test]
+    fn eus177_a_depth_stop_exits_3_with_its_byte() {
+        let (deep_code, deep_text, rejected_code) = std::thread::Builder::new()
+            .stack_size(512 * 1024 * 1024)
+            .spawn(|| {
+                let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test_scratch/eus177_cli");
+                std::fs::create_dir_all(&dir).expect("scratch dir");
+                let grammar_path = dir.join("nested.ebnf");
+                std::fs::write(&grammar_path, "@entry: true\nnested := \"(\" nested \")\" | \"x\"\n").expect("grammar");
+                let deep_path = dir.join("deep.txt");
+                std::fs::write(&deep_path, format!("{}x{}", "(".repeat(2200), ")".repeat(2200))).expect("deep input");
+                let rejected_path = dir.join("rejected.txt");
+                std::fs::write(&rejected_path, "((y))").expect("rejected input");
+                let mut pipeline = RustASTPipeline::new(PipelineConfig::default());
+                let grammar = super::load_grammar_bundle(grammar_path.to_str().expect("utf-8 path"), &mut pipeline, None)
+                    .expect("load the grammar");
+                let deep = super::run_interpret_parse(&grammar, deep_path.to_str().expect("utf-8 path"), None, None, None)
+                    .expect_err("no verdict");
+                let rejected =
+                    super::run_interpret_parse(&grammar, rejected_path.to_str().expect("utf-8 path"), None, None, None)
+                        .expect_err("a rejection");
+                (super::exit_code_for(&deep), format!("{deep:?}"), super::exit_code_for(&rejected))
+            })
+            .expect("spawn")
+            .join()
+            .expect("the readings ran to their end");
+        assert_eq!(deep_code, 3, "{deep_text}");
+        assert!(deep_text.contains("depth limit") && deep_text.contains("at byte 2000"), "{deep_text}");
+        assert_eq!(rejected_code, 1);
     }
 
     /// A fixture's annotations with `@entry: true` on `rule`: what every grammar must declare.

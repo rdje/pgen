@@ -96,6 +96,10 @@ for probe in "${PROBES[@]}"; do
   grammar="$HERE/$probe.ebnf"
   if [[ $INTERP_ONLY -eq 0 ]]; then
     cp "$grammar" "$SCRATCH" || exit 2
+    # `ENGINE-UNIVERSAL-SERVICES.177` (2026-12-22): the slot keeps its committed header (`SCRATCH-SLOT-HEADER`,
+    # `PARSE-HARNESS.11`, 2026-08-15); a bare copy made `make focus_scratch` refuse every run since then.
+    bash scripts/check_scratch_slot_header.sh --restore-header >"$WORK/$probe.header.log" 2>&1 ||
+      { echo "header restore FAILED for $probe — see $WORK/$probe.header.log" >&2; exit 2; }
     make -C rust SHELL=/bin/bash focus_scratch >"$WORK/$probe.focus.log" 2>&1 ||
       { echo "focus_scratch FAILED for $probe — see $WORK/$probe.focus.log" >&2; exit 2; }
     (cd rust && cargo build --features generated_parsers --bin parseability_probe) \

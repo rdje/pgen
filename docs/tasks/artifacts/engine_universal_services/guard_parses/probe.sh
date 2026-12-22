@@ -74,6 +74,13 @@
 # entry alternative that rescues S1's interpreter parse — and the corrected cells are a divergence
 # pin, not a design claim. ⛔ No GEN cell was ever wrong: all 26 were predicted and measured correct.
 #
+# ⭐⭐ THE SIX DIVERGENCE PINS MOVED, 2026-12-22 (`ENGINE-UNIVERSAL-SERVICES.177`), AND THIS IS WHY THEY MAY. Since
+# `.177` the interpreter refuses a cycle where it closes, by the generated parser's own rule (`check_cycle_id`), so
+# it no longer reaches these rows through its depth ceiling. Measured on both oracles that day: every GEN cell as
+# pinned, all 12 structural rows as pinned, and the interpreter equal to GEN on all 26 rows, so `1A e2/e4/e6` read
+# REJECT and `2A e1/e3/e5` ACCEPT on both. Only INTERP cells changed, the cells this header calls a pin of a
+# known-divergent oracle; the divergence they pinned is what `.177` removed, and the declared count is now 0.
+#
 # HOW TO RUN (from the repository root) — ~15 minutes, most of it four probe rebuilds:
 #   bash docs/tasks/artifacts/engine_universal_services/guard_parses/probe.sh
 #
@@ -134,11 +141,11 @@ printf 'k = n;'                        > "$WORK/e7.txt"   # the RESIDUAL-FREE ho
 # `<arm>` is <grammar><admission>: 1A 1B 2A 2B.
 CASES=(
   "1A e1 ACCEPT ACCEPT  one cast: the un-eliminated grammar reaches it without recursing"
-  "1A e2 REJECT ACCEPT  ⛔⛔ THE DEFECT .13 OPENED: the runtime cycle guard refuses the chained cast"
+  "1A e2 REJECT REJECT  ⛔⛔ THE DEFECT .13 OPENED: the runtime cycle guard refuses the chained cast (both, since .177)"
   "1A e3 ACCEPT ACCEPT  a comment does not change the one-cast case"
-  "1A e4 REJECT ACCEPT  ⛔ nor the chained one"
+  "1A e4 REJECT REJECT  ⛔ nor the chained one"
   "1A e5 ACCEPT ACCEPT  the seeded single cast is reachable"
-  "1A e6 REJECT ACCEPT  ⛔ the seeded chain is not"
+  "1A e6 REJECT REJECT  ⛔ the seeded chain is not"
   "1A e7 ACCEPT ACCEPT  the residual-free holder, unaffected either way"
 
   "1B e1 ACCEPT ACCEPT  ~ not guard-discriminating on S1: alt#1 can parse it unguarded"
@@ -149,6 +156,8 @@ CASES=(
   "1B e6 ACCEPT ACCEPT  ⭐ FLIP vs 1A — admission"
   "1B e7 ACCEPT ACCEPT  ⭐⭐ THE CALL-SITE-SCOPING ROW: the residual-free holder is UNHARMED (g4 REJECTS it)"
 
+  # (History: the block below describes the interpreter BEFORE `.177`, 2026-12-22; since then it makes the
+  #  generated parser's cycle check and these rows agree on both oracles. See the header.)
   # ⛔⛔ THE INTERP COLUMN HERE RUNS THE OTHER WAY, AND THAT IS .14's TITLE ("in BOTH directions").
   # On S1 the interpreter ACCEPTs what the generated parser refuses; on S2 it REJECTs what the
   # generated parser accepts. The one difference between the grammars is S1's second entry
@@ -158,11 +167,11 @@ CASES=(
   # on S2 there is nothing to rescue it. ⛔ These six verdicts are a PIN OF A KNOWN-DIVERGENT ORACLE,
   # not a design claim: nothing in the design says what a cycle-guardless interpreter does at its
   # ceiling. Every design claim in this bank lives in the GEN column.
-  "2A e1 ACCEPT REJECT  ⛔⛔ .14 IN THE OTHER DIRECTION: GEN accepts, the interpreter hits its depth ceiling"
+  "2A e1 ACCEPT ACCEPT  .14's other direction, closed by .177: the interpreter no longer reaches its depth ceiling here"
   "2A e2 REJECT REJECT  the cycle guard again — here the two oracles happen to AGREE, for different reasons"
-  "2A e3 ACCEPT REJECT  ⛔ a comment does not change either verdict"
+  "2A e3 ACCEPT ACCEPT  a comment does not change either verdict"
   "2A e4 REJECT REJECT  and the chained case agrees too"
-  "2A e5 ACCEPT REJECT  ⛔ the seeded single cast: GEN reaches it, the interpreter does not"
+  "2A e5 ACCEPT ACCEPT  the seeded single cast: both reach it since .177"
   "2A e6 REJECT REJECT  the seeded chain fails on both"
 
   "2B e1 ACCEPT ACCEPT  ⭐⭐ THE LOOP-GUARD ROW: the star must stop at zero iterations or the holder starves"
@@ -280,6 +289,9 @@ run_arm() {
   local arm="$1" grammar="$2" mode="$3"
   ARM_RAN=1
   cp "$grammar" "$SCRATCH" || return 1
+  # `ENGINE-UNIVERSAL-SERVICES.177` (2026-12-22): the slot keeps its committed header (`SCRATCH-SLOT-HEADER`,
+  # `PARSE-HARNESS.11`, 2026-08-15); a bare copy made `make focus_scratch` refuse every run since then.
+  bash scripts/check_scratch_slot_header.sh --restore-header >"$WORK/arm$arm.header.log" 2>&1 || return 1
   # ⛔ `make focus_scratch` FIRST in every arm, even the narrowed one: it is what regenerates
   # `generated/scratch.json` from the fixture. The narrowed arm then re-runs ONLY the generator step
   # on that same JSON, so the two arms of a grammar compile the identical front-end output and the

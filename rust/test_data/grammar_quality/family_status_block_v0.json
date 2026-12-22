@@ -285,6 +285,7 @@
     "trees": {
       "ANNOT-CLOSURE": "cross-cutting",
       "ANNOTATION-COMPOSITION": "cross-cutting",
+      "ANNOTATION-CONTRACT": "cross-cutting",
       "ANNOTATION-PLACEMENT": "cross-cutting",
       "API-REFERENCE": "process",
       "BIN-BUILD-INTEGRITY": "process",

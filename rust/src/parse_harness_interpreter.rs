@@ -83,8 +83,30 @@ use crate::ast_pipeline::{
 
 pub use crate::parse_harness::ParseOutcome;
 
+/// `ENGINE-UNIVERSAL-SERVICES.177`: the interpreter's ceiling of nested rule entries. A reading that meets it ends in
+/// [`InterpretError::Resource`]. Not configurable: a later knob keeps this as its default (GRAMORPH, 2026-12-21).
+pub const INTERPRETER_DEPTH_LIMIT: usize = 2000;
+
+/// `ENGINE-UNIVERSAL-SERVICES.177`: the resource a reading ran out of. One kind today.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResourceKind {
+    /// The text nests deeper than the reading can follow: the interpreter's ceiling of nested rule entries, or the
+    /// generated parser's stack.
+    Depth,
+}
+
+impl ResourceKind {
+    /// The kind's name as the command line and the harness's probe write it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ResourceKind::Depth => "depth",
+        }
+    }
+}
+
 /// A structured failure of the interpreter's *setup* plumbing (loading / normalizing the grammar, an
-/// unknown entry rule, or a profile the grammar does not declare). A *parse rejection* is NOT an error — it is a successful [`ParseOutcome`]
+/// unknown entry rule, or a profile the grammar does not declare), or a reading that reached no verdict
+/// ([`InterpretError::Resource`]). A *parse rejection* is NOT an error — it is a successful [`ParseOutcome`]
 /// with `accepted == false`, exactly as for [`crate::parse_harness::compile_and_parse`].
 #[derive(Debug)]
 pub enum InterpretError {
@@ -101,6 +123,12 @@ pub enum InterpretError {
     UnknownProfile { requested: String, declared: Vec<String> },
     /// The grammar has no rules at all (empty `rule_order`).
     EmptyGrammar,
+    /// `ENGINE-UNIVERSAL-SERVICES.177`: the reading met a resource bound and reached NO verdict on the text, neither
+    /// an acceptance nor a rejection. Depth: some rule was refused because `limit` rule entries were already open,
+    /// and every alternative after it was judged as if that rule did not match, so the whole reading has no answer,
+    /// as a generated parse that met the end of its stack has none (`.164`). `position` is the byte offset where the
+    /// bound was first met; `limit` is the ceiling in force, 2000 nested rule entries.
+    Resource { kind: ResourceKind, position: usize, limit: usize },
 }
 
 impl fmt::Display for InterpretError {
@@ -123,6 +151,10 @@ impl fmt::Display for InterpretError {
             InterpretError::EmptyGrammar => {
                 write!(f, "parse-harness interpreter: grammar defines no rules")
             }
+            InterpretError::Resource { kind: ResourceKind::Depth, position, limit } => write!(
+                f,
+                "parse-harness interpreter: depth limit of {limit} nested rule entries met at byte {position}: no verdict on the text"
+            ),
         }
     }
 }
@@ -328,7 +360,7 @@ pub fn interpret_read_refusal(
         None,
         true,
     )
-    .map(|(outcome, _)| outcome.refusal)
+    .map(|(mut outcome, _)| outcome.refusal.take())
 }
 
 /// STIMULI-SIGNOFF.4.3 (design §3.2 front-end (b)): like [`interpret_parse_gen_ast`], but with the
@@ -362,12 +394,59 @@ pub fn interpret_parse_gen_ast_with_selections(
     )
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.187`: the stack a reading may need to reach [`INTERPRETER_DEPTH_LIMIT`]. The interpreter
+/// recurses on Rust's stack, so a reading needs room for its deepest text; measured on a debug build, 2000 entries of
+/// `nested := "(" nested ")" | "x"` need 35,707 KiB (about 18 KB an entry). This is that figure with a margin of
+/// three and a half for rules whose bodies nest further. A caller with less stack left gets a dedicated parse stack of
+/// at least this size: before `.187` such a caller's process ended at 114 levels on 2 MiB, at 458 on 8 MiB (measured).
+pub const INTERPRETER_STACK_BYTES: usize = 128 * 1024 * 1024;
+
 /// `ENGINE-UNIVERSAL-SERVICES.149`: mirror the hosts of a generated parser. A text the requested
 /// profile's reading refuses is read once more under the profile the grammar says it includes
 /// (`@profile_includes`), from a fresh state, as a new generated parser would. The refusal pass
-/// reads the requested profile alone, as the generated `read_refusal` does.
+/// reads the requested profile alone, as the generated `read_refusal` does. Since `.187` the readings run where the
+/// stack suffices ([`INTERPRETER_STACK_BYTES`]).
 #[allow(clippy::too_many_arguments)]
 fn interpret_parse_gen_ast_core(
+    grammar_name: &str,
+    active_profile: Option<&str>,
+    grammar_tree: &HashMap<String, ASTNode>,
+    rule_order: &[String],
+    annotations: Option<&Annotations>,
+    entry: Option<&str>,
+    input: &str,
+    selection_recorder: Option<SelectionRecorder>,
+    refusal_pass: bool,
+) -> Result<(ParseOutcome, Vec<BranchSelectionLogEntry>), InterpretError> {
+    let reservation = crate::dedicated_parse_stack::dedicated_parse_stack_bytes().max(INTERPRETER_STACK_BYTES);
+    crate::dedicated_parse_stack::run_scoped_where_the_stack_suffices(
+        "pgen-interpret",
+        INTERPRETER_STACK_BYTES,
+        reservation,
+        move || {
+            interpret_parse_gen_ast_core_here(
+                grammar_name,
+                active_profile,
+                grammar_tree,
+                rule_order,
+                annotations,
+                entry,
+                input,
+                selection_recorder,
+                refusal_pass,
+            )
+        },
+    )
+    .unwrap_or_else(|stopped| match stopped {
+        crate::dedicated_parse_stack::DedicatedParseStackError::Panic(payload) => std::panic::resume_unwind(payload),
+        crate::dedicated_parse_stack::DedicatedParseStackError::Spawn(err) => {
+            Err(InterpretError::Load(format!("no parse stack for the reading: {err}")))
+        }
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn interpret_parse_gen_ast_core_here(
     grammar_name: &str,
     active_profile: Option<&str>,
     grammar_tree: &HashMap<String, ASTNode>,
@@ -400,9 +479,17 @@ fn interpret_parse_gen_ast_core(
         selection_recorder,
         refusal_pass,
         &mut included,
-    )?;
-    let Some(included) = included.filter(|_| !first.0.accepted && !refusal_pass) else {
-        return Ok(first);
+    );
+    // `ENGINE-UNIVERSAL-SERVICES.177`: as `read_with_profile_inclusion`, the generated parser's door: a first reading
+    // that did not accept, a rejection or no verdict (`Resource`), is read again under the included profile; an
+    // acceptance there stands, anything else gives back the first reading. A setup error is not read again.
+    let first_accepted = match &first {
+        Ok(reading) => reading.0.accepted,
+        Err(InterpretError::Resource { .. }) => false,
+        Err(_) => return first,
+    };
+    let Some(included) = included.filter(|_| !first_accepted && !refusal_pass) else {
+        return first;
     };
     let mut not_read = None;
     let second = interpret_parse_gen_ast_once(
@@ -416,8 +503,12 @@ fn interpret_parse_gen_ast_core(
         record_selections.then(|| SelectionRecorder::for_grammar(grammar_tree)),
         false,
         &mut not_read,
-    )?;
-    Ok(if second.0.accepted { second } else { first })
+    );
+    match second {
+        Ok(second) if second.0.accepted => Ok(second),
+        Ok(_) | Err(InterpretError::Resource { .. }) => first,
+        Err(setup) => Err(setup),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -528,15 +619,16 @@ fn interpret_parse_gen_ast_once(
         position: 0,
         furthest_position: 0,
         depth: 0,
-        max_depth: 2000,
+        max_depth: INTERPRETER_DEPTH_LIMIT,
+        ceiling_position: None,
+        rule_frames: Vec::new(),
+        frames_start_in_order: true,
         // SV-CORPUS-GRAD.3.12 — see the field's doc comment.
-        recursion_block_events: 0,
+        recursion_block_floor: usize::MAX,
         semantic_state,
         compiled_sem,
         memo: rustc_hash::FxHashMap::default(),
         memo_fail: rustc_hash::FxHashSet::default(),
-        // ENGINE-UNIVERSAL-SERVICES.43 — see the field's doc comment.
-        memo_fail_depth_gated: rustc_hash::FxHashMap::default(),
         memo_fail_tainted: rustc_hash::FxHashMap::default(),
         value_constraints,
         selection_recorder,
@@ -611,6 +703,12 @@ fn interpret_parse_gen_ast_once(
             refusal: None,
         },
     };
+    // `ENGINE-UNIVERSAL-SERVICES.177`: a reading that met the ceiling anywhere, the trailing layout included, has no
+    // outcome of its own, be it a tree or a mismatch, under either kind of choice: as the generated parser's
+    // `unless_the_stack_was_spent` (`.164`).
+    if let Some(position) = interp.ceiling_position {
+        return Err(InterpretError::Resource { kind: ResourceKind::Depth, position, limit: interp.max_depth });
+    }
     outcome.refusal = interp.refusal_hit.take();
     // STIMULI-SIGNOFF.4.3: only an ACCEPTED parse yields a derivation — a rejected/prefix parse's
     // residual entries are not a derivation and are dropped.
@@ -926,21 +1024,28 @@ struct Interp<'g, 'i> {
     /// each rule entry, exactly as the generated parser does. This is the A2.2/A2.3-grade reject locus.
     furthest_position: usize,
     depth: usize,
+    /// The ceiling of nested rule entries ([`INTERPRETER_DEPTH_LIMIT`]).
     max_depth: usize,
-    /// SV-CORPUS-GRAD.3.12 — RECURSION-TAINT COUNTER, the interpreter's form of the generated
-    /// parser's `recursion_block_floor`. Monotone count of recursion-ceiling rejections taken
-    /// during this parse. Such a rejection is a fact about how deep the live rule stack happens to
-    /// be, NOT about `(rule, position)` — so a body that hit one must not be filed under the memo's
-    /// `(rule, position)` key and replayed from a shallower stack. `memoized_call` snapshots this
-    /// before a body and refuses to cache the attempt if it moved.
-    ///
-    /// A COUNTER here, a frame FLOOR there, and both are exact: the generated parsers block on
-    /// `check_cycle_id`, whose verdict names one blocking frame, so a block owned by the memoized
-    /// rule's own subtree is harmless and must not be treated as taint. The interpreter has no
-    /// cycle guard at all — the depth ceiling is its whole runtime-cycle-breaking path — and that
-    /// ceiling is a statement about the WHOLE stack, i.e. always caller-dependent. Its floor would
-    /// therefore be 0 at every site, which is what "any hit taints" already means.
-    recursion_block_events: u64,
+    /// `ENGINE-UNIVERSAL-SERVICES.177` — where the ceiling was first met, once and for the whole reading. From then on
+    /// every rule entry is refused at once, so the way back costs one refusal for each alternative left and no second
+    /// descent, and the reading ends in [`InterpretError::Resource`] whatever its outcome: some rule was refused for
+    /// lack of depth, and every alternative after it was judged as if that rule did not match. The generated parser
+    /// does the same with its stack (`RecursionGuard::ceiling_position`, `unless_the_stack_was_spent`, `.164`).
+    ceiling_position: Option<usize>,
+    /// `ENGINE-UNIVERSAL-SERVICES.177` — the live rule entries, `(rule, start byte)`, oldest first: the interpreter's
+    /// form of the generated `RecursionGuard::rule_id_stack`, read by the cycle check ([`Self::blocking_frame`]).
+    rule_frames: Vec<(&'static str, usize)>,
+    /// Mirror of `RecursionGuard::starts_in_order`: every frame began at or after the one below it, so the cycle check
+    /// may stop at the first frame that began before the position it asks about. Cleared for the reading once a frame
+    /// begins before its parent (a lookbehind), when the whole stack is read.
+    frames_start_in_order: bool,
+    /// SV-CORPUS-GRAD.3.12 — the RECURSION-TAINT FLOOR, mirror of the generated parser's `recursion_block_floor`
+    /// (`ENGINE-UNIVERSAL-SERVICES.177`; a counter of ceiling trips before it). The lowest index into `rule_frames` of
+    /// a frame that blocked a cycle while the current body ran, `usize::MAX` for none. A block by a frame below the
+    /// memoized rule's own makes the body's FAILURE a fact about its callers, not about `(rule, position)`, so
+    /// `memoized_call` does not file it; a block owned by the body's own subtree is harmless. A SUCCESS is filed
+    /// either way, as on the generated side, where refusing it regressed four corpus files.
+    recursion_block_floor: usize,
     /// Reused VERBATIM (Section A): speculation snapshots/restores it, faithfully. Populated by the
     /// `.6.2` semantic-directive orchestration mirror (`with_rule_transaction` + the branch machinery);
     /// for a grammar with no semantic directives it stays empty, so it never perturbs the typed AST.
@@ -962,27 +1067,6 @@ struct Interp<'g, 'i> {
     memo: rustc_hash::FxHashMap<(&'static str, usize), InterpMemoEntry<'i>>,
     /// The failure half of the split memo (see `memo`).
     memo_fail: rustc_hash::FxHashSet<(&'static str, usize)>,
-    /// ENGINE-UNIVERSAL-SERVICES.43 — DEPTH-GATED failures: the half of the recursion taint that
-    /// is a fact about the stack's DEPTH rather than its CONTENT, and is therefore replayable under
-    /// a condition the memo key CAN carry. Maps `(rule, position)` to the entry depth at which the
-    /// body failed; a hit replays only while the live depth is at least that deep.
-    ///
-    /// Sound because the depth ceiling is MONOTONE in depth: re-entering the same rule at the same
-    /// position from a deeper stack prunes every node this attempt pruned and possibly more, so a
-    /// FAILURE at depth `D` is a failure at every depth `>= D`. The interpreter has no cycle guard —
-    /// the ceiling is its whole runtime recursion-blocking path — so depth is its ONLY stack
-    /// dependence, and `recursion_block_events` moving is exactly "a depth block happened here".
-    /// (The generated parsers DO have a cycle guard, so they keep the content-scoped taint in
-    /// `recursion_block_floor` and only the ceiling in this channel — see `ast_based_generator.rs`.)
-    ///
-    /// ⛔ Before this, a ceiling-blocked failure was not cached at all, so ONE trip disabled failure
-    /// memoisation for every enclosing body and the bound degenerated into an exponential re-search.
-    /// MEASURED on the isolating synthetic
-    /// `docs/tasks/artifacts/engine_universal_services/deep_nesting_cliff/ceiling_taint_probe.ebnf`:
-    /// 398 parens 0.03 s accepted, 400 parens NO RESULT in 20 s — and the same grammar with the
-    /// 3-way fan-out removed rejects 1000 parens instantly, which is the control proving the cost is
-    /// the RE-EXPLORATION and not the ceiling.
-    memo_fail_depth_gated: rustc_hash::FxHashMap<(&'static str, usize), usize>,
     /// STIMULI-SIGNOFF.13.2 — the SC-08 value-constraint guard mirror's per-rule constraint sets
     /// (`@enum` / `@regex` / `@range` / `@len`), computed once at construction via the SAME shared
     /// resolution codegen compiles the emitted guards from
@@ -1080,20 +1164,43 @@ impl<'g, 'i> Interp<'g, 'i> {
     /// `span`). Mirrors a generated `parse_<rule>` method: bump `furthest_position` at entry, run the
     /// body (with its return-annotation transform), wrap in a `ParseNode`.
     fn parse_rule(&mut self, rule_name: &str) -> ParseResult<ParseNode<'i>> {
-        self.depth += 1;
-        if self.depth > self.max_depth {
-            self.depth -= 1;
-            // SV-CORPUS-GRAD.3.12 — mark the enclosing bodies RECURSION-TAINTED so none of them is
-            // memoized: this rejection is stack-depth-dependent, and the memo key is not.
-            self.recursion_block_events += 1;
-            return Err(ParseError::RecursionDepthExceeded {
-                position: self.position,
-                depth: self.depth,
-            });
+        if self.depth >= self.max_depth || self.ceiling_position.is_some() {
+            return Err(self.at_the_ceiling());
         }
+        self.depth += 1;
         let result = self.parse_rule_inner(rule_name);
         self.depth -= 1;
         result
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177` — a rule entry past the ceiling, or any entry once it was met: the first one
+    /// records where, for the whole reading ([`Self::ceiling_position`]).
+    #[cold]
+    #[inline(never)]
+    fn at_the_ceiling(&mut self) -> ParseError {
+        let position = self.position;
+        if self.ceiling_position.is_none() {
+            self.ceiling_position = Some(position);
+        }
+        ParseError::RecursionDepthExceeded { position, depth: self.depth + 1 }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177` — the cycle check, mirror of the generated `RecursionGuard::check_cycle_id`: a
+    /// live entry of `rule` that began at `position` or later blocks this one (the OLDEST such frame names the
+    /// verdict). Newest frame first; with the starts in order the first frame that began before `position` ends the
+    /// search, so what is read is the chain of rules entered here, not the whole stack.
+    fn blocking_frame(&self, rule: &'static str, position: usize) -> Option<(usize, usize)> {
+        let mut blocking = None;
+        for (index, &(frame_rule, start)) in self.rule_frames.iter().enumerate().rev() {
+            if start < position {
+                if self.frames_start_in_order {
+                    break;
+                }
+            } else if frame_rule == rule {
+                blocking = Some((index, start));
+            }
+        }
+        blocking
     }
 
     fn parse_rule_inner(&mut self, rule_name: &str) -> ParseResult<ParseNode<'i>> {
@@ -1122,6 +1229,23 @@ impl<'g, 'i> Interp<'g, 'i> {
             return Err(ParseError::Backtrack { position: start_pos });
         }
 
+        // `ENGINE-UNIVERSAL-SERVICES.177`: the cycle check comes first, as in the generated rule method. Until it the
+        // depth ceiling was the interpreter's only way out of a cycle, so a cycle cost 2000 entries and the reading
+        // went on after them; now a cycle is refused where it closes, and the ceiling means the text is too deep.
+        let interned_rule_ref = intern_ref(rule_name);
+        let interned_rule = *interned_rule_ref;
+        if let Some((frame, start)) = self.blocking_frame(interned_rule, start_pos) {
+            // SV-CORPUS-GRAD.3.12 — record the BLOCKING FRAME, so only the bodies whose outcome depends on a frame
+            // outside themselves are kept out of the memo.
+            if frame < self.recursion_block_floor {
+                self.recursion_block_floor = frame;
+            }
+            return Err(ParseError::InvalidSyntax {
+                message: if start == start_pos { "Infinite recursion detected" } else { "Left recursion detected" },
+                position: start_pos,
+            });
+        }
+
         // furthest_position is updated at rule entry, monotonically (never decremented on backtrack).
         if self.position > self.furthest_position {
             self.furthest_position = self.position;
@@ -1147,8 +1271,12 @@ impl<'g, 'i> Interp<'g, 'i> {
         // TRANSACTION (pre gates → body → effects → imports → post gates → exports → commit) WRAPS the
         // memo, so a rule's own gates/effects are re-evaluated fresh on every memo hit; the memo caches
         // only the BODY's `(node, raw, semantic_delta)`.
-        let interned_rule_ref = intern_ref(rule_name);
-        let interned_rule = *interned_rule_ref;
+        // `ENGINE-UNIVERSAL-SERVICES.177`: the frame the cycle check reads, after the profile gate as the generated
+        // `enter_id` is, and popped at the one exit below.
+        if self.rule_frames.last().is_some_and(|&(_, start)| start > start_pos) {
+            self.frames_start_in_order = false;
+        }
+        self.rule_frames.push((interned_rule, start_pos));
         let outcome = self.with_rule_transaction(interned_rule, |s| {
             s.memoized_call(interned_rule, |s| {
                 // FINAL-PHASE-PREDICATE.2: a raw-view `phase: final` predicate
@@ -1197,6 +1325,7 @@ impl<'g, 'i> Interp<'g, 'i> {
                 end: node.span.end as usize,
             });
         }
+        self.rule_frames.pop();
         outcome
     }
 
@@ -1408,48 +1537,25 @@ impl<'g, 'i> Interp<'g, 'i> {
             }
             return Ok((node, raw));
         }
-        // ENGINE-UNIVERSAL-SERVICES.43 — DEPTH-GATED failure replay. Deliberately checked AFTER the
-        // success memo, so a derivation that really WAS found still wins: a recursion guard limits
-        // the SEARCH, not the LANGUAGE, and replaying a found derivation from a deeper stack is the
-        // documented, measured policy on the success side. Guarded on `recursion_block_events` so a
-        // parse that never trips the ceiling — every ordinary parse — pays one predictable integer
-        // compare and never touches the map.
-        if self.recursion_block_events != 0 {
-            if let Some(&memo_min_depth) = self.memo_fail_depth_gated.get(&key) {
-                if self.depth >= memo_min_depth {
-                    return Err(ParseError::Backtrack { position: key.1 });
-                }
-            }
-        }
         let memo_entry_checkpoint = self.semantic_state.checkpoint();
         let memo_taint_snapshot = self.semantic_state.store_dependence();
-        // SV-CORPUS-GRAD.3.12 — RECURSION-TAINT snapshot (mirror of the generated template).
-        let memo_recursion_snapshot = self.recursion_block_events;
-        // ENGINE-UNIVERSAL-SERVICES.43 — the depth this body is being attempted at. `parse_rule`
-        // has already counted this rule's own frame, so it is the depth a replay must match or
-        // exceed for a ceiling-blocked failure to still hold.
-        let memo_recursion_entry_depth = self.depth;
+        // SV-CORPUS-GRAD.3.12 — RECURSION-TAINT scope (mirror of the generated template). This rule's own frame is
+        // already pushed (`parse_rule_inner` pushes it before the transaction), so `rule_frames.len() - 1` IS its index.
+        let memo_recursion_saved_floor = self.recursion_block_floor;
+        self.recursion_block_floor = usize::MAX;
+        let memo_recursion_entry_depth = self.rule_frames.len();
         let memo_selection_start = self.selection_log_len();
         let result = f(self);
         let memo_store_tainted =
             self.semantic_state.store_dependence() != memo_taint_snapshot;
-        // SV-CORPUS-GRAD.3.12 — a body that hit the recursion ceiling produced a stack-dependent
-        // outcome; caching that FAILURE under the stack-blind key replays a refusal in a context
-        // that would have parsed. Failures only, mirroring the generated template: a cached
-        // SUCCESS is a derivation that really was found, and replaying it is how a cyclic
-        // construct parses at all (measured on the generated side: refusing it regressed 4 corpus
-        // files pass→fail).
-        if result.is_err() && self.recursion_block_events != memo_recursion_snapshot {
-            // ENGINE-UNIVERSAL-SERVICES.43 — the outcome is stack-DEPTH-dependent, which the plain
-            // `(rule, position)` key cannot carry — but a depth STAMP can, and the ceiling is
-            // monotone in depth, so file it depth-gated rather than throwing it away. Refusing it
-            // outright is what made one ceiling trip disable failure memoisation for the whole
-            // remaining parse. A store-tainted body is still not cached here: that axis needs its
-            // own epoch validation, and the two conditions are not composed in one entry.
-            if !memo_store_tainted {
-                self.memo_fail_depth_gated
-                    .insert(key, memo_recursion_entry_depth);
-            }
+        // SV-CORPUS-GRAD.3.12 — a body blocked by a frame BELOW its own produced a caller-dependent outcome; caching
+        // that FAILURE under the stack-blind key replays a refusal in a context that would have parsed. Failures only,
+        // mirroring the generated template: a cached SUCCESS is a derivation that really was found, and replaying it
+        // is how a cyclic construct parses at all (measured on the generated side: refusing it regressed 4 corpus
+        // files pass→fail). A ceiling trip needs no care here: it ends the reading with no verdict (`.177`).
+        let memo_recursion_floor = self.recursion_block_floor;
+        self.recursion_block_floor = memo_recursion_saved_floor.min(memo_recursion_floor);
+        if result.is_err() && memo_recursion_floor < memo_recursion_entry_depth.saturating_sub(1) {
             return result;
         }
         match &result {
@@ -4564,5 +4670,170 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177`: the readings of this module's depth tests run on a large stack, as the combinator
+    /// suite's do: a test thread's default stack may end before 2000 nested rule entries do.
+    fn eus177_on_a_large_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+        std::thread::Builder::new()
+            .stack_size(512 * 1024 * 1024)
+            .spawn(f)
+            .expect("spawn")
+            .join()
+            .expect("the reading ran to its end")
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177`: `levels` opening parentheses, an `x`, and as many closing ones.
+    #[cfg(feature = "ebnf_dual_run")]
+    fn eus177_nested(levels: usize) -> String {
+        format!("{}x{}", "(".repeat(levels), ")".repeat(levels))
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177`: a grammar of this module's scratch directory, loaded as `interpret_parse` loads it.
+    #[cfg(feature = "ebnf_dual_run")]
+    fn eus177_load(file: &str, body: &str) -> (HashMap<String, ASTNode>, Vec<String>, Option<Annotations>, String) {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test_scratch/eus177_depth");
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let grammar = dir.join(file);
+        std::fs::write(&grammar, body).expect("write grammar");
+        load_normalized_gen_ast_for_interpret(&grammar).expect("load")
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177` (GRAMORPH's `depth-result` report): a text nested past the ceiling is no verdict,
+    /// neither an acceptance nor a rejection, and says where the ceiling was met. GRAMORPH's bounded pair keeps its
+    /// verdicts. Each level of `nested` is one rule entry, so 1999 levels open 2000 entries and are read, and 2000
+    /// levels meet the ceiling at their 2001st entry, at byte 2000.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn eus177_a_text_past_the_ceiling_has_no_verdict() {
+        let readings = eus177_on_a_large_stack(|| {
+            let (tree, order, annotations, name) =
+                eus177_load("nested.ebnf", "@entry: true\nnested := \"(\" nested \")\" | \"x\"\n");
+            let read = |input: String| interpret_parse_gen_ast(&name, None, &tree, &order, annotations.as_ref(), None, &input);
+            [
+                read("((x))".to_string()),
+                read("((y))".to_string()),
+                read(eus177_nested(INTERPRETER_DEPTH_LIMIT - 1)),
+                read(eus177_nested(INTERPRETER_DEPTH_LIMIT)),
+                read(eus177_nested(INTERPRETER_DEPTH_LIMIT + 200)),
+            ]
+            .map(|reading| reading.map(|outcome| outcome.accepted).map_err(|err| format!("{err:?}")))
+        });
+        let resource = format!(
+            "{:?}",
+            InterpretError::Resource { kind: ResourceKind::Depth, position: INTERPRETER_DEPTH_LIMIT, limit: INTERPRETER_DEPTH_LIMIT }
+        );
+        assert_eq!(
+            readings,
+            [Ok(true), Ok(false), Ok(true), Err(resource.clone()), Err(resource)],
+            "((x)), ((y)), 1999, 2000 and 2200 levels"
+        );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177` (GRAMORPH's question): under ordered choice an alternative cut by the ceiling
+    /// cannot be overtaken by a later one. Through 2026-12-21 the ceiling's refusal was an ordinary failure, so the
+    /// regex alternative read the 2200 levels as `parens` where the unbounded reading is `nested`: an acceptance with
+    /// another tree. Now the reading has no verdict; a shallow text keeps the first alternative's tree.
+    /// `ENGINE-UNIVERSAL-SERVICES.187`: a caller on a small stack gets the interpreter's verdicts, not the end of its
+    /// process. A test thread's default stack is 2 MiB, where the interpreter once read 113 levels of `nested` and the
+    /// 114th ended the process: the reading now runs on a dedicated parse stack, and the outcome is freed here.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn eus187_a_caller_on_a_small_stack_gets_the_verdicts() {
+        let readings = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                let (tree, order, annotations, name) =
+                    eus177_load("nested_small_stack.ebnf", "@entry: true\nnested := \"(\" nested \")\" | \"x\"\n");
+                [1999, 2200]
+                    .map(|levels| {
+                        match interpret_parse_gen_ast(&name, None, &tree, &order, annotations.as_ref(), None, &eus177_nested(levels)) {
+                            Ok(outcome) => Ok(outcome.accepted),
+                            Err(InterpretError::Resource { position, limit, .. }) => Err((position, limit)),
+                            Err(other) => panic!("{other}"),
+                        }
+                    })
+            })
+            .expect("spawn")
+            .join()
+            .expect("the readings ran to their end");
+        assert_eq!(readings, [Ok(true), Err((2000, 2000))]);
+    }
+
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn eus177_an_ordered_choice_keeps_no_success_after_a_trip() {
+        let (shallow, deep) = eus177_on_a_large_stack(|| {
+            let (tree, order, annotations, name) = eus177_load(
+                "ordered.ebnf",
+                concat!(
+                    "@entry: true\n",
+                    "@branch_policy: ordered\n",
+                    "start := nested | parens\n",
+                    "nested := \"(\" nested \")\" | \"x\"\n",
+                    "parens := /[()x]+/\n",
+                ),
+            );
+            let read = |input: String| interpret_parse_gen_ast(&name, None, &tree, &order, annotations.as_ref(), None, &input);
+            (read(eus177_nested(2)), read(eus177_nested(INTERPRETER_DEPTH_LIMIT + 200)))
+        });
+        let shallow = shallow.expect("a shallow text is read");
+        assert!(shallow.accepted, "{shallow:?}");
+        let tree = shallow.ast_json.as_ref().expect("an accepted reading has a tree").to_string();
+        assert!(tree.contains("\"nested\"") && !tree.contains("\"parens\""), "the first alternative's tree: {tree}");
+        match deep {
+            Err(InterpretError::Resource { kind: ResourceKind::Depth, position, limit }) => {
+                assert_eq!((position, limit), (INTERPRETER_DEPTH_LIMIT - 1, INTERPRETER_DEPTH_LIMIT), "start is the first entry");
+            }
+            other => panic!("no verdict expected, the regex alternative must not stand in: {other:?}"),
+        }
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177`: a cycle is refused where it closes, by the cycle check the generated parser makes
+    /// (`RecursionGuard::check_cycle_id`), and costs no depth: no reading of a cyclic grammar ends in a resource stop.
+    /// The trees are built by hand, so the left-recursion pass never rewrites them: `a := a "x" | "y"`, and the mutual
+    /// `m := n "x" | "y"`, `n := m`. The entry of `a` at byte 0 blocks the entry it makes there, so only `"y"` is read.
+    #[test]
+    fn eus177_a_cycle_is_refused_where_it_closes() {
+        fn literal(value: &str) -> ASTNode {
+            ASTNode::Atom {
+                value: ASTValue::Token(vec![
+                    TokenValue::String("quoted_string".to_string()),
+                    TokenValue::String(value.to_string()),
+                ]),
+            }
+        }
+        fn rule(name: &str) -> ASTNode {
+            ASTNode::Atom {
+                value: ASTValue::Token(vec![
+                    TokenValue::String("rule_reference".to_string()),
+                    TokenValue::String(name.to_string()),
+                ]),
+            }
+        }
+        let choice = |head: &str| ASTNode::Or {
+            alternatives: vec![ASTNode::Sequence { elements: vec![rule(head), literal("x")] }, literal("y")],
+        };
+        let mut direct: HashMap<String, ASTNode> = HashMap::new();
+        direct.insert("a".to_string(), choice("a"));
+        let mut mutual: HashMap<String, ASTNode> = HashMap::new();
+        mutual.insert("m".to_string(), choice("n"));
+        mutual.insert("n".to_string(), rule("m"));
+        let readings = eus177_on_a_large_stack(move || {
+            let mut readings = Vec::new();
+            for (tree, order) in [(&direct, vec!["a".to_string()]), (&mutual, vec!["m".to_string(), "n".to_string()])] {
+                for input in ["y", "x", "yx", "yxx"] {
+                    let reading =
+                        interpret_parse_gen_ast("eus177_cycle", None, tree, &order, None, Some(order[0].as_str()), input);
+                    readings.push(reading.map(|outcome| outcome.accepted).map_err(|err| format!("{err:?}")));
+                }
+            }
+            readings
+        });
+        assert_eq!(
+            readings,
+            [Ok(true), Ok(false), Ok(false), Ok(false), Ok(true), Ok(false), Ok(false), Ok(false)],
+            "a: y x yx yxx, then m: y x yx yxx"
+        );
     }
 }

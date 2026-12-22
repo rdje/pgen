@@ -1227,6 +1227,80 @@ pub fn evaluate_all_combinator_cases_on_large_stack(
     run_on_large_stack(move || evaluate_all_combinator_cases(&ast_pipeline_bin, &workdir))
 }
 
+/// `ENGINE-UNIVERSAL-SERVICES.177`: an under-estimate of the stack one nesting level of a generated parser takes (a rule
+/// method's frame holds at least its return address, its frame link and the `ParseResult` it returns), so a text of
+/// `reservation / 64` levels is deeper than any stack of `reservation` bytes can follow.
+pub const EUS177_STACK_BYTES_PER_LEVEL_FLOOR: usize = 64;
+
+/// `ENGINE-UNIVERSAL-SERVICES.177` — the depth stop on both backends, on GRAMORPH's grammar (`depth-result`):
+/// `nested := "(" nested ")" | "x"`. Returns one line per reading, or the first reading that differs from the contract:
+/// - `((x))` accepted and `((y))` rejected by both, with the same tree;
+/// - 2200 levels: no verdict from the interpreter (its ceiling of 2000 entries, met at byte 2000), accepted by the
+///   generated parser, whose bound is its stack: the two bounds differ, and a consumer reads either stop as no verdict;
+/// - deeper than the probe's stack can follow (the reservation this process resolves, which the probe it starts
+///   resolves alike, over [`EUS177_STACK_BYTES_PER_LEVEL_FLOOR`]): no verdict from both, the generated parser's past
+///   byte 2000 and on the stack this process resolved.
+#[cfg(feature = "ebnf_dual_run")]
+pub fn depth_stop_on_both_backends(ast_pipeline_bin: &Path, workdir: &Path) -> Result<Vec<String>, String> {
+    use crate::parse_harness::{HarnessError, ResourceKind};
+    use crate::parse_harness_interpreter::{InterpretError, InterpretOptions, INTERPRETER_DEPTH_LIMIT, interpret_parse};
+
+    let grammars_dir = workdir.join("grammars");
+    std::fs::create_dir_all(&grammars_dir).map_err(|e| format!("grammars dir: {e}"))?;
+    let grammar = grammars_dir.join("depth_stop_nested.ebnf");
+    std::fs::write(&grammar, "@entry: true\nnested := \"(\" nested \")\" | \"x\"\n").map_err(|e| format!("grammar: {e}"))?;
+    let opts = CompileAndParseOptions {
+        ast_pipeline_bin: Some(ast_pipeline_bin.to_path_buf()),
+        workdir: Some(workdir.to_path_buf()),
+        keep_workdir: true,
+        ..Default::default()
+    };
+    let nested = |levels: usize| format!("{}x{}", "(".repeat(levels), ")".repeat(levels));
+    let interpreted = |input: &str| interpret_parse(&grammar, input, &InterpretOptions::default());
+    let compiled = |input: &str| compile_and_parse(&grammar, input, &opts);
+    let mut lines = Vec::new();
+
+    for (input, expected) in [("((x))", true), ("((y))", false)] {
+        let interp = interpreted(input).map_err(|e| format!("{input}: interpreter: {e}"))?;
+        let oracle = compiled(input).map_err(|e| format!("{input}: generated: {e}"))?;
+        if interp.accepted != expected || oracle.accepted != expected || interp.ast_json != oracle.ast_json {
+            return Err(format!("{input}: interpreter {interp:?}, generated {oracle:?}, expected accepted={expected}"));
+        }
+        lines.push(format!("{input}: accepted={expected} on both, the same tree"));
+    }
+
+    let between = nested(2200);
+    match interpreted(&between) {
+        Err(InterpretError::Resource { kind: ResourceKind::Depth, position, limit })
+            if (position, limit) == (INTERPRETER_DEPTH_LIMIT, INTERPRETER_DEPTH_LIMIT) => {}
+        other => return Err(format!("2200 levels: the interpreter's ceiling is no verdict at byte 2000: {other:?}")),
+    }
+    match compiled(&between) {
+        Ok(outcome) if outcome.accepted => {}
+        other => return Err(format!("2200 levels: the generated parser's stack follows them: {other:?}")),
+    }
+    lines.push("2200 levels: interpreter no verdict at byte 2000 (limit 2000); generated accepted".to_string());
+
+    let (reservation, _) = crate::dedicated_parse_stack::resolved_parse_stack_reservation();
+    let levels = reservation / EUS177_STACK_BYTES_PER_LEVEL_FLOOR + 1;
+    let deep = nested(levels);
+    match interpreted(&deep) {
+        Err(InterpretError::Resource { kind: ResourceKind::Depth, position: INTERPRETER_DEPTH_LIMIT, .. }) => {}
+        other => return Err(format!("{levels} levels: interpreter: {other:?}")),
+    }
+    match compiled(&deep) {
+        Err(HarnessError::Resource { kind: ResourceKind::Depth, position, limit, stack_bytes })
+            if position > INTERPRETER_DEPTH_LIMIT && position < levels && limit > 0 && stack_bytes == Some(reservation) =>
+        {
+            lines.push(format!(
+                "{levels} levels: no verdict on both; generated at byte {position}, {limit} frames, a stack of {reservation} bytes"
+            ));
+        }
+        other => return Err(format!("{levels} levels on a stack of {reservation} bytes: generated: {other:?}")),
+    }
+    Ok(lines)
+}
+
 #[cfg(all(test, feature = "ebnf_dual_run"))]
 mod gate {
     use super::*;
@@ -1420,6 +1494,15 @@ mod gate {
              synthetic `_lr_altN` rule with `$1`/`$3` still addressing the author's own positions — \
              the exact claim SystemVerilog's `select_expression` rests on. Emitted: {direct_value}"
         );
+
+        // `ENGINE-UNIVERSAL-SERVICES.177`: the depth stop is no verdict on both backends. In this test, which owns the
+        // shared workdir, and on the large stack the interpreter's 2000 entries need.
+        let bin = default_ast_pipeline_bin();
+        let workdir = suite_workdir();
+        match run_on_large_stack(move || depth_stop_on_both_backends(&bin, &workdir)) {
+            Ok(lines) => lines.iter().for_each(|line| eprintln!("depth stop: {line}")),
+            Err(differs) => panic!("ENGINE-UNIVERSAL-SERVICES.177 depth stop: {differs}"),
+        }
     }
 
     /// No silent gap: every [`Combinator::ALL`] variant is exercised by ≥1 case, and every case name is

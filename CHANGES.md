@@ -1,5 +1,27 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0236 (leaves ENGINE-UNIVERSAL-SERVICES.177, .186, .187 done: a text too deep for a backend gets no verdict, never a rejection)
+
+- The interpreter stops at 2000 nested rule entries and answers `InterpretError::Resource { kind: Depth, position,
+  limit }` for the whole reading, keeping no success found after the stop. It refuses a cycle where it closes, as the
+  generated parser does (`check_cycle_id`), so the ceiling means only that a text is too deep. `ast_pipeline
+  --interpret-parse` exits 3 with no `accepted=` line. The parse harness reads on the dedicated parse stack and answers
+  `HarnessError::Resource` when the generated parser's stack ran out. Asked for by GRAMORPH, whose driver
+  `depth-result/reproduce.sh` now exits 0.
+- `.186`: the harness reads back a tree of any depth (the old reader stopped at 128 JSON levels, 25 levels of a nested
+  text), and `ParseOutcome` frees its tree without recursion; `free_tree` frees one taken out with `take()`. A field
+  can no longer be moved out of a `ParseOutcome`.
+- `.187`: the interpreter's public functions read where the stack suffices (`INTERPRETER_STACK_BYTES`, 128 MiB), on a
+  dedicated parse stack otherwise (`run_scoped_where_the_stack_suffices`, new). Before, a caller on a 2 MiB thread lost
+  its process at 114 levels.
+- Verified: GRAMORPH's driver exits 0; the combinator gate 40 of 40 CLEAN with its new depth check; the equivalence and
+  semantic gates; the library suite `1627 passed; 0 failed; 38 ignored`; clippy passed. The `.14` banks: the
+  interpreter gives the generated parser's verdict on 26 of 26 and 15 of 15 rows, where it differed on 6 and 2.
+  SystemVerilog on the interpreter, 275 texts: no verdict moved, the 219 accepted trees byte-identical; 1.4 % more
+  instructions on a 3,818-byte file.
+- Books: `parse-harness.md`, `public-api.md`. New tree `ANNOTATION-CONTRACT` (GRAMORPH's 24 points on the annotation
+  documents); new leaf `.188` (the embedding API's code for a text too deep, waiting for RTLSyn).
+
 ## 2026-12-21 - PGEN-ENGINE-UNIVERSAL-SERVICES-0231 (leaf ENGINE-UNIVERSAL-SERVICES.185 done: the parse harness reads its input string as given, a leading U+FEFF included)
 
 - GRAMORPH reported that `compile_and_parse` accepted `"\u{feff}a"` for `document := "a"` while the interpreter

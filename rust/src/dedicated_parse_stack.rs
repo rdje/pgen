@@ -1024,25 +1024,74 @@ where
     F: FnOnce() -> T + Send + 'static,
 {
     match calling_thread_stack_left() {
-        Some(left) if left >= needed_bytes => {
-            struct Recorded(Option<(usize, usize)>);
-            impl Drop for Recorded {
-                fn drop(&mut self) {
-                    PARSE_STACK_EXTENT.with(|c| c.set(self.0));
-                }
-            }
-            let restored = Recorded(current_parse_stack_extent());
-            if restored.0.is_none() {
-                // The pad of a dedicated thread (64 KiB) would spend a small stack before the parse has begun. Every probe
-                // of the guard stands in a deeper frame than this one, so what can lie above the anchor is this frame alone.
-                const CALLER_ANCHOR_PAD_BYTES: usize = 1024;
-                PARSE_STACK_EXTENT.with(|c| c.set(Some((approximate_stack_pointer() + CALLER_ANCHOR_PAD_BYTES, left))));
-            }
-            // As on the dedicated routes: a panic is the callee's failure, reported and not passed through the host.
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(DedicatedParseStackError::Panic)
-        }
+        Some(left) if left >= needed_bytes => run_on_the_calling_thread(left, f),
         _ => run_on_dedicated_parse_stack_with_reservation(thread_name, reservation_bytes, f),
     }
+}
+
+/// The calling-thread route of [`run_where_the_stack_suffices`] and [`run_scoped_where_the_stack_suffices`]: the
+/// extent is recorded for the length of the call, `left` bytes from here, and a panic is reported, not passed on.
+fn run_on_the_calling_thread<T, F>(left: usize, f: F) -> Result<T, DedicatedParseStackError>
+where
+    F: FnOnce() -> T,
+{
+    struct Recorded(Option<(usize, usize)>);
+    impl Drop for Recorded {
+        fn drop(&mut self) {
+            PARSE_STACK_EXTENT.with(|c| c.set(self.0));
+        }
+    }
+    let restored = Recorded(current_parse_stack_extent());
+    if restored.0.is_none() {
+        // The pad of a dedicated thread (64 KiB) would spend a small stack before the parse has begun. Every probe
+        // of the guard stands in a deeper frame than this one, so what can lie above the anchor is this frame alone.
+        const CALLER_ANCHOR_PAD_BYTES: usize = 1024;
+        PARSE_STACK_EXTENT.with(|c| c.set(Some((approximate_stack_pointer() + CALLER_ANCHOR_PAD_BYTES, left))));
+    }
+    // As on the dedicated routes: a panic is the callee's failure, reported and not passed through the host.
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(DedicatedParseStackError::Panic)
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.187` — [`run_where_the_stack_suffices`] for work that borrows from its caller.
+///
+/// The same choice on the same quantities: the calling thread when it has `needed_bytes` of stack left, a thread
+/// already on a dedicated parse stack inline, and otherwise a thread of `reservation_bytes` that the caller's borrows
+/// outlive (`std::thread::scope`), so the work need not own what it reads. Every route records the extent and reports
+/// a panic as the `'static` routes do, and the depth probe's reading comes back across the join.
+pub fn run_scoped_where_the_stack_suffices<'env, T, F>(
+    thread_name: &str,
+    needed_bytes: usize,
+    reservation_bytes: usize,
+    f: F,
+) -> Result<T, DedicatedParseStackError>
+where
+    T: Send + 'env,
+    F: FnOnce() -> T + Send + 'env,
+{
+    if let Some(left) = calling_thread_stack_left().filter(|left| *left >= needed_bytes) {
+        return run_on_the_calling_thread(left, f);
+    }
+    if ON_DEDICATED_PARSE_STACK.with(|c| c.get()) {
+        // As `run_on_dedicated_parse_stack_with_reservation`: no nested spawn from a dedicated stack.
+        return std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).map_err(DedicatedParseStackError::Panic);
+    }
+    std::thread::scope(|scope| {
+        let handle = std::thread::Builder::new()
+            .name(thread_name.to_string())
+            .stack_size(reservation_bytes)
+            .spawn_scoped(scope, move || {
+                ON_DEDICATED_PARSE_STACK.with(|c| c.set(true));
+                PARSE_STACK_EXTENT.with(|c| {
+                    c.set(Some((approximate_stack_pointer() + STACK_BASE_ANCHOR_PAD_BYTES, reservation_bytes)))
+                });
+                let value = f();
+                (value, last_stack_probe_refusal())
+            })
+            .map_err(DedicatedParseStackError::Spawn)?;
+        let (value, observed) = handle.join().map_err(DedicatedParseStackError::Panic)?;
+        set_last_stack_probe_refusal(observed);
+        Ok(value)
+    })
 }
 
 /// CLI-main wrapper: runs `f` on a dedicated parse stack and preserves CLI

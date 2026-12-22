@@ -144,6 +144,12 @@ no cycle guard at all and reaches the same situations through a whole-stack dept
 Tracked as `ENGINE-UNIVERSAL-SERVICES.14`; until it closes, no claim about an un-eliminated cycle
 may rest on the interpreter column alone.
 
+**2026-12-22 (`ENGINE-UNIVERSAL-SERVICES.177`): the interpreter makes the generated parser's cycle
+check, and all 20 rows of this bank agree, verdict and byte, P1 included.** Measured with both oracles
+(`probe.sh`, which since that day restores the scratch slot's committed header after loading a probe
+grammar: `make focus_scratch` had refused every run since `SCRATCH-SLOT-HEADER`, 2026-08-15). P1:
+`n` accept, `t'(n)` accept, `n'(n)` reject@0, `t'(n)'(n)` reject@3, `t'(n)'(n)'(n)` reject@3, on both.
+
 ### ⭐ P6 — two CROSSING dialect gates on ONE route: eliminated, and gated per profile on BOTH engines (`ENGINE-UNIVERSAL-SERVICES.50`(c), 2026-09-30)
 
 `p6_crossing_profile_gates.ebnf` is P4's knot with the `.50` shape on it: `prim := prim_a | prim_b`,

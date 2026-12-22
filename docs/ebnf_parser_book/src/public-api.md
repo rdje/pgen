@@ -43,6 +43,24 @@ Error: Grammar 'profiles': profile 'unknown' is not declared by this grammar, wh
 exit=2
 ```
 
+Since 2026-12-22 (`ENGINE-UNIVERSAL-SERVICES.177`) `--interpret-parse` exits **3** when the reading met the
+interpreter's depth limit of 2000 nested rule entries. The text was neither accepted nor rejected, so no `accepted=`
+line is printed: a deeper bound, or the generated parser on a larger stack, may read it. The line names the byte where
+the limit was first met. For `nested := "(" nested ")" | "x"` and 2200 nested parentheses:
+
+```text
+$ ast_pipeline nested.ebnf --interpret-parse deep.txt; echo "exit=$?"
+Error: Grammar 'nested': parse-harness interpreter: depth limit of 2000 nested rule entries met at byte 2000: no verdict on the text
+exit=3
+```
+
+| exit | meaning |
+|---|---|
+| 0 | success (with `--interpret-parse`: the text is accepted) |
+| 1 | an error, or with `--interpret-parse` a rejected text |
+| 2 | a request the grammar cannot answer, refused before any reading (an undeclared `--grammar-profile`) |
+| 3 | `--interpret-parse` reached no verdict: the depth limit was met |
+
 ## The parser registry
 
 A generated parser is registered under its grammar name so the tooling and the embedding API can find it.

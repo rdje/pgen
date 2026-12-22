@@ -12612,6 +12612,15 @@ and remains the reason this leaf is not closable from a census alone.
 
 ### `.14` — the INTERPRETER and the generated parser disagree on an un-eliminated left-recursive cycle, in BOTH directions (`todo`, opened 2026-08-12 session #222 by `.13` slice 3)
 
+▶ **2026-12-22, `.177`: decision (c) is taken, and the two banks agree.** The interpreter mirrors `check_cycle_id`
+(refused where the cycle closes, the failure kept out of the memo). Both oracles on that day's tree: `indirect_lr` 20
+of 20 rows agree, verdict and byte; `guard_parses` every GEN cell and structural row as pinned, the interpreter equal
+to GEN on 26 of 26, its six divergence pins moved. Both probes' both-oracle mode had been dead since 2026-08-15
+(`SCRATCH-SLOT-HEADER`: a bare copy into the slot lost its header) and restore the header now. (b) is done in the same
+commit for `TOOLBOX.md` §1.5, the book and the knowledge card. **Still owed:** (a) the shape as a first-class case of
+the combinator suite, and (d) the sweep of the 7 SystemVerilog and 3 `ebnf` surviving cycles; the 275-text
+SystemVerilog reading of `.177` moved no verdict, which is a sample, not the sweep. Next after `.177`'s push.
+
 ⛔ **This is a defect in an ORACLE, which is worse than a defect in a parser.** The
 `PARSE-HARNESS.5`/`.6.1` gates certify the grammar-AST interpreter byte-identical to the real
 generated parser, and `.6.1`'s stated reach is *"trusted on ANY grammar built from PGEN's structural
@@ -23775,6 +23784,93 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.188` — `todo` (ENGINE tier, contract; opened 2026-12-22 from `.177`) — the embedding API says a text was too deep with `E_PARSE_FAILURE`
+
+- **What.** `.177` gave the interpreter, the harness and the command line a result with no verdict. The embedding API
+  (`pgen::api`, `ParseDiagnostic`) still answers a spent stack with `E_PARSE_FAILURE`, the code of a rejected text.
+  The proposal of `.177`: a code `E_DEPTH_LIMIT`, severity error (a diagnostic comes back in place of a result; Nexsim
+  asked that the contract say so), the byte, and the frames. The contract's minor version moves; the two library tests
+  that assert `E_PARSE_FAILURE` on deep nesting change with it.
+- **Who it reaches.** RGX never compares the code list, and the regex path keeps `E_PARSE_FAILURE` at its own
+  `MAX_NESTING_DEPTH` of 250 (PCRE2's rule); a change of a regex refusal's code is told to RGX first. Nexsim has no code
+  calling PGEN yet. **RTLSyn has not answered**; it has no session on this host.
+- **Starts when** RTLSyn has answered, or the director decides without it.
+
+### ✅ `.187` — `done` 2026-12-22 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0236`, with `.177`; ENGINE tier; opened 2026-12-22 by `.177`'s measurements) — the interpreter recursed on its caller's stack
+
+- **Found 2026-12-22** while checking `.177`'s book example, which calls `interpret_parse` on 2200 levels from the
+  caller's own thread. Measured with a small program on the code before (`rust/target/eng171/eus177/interpstack`,
+  one process for each stack size, debug build): `interpret_parse` on `nested := "(" nested ")" | "x"` reads 113 levels
+  on a 2 MiB stack and the 114th ends the process; on 8 MiB, 457 and 458. To reach its ceiling of 2000 entries it needs
+  35,707 KiB (1999 and 2200 levels alike), about 18 KB an entry. A library caller on `main` or in a test thread lost its
+  process where `.177` promised `Resource`. The command line was never affected: it reads on a dedicated parse stack.
+- **Done**: `interpret_parse_gen_ast_core`, the one door of every public entry of the interpreter, reads through
+  `run_scoped_where_the_stack_suffices` (`rust/src/dedicated_parse_stack.rs`, new): on the calling thread when it has
+  `INTERPRETER_STACK_BYTES` (128 MiB, the measured need with a margin of three and a half) left, inline on a dedicated
+  stack, and otherwise on a thread of at least that size which the caller's borrows outlive (`std::thread::scope`), so
+  no grammar tree is copied. Its calling-thread route is the one `run_where_the_stack_suffices` already had, moved into a
+  function both share. The command line and the gates' large threads keep the calling thread.
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — the program above; and `eus187_a_caller_on_a_small_stack_gets_the_verdicts` before the
+    outcome freed its own tree: `has overflowed its stack` (`rust/target/eng171/eus177/E_small.log`).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the interpreter recurses on Rust's stack, one rule entry costing about 18 KB
+    in a debug build, and its public functions ran on whatever thread called them. WHERE: `interpret_parse_gen_ast_core`
+    read on its caller's thread; `git log -S 'fn interpret_parse_gen_ast_core'` names one commit, `ef244a6d9`
+    (`STIMULI-SIGNOFF.4.3`, 2026-07-07), where the door was written, and the readings before it (`fe6fd0963`,
+    `PARSE-HARNESS.4`) ran on the caller's thread too.
+  - [x] **FIX** — ENGINE tier: one neutral service in `dedicated_parse_stack`, one door in the interpreter; no grammar
+    identifier.
+  - [x] **ADDRESSED (verified)** — `eus187_a_caller_on_a_small_stack_gets_the_verdicts`, on a 2 MiB thread: 1999 levels
+    accepted, 2200 levels `Resource` at byte 2000 with limit 2000.
+  - [x] **NO REGRESSION** — the gates took no longer: combinator 230 s, equivalence 67 s, semantic 782 s, against 369,
+    106 and 824 s on the build before (a host shared with other work, so a bound, not a speed-up); the library suite
+    `1627 passed`; clippy passed. The per-frame census names this file as an input (`PER-FRAME-CENSUS-CURRENCY`):
+    `derive_margins.sh` on both census files gives what every anchor publishes (debug 2.12x, release 16.57x,
+    separations 5.55x and 7.32x); it reads only `DEDICATED_PARSE_STACK_BYTES` here, unchanged at 96 MiB; re-stamped.
+  - [x] **LOCKSTEP** — `docs/book/src/parse-harness.md` (where a reading runs), this leaf.
+
+### ✅ `.186` — `done` 2026-12-22 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0236`, with `.177`; ENGINE tier; opened 2026-12-22 by `.177`'s depth check) — the parse harness could not read back a deep tree, and a caller could not free one
+
+- **Found 2026-12-22** by `.177`'s new combinator check (`depth_stop_on_both_backends`, 2200 levels of
+  `nested := "(" nested ")" | "x"`): `Err(Run { status: None, stderr: "… thread 'main' … has overflowed its stack …" })`
+  from `compile_and_parse`, where the generated parser accepts the text.
+- **Three faults, one shape.** A generated tree nests five JSON levels for each level of that text, plus three (measured
+  on the probe's output: 2, 10, 25, 30, 50 and 200 levels give depths 13, 53, 128, 153, 253 and 1003).
+  - The probe program wrote and dropped the tree on its main thread, after the reading on the parse stack had returned.
+    That thread has the host's default stack (`ulimit -s` 8176 KiB here) and followed 200 levels, not 2200 (measured:
+    200 levels exit 0, 2200 levels abort, `thread 'main' has overflowed its stack`).
+  - The harness read the probe's JSON with `serde_json::from_str`, whose limit is 128 nested containers (read in
+    `serde_json` 1.0.143's code, `remaining_depth: 128`, not run): a tree of 25 levels of that text was refused as
+    `OutputParse`.
+  - `serde_json::Value` frees itself recursively. Measured with a tree of the probe's shape (debug build,
+    `rust/target/eng171/eus177/dropprobe`): a 2 MiB stack frees 509 levels and the process ends at 510; 8 MiB, 2033 and
+    2034. Once the read was repaired, a caller of `compile_and_parse` given a deep accepted text lost its process when
+    it dropped the result.
+- **Done**: the probe writes the outcome to text on the parse stack, where the tree is dropped too; the harness reads it
+  with the limit off (`serde_json`'s `unbounded_depth` feature, which adds `disable_recursion_limit` and nothing else),
+  on the dedicated parse stack, and moves the tree out of the outcome rather than cloning it; `ParseOutcome` frees its
+  tree without recursion (`impl Drop`, an explicit worklist), and `pgen::parse_harness::free_tree` does it for a tree
+  taken out with `outcome.ast_json.take()`. No new crate; `Cargo.lock` unchanged (features are not locked). **A field
+  can no longer be moved out of a `ParseOutcome`**: two lines of PGEN did (`.refusal`, `.ast_json`) and now take or
+  borrow; GRAMORPH's crates use neither the type nor the field (searched 2026-12-22).
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — `parse_probe_stdout_reads_a_tree_of_any_depth` against the harness before the repair:
+    `left: Err("parse-harness: could not parse the probe's outcome JSON (invalid JSON: recursion limit exceeded at line 1
+    column 185) …") right: Ok(5000)` (`rust/target/eng171/eus177/stepR.sh`); the probe at 2200 levels: `rc=134`, the
+    overflow on `main`; `a_deep_outcome_is_freed_on_a_small_stack` before `impl Drop`: `has overflowed its stack`
+    (`rust/target/eng171/eus177/E_drop.log`).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: above. WHERE: `sentinel_wrapped_json`'s `serde_json::from_str(json_str)` and
+    the probe main's `serde_json::to_string(&outcome)` after `run_cli_main_on_dedicated_parse_stack` returned;
+    `git log -S` names one commit for both, `a8728370d` (`PARSE-HARNESS.3`, 2026-07-05), the harness's first. The drop:
+    `ParseOutcome` had no `Drop`, and `serde_json::Value`'s is recursive.
+  - [x] **FIX** — ENGINE tier, the harness only; no grammar identifier.
+  - [x] **ADDRESSED (verified)** — the three tests pass: 5000 nested arrays read back whole; 100,000 nested arrays freed
+    on a 2 MiB thread, in an outcome and through `free_tree`; the combinator gate's depth check, 2200 levels accepted
+    by the generated parser with its tree.
+  - [x] **NO REGRESSION** — the combinator gate 40 of 40 CLEAN, equivalence 4 passed, semantic 2 passed; the library
+    suite `1627 passed`; clippy passed.
+  - [x] **LOCKSTEP** — `docs/book/src/parse-harness.md` (a tree of any depth; freeing it), this leaf.
+
 ### ✅ `.185` — `done` 2026-12-21 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0231`; ENGINE tier; opened 2026-12-21 from GRAMORPH's report) — the parse harness dropped a leading U+FEFF from its input string
 
 - **Reported 2026-12-21** by GRAMORPH (ReasonBraid mail `msg_01a29952738574d083cd980187156ffe`, at PGEN `5b86e2934b9c`;
@@ -24158,7 +24254,7 @@ cross) and a new blocking doctrine.
   - [x] **LOCKSTEP** — the release sections of the seven contracts, their books' changelogs, the engine-wide entry of `PGEN_PARSER_INTEGRATION_CONTRACTS.md`, the ledger, `CHANGES.md`, `docs/TASK_TREE.md`.
 - **Tier.** ENGINE (the emitted build and the probe). The interpreter has its own ceiling (`.43`) and does not build this way.
 
-### ⛔ `.177` — `todo` (ENGINE tier; opened 2026-12-18 from GRAMORPH's answer) — a parse stopped by depth reads as a rejection of the text
+### ✅ `.177` — `done` 2026-12-22 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0236`, with `.186` and `.187`; ENGINE tier; opened 2026-12-18 from GRAMORPH's answer) — a parse stopped by depth reads as a rejection of the text
 
 - **Asked for 2026-12-18** by GRAMORPH (mail `msg_01a2880815cd72b1bfd82ce3f0d83799`): a parse that runs out of depth must not read as a definitive rejection. It treats one as an inconclusive, retryable observation, and wants a typed resource error with a matchable kind `Depth` and, where known, the position and the configured limit. Ordinary malformed syntax stays a completed rejection; an unknown profile stays a setup error (`.176`). A typed status in `ParseOutcome` would do as well if the contract makes a resource stop unambiguous.
 - **What the code does today, read 2026-12-18.**
@@ -24249,6 +24345,64 @@ cross) and a new blocking doctrine.
       that accepts today and trips the ceiling once the cycle check by (rule, position) is in.
   - **What remains before code:** RTLSyn's answer on `E_DEPTH_LIMIT`, which it needs for the embedding-API part only.
     The interpreter, the harness and the command line do not reach RTLSyn, so they may be written first.
+    **Moved to `.188`** (the embedding API's code, with RTLSyn's answer).
+- **Done 2026-12-22: the interpreter, the harness and the command line** (`rust/src/parse_harness_interpreter.rs`,
+  `rust/src/parse_harness.rs`, `rust/src/main.rs`).
+  - **The interpreter.** `INTERPRETER_DEPTH_LIMIT` = 2000 nested rule entries. The first entry past it records the byte
+    (`ceiling_position`) and every later entry is refused, so the reading ends; `interpret_parse_gen_ast_once` then
+    answers `InterpretError::Resource { kind: ResourceKind::Depth, position, limit: 2000 }`, whatever the alternatives
+    said, under either kind of choice. The cycle check of the generated parser (`check_cycle_id`): a rule entered again
+    at a byte where a live frame of the same rule began at or after it is refused there, `Infinite recursion detected`
+    when the oldest such frame began at that byte, `Left recursion detected` when later, and the refusal lowers a floor
+    that keeps any failure it touched out of the memo (`memoized_call`), as the generated `memoized_call` does. The
+    failures kept by depth (`.43`, `memo_fail_depth_gated`) have no reader left and go: `.164` kept them in the
+    interpreter because its ceiling was then what stopped a cyclic rule. A reading under the included profile follows
+    `read_with_profile_inclusion`: a first reading that did not accept is read again, an acceptance there stands, any
+    other answer gives back the first.
+  - **The harness.** `HarnessError::Resource { kind, position, limit, stack_bytes }`: the probe reads on the dedicated
+    parse stack (`run_cli_main_on_dedicated_parse_stack`) and reports a spent stack (`RecursionCeilingContacted`) as
+    `resource`, with the stack it read on. `ResourceKind` is re-exported.
+  - **The command line.** `--interpret-parse` exits 3 with no `accepted=` line on `Resource` (`NoVerdict`):
+    `Error: Grammar 'nested': parse-harness interpreter: depth limit of 2000 nested rule entries met at byte 2000: no
+    verdict on the text`.
+  - **Found on the way, and repaired in the same commit:** the harness could not read back a deep tree (`.186`), a
+    caller could not free one (`.186`), and the interpreter recursed on its caller's stack (`.187`).
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — GRAMORPH's driver `upstream-bug-reports/pgen/depth-result/reproduce.sh` (gramorph
+    `0b79ae3`) at the pin: `deep exit=1`, `accepted=false furthest_position=1999 error="Backtrack …"`, its exit 1.
+    The two `.14` banks on the interpreter before (`rust/target/eng171/eus177/before_*.txt`): `guard_parses` differs
+    from the generated column on 6 of 26 rows, `indirect_lr` on 2 verdicts and 2 bytes of 15 rows.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the interpreter's ceiling returned `RecursionDepthExceeded` as an ordinary
+    failure of one rule, so a choice fell through to its next alternative and the reading ended as a rejection; and the
+    ceiling was its only cycle breaker, where the generated parser refuses a cycle where it closes. WHERE:
+    `parse_rule`'s `self.depth >= self.max_depth` arm and the missing cycle check in `parse_rule_inner`; `git log -S
+    'max_depth: 2000'` names one commit, `fe6fd0963` (`PARSE-HARNESS.4`, 2026-07-05), where the interpreter was written.
+  - [x] **FIX** — ENGINE tier: the interpreter, the harness, the command line, and one neutral engine service
+    (`run_scoped_where_the_stack_suffices`, `.187`); no grammar identifier (`check_engine_neutrality.sh`: OK, 0
+    language tokens in production code over 48 files). No generated parser changes: no emission was touched.
+  - [x] **ADDRESSED (verified)** — GRAMORPH's driver on the final binary: `DRIVER-RC=0`, `bounded exit=0`, `malformed
+    exit=1`, `deep exit=3`, *"PGEN .177 fixed: the valid deep input reaches no verdict, with the depth limit met at byte
+    2000"*. The combinator gate's depth check (`depth_stop_on_both_backends`): `((x))` and `((y))` agree with one tree;
+    2200 levels: interpreter no verdict at byte 2000, the generated parser accepts; 6,291,457 levels: no verdict on both,
+    the generated parser at byte 29,338, 29,338 frames, a stack of 402,653,184 bytes. Unit tests: a text past the
+    ceiling, an ordered choice after a trip, a cycle refused where it closes (direct and mutual), the CLI's exit 3.
+    The `.14` banks, interpreter column after: `guard_parses` equals the generated column on 26 of 26 rows,
+    `indirect_lr` on 15 of 15 (verdict and byte); both oracles on that day's tree: `indirect_lr` 20 of 20 rows agree
+    (verdict and byte), `guard_parses` every GEN cell and structural row as pinned and the interpreter equal to GEN on
+    26 of 26 (its six divergence pins moved, `probe.sh`'s header says why). Both probes restore the scratch slot's
+    committed header since this commit: their both-oracle mode had been refused since `SCRATCH-SLOT-HEADER`
+    (`ec2b630e0`, 2026-08-15).
+  - [x] **NO REGRESSION** — SystemVerilog on the interpreter, 275 texts (150 files of `stimuli/sv/subs` of 60 to 4,000
+    bytes, seed 31, and the 125 rows of `shapes.txt`), before and after: 219 accepted and 56 rejected both times, no
+    verdict moved, the 219 trees byte-identical (sha256 of the typed AST). The three parse-harness gates: combinator 40
+    of 40 CLEAN, equivalence 4 passed, semantic 2 passed; the library suite `1627 passed; 0 failed; 38 ignored`
+    (`lib_unit_test_gate`); clippy passed (`clippy_on_rust_change`). Speed, `pr511.v` (3,818 bytes), three alternating
+    runs of each debug binary: 65.93 to 66.11 billion instructions before, 66.95 to 67.02 after (+1.4 %, the frames of
+    the cycle check), 197 to 202 MB resident both.
+  - [x] **LOCKSTEP** — `docs/book/src/parse-harness.md` (no verdict, both backends, with a Rust example; the CLI's exit
+    3; the interpreter's cycle check), `docs/ebnf_parser_book/src/public-api.md` (exit 3, the exit-code table),
+    `TOOLBOX.md` §1.5, `docs/knowledge/a-by-verification-oracle-is-not-evidence-outside-the-shape-that-verified-it.md`,
+    the two banks' READMEs, this leaf, `.14`, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
 
 ### ✅ `.176` — `done` 2026-12-21 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0230`; ENGINE tier; opened 2026-12-18 while answering GRAMORPH) — the library interpreter and the compile-and-parse harness read an undeclared profile as a rejection
 

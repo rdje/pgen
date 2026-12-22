@@ -107,7 +107,12 @@ both in one run, on two grammars that differ by one line:
 | `e2` `k = n'(n)'(n);` | GEN **REJECT** · INTERP ACCEPT | both REJECT |
 | `e1` `k = n'(n);` | both ACCEPT | GEN **ACCEPT** · INTERP **REJECT** |
 
-The mechanism is one difference: the interpreter has no cycle guard, only a whole-stack depth ceiling
+**2026-12-22 (`ENGINE-UNIVERSAL-SERVICES.177`): this divergence is gone.** The interpreter makes the
+generated parser's cycle check, and on both oracles every GEN cell and every structural row holds as
+pinned while the interpreter equals GEN on all 26 rows; the six INTERP pins moved with it (the
+header of `probe.sh` says why they may). What follows records the state before.
+
+The mechanism is one difference: the interpreter had no cycle guard, only a whole-stack depth ceiling
 (`parse_harness_interpreter.rs:746-749`), and under the `longest_match` default it must *evaluate*
 the cyclic alternative in order to compare it. On S1 the surviving second entry alternative rescues
 the parse after that evaluation blows the ceiling; S2 has nothing to rescue it. ⇒ **which direction

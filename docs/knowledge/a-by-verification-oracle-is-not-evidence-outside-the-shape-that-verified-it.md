@@ -50,6 +50,10 @@ whole-stack depth ceiling.
 The suites are green because their one indirect-LR case has an escape hop one rule in, so no probe
 input ever needs the recursion to be *entered twice*.
 
+*2026-12-22 (`ENGINE-UNIVERSAL-SERVICES.177`):* the interpreter now makes the generated parser's cycle
+check, and the two banks agree on every row on both oracles. The rule below stands: it is how the hole
+was found.
+
 ## The rule
 
 Before quoting an oracle that is authoritative *by verification*, ask **what shape verified it** —

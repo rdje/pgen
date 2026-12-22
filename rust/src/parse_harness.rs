@@ -57,6 +57,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::ast_pipeline::TraceLevel;
+pub use crate::parse_harness_interpreter::ResourceKind;
 
 /// The verdict + typed AST produced by running an arbitrary grammar's REAL generated parser on an input.
 ///
@@ -80,6 +81,36 @@ pub struct ParseOutcome {
     /// `ENGINE-UNIVERSAL-SERVICES.123`: the clause a second pass named. Only a caller that asked
     /// (`CompileAndParseOptions::read_refusal`, the interpreter's `interpret_read_refusal`) gets one.
     pub refusal: Option<crate::ast_pipeline::semantic_runtime::GrammarRefusal>,
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.186`: an outcome frees its tree without recursion, so a caller may drop the outcome of a
+/// deep text on any stack. A field cannot be moved out of an outcome: take the tree with `outcome.ast_json.take()`.
+impl Drop for ParseOutcome {
+    fn drop(&mut self) {
+        if let Some(tree) = self.ast_json.take() {
+            free_tree(tree);
+        }
+    }
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.186`: frees a JSON tree of any depth without recursion.
+///
+/// `serde_json::Value` frees itself recursively, one call per nesting level, so a deep tree can end a thread whose
+/// stack is smaller than the tree (measured on a debug build: 2 MiB frees 509 levels of `nested := "(" nested ")" |
+/// "x"`, 8 MiB 2033). A caller that takes a tree out of an outcome (`outcome.ast_json.take()`) and may hold a deep
+/// one frees it here.
+pub fn free_tree(tree: serde_json::Value) {
+    let mut pending = vec![tree];
+    while let Some(mut value) = pending.pop() {
+        match &mut value {
+            serde_json::Value::Array(items) => pending.append(items),
+            serde_json::Value::Object(members) => {
+                pending.extend(std::mem::take(members).into_iter().map(|(_, member)| member));
+            }
+            _ => {}
+        }
+        // `value` holds no child now, so its drop goes no deeper.
+    }
 }
 
 /// Knobs for [`compile_and_parse`]. All optional; [`Default`] mirrors the standard PGEN working tree.
@@ -237,6 +268,13 @@ pub enum HarnessError {
     /// (`GRAMMAR_PROFILES`, after the parser's `@profile_alias` map), so the probe made no reading. The
     /// interpreter answers the same request with `InterpretError::UnknownProfile`, so the two backends agree.
     UnknownProfile { requested: String, declared: Vec<String> },
+    /// `ENGINE-UNIVERSAL-SERVICES.177`: the generated parser met a resource bound and reached NO verdict on the text,
+    /// neither an acceptance nor a rejection. Depth: the text nests deeper than the parse stack can follow
+    /// (`ParseError::RecursionCeilingContacted`, `.164`); a larger stack (`PGEN_PARSE_STACK_BYTES`) may read it.
+    /// `position` is the byte offset where the stack was spent; `limit` is the parser frames live then (the generated
+    /// parser has no configured depth, only its stack); `stack_bytes` is the stack the probe parsed on. The interpreter
+    /// answers a text past its own bound with `InterpretError::Resource`, with the same `kind`, `position` and `limit`.
+    Resource { kind: ResourceKind, position: usize, limit: usize, stack_bytes: Option<usize> },
 }
 
 impl fmt::Display for HarnessError {
@@ -291,6 +329,14 @@ impl fmt::Display for HarnessError {
                 "parse-harness: profile '{requested}' is not declared by this grammar, which declares {}",
                 declared.join(", ")
             ),
+            HarnessError::Resource { kind: ResourceKind::Depth, position, limit, stack_bytes } => {
+                let stack = stack_bytes.map(|bytes| format!(" of {bytes} bytes")).unwrap_or_default();
+                write!(
+                    f,
+                    "parse-harness: depth limit met at byte {position}: the parse stack{stack} ran out {limit} parser \
+                     frames deep: no verdict on the text"
+                )
+            }
         }
     }
 }
@@ -666,14 +712,20 @@ fn main() {{
     let args: Vec<String> = std::env::args().collect();
     let input_path = args
         .get(1)
-        .expect("usage: probe <input_file> [entry_rule] [requested_profile]");
-    let entry: Option<&str> = args.get(2).map(|s| s.as_str()).filter(|s| !s.is_empty());
-    let profile: Option<&str> = args.get(3).map(|s| s.as_str()).filter(|s| !s.is_empty());
+        .expect("usage: probe <input_file> [entry_rule] [requested_profile]")
+        .clone();
+    let entry: Option<String> = args.get(2).filter(|s| !s.is_empty()).cloned();
+    let profile: Option<String> = args.get(3).filter(|s| !s.is_empty()).cloned();
     // `ENGINE-UNIVERSAL-SERVICES.185`: the harness wrote this file from the string it was given, so it is read back
     // exactly, a leading U+FEFF included, as the interpreter reads the same string. Decoding a user's file (one leading
     // mark stripped, UTF-16 and ISO-8859-1 read, `@source_encoding`: `pgen::source_text`) is the file readers' work.
-{guard}    let input = std::fs::read_to_string(input_path).expect("read input file");
+{guard}    let input = std::fs::read_to_string(&input_path).expect("read input file");
 
+    // `ENGINE-UNIVERSAL-SERVICES.177`: on the parse stack every host gives its parser, as the drive probe (`.164`), so
+    // a deep text meets the parser's own stop, reported below as no verdict, and not the end of `main`'s stack.
+    let outcome = pgen::dedicated_parse_stack::run_cli_main_on_dedicated_parse_stack("pgen-parse-probe", move || {{
+    let entry = entry.as_deref();
+    let profile = profile.as_deref();
     // ENGINE-UNIVERSAL-SERVICES.149: one reading per parser; a second one, by a new parser, when the
     // grammar states that the profile includes another. The function every host calls.
     let read = pgen::ast_pipeline::read_with_profile_inclusion(profile, |profile: Option<&str>| {{
@@ -706,16 +758,29 @@ fn main() {{
                 "error": err.to_string(),
                 "ast": serde_json::Value::Null,
                 "refusal": refusal,
+                // `ENGINE-UNIVERSAL-SERVICES.177`: a spent stack is no verdict on the text.
+                "resource": match &err {{
+                    pgen::ast_pipeline::ParseError::RecursionCeilingContacted {{ position, ceiling, .. }} => serde_json::json!({{
+                        "kind": "depth",
+                        "position": position,
+                        "limit": ceiling,
+                        "stack_bytes": pgen::dedicated_parse_stack::current_parse_stack_extent().map(|(_, reservation)| reservation),
+                    }}),
+                    _ => serde_json::Value::Null,
+                }},
             }})),
         }};
         (reading, included)
     }});
-    let outcome = match read {{
-        Ok(outcome) | Err(outcome) => outcome,
-    }};
+    // `ENGINE-UNIVERSAL-SERVICES.186`: written out here, on the parse stack: the text of a deep tree, and its drop, recurse
+    // as deep as the tree, which `main`'s stack cannot follow (2200 levels ended the probe).
+    match read {{
+        Ok(outcome) | Err(outcome) => serde_json::to_string(&outcome).expect("serialize outcome"),
+    }}
+    }});
 
     println!("{begin}");
-    println!("{{}}", serde_json::to_string(&outcome).expect("serialize outcome"));
+    println!("{{}}", outcome);
     println!("{end}");
 }}
 "#,
@@ -821,11 +886,34 @@ fn sentinel_wrapped_json(stdout: &str) -> Result<serde_json::Value, HarnessError
             detail: "missing end sentinel".to_string(),
             stdout: stdout.to_string(),
         })?;
-    let json_str = stdout[after_begin..after_begin + end_rel].trim();
-    serde_json::from_str(json_str).map_err(|e| HarnessError::OutputParse {
-        detail: format!("invalid JSON: {e}"),
-        stdout: stdout.to_string(),
-    })
+    let json_str = stdout[after_begin..after_begin + end_rel].trim().to_string();
+    // `ENGINE-UNIVERSAL-SERVICES.186`: a generated tree nests five JSON levels for each level of a nested text, and
+    // `serde_json` stops at 128 by default, so a text of 25 levels came back as `OutputParse`. Read with no limit, on the
+    // stack every host gives its parser, whose depth the reading's own recursion then cannot outrun.
+    let read = crate::dedicated_parse_stack::run_on_dedicated_parse_stack("pgen-harness-read", move || {
+        let mut reader = serde_json::Deserializer::from_str(&json_str);
+        reader.disable_recursion_limit();
+        let value = <serde_json::Value as serde::Deserialize>::deserialize(&mut reader)?;
+        reader.end().map(|()| value)
+    });
+    match read {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(e)) => Err(HarnessError::OutputParse {
+            detail: format!("invalid JSON: {e}"),
+            stdout: stdout.to_string(),
+        }),
+        Err(stopped) => Err(HarnessError::OutputParse {
+            detail: match stopped {
+                crate::dedicated_parse_stack::DedicatedParseStackError::Spawn(err) => {
+                    format!("the reading of the probe's JSON could not start: {err}")
+                }
+                crate::dedicated_parse_stack::DedicatedParseStackError::Panic(_) => {
+                    "the reading of the probe's JSON panicked".to_string()
+                }
+            },
+            stdout: stdout.to_string(),
+        }),
+    }
 }
 
 fn parse_drive_stdout(stdout: &str) -> Result<Vec<DrivenEntryOutcome>, HarnessError> {
@@ -836,7 +924,24 @@ fn parse_drive_stdout(stdout: &str) -> Result<Vec<DrivenEntryOutcome>, HarnessEr
 }
 
 fn parse_probe_stdout(stdout: &str) -> Result<ParseOutcome, HarnessError> {
-    let value = sentinel_wrapped_json(stdout)?;
+    let mut value = sentinel_wrapped_json(stdout)?;
+
+    // `ENGINE-UNIVERSAL-SERVICES.177`: a reading that met a resource bound has no outcome.
+    if let Some(resource) = value.get("resource").filter(|v| !v.is_null()) {
+        let field = |name: &str| resource.get(name).and_then(|v| v.as_u64()).map(|n| n as usize);
+        return match (resource.get("kind").and_then(|v| v.as_str()), field("position"), field("limit")) {
+            (Some("depth"), Some(position), Some(limit)) => Err(HarnessError::Resource {
+                kind: ResourceKind::Depth,
+                position,
+                limit,
+                stack_bytes: field("stack_bytes"),
+            }),
+            _ => Err(HarnessError::OutputParse {
+                detail: format!("malformed `resource`: {resource}"),
+                stdout: stdout.to_string(),
+            }),
+        };
+    }
 
     let accepted = value.get("accepted").and_then(|v| v.as_bool()).ok_or_else(|| {
         HarnessError::OutputParse {
@@ -855,7 +960,8 @@ fn parse_probe_stdout(stdout: &str) -> Result<ParseOutcome, HarnessError> {
         .get("error")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
-    let ast_json = value.get("ast").cloned().filter(|v| !v.is_null());
+    // Moved out, not cloned: a clone of a deep tree recurses as deep as the tree (`.186`).
+    let ast_json = value.get_mut("ast").map(serde_json::Value::take).filter(|v| !v.is_null());
     let refusal = value
         .get("refusal")
         .filter(|v| !v.is_null())
@@ -975,6 +1081,77 @@ mod tests {
     #[test]
     fn parse_probe_stdout_errors_without_sentinels() {
         assert!(parse_probe_stdout("no sentinels here").is_err());
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.186`: the harness reads back a tree of any depth. A generated tree nests five JSON
+    /// levels for each level of `nested := "(" nested ")" | "x"`, and `serde_json` stops at 128 by default, so before
+    /// the repair an accepted text of 25 levels came back as `OutputParse`. On a large stack: the test drops the tree.
+    #[test]
+    fn parse_probe_stdout_reads_a_tree_of_any_depth() {
+        let read = std::thread::Builder::new()
+            .stack_size(256 * 1024 * 1024)
+            .spawn(|| {
+                let depth = 5_000;
+                let ast = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+                let stdout = format!(
+                    "{JSON_BEGIN}\n{{\"accepted\":true,\"furthest_position\":1,\"error\":null,\"ast\":{ast}}}\n{JSON_END}\n"
+                );
+                parse_probe_stdout(&stdout).map(|outcome| {
+                    let (mut levels, mut node) = (0, outcome.ast_json.as_ref());
+                    while let Some(serde_json::Value::Array(items)) = node {
+                        levels += 1;
+                        node = items.first();
+                    }
+                    levels
+                })
+                .map_err(|err| err.to_string())
+            })
+            .expect("spawn")
+            .join()
+            .expect("the read ran to its end");
+        assert_eq!(read, Ok(5_000));
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.186`: an outcome holding a deep tree is freed on a small stack, and so is a tree taken
+    /// out of one with [`free_tree`]. A test thread's default stack is 2 MiB; the tree is 100,000 nested arrays.
+    #[test]
+    fn a_deep_outcome_is_freed_on_a_small_stack() {
+        let depth = 100_000;
+        let ast = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        let stdout = format!(
+            "{JSON_BEGIN}\n{{\"accepted\":true,\"furthest_position\":1,\"error\":null,\"ast\":{ast}}}\n{JSON_END}\n"
+        );
+        let on_a_small_stack = |job: Box<dyn FnOnce() + Send>| {
+            std::thread::Builder::new().stack_size(2 * 1024 * 1024).spawn(job).expect("spawn").join().is_ok()
+        };
+        let outcome = parse_probe_stdout(&stdout).expect("read");
+        assert!(on_a_small_stack(Box::new(move || drop(outcome))), "the outcome was freed");
+        let mut outcome = parse_probe_stdout(&stdout).expect("read");
+        let tree = outcome.ast_json.take().expect("an accepted outcome has a tree");
+        assert!(on_a_small_stack(Box::new(move || free_tree(tree))), "the tree was freed");
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.177`: the probe's report of a spent stack is no verdict, with the byte, the frames
+    /// and the stack; a report whose fields are missing is a malformed reading, never a rejection.
+    #[test]
+    fn parse_probe_stdout_reads_a_spent_stack_as_no_verdict() {
+        let stdout = format!(
+            "{JSON_BEGIN}\n{{\"accepted\":false,\"furthest_position\":7001,\"error\":\"nests deeper\",\"ast\":null,\
+             \"resource\":{{\"kind\":\"depth\",\"position\":7000,\"limit\":7001,\"stack_bytes\":402653184}}}}\n{JSON_END}\n"
+        );
+        match parse_probe_stdout(&stdout) {
+            Err(HarnessError::Resource { kind: ResourceKind::Depth, position: 7000, limit: 7001, stack_bytes: Some(402653184) }) => {}
+            other => panic!("a spent stack is no verdict: {other:?}"),
+        }
+        let malformed = format!(
+            "{JSON_BEGIN}\n{{\"accepted\":false,\"furthest_position\":3,\"error\":null,\"ast\":null,\
+             \"resource\":{{\"kind\":\"depth\"}}}}\n{JSON_END}\n"
+        );
+        assert!(matches!(parse_probe_stdout(&malformed), Err(HarnessError::OutputParse { .. })));
+        let no_resource = format!(
+            "{JSON_BEGIN}\n{{\"accepted\":false,\"furthest_position\":3,\"error\":null,\"ast\":null,\"resource\":null}}\n{JSON_END}\n"
+        );
+        assert!(!parse_probe_stdout(&no_resource).expect("a rejection").accepted);
     }
 
     // ── PARSE-HARNESS.10 — the feature-surface tripwire ──────────────────────────────────────────────
