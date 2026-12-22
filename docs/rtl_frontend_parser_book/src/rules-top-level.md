@@ -80,7 +80,7 @@ Below `design_item` the grammar uses three more `{kind, body?}` dispatchers. All
 |---|---|
 | `module_declaration` | `{name, imports_pre, parameters, imports_post, ports, items}` — `imports_pre` / `imports_post` are the pre- and post-parameter `import_declaration*` arrays; `parameters` is the optional `( # ( parameter_declaration_sequence )? )?` envelope (`[]` when absent); `ports` is the optional ANSI port-list envelope; `items` is the `module_item*` array. |
 | `package_declaration` | `{name, items}` — `items` is the `package_item*` array. |
-| `import_declaration` | `{package, member}` — `member` is the imported symbol or `*` wildcard. |
+| `import_declaration` | `{package, member}` — `member` is the imported symbol or `*` wildcard. ⛔ For the wildcard, `member` today is `{member: "<invalid_sequence_access>", package: "<invalid_sequence_access>"}`, not `*`; `import p::x;` is right (measured 2026-12-22, `ENGINE-UNIVERSAL-SERVICES.189`). |
 | `typedef_declaration` | `{data_type, packed_range, name}` — `packed_range` is `[]` when no `[msb:lsb]` is present. |
 | `generate_region` | `{items}` — the `generate_item*` array of a `generate … endgenerate` block. |
 

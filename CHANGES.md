@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0239 (leaf ENGINE-UNIVERSAL-SERVICES.189: the census of inline alternatives that take their rule's template)
+
+- Nine of the ten shipped grammars are read: 45 places where an inline group's alternative meets a template of its
+  rule. 38 cannot move a tree, and three released trees are wrong today:
+  - VHDL `+a` (`sign` is a whole `binop_chain`);
+  - VHDL `exit when a;` (`condition_or_label` nested twice);
+  - rtl_frontend `import p::*;` (`member` holds the marker `<invalid_sequence_access>`).
+- The VHDL and rtl_frontend parser books name the three until the repair ships. The census of `systemverilog` runs
+  after the push.
+- The VHDL book's `aggregate_choice_list` and `choices` rows render whole: a `|` in a code span had split each cell,
+  which left two stray backticks on the page. The render of the previous commit showed them too.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0010 (leaf ANNOTATION-CONTRACT.14: the labeled element `min:number`)
 
 - The semantic book's `value_compare` example no longer shows a labeled element. The notation has none, and

@@ -23895,10 +23895,49 @@ cross) and a new blocking doctrine.
   an inline alternation led a quantified iteration. It lifted each alternation into a named rule and left the engine
   as it was. `rust/src/ast_shape_contract.rs` has checks that name the marker, for example one that refuses
   `/scope/select` holding it.
+- **Census, 2026-12-22, nine of the ten shipped grammars** (`docs/tasks/artifacts/engine_universal_services/c189_inline_or_census.py`).
+  - **Method.** Each grammar's parser-path gen-AST (`--generate-parser --dump-gen-ast`, debug `ast_pipeline` of the
+    `5303d412f` tree) is read under the memory guard. Every Or other than its rule's top-level one is inline. A place
+    is an inline alternative whose index has a template of its rule.
+  - **Size and peak memory** (`/usr/bin/time -l`):
+
+    | Grammar | Rules | Inline Ors | Rules with a place | Places | Peak |
+    | --- | --- | --- | --- | --- | --- |
+    | `json` | 16 | 0 | 0 | 0 | 45 MB |
+    | `rtl_const_expr` | 48 | 0 | 0 | 0 | 69 MB |
+    | `return_annotation` | 35 | 0 | 0 | 0 | 66 MB |
+    | `semantic_annotation` | 126 | 0 | 0 | 0 | 191 MB |
+    | `ebnf` | 110 | 7 | 5 | 5 | 134 MB |
+    | `rtl_frontend` | 169 | 2 | 1 | 1 | 193 MB |
+    | `vhdl` | 225 | 2 | 2 | 2 | 224 MB |
+    | `systemverilog_preprocessor` | 378 | 10 | 2 | 4 | 403 MB |
+    | `regex` | 641 | 88 | 27 | 38 | 819 MB |
+
+  - **Which of the 45 places can move a tree.**
+    - 31 are under a `$text` or constant template (`true`, `[]`), which ignores the children. None can move a tree.
+    - 7 are inside a lookahead, whose content becomes an empty node (the platform book's `grammar-wellformedness.md`).
+      None can move a tree; this follows from the rule and was not run per place.
+    - The other 7 were read on texts through the interpreter and through the released parsers in the release
+      `parseability_probe` of 2026-12-18, which postdates the generated parsers. Both gave the same trees.
+      - **Three move a released tree today:**
+        - VHDL `simple_expression` on `+a`: `sign` is `{type: "binop_chain", level: "additive", sign: [[], "+"],
+          lhs: "<invalid_sequence_access>", rest: "<invalid_sequence_access>"}`, where `-a` gives `sign: [[], "-"]`.
+        - VHDL `exit_statement` on `exit when a;`: `condition_or_label` holds `{condition_or_label: …}`, one level too
+          deep. `exit l;` is right.
+        - rtl_frontend `import_declaration` on `import p::*;`: `member` is `{member: "<invalid_sequence_access>",
+          package: "<invalid_sequence_access>"}`, where `import p::x;` gives `x`.
+      - Four give no visible change on the texts read, because the outer template discards the corrupted part:
+        `ebnf` `line_comment` (`# hi`, `// hi`), `ebnf` `error_recovery_action` (`:sync a`, `:skip a`), `regex`
+        `class_blank_literal` (a blank and a tab, the same shape on both backends), and `regex`
+        `class_run_tail_blank_last`, whose `$1` is its first element.
+  - **The shape contracts did not catch the three.** `rust/src/ast_shape_contract.rs` refuses the marker in some
+    places, but its samples hold no unary plus, no `exit when` and no `import p::*`. The repair adds them.
+  - **Not this class:** rtl_frontend's `package` holds 40 empty entries before `"p"`, the 40 `!kw_…` guards of
+    `non_keyword_identifier`, which passes its raw sequence through. A lookahead child gives an empty node, as the
+    platform book says.
 - **To do, in order.**
-  1. A census, before any change. List every shipped grammar's rules where an inline group's alternative index meets
-     an explicit branch template of its rule, read from `--dump-gen-ast`, so the trees a repair would move are known.
-     Its memory has not been measured; it runs after the push, under the guard.
+  1. The census of `systemverilog` (702,041 bytes), after the push, under the guard. Its peak scales from regex's
+     819 MB for 310,296 bytes; that is an estimate, not a measurement.
   2. Locate the codegen's lookup and repair both backends together, since the interpreter mirrors the codegen. Pin the
      repair on both with a combinator case.
   3. If a shipped parser's tree moves, the repair is a release of that parser: an emission change owes the

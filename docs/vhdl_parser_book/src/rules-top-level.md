@@ -207,7 +207,7 @@ Each is a bare `{kind}` object (no body) — the keyword token is redundant with
 | `case_statement` | `{value, alternatives}`. |
 | `case_statement_alternative` | `{choices, body}`. |
 | `loop_statement` (3 kinds) | `{kind: "while", condition, body}` / `{kind: "for", var, range, body}` / `{kind: "infinite", body}`. |
-| `exit_statement` | `{condition_or_label}`. |
+| `exit_statement` | `{condition_or_label}`. ⛔ With `when`, `condition_or_label` today holds `{condition_or_label: <condition>}`, one level too deep; `exit l;` is right (measured 2026-12-22, `ENGINE-UNIVERSAL-SERVICES.189`). |
 | `wait_statement` | `{timeout}` — the optional `for expression` clause. |
 | `assert_statement` | `{condition, report, severity}`. |
 | `report_statement` | `{message, severity}`. |
@@ -278,9 +278,9 @@ The 3 `adding_operator` + 4 `multiplying_operator` `return_object` branches are 
 | `attribute_name` | `{prefix, prefix_params, attribute, attribute_params}`. |
 | `aggregate` (2 kinds) | `{kind: "named_first", first_choices, first_value, rest}` / `{kind: "positional_first", first_value, second, rest}` — the meaningful `first_choices` / `first_value` / `second` fields are unchanged; only the trailing comma-separated `rest` iteration is now a clean flat `aggregate_element_association[]` (`1.0.3` / schema `3`; `rest` was the raw `[[comma, aea], …]` envelope at ≤ `1.0.2`). |
 | `aggregate_element_association` (2 kinds) | `{kind: "named", choices, value}` / `{kind: "positional", value}`. |
-| `aggregate_choice_list` | `[aggregate_choice, …]` — clean flat array of the `|`-separated aggregate choices (`1.0.3` / schema `3`; was `{first, rest}` at ≤ `1.0.2`). |
+| `aggregate_choice_list` | `[aggregate_choice, …]` — clean flat array of the `\|`-separated aggregate choices (`1.0.3` / schema `3`; was `{first, rest}` at ≤ `1.0.2`). |
 | `aggregate_choice` (5 kinds) | `{kind: "others"}` / `{kind: "name", body}` / `{kind: "decimal", body}` / `{kind: "character", body}` / `{kind: "string", body}`. |
-| `choices` | `[choice, …]` — clean flat array of the `|`-separated choices (`1.0.3` / schema `3`; was `{first, rest}` at ≤ `1.0.2`). |
+| `choices` | `[choice, …]` — clean flat array of the `\|`-separated choices (`1.0.3` / schema `3`; was `{first, rest}` at ≤ `1.0.2`). |
 | `choice` (2 kinds) | `{kind: "expression", body}` / `{kind: "others"}`. |
 
 ## Family: literals

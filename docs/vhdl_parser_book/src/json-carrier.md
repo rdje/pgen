@@ -97,6 +97,13 @@ The five expression-precedence rules (`expression` → `relation` → `simple_ex
 
 `lhs` is the leading operand (itself a `binop_chain` of the next-tighter level, bottoming out at a typed `primary`). `rest` is a **clean** array of `[op-envelope, operand]` entries — one per operator, `[]` when none — where the op-envelope is the typed `{kind: …}` object at **every** level (`logical_operator` / `relational_operator` / `adding_operator` / `multiplying_operator`); as of the `1.0.2` `VHDL-0001` fix (schema `2`) it is never `"<invalid_sequence_access>"`. For `simple_expression` there is an additional leading `sign` field (`[]` when no unary `+`/`-`). Consumers fold `rest` left-associatively onto `lhs`, reading the operator from `op-envelope.kind`. The full level/field/operator table is in [Top-Level Rules](rules-top-level.md#family-expressions--the-binop_chain-contract); the fold code is in [Walking the AST](walking-the-ast.md) and the real captured shape is in [Binary Addition](examples-binary-addition.md).
 
+> ⛔ **A known wrong tree, a unary plus** (measured 2026-12-22 on the interpreter and on the released parser,
+> `ENGINE-UNIVERSAL-SERVICES.189`). `simple_expression`'s `sign` is `[[], "-"]` for `-a` and `[]` without a sign. For
+> `+a` it is a whole `binop_chain` object, `{type: "binop_chain", level: "additive", sign: [[], "+"], lhs:
+> "<invalid_sequence_access>", rest: "<invalid_sequence_access>"}`. The engine gives the first alternative of the
+> group `(plus | minus)` the rule's own template. Until the repair ships in a VHDL release, read a `sign` that is an
+> object as a plus.
+
 ## Determinism
 
 The AST dump is **byte-deterministic** for a given input + parser-release version:
