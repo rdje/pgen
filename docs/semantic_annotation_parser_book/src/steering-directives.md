@@ -22,7 +22,8 @@ known_type_identifier := identifier
 ```
 
 A predicate is written as an object: its `name`, its `args` and its `phase`. The call form
-`has_fact(type_name, $head)` is refused when the grammar loads. `$head` is no reference a predicate can resolve,
+`has_fact(type_name, $head)` is refused when the grammar loads. `$head` is a named reference: it resolves only on a
+rule whose template has a `head` key, which `known_type_identifier` has not,
 and with no `phase:` a predicate runs before its rule, where `$1` does not exist yet (measured 2026-12-22 on both
 backends, `ANNOTATION-CONTRACT.12`). [The Semantic Store](semantic-store.md) shows the whole loop.
 
@@ -104,7 +105,8 @@ grammar constructs, so it is parser-agnostic like every other built-in.
 Phasing and composition:
 
 - `phase:` routes evaluation — `@predicate: {phase: branch, …}` makes the predicate **branch-local**
-  (gates one OR alternative); the defaults are pre-rule / post-rule predicates. `phase: final` defers the
+  (gates one OR alternative). With no `phase:`, a predicate runs before its rule (`pre`); `phase: post` runs it
+  after the rule has matched. `phase: final` defers the
   check to **whole-input parse completion** (a deferred obligation discharged once the store is complete),
   so it can validate a **legal forward reference** — a reference whose definition appears *later* in the
   input than the reference — which `pre`/`branch`/`post` (all at the reference's own position) cannot. See

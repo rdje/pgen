@@ -24170,8 +24170,9 @@ cross) and a new blocking doctrine.
   - `$5` on a three-element rule, in a post predicate (`class_range := class_atom "-" class_atom`, the semantic book's
     example until `PGEN-ANNOTATION-CONTRACT-0006`): every input is refused with "Semantic runtime could not resolve
     attribute reference '$5'".
-  - `$head` or `$text` among a predicate's arguments: "could not resolve attribute reference", and every input is
-    refused.
+  - `$head` or `$text` among a predicate's arguments, on a rule whose template has no such key: "could not resolve
+    attribute reference", and every input is refused. Each is a named reference: with `-> {head: $1}` it resolves
+    (corrected 2026-12-22, `ANNOTATION-CONTRACT` `-0023`, cases `p11u` and `p11v` on both backends).
   - A predicate with no `phase:` runs before the rule, where `$1` cannot resolve: every input is refused, with no
     message.
 - **The generated parser, measured 2026-12-22** (`-0018`, `both_backends.py`, point 11's cases): the same refusals

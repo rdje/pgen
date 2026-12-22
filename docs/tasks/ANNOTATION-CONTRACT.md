@@ -97,6 +97,34 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | 11, the store directives | `.12` | SB `semantic-store.md` (a complete grammar, measured `p11y`), `steering-directives.md` (the example, the object form, the directive table), `grammar-and-scope.md`, `welcome.md`; EB `semantic-annotations.md` (two fragments and the worked shape, measured `p11z`), `grammar-file-structure.md`; the `@open_scope: {name: module}` cell (refused at load) became `{ kind: module }`; a new defect, `ENGINE-UNIVERSAL-SERVICES.201` | ✅ `done` 2026-12-22 (`-0021`) |
 | 12, `@fact_kind` | `.13` | SB `semantic-store.md` and `steering-directives.md` (`{kind: …}` became `{ name: …, attributes: [...] }`); EB's worked shape gains `attributes` | ✅ `done` 2026-12-22 (`-0021`) |
 
+#### GRAMORPH's provisional check at `6af3f7d77` (2026-12-22), corrected in `-0023`
+
+GRAMORPH read the specification and the documents at `6af3f7d77`, read-only, before a push. It found passages that
+still disagreed. Each was read at its line before it was changed; the readings that were new are measured on both
+backends (`point_cases.py`).
+
+| Point | Passage | Correction |
+| --- | --- | --- |
+| 1 | RB `grammar-and-scope.md`: `->`, an empty annotation and `-> $1` "equivalent", "i.e. `$1`"; its table's passthrough row | the first two give passthrough, the default value; `-> $1` is the first element only |
+| 4 | RB `objects-and-arrays.md` ("`*` when a cons-shape is acceptable"), RB `glossary.md`, EB `quantifiers.md` (`[ $1, $2* ]  # [first, ...rest]`) | a plain `*` keeps each iteration whole; the EBNF idiom is `$2::2*` |
+| 7 | RB `operators.md` ("the order the grammar tries them"; `**` "listed before `*`"), EB `return-policy.md` ("ordered choice"), the specification's branch-predicate line | the longest alternative wins; the listing order does not decide |
+| 9 | PB `developer-architecture.md` ("toggle `--eliminate-left-recursion`") | always on; the flag changes nothing |
+| 11 | SB `steering-directives.md` ("the defaults are pre-rule / post-rule"); PB `semantic-store.md`'s stage table, its four-primitive block, a second copy of `has_fact`, the composed predicate and the lookaround line; PB `grammar-wellformedness.md`'s two forms | with no `phase:` a predicate runs before its rule; every form is the object form; the lookaround line says the grammar now asks `lacks_fact` |
+| 12 | PB `semantic-store.md`: "Validates `kind` references a declared `@fact_kind`" | a kind that no `@fact_kind` declares is accepted |
+| — | REF's last line, "the authoritative reference" | a guide; the specification decides |
+| — | the specification's items 2, 5 and 8 cited REF by line, and item 5 said REF writes `::4*` | cited by section, and dated |
+| 3, 11 | two answers stood only outside the specification: a group that is a whole alternative broadcasts; the scope directives' key | both in the specification, measured: `p3c` gives `"z"`, `"x"`, `"x"`; `p11s` loads `{ kind: module }`, `p11t` refuses `{ name: module }` ("requires a 'kind' field") |
+
+- **Found while correcting, and corrected.** The specification said `$head` and `$text` are not references a
+  predicate's arguments can resolve, and the semantic book said the same. They are named references. With
+  `use := ident -> {head: $1}`, `args: [k, $head]` reads the key (`p11u`: `t foo;foo` accepted, `t foo;bar`
+  refused), and the shipped `context_member_method_call` of `grammars/systemverilog.ebnf` relies on it. Without the
+  key, every text is refused (`p11v`). `ENGINE-UNIVERSAL-SERVICES.191` and point 11's reading say so now.
+- **Left as written.** Dated history: changelogs, a release narrative in the regex book
+  (`compile-contract-validator.md:332`), and the semantic book's "until that date" notes.
+- **The colon-less form** `@predicate has_fact args:[k, $1] phase: post`, which the platform book used, is refused
+  at load: the notation's own grammar stops at that line ("Parser did not consume full input", measured).
+
 ### ✅ `.14` — `done` 2026-12-22 (`-0005` to `-0012`, `-0022`) — the minor points, answered one at a time
 
 - **`E_RET_POS_ZERO`** was retired at SPEC:122-123 and listed as stable at SPEC:772. Answered 2026-12-22 (`-0005`): it is
@@ -482,7 +510,8 @@ defect; the generated half and the code are read first.
   - Candidate defects, of `ENGINE-UNIVERSAL-SERVICES.176`'s class: a grammar mistake is read as a refusal of the text.
     Owner: `ENGINE-UNIVERSAL-SERVICES.191` (opened `-0006`).
     - `$head` or `$text` among a predicate's arguments gives "could not resolve attribute reference", and every input
-      is refused.
+      is refused. Corrected 2026-12-22 (`-0023`): that holds only on a rule whose template has no such key. Each is
+      a named reference, and with `-> {head: $1}` the predicate reads it (`p11u`, `p11v`, both backends).
     - With no `phase:`, the predicate runs before the rule. `$1` cannot resolve there, and every input is refused with
       no message.
 - **Point 12 (`.13`).**
@@ -642,6 +671,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.2`, `.3` | `PGEN-ANNOTATION-CONTRACT-0020` | points 1 and 2 corrected in REF, the EBNF book and the return book; the grouped choice measured on both backends |
 | `.4` to `.13` | `PGEN-ANNOTATION-CONTRACT-0021` | points 3 to 12 corrected in every document cited; the books' store examples rewritten as complete grammars, measured; `ENGINE-UNIVERSAL-SERVICES.201` opened |
 | `.14`, `.15` | `PGEN-ANNOTATION-CONTRACT-0022` | the last two documents of the minor points corrected (the return book's mixed `**` and `null`); `.14` done; `.15`'s repair planned, read in the code |
+| `.2` to `.13` | `PGEN-ANNOTATION-CONTRACT-0023` | GRAMORPH's provisional check at `6af3f7d77`: the passages still in disagreement corrected; two answers added to the specification; `$head` corrected to a named reference |
 
 ## Changelog
 
@@ -687,3 +717,6 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   are closed.
 - `2026-12-22`: `.14` done (`-0022`): the return book's mixed `**` and `null` passages say what was measured; every
   minor point now stands in the documents cited. Left: `.15`, a code repair.
+- `2026-12-22`: GRAMORPH's provisional check at `6af3f7d77` (`-0023`): every passage it named corrected, and two
+  answers written into the specification; `$head` and `$text` are named references, corrected where the documents
+  said they cannot resolve.

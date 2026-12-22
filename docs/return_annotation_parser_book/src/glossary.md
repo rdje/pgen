@@ -13,8 +13,8 @@
   `UnifiedReturnAST::MatchedText`. `$0` is an alias for `$text`.
 - **Extraction (`$N::T`)** — pull one element (by 1-based index, or `first`/`last`) out of a quantified
   capture; an optional trailing `*` spreads it.
-- **Spread (`*`)** — splice a capture's children into the surrounding array/object list. Builds a
-  cons-shape list when applied to a repetition.
+- **Spread (`*`)** — splice a capture's children into the surrounding array/object list. Over a
+  repetition it gives one value per iteration, each iteration whole; `$N::K*` takes one element of each.
 - **Flatten-spread (`**`)** — like spread, but additionally unwraps a pushed child whose content is
   itself a `Sequence`/`Quantified`, pushing its children inline.
 - **Property access (`$N.field`)** / **index access (`$N[i]`)** — reach into a shaped value by name or

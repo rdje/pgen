@@ -1,7 +1,8 @@
 # Extraction, Spread, and Access Operators
 
 These operators reach *into* a capture and reshape it. They are listed here in the order the grammar
-tries them.
+lists them. That order does not decide: a choice in the grammar takes its longest alternative (see
+[Why the longer form wins](grammar-and-scope.md#why-the-longer-form-wins)).
 
 ## Extraction — `$N::target`
 
@@ -71,8 +72,9 @@ The motivating case is `regex.ebnf`'s `piece` rule: the `\Q…\E quantifier?` br
 `Sequence` of pieces that must flatten into `concatenation = piece+`'s output. A plain `*` would leave
 the inner sequence nested; `**` flattens it.
 
-> Ordering: the grammar lists `**` **before** `*`, so `$2**` is recognized as one flatten-spread rather
-> than a spread of `$2*`.
+> `$2**` is recognized as one flatten-spread rather than a spread `$2*` followed by a stray `*`, because a
+> choice in the grammar takes its longest alternative. The grammar does list `**` before `*`, but under the
+> longest match that order does not decide.
 
 ## Property access — `$N.field`
 

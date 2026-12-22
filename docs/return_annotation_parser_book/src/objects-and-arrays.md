@@ -82,6 +82,8 @@ single most important thing to know when walking the AST:
 
 The return-annotation grammar itself uses the **flat** `::2*` idiom for its own `properties`/`elements`,
 so when you parse an annotation and read those fields you get flat, source-order lists. Choose `::2*`
-in your own grammars when you want a flat list and `*` when a cons-shape is acceptable; see
+in your own grammars when you want the items as a flat list. A plain `*` over a repetition keeps each iteration
+whole (`["1", [",", "2"], [",", "3"]]`), and only a rule that calls itself for the rest of the list gives the
+cons shape (the specification's item 4); see
 [Operators](operators.md) for the precise mechanics, and the
 [Operators](operators.md#known-limitations-of-spread-forms) limitations on mixed spread forms.

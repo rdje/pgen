@@ -151,14 +151,17 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
      `e := e "+" num | num` gives `"1"` for `1+2` and for `1+2+3` (`ENGINE-UNIVERSAL-SERVICES.199`).
 2. **The reach of a trailing `->`** (point 2). A `->` belongs to the alternative it ends, never to the whole choice.
    - `r := "a" | "b" | "c" -> "x"` gives `"a"`, `"b"` and `"x"`.
-   - REF:593's `keyword := 'class' | 'function' -> "keyword"` gives `"class"` for `class` and `"keyword"` for
-     `function`.
+   - `keyword := 'class' | 'function' -> "keyword"`, REF's example until `-0020`, gives `"class"` for `class` and
+     `"keyword"` for `function`.
    - To give one value for every alternative, group the choice: `r := ("a" | "b" | "c") -> "x"` gives `"x"` for each
      text, and `('class' | 'function') -> "keyword"` gives `"keyword"` for both words. Writing the template on each
      alternative does the same.
 3. **A sequence ending in a group** (point 3). The annotation of `x := "a" ("b" | "c") -> {f: $1, g: $2}` belongs to
    the whole sequence. `$2` is the group's value, so `ac` gives `{"f": "a", "g": "c"}`, and `x := "a" ("b" | "c") ->
    $1` gives `"a"` on both texts.
+   - A group that is a whole alternative, and not the whole body, broadcasts as a whole-body group does:
+     `r := "z" | ("a" | "b") -> "x"` gives `"z"`, `"x"` and `"x"` for `z`, `a` and `b` (measured on both backends,
+     `p3c`).
    - Defect: on `ab`, the template is also applied inside the group's first alternative. The result is
      `{"f": "a", "g": {"f": "b", "g": "<invalid_sequence_access>"}}` (`ENGINE-UNIVERSAL-SERVICES.189`).
 4. **`*` on a repetition** (point 4). A spread `$N*` over a quantified group gives one value per iteration, and an
@@ -173,8 +176,8 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
    - On `l := num ("," num)*` and `1,2,3`: `$2::1*` gives the separators, `[$1, $2::1*]` giving `["1", ",", ","]`;
      `$2::2*` gives the items, `["1", "2", "3"]`.
    - Without `*`, `$2::2` keeps the extracted items as one list: `["1", ["2", "3"]]`.
-   - REF:451's group `(',' /\s*/ num)` has three elements. On `1, 2, 3`, `::3*` gives the items, `["1", "2", "3"]`.
-     `::4*`, as REF writes it, gives nothing: `["1"]`.
+   - The group `(',' /\s*/ num)` of REF's *Extraction Examples* has three elements. On `1, 2, 3`, `::3*` gives the
+     items, `["1", "2", "3"]`. `::4*`, as REF wrote it until `-0021`, gives nothing: `["1"]`.
    - Defect: an index past an iteration's elements gives nothing, with no diagnostic (`::3*` on a two-element group
      gives `["1"]`). It is `ANNOTATION-CONTRACT.15`'s class, an index changed without a word, and that leaf owns it.
 6. **A child without `->` inside a JSON value** (point 6). A child is written as its own value, by the rules above:
@@ -195,7 +198,7 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
      `r := "a" "b" -> $text` gives `" a b"` for ` a b`, span 0..4.
    - No layout is skipped before a regex terminal that cannot match empty and whose every match is white space:
      that terminal reads the layout itself (`GRAMMAR-WELLFORMED.H.16.4a`, `regex_pattern_owns_its_layout`; read in
-     the code). So REF:192's `/\s+/` matches: `r := "a" /\s+/ "b"` gives `["a", " ", "b"]` for `a b` and refuses
+     the code). So the `/\s+/` of REF's `spaced` example (*Basic Positional References*) matches: `r := "a" /\s+/ "b"` gives `["a", " ", "b"]` for `a b` and refuses
      `ab`.
    - `/\s*/` can match empty, so layout is skipped before it and it matches empty: `r := "a" /\s*/ "b"` gives
      `["a", "", "b"]` for `ab`, for `a b` and for `a  b`.
@@ -225,11 +228,16 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
       written `@name: payload`".
     - With no `phase:`, a predicate runs before its rule, where the rule's own children do not exist yet. Write
       `phase: post` to read them.
-    - `$head` and `$text` are not references a predicate's arguments can resolve.
+    - `$head` and `$text` are no built-in names in a predicate. Each is a named reference, and it resolves to the key
+      of that name in the rule's own template. With `use := ident -> {head: $1}` and `args: [k, $head]`, `t foo;foo`
+      is accepted and `t foo;bar` refused (`p11u`). `grammars/systemverilog.ebnf`'s `context_member_method_call`
+      does the same. On a rule with no such key, it does not resolve (`p11v`). Measured on both backends.
+    - `@open_scope` and `@close_scope` take `{ kind: K }`. `{ name: K }` is refused at load: "Directive '@open_scope'
+      requires a 'kind' field" (measured on both backends, `p11s`, `p11t`).
     - On a rule whose template returns an object, an `@emit_fact` names the object's key: `name: $name` above
       `type_declaration := "typedef" data_type identifier ";" -> {kind: "typedef", name: $3}`. Defect: a positional
       reference there, `name: $3`, does not resolve, and every text is refused (`ENGINE-UNIVERSAL-SERVICES.201`).
-    - Defect: a predicate argument that cannot resolve (`$head`, `$text`, or `$1` before the rule) refuses every
+    - Defect: a predicate argument that cannot resolve (`$head` or `$text` on a rule with no such key, or `$1` before the rule) refuses every
       text, with "could not resolve attribute reference" or with no message, where the grammar should be refused at
       load (`ENGINE-UNIVERSAL-SERVICES.191`).
 12. **`@fact_kind`** (point 12). The key is `name`: `@fact_kind: { name: K, attributes: [A, …] }`. `kind` is refused:
@@ -931,7 +939,7 @@ Normative runtime leverage behavior for semantic annotations:
       - `@predicate` compiles into typed predicate directives with explicit phase/view defaults and object/scalar payload support,
       - compiled rule views remain split across pre predicates, post predicates, branch predicates, and effect directives,
       - branch-phase predicate scope is normative (`BRANCH-PREDICATE-LOCALITY.2`, 2026-07-06):
-        - a `phase: branch` predicate written at RULE level gates every alternative of the rule's ordered choice,
+        - a `phase: branch` predicate written at RULE level gates every alternative of the rule's choice,
         - an INLINE `phase: branch` predicate written at the start of one alternative is branch-LOCAL — it gates only that alternative and is evaluated exactly once per candidate attempt,
         - this matches the semantic-annotation parser book's published contract; the pre-fix rule-wide flattening of inline branch predicates was an engine defect, pinned and re-anchored by the `parse_harness_semantic_gate` `sem_branch_gate` case.
     - Tier-4 gate contract:

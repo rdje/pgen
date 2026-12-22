@@ -803,7 +803,8 @@ The SystemVerilog drive's next payoff was a *cert-neutral* one — and it shows 
 role does not depend on the `UNKNOWN` number moving at all. Two adjudication slices on the residual
 carrier `context_member_method_call` (the store-gated `head.member[idx].method()` rule) first **refuted a
 mis-diagnosis**: an earlier note had called the rule a "real parser bug — `a.b[0].c()` is rejected", but a
-tools-first re-check showed the rule's `@predicate has_fact(variable_binding, $head)` is live and the form
+tools-first re-check showed the rule's `@predicate: { name: has_fact, args: [variable_binding, $head], phase: post }`
+is live (`$head` names the `head` key of the rule's own template) and the form
 *parses and witnesses* with a declared head (`int a; … a.b[0].c()`) — the rule's cert `UNKNOWN` is a
 store-gated **witness-reach gap** (the generator can't yet synthesise the name-coupled binding prelude the
 gate needs), not a parser defect. But *chasing why a class-handle head would not witness* then surfaced a
@@ -2084,7 +2085,8 @@ One last shape of unwitnessable rule remains after the recursive-depth and optio
 gated by a **semantic-store predicate** that no minimal derivation can satisfy. The regex grammar's
 multi-digit numeric backreference is the canonical case: `\NN` (two or more digits, so `NN ≥ 10`) is
 parser-accepted only when **at least `NN` capture groups appear earlier in the same pattern**
-(`@predicate fact_count_at_least(regex_capture_group, $index)`). The generator's store-aware mode
+(at the time a `fact_count_at_least` predicate over `regex_capture_group`; the grammar now writes
+`fact_number_at_least`). The generator's store-aware mode
 correctly refuses to emit the backreference when zero groups exist — that is the round-trip-validity
 guarantee — but it means the plannable-rule pass alone can never witness the rule: the witness needs a
 **fact-emitting prelude** the minimal path does not contain.

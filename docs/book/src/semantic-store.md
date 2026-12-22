@@ -123,7 +123,7 @@ stages — no opt-outs, no inventing parallel patterns. This is the
 |---|---|---|---|
 | **1 — DECLARE** | grammar compile-time | `@fact_kind: {...}` | Defines a new fact-kind (its attributes, requireds, indexes, scope, exportability). |
 | **2 — EMIT** | rule commit (parse-time) | `@emit_fact: { kind: K, ... }` | Records one fact in the store. |
-| **3 — QUERY** | rule pre / branch / post (parse-time) + whole-input `final` (parse-completion) | `@predicate <name>(...)` | Reads from the store to gate or steer parsing; `final` defers a whole-input check (forward references) to parse completion. |
+| **3 — QUERY** | rule pre / branch / post (parse-time) + whole-input `final` (parse-completion) | `@predicate: { name: …, args: [...], phase: … }` | Reads from the store to gate or steer parsing; `final` defers a whole-input check (forward references) to parse completion. |
 | **4 — SCOPE** | rule entry / exit (parse-time) | `@open_scope` / `@close_scope` | Pushes / pops a scope node on the tree. |
 | **5 — EXPORT** | scope close (automatic) | declared via `exportable: true` | Writes facts to a library artefact for cross-file reuse. |
 | **6 — IMPORT** | rule body (parse-time) | `@import_from_library: {...}` | Lazily loads facts from a library artefact into the current scope. |
@@ -409,7 +409,8 @@ variable_decl_assignment := type_descriptor declared_identifier ...
 
 When that rule successfully parses, the engine:
 
-1. Validates `kind` references a declared `@fact_kind`.
+1. Looks up the `@fact_kind` that declares `kind`, if there is one. A kind that no `@fact_kind` declares is
+   accepted (the specification's *The Shape of a Rule's Result*, item 12, measured 2026-12-22).
 2. Resolves attribute expressions (`$variable_name`, `$resolved_type_kind`,
    `$type_descriptor`) against the rule's captures.
 3. Checks every `required` attribute has a value.
@@ -482,16 +483,16 @@ The four most grammars start with:
 # `visibility: lexical` in its `@fact_kind:` narrows every query of this family
 # to the scopes still open — §4. `has_fact_in_current_scope` is the same
 # question asked of the innermost open scope only.)
-@predicate has_fact args:[variable_binding, $1] phase: post
+@predicate: { name: has_fact, args: [variable_binding, $1], phase: post }
 
 # Does a fact have a specific attribute equal to a specific value?
-@predicate fact_attribute_equals args:[variable_binding, $1, type_kind, array] phase: branch
+@predicate: { name: fact_attribute_equals, args: [variable_binding, $1, type_kind, array], phase: branch }
 
 # Are there at least M facts of this kind?
-@predicate fact_count_at_least args:[capture_group, 1] phase: pre
+@predicate: { name: fact_count_at_least, args: [capture_group, 1], phase: pre }
 
 # Resolve a dotted path through scopes: the text, its separator, the attribute that names a fact's type.
-@predicate resolve_path args:[$dotted_name, ".", type_ref] phase: branch
+@predicate: { name: resolve_path, args: [$dotted_name, ".", type_ref], phase: branch }
 ```
 
 Each primitive completes in **average O(1)** thanks to the per-kind secondary
@@ -658,7 +659,7 @@ Then use it like a primitive — in any phase, including `phase: branch`:
 > first build. The semantic suite's `sem_nesting_bound` now holds both sides to each other.
 
 ```ebnf
-@predicate receiver_is_array args:[$receiver] phase: branch
+@predicate: { name: receiver_is_array, args: [$receiver], phase: branch }
 ```
 
 A composed predicate is a drop-in replacement for a built-in predicate
@@ -819,8 +820,9 @@ This is **live in the shipped regex grammar** as of parser release `1.1.101`
 (`REGEX-PCRE2-FIDELITY.4.10`): each of the seven lookaround rules opens a
 `lookaround` scope at its opener (via a small open-marker rule, since
 `@open_scope` fires *after* the rule body), and the `keep_out` rule carries
-`@predicate not_in_scope_kind(lookaround)` — the first grammar consumer of this
-primitive. It replaced an out-of-band host validator check (single source of
+`@predicate: { name: not_in_scope_kind, args: [lookaround], phase: pre }` — the first grammar consumer of
+this primitive. (Today `keep_out` asks `lacks_fact` of a `visibility: lexical` kind instead,
+`grammars/regex.ebnf`.) It replaced an out-of-band host validator check (single source of
 truth), byte-neutral at the released parse surface.
 
 ## 7. Stage 4 — SCOPE: `@open_scope` / `@close_scope`
@@ -1100,7 +1102,7 @@ class_declaration := kw_class declared_identifier
 variable_decl_assignment := type_descriptor declared_identifier ...
 
 # -------- Stage 3: query at use sites --------
-@predicate has_fact args:[variable_binding, $1] phase: post
+@predicate: { name: has_fact, args: [variable_binding, $1], phase: post }
 known_unscoped_variable_identifier := simple_identifier
 
 # -------- Stage 6: import from another package --------

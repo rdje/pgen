@@ -114,4 +114,12 @@ CASES = [
      'data_type := "int" | "logic"\n'
      'identifier := /[a-z_][a-z0-9_]*/\n',
      "prog", ["typedef int my_t; my_t x;", "my_t x;", "typedef int my_t; your_t x;"]),
+    # point 3: a group that is a whole alternative (not the whole body) broadcasts its annotation
+    ("p3c_whole_alternative_group", 'r := "z" | ("a" | "b") -> "x"\n', "r", ["z", "a", "b"]),
+    # point 11: the scope directives take kind; name is refused at load
+    ("p11s_open_scope_kind", '@open_scope: { kind: module }\nr := "module" /[a-z]+/ ";"\n', "r", ["module m;"]),
+    ("p11t_open_scope_name", '@open_scope: { name: module }\nr := "module" /[a-z]+/ ";"\n', "r", ["module m;"]),
+    # point 11: $head is a named reference; it resolves to the template's head key, and only then
+    ("p11u_head_named_key", 'prog := decl use\n@emit_fact: { kind: k, name: $2 }\ndecl := "t" ident ";"\n@predicate: { name: has_fact, args: [k, $head], phase: post }\nuse := ident -> {head: $1}\nident := /[a-z]+/\n', "prog", ["t foo;foo", "t foo;bar"]),
+    ("p11v_head_no_key", 'prog := decl use\n@emit_fact: { kind: k, name: $2 }\ndecl := "t" ident ";"\n@predicate: { name: has_fact, args: [k, $head], phase: post }\nuse := ident\nident := /[a-z]+/\n', "prog", ["t foo;foo", "t foo;bar"]),
 ]

@@ -209,8 +209,12 @@ operators to collect, spread, and flatten those lists — `$N*`, `$N**`, and the
 — described in [Return Annotations](return-annotations.md). The common pattern:
 
 ```ebnf
-items := item ( "," item )* -> [ $1, $2* ]      # [first, ...rest]
+items := item ( "," item )* -> [ $1, $2::2* ]      # [first, ...rest]
 ```
+
+`$2::2*` takes the item of each iteration. A plain `$2*` would keep each iteration whole, comma included:
+`[$1, $2*]` gives `["1", [",", "2"], [",", "3"]]` on `1,2,3` (the specification's *The Shape of a Rule's Result*,
+item 4).
 
 ## The weight of an alternative: `@N%`
 

@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0023 and PGEN-ENGINE-UNIVERSAL-SERVICES-0251 (leaves ANNOTATION-CONTRACT.2 to .13 and ENGINE-UNIVERSAL-SERVICES.191: GRAMORPH's provisional check corrected; documents only)
+
+- GRAMORPH read the documents at `6af3f7d77`, read-only, and named passages that still disagreed with the specification. Each is corrected:
+  - Point 1: the return book no longer calls `-> $1` the same as passthrough.
+  - Point 4: the return book's objects page and glossary, and the EBNF book's quantifier idiom (`$2::2*`).
+  - Point 7: the return book's operator order, the EBNF book's "ordered choice", and the specification's own branch-predicate line.
+  - Point 9: the platform book's architecture page.
+  - Points 11 and 12: the semantic book's phase default; the platform book's store page in the object form throughout; its `@fact_kind` validation step.
+  - REF's last line, and the specification's line citations of REF.
+- Two answers now stand in the specification, measured on both backends. A group that is a whole alternative broadcasts. The scope directives take `kind`, and `{ name: … }` is refused at load.
+- Corrected: `$head` and `$text` are named references. They resolve to the rule's template key of that name (`-> {head: $1}`), as the shipped SystemVerilog grammar relies on; the specification and the semantic book had said they cannot resolve. `ENGINE-UNIVERSAL-SERVICES.191` is corrected the same way.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0022 (leaves ANNOTATION-CONTRACT.14 and .15: the minor points stand in every document cited; .15's repair planned; documents only)
 
 - The return-annotation book's *Known limitations of spread forms* said the mixed flatten-spread forms `[$1, $2**]` and `[$2**, $1]` do not work. Both backends give `["1", ",", "2", ",", "3"]` and `[",", "2", ",", "3", "1"]` on `1,2,3`; the page now has the three measured trees. Its op-chain bullet names its defect, `ENGINE-UNIVERSAL-SERVICES.189`.

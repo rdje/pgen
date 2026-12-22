@@ -45,8 +45,8 @@ semantic store. The three terms:
   SLE 2016).
 
 **Left recursion is eliminated for you — direct, wrapper-chained and indirect alike.** The **AST
-pipeline's `eliminate_left_recursive_patterns` pass** (on by default; toggle
-`--eliminate-left-recursion`) runs three stages, each feeding the next:
+pipeline's `eliminate_left_recursive_patterns` pass** (always on: the `--eliminate-left-recursion` flag
+changes nothing, and no switch turns it off; `ANNOTATION-CONTRACT.10`) runs three stages, each feeding the next:
 
 1. **Direct inline recursion is normalized into the wrapper shape.** A flat
    `expr := expr "+" term | term` — the way every language standard's Annex A writes it — has its

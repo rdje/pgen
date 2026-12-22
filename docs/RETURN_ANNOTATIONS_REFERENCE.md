@@ -708,4 +708,5 @@ The important retained takeaways are:
 
 ---
 
-*This document is the authoritative reference for return annotations in pgen.*
+*This document is a guide to return annotations in pgen. Where it and the specification,
+`docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`, differ, the specification decides.*

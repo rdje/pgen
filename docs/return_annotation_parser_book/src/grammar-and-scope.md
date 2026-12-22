@@ -27,13 +27,14 @@ Before parsing, the host normalizes the input (this is the behavior captured in
 3. trim leading/trailing whitespace;
 4. if the result is empty, return **passthrough**.
 
-So, inside the annotation parser, all three of these are equivalent and mean *"return the rule's value
-unchanged"* (i.e. `$1`):
+So, inside the annotation parser, the first two of these are equivalent. Each gives *passthrough*, the rule's
+default value: a one-element body gives that element, and a longer body gives all its children (the
+specification's *The Shape of a Rule's Result*, item 1). The third is not the same:
 
 ```text
-->            # bare arrow
-              # empty (no annotation body)
--> $1         # explicit passthrough
+->            # bare arrow: passthrough
+              # empty (no annotation body): passthrough
+-> $1         # the first element only; the same as passthrough only for a one-element body
 ```
 
 > ⚠️ **In a grammar, a bare `->` is refused.** `r := "a" "b" ->` is refused when the grammar loads, with "no
@@ -88,7 +89,7 @@ access forms before a bare `positional_reference`, but under the longest match t
 
 | Accepted | Example |
 | --- | --- |
-| Passthrough | `->`, *(empty)*, `-> $1` |
+| Passthrough (the rule's default value) | *(empty)*; `->` alone, as this parser's input only (a grammar refuses it) |
 | Positional reference | `$1`, `$2`, `$42` |
 | Whole-match text | `$text`, `$0` |
 | String / number / boolean / null literal | `"node"`, `42`, `-2.5`, `true`, `null` |

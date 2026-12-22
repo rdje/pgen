@@ -17,7 +17,7 @@ This policy is tool-verified against the codegen
 
 A rule or branch with **no** explicit `-> …` gets a **codegen-only synthetic `-> $1`** ("implicit
 passthrough") **if and only if its body is a single element** — that is, a `Sequence` whose
-`elements.len() <= 1`, OR a lone terminal, rule reference, lookahead, or `Or` (ordered choice).
+`elements.len() <= 1`, OR a lone terminal, rule reference, lookahead, or `Or` (a choice).
 
 ```ebnf
 # single rule reference → implicit -> $1: this rule returns whatever `expression` returns
