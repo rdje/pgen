@@ -7,7 +7,8 @@
 - Family / slice-id prefix: `PGEN-PARSE-DIAGNOSTICS-<NNNN>`
 - Created: `2026-11-20`
 - Owner: the engine (the mechanisms) and each grammar (its language's knowledge)
-- **Frontier: `.2`** (`.1` done 2026-11-20, `-0002`: the census; next the message bank, then `.8`)
+- **Frontier: `.2`** (`.1` done 2026-11-20, `-0002`: the census; next the message bank, then `.8`). `.9` opened 2026-12-22
+  (`-0003`, RGX's request: the furthest place as a field), waiting for RGX's measurement.
 
 ## The director's words (2026-11-20, verbatim, in discussion)
 
@@ -255,8 +256,35 @@ this tree builds on both; the other hits use the words about something else (a g
   input are read first.
 - **Tier.** ENGINE. No grammar byte.
 
+### `.9` `waiting` — THE FURTHEST PLACE AS A FIELD (RGX asked 2026-12-22)
+
+- **The request.** RGX sent it on 2026-12-22, after it verified `REGEX-0189` / `PGEN-RGX-0100` on `0d9a3753`. It called it "a
+  request for later, not a defect". For a refusal, `ParseDiagnostic.location.byte_offset` (`rust/src/embedding_api.rs`) is the
+  surface position. The furthest place the parse reached is only in the message text, as `[furthest_position=N, +M bytes deeper
+  than surface position]`, which `augment_error_with_furthest_position` (`rust/src/parser_registry.rs`) appends (read in the code,
+  not run). RGX's caret uses the location. RGX will not parse the furthest place out of the message text, as it was asked not to
+  read our message text (`.6`; `REGEX-PCRE2-FIDELITY` `ROUTED-IN-7`).
+- **RGX's reading, as it gave it.** This is RGX's measurement, not measured here.
+
+  | pattern | PCRE2 10.48's error offset | the furthest place | `location.byte_offset` |
+  | --- | --- | --- | --- |
+  | `cat[]` | 5 | 5 | 3 |
+  | `(?=ab\K)` | 8 | 6 | 0 |
+  | `^\u{7a}` | 3 | 2 | 1 |
+  | `\N{\c` | 3 | 3 | 0 |
+
+- **What waits.**
+  1. RGX measures this over its corpus first (RGX's leaf `.9.29`).
+  2. If it holds, RGX asks whether the contract can give the furthest place as a field.
+  3. Then I decide three things: an optional field beside `location`, which breaks no consumer since it only adds; its name;
+     and whether it is a `ParseDiagnosticLocation`.
+- **Neutrality ladder.** An engine service, since every grammar's detail path already keeps the furthest position
+  (`CORPUS-GRAD-ALL.2.0`). It sits beside `.5`: `.5` moves where the reported span starts, and this leaf exposes a second position
+  that already exists.
+- **Tier.** ENGINE (the embedding contract). No parser byte. Nothing is done here until RGX's measurement arrives.
+
 ## Schedule
 
 `.1` done (`-0002`). Next, after `SV-CORPUS-GRAD.13c.2v.68` and `REGEX-PCRE2-FIDELITY` `ROUTED-IN-5` (a correctness question and a
 published number go before a message): `.2`, then `.8` (the largest gain `.1` measured, for the least change), then `.3`, `.5`, `.4`,
-`.6`, `.7`.
+`.6`, `.7`. `.9` waits for RGX's corpus measurement (its leaf `.9.29`, asked 2026-12-22) and is decided when it arrives.
