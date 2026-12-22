@@ -187,6 +187,7 @@ sits in `~/.claude` and would not survive a machine loss or harness switch.
   Context: `The fourth time of .6, .7 and .8. At 32 420 of 32 768 bytes, two bullets held 19 400 of them: finished releases from August to December. .8 had written the rule that a finished release goes to its task block only, and the next releases were added all the same. A sentence did not hold it, and a cap of 32 kB has room for a log.`
   Done: `the file is the template of MEMORY_ARCHITECTURE.md section 6; its old text is word for word in docs/decisions/project_resume_pointer_log_demoted_from_layer_a_2026_12.md; the work that waits stands in its own leaves.`
   Owed: `the byte cap of scripts/check_memory_architecture.sh from 32 768 to 4 096, with its self-test, with the next commit that touches a script.`
+  Correction: `47a2c4e90 (2026-12-22, the resume pointer naming the prepared patches of ENGINE-UNIVERSAL-SERVICES .189, .190 and .193) is PGEN-MEMORY-ARCH-0028 of this leaf. Its subject names neither the slice nor the leaf, against COMMIT.md line 14. Git history is append-only, so this line is the record; PGEN-MEMORY-ARCH-0029 is the slice that writes it.`
 
 ## Decisions
 
