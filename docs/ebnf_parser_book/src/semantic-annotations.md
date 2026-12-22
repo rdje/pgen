@@ -194,6 +194,11 @@ With that declaration `start := "a" "b"` accepts `a /* x */ b`. Without it the s
 mark. A comment whose closing text never comes is refused too, and where two openings begin alike the longer one is read.
 Comments stand wherever layout is skipped, so `@whitespace_sensitive` and `@glued` switch them off together with the white space.
 
+> ⚠️ A form's `open` and `close` are fixed text, and the layout skipper calls no rule. So a comment whose closer repeats
+> what its opener chose cannot be declared yet: Lua's `--[==[ … ]==]` closes with as many `=` as it opened with.
+> `ENGINE-UNIVERSAL-SERVICES.195` adds a form whose closer repeats that run. Until then, a grammar can read such a
+> comment with rules under `@whitespace_sensitive`, using the lexical fact idiom of *Quantifiers*, idiom 3.
+
 > The comments of a **grammar file** are another matter: a `.ebnf` file writes them with `#` or `//`, and `grammars/ebnf.ebnf`
 > declares exactly that for itself.
 

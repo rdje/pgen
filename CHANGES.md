@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ENGINE-UNIVERSAL-SERVICES-0246 and PGEN-LANG-CAPABILITY-AUDIT-0031 (leaves ENGINE-UNIVERSAL-SERVICES.194 and .195 opened; documents only)
+
+- `.194` (GRAMORPH's report `uncompilable-regex-verdict`): a `/…/` terminal the regex engine refuses gets `accepted=false` and exit 1 from `--interpret-parse`, and `--generate-parser` writes the parser. Decided: the grammar is refused at load on every door, exit 2, no generated parser. Part 2: `^` and `\b` see no text before the parse position; decided: the pattern sees the whole input. Census: 12 shipped grammars hold no such terminal; `systemverilog_lrm_profiled_generated.ebnf:38` holds one, repaired in the leaf first. Probe: `docs/tasks/artifacts/engine_universal_services/c194_regex_terminal_probe.py`.
+- `.195` (GRAMORPH's report `repeated-opener-closer`; owns `LANG-CAPABILITY-AUDIT` P1-3): the lexical fact idiom reads GRAMORPH's 19 Lua long-comment cases with 0 disagreements on the interpreter, the `store` form with 4. The layout skipper reads fixed comment forms only; decided: a comment form whose closer repeats the opener's run. Probe: `docs/tasks/artifacts/engine_universal_services/c195_opener_named_closer_probe.py`.
+- Books: `terminals.md` gains *The pattern dialect* (15 measured rows, the two defects); `quantifiers.md` gains idiom 3 and loses a stale caveat; `semantic-annotations.md` (`@comments`) and the platform book's `semantic-store.md` point to it.
+
 ## 2026-12-22 - PGEN-ANNOTATION-PLACEMENT-0006 and PGEN-ENGINE-UNIVERSAL-SERVICES-0245 (two defaults decided)
 
 - `ANNOTATION-PLACEMENT.2`: a steering directive in a placement where it does not act will be a load error. A

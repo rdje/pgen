@@ -23784,6 +23784,118 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.195` — `todo` (ENGINE tier; opened 2026-12-22 from GRAMORPH's report `upstream-bug-reports/pgen/repeated-opener-closer`, gramorph commit `94cb118dd`; owns `LANG-CAPABILITY-AUDIT` P1-3) — a closer that repeats what its opener chose, many times in one parse
+
+- **The need (GRAMORPH).** Lua's long comments and strings `[==[ … ]==]` take any level, and a file holds many.
+  GRAMORPH's seeds list levels 0 to 8 as nine regex alternatives and refuse level 9 and above. Lua reads those: 8 of
+  the 102,794 valid comments in GRAMORPH's 200,000-candidate comparison with Lua 5.4.9. The report gives 19 texts,
+  12 accepted and 7 refused, each checked by GRAMORPH with Lua 5.4.9. It asks which form P1-3 takes (a retraction
+  directive or a scope index keyed by instance), and whether the primitive works in layout.
+- **Measured 2026-12-22: the token half needs no new primitive.** The probe
+  `docs/tasks/artifacts/engine_universal_services/c195_opener_named_closer_probe.py` (the 19 cases copied in) reads
+  each case with the interpreter of the debug `ast_pipeline` (`64513ede80ad`, the `-0236` tree), on one grammar in two
+  forms:
+  - `@fact_kind: { name: lb_level, …, visibility: lexical }`. The opener `"--["` opens a scope (`@open_scope`), the
+    level `/=*/ "["` emits its `=` run into it, the body stops at `!lb_close`, and `lb_close := "]" /=*/ "]"` is gated
+    `has_fact(lb_level, $body)`. The rule that reads the closer closes the scope. **0 of 19 disagree with Lua.**
+  - The control, the same grammar with `visibility: store`, the monotone store of the quantifiers page's idiom 2:
+    **4 of 19 disagree**. Case 12, `--[==[a]==] --[=[ ]==] ]=]`, is refused (the first comment's `]==]` closes the
+    second too early). Cases 16 `--[=[a]=] --[==[b]=]`, 17 `--[==[a]==] --[=[b]==]` and 19 `--[[a]] --[=[b]]` are
+    accepted.
+  - So the scope index P1-3 asked for exists. `.89`'s `visibility: lexical` keys a fact to the scope node it was
+    emitted into, by identity: a closed sibling scope's facts are invisible. The empty level (`[[`) works as a fact
+    name (cases 1, 8, 10, 19).
+  - The quantifiers page's caveat "`@close_scope` does not retire facts" was stale for a lexical kind. It is
+    corrected in this commit, with this grammar as the repeated-instance form.
+- **Owed for the token half.**
+  - The generated parser on the 19 cases. The book pins the lexical idiom on both backends (`sem_scope_lexical`), but
+    not these cases. They need a compile, so they wait for the push. The cases become a semantic-suite case run on
+    both backends.
+- **The layout half (GRAMORPH's question 2): the engine's skipper calls no rule.** Read in the code, not run:
+  - The skipper (`consume_layout_for_terminal` and `consume_layout_for_regex`, in the interpreter and in the emitted
+    parser) reads the grammar's white space and its `@comments` forms.
+  - A form is fixed text: `CommentForm { open, close }` in `rust/src/ast_pipeline/layout_comments.rs`.
+  - No fact, scope or predicate can steer the skipper.
+  - A grammar that writes its layout as rules, under `@whitespace_sensitive`, can use the lexical idiom there as in
+    any rule.
+- **Decided: a declared comment form whose closer repeats the run its opener chose.** For Lua, the opener is `--[`,
+  any number of `=`, then `[`; the closer is `]`, the same number of `=`, then `]`. The skipper counts the run itself,
+  so the form needs no store, and a grammar that declares no such form keeps its parser byte for byte. Its spelling in
+  `@comments` is written with the tests.
+  - The tests include GRAMORPH's 19 cases in layout position, between two tokens.
+  - They also include a case the report does not hold: `--[x` is a line comment in Lua, so an opener whose run is not
+    closed by `[` falls back to the line form.
+  - The cost to a grammar that declares none is read in instructions retired, not assumed.
+- **Schedule.** After the push, with the code leaves (`.189`, `.193`, `.190`, `.192`, `.194`). First the suite case on
+  both backends, then the comment form, then the next release of the generator's families.
+- **Tier.** ENGINE. Neutrality: the token half is `.89`'s existing directive; the layout half is a declared form of
+  the engine's skipper, named by no language.
+- **Told to GRAMORPH 2026-12-22**, with this commit's id.
+
+### ⛔ `.194` — `todo` (ENGINE tier; opened 2026-12-22 from GRAMORPH's report `upstream-bug-reports/pgen/uncompilable-regex-verdict`, gramorph commit `94cb118dd`) — an uncompilable `/…/` terminal gets a verdict, and a pattern sees no text before the parse position
+
+- **The report.** A grammar whose `/…/` terminal Rust's regex engine refuses gets `accepted=false` and exit 1 from
+  `--interpret-parse` on every input. An oracle that never runs `--lint-grammar` reads an ill-formed grammar as one
+  that refuses the text. This is `.176`'s family: a setup failure read as a rejection. `.176` covers an undeclared
+  profile only.
+- **Measured 2026-12-22** with the debug `ast_pipeline` (`64513ede80ad`, the `-0236` tree; no code has changed since).
+  The probe is `docs/tasks/artifacts/engine_universal_services/c194_regex_terminal_probe.py`:
+  - `document := /(?!b)[a-z]/` on `a`: `--interpret-parse` exits 1. It prints `accepted=false`, with "look-around,
+    including look-ahead and look-behind, is not supported" inside the verdict line. `--lint-grammar` exits 1 with
+    `does NOT COMPILE`. `--generate-parser` exits 0 and writes a parser.
+  - `document := /\[(=*)\[[a-z]*\]\1\]/` on `[[a]]`: the same, with "backreferences are not supported".
+  - GRAMORPH's driver, run from a copy of its report directory under `rust/target/`: exit 1, *"reproduced: an
+    uncompilable regex terminal gets accepted=false on all 4 parses"*.
+- **Where (read in the code, not run).**
+  - The interpreter compiles a pattern at its first attempt. `match_regex` (`rust/src/parse_harness_interpreter.rs`)
+    turns the compile error into a `ParseError::ContextualError`, which the parse reads as a failed alternative.
+  - The emitted `match_regex_slot` does the same in its phase 1: "Invalid regex pattern '…'" as a contextual error
+    (`rust/src/ast_pipeline/ast_based_generator.rs`).
+  - The generator already knows the pattern does not compile (`RegexLayoutFacts::compiles`). It writes the parser
+    anyway.
+- **Census of the shipped grammars** (`--lint-grammar`, `uncompilable_regex_terminals`, under the memory guard):
+  - Twelve read 0: `builtin_return_annotation`, `builtin_semantic_annotation`, `ebnf`, `json`, `regex`,
+    `return_annotation`, `rtl_const_expr`, `rtl_frontend`, `semantic_annotation`, `systemverilog`,
+    `systemverilog_preprocessor` and `vhdl`.
+  - `systemverilog_lrm_profiled_wrapper.ebnf` reads **1**: rule `simple_identifier_no_scope`, pattern
+    `/[a-zA-Z_][a-zA-Z0-9_$]*(?![ \t\r\n]*::)/` (`grammars/systemverilog_lrm_profiled_generated.ebnf:38`, the
+    hand-maintained include fragment).
+  - `GRAMMAR-WELLFORMED` `H.17` counted this use in August, with the uses in `ebnf` and `semantic_annotation`, which
+    now read 0. No leaf owned this one. This leaf repairs it before the generator refuses it: the look-ahead becomes
+    a grammar-level `!` as the lint advises, read on the gates that read this grammar.
+- **Decided: the grammar is refused when it loads, on every door, with exit 2.**
+  - The interpreter's loader compiles every regex terminal before any reading. A failure is
+    `InterpretError::Load` naming the rule, the pattern and the engine's message.
+  - `--interpret-parse` then prints no `accepted=` line and exits 2, as `.176` does. GRAMORPH's driver expects exit 2.
+    The exit code of the other load refusals is read when this lands and settled within `.183`'s contract.
+  - `--generate-parser` refuses to write the parser, with the same message, so no generated parser holds an
+    uncompilable slot, and `compile_and_parse` returns `HarnessError::Codegen`.
+  - Tests: the two grammars on the three commands and on `interpret_parse`.
+  - Acceptance: GRAMORPH's driver exits 0.
+- **Part 2, found by the same probe: `^` and `\b` see no text before the parse position.**
+  - `document := "x" /^y/` accepts `xy`, so `^` holds at the parse position.
+  - `document := "x" /\by/` accepts `xy`, a word boundary between two letters. The control `"x" /\By/` is refused.
+  - Cause: both backends search `\A(?:pattern)` in the input from the parse position (`with_anchored_regex` in the
+    interpreter, `compile_regex_slot` in the emitted parser; read in the code). The regex engine reads `^` and `\b`
+    against the start of that slice.
+  - Census, a text search of `grammars/*.ebnf`: no terminal of a shipped grammar, and no alternative inside one,
+    begins with `\b`, `\B` or `^`. A trailing `\b`, the common use (340 in `systemverilog.ebnf`, 74 in `vhdl.ebnf`),
+    sees the text after it and is right today.
+  - Decided: a pattern sees the whole input, so `^` holds only at the start of the input (with `m`, of a line) and
+    `\b` reads the character before the parse position.
+  - The search that does this is chosen when it lands, and clocked. The `regex` crate's `find_at` sees the text
+    before the position but is not anchored. The anchor is `PARSE-TERMINATION.7.1`'s: an unanchored search scanned the
+    rest of the input on every failed attempt.
+  - This is an emission change: it owes the re-derivation chain, so it goes with the next emission chain (`.189`
+    owes one too).
+- **The dialect is now in the book.** `docs/ebnf_parser_book/src/terminals.md`, "The pattern dialect", has the probe's
+  15 rows. GRAMORPH asked for the page, and relies on three rows: `$` without `m`, the first matching alternative, and
+  `.` without `s`.
+- **Schedule.** After the push. Part 1 goes with the code leaves; it changes no emitted byte of a grammar that
+  compiles. Part 2 goes with the next emission chain.
+- **Tier.** ENGINE.
+- **Told to GRAMORPH 2026-12-22**, with this commit's id.
+
 ### ⛔ `.193` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — three grammar refusals of the left-recursion rewrite are panics, not errors
 
 - **Measured 2026-12-22** on the debug `ast_pipeline` of the `5303d412f` tree. The grammar is

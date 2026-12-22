@@ -95,7 +95,7 @@ emitted loop breaks on the first failing iteration and enforces only the *minimu
 > **Never write `body* closer` where `body` can also match `closer`.** The loop will swallow the
 > closer and the rule can never complete.
 
-Two idioms fix it, both proven to work:
+Two idioms fix it, both proven to work, and a third extends the second to many instances in one parse:
 
 ```ebnf
 # 1. STATIC closer — guard the loop element with a negative lookahead, so the loop
@@ -114,11 +114,56 @@ close     := delim -> { body: $1 }
 quoted    := "q" open body_char* close
 ```
 
-⚠️ Idiom 2 carries one bound worth knowing before you rely on it: the fact store is **monotone within
-a parse** — there is no retraction directive, and `@close_scope` does not retire facts — so a *second*
-quoted string in the same input still sees the first one's delimiter fact. It is correct for one
-instance per parse, and the repeated-instance case is a tracked gap
-(`docs/tasks/LANG-CAPABILITY-AUDIT.md` `.3b`/`.4`).
+⚠️ Idiom 2 as written holds for **one instance per parse**. Its fact kind has the default visibility,
+`store`, under which a fact stays visible after its scope closes. A *second* quoted string in the same
+input still sees the first one's delimiter fact.
+
+**3. DYNAMIC closer, many instances per parse.** Declare the kind `visibility: lexical`. Open a scope
+on the opener, emit the delimiter into that scope, and close the scope with the rule that reads the
+closer. A lexical fact is visible only while its own scope is open, and a closed sibling scope's facts
+are invisible (*The Semantic Store*, `visibility`). Lua's long comments close with the level their
+opener chose, `--[==[ … ]==]`:
+
+```ebnf
+@fact_kind: { name: lb_level, attributes: [family], visibility: lexical, description: "The level of the long bracket open here." }
+@whitespace_sensitive: true
+@entry: true
+chunk := sp* (comment sp*)*
+sp := /[ \n]/
+comment := lb_open lb_level lb_body lb_end
+@open_scope: { kind: lb }
+lb_open := "--["
+@emit_fact: { kind: lb_level, name: $body, family: d }
+lb_level := /=*/ "[" -> { body: $1 }
+lb_body := (!lb_close builtin_any_char)*
+@close_scope: { kind: lb }
+lb_end := lb_close
+@predicate: { name: has_fact, args: [lb_level, $body], phase: post }
+lb_close := "]" /=*/ "]" -> { body: $2 }
+```
+
+`@open_scope` fires after its rule's body, so `lb_open` reads only `--[` and the level that follows is
+emitted into the new scope. `lb_body` stops at a closer only when its level is a fact of that scope.
+
+| Text | Verdict | The same grammar with `visibility: store` |
+| --- | --- | --- |
+| `--[=[a]=] --[==[b]==]` | accepted | accepted |
+| `--[==[ ]] ]=] ]==]` | accepted | accepted |
+| `--[==[a]==] --[=[ ]==] ]=]` | accepted | **refused**: the first comment's `]==]` closes the second one too early |
+| `--[=[a]=] --[==[b]=]` | refused | **accepted**: the first comment's level closes the second |
+| `--[[a]] --[=[b]]` | refused | **accepted** |
+
+These rows come from GRAMORPH's 19 cases, each checked by GRAMORPH with Lua 5.4.9. Read with the
+interpreter, the lexical grammar disagrees with Lua on 0 of 19, and the `store` form on 4
+(`docs/tasks/artifacts/engine_universal_services/c195_opener_named_closer_probe.py`). The level of
+`[[`, an empty run, works as a fact name. The generated parser's reading of these cases is owed
+(`ENGINE-UNIVERSAL-SERVICES.195`); the parse-harness semantic suite pins the lexical idiom itself on
+both backends (`sem_scope_lexical`).
+
+> Such a comment in **layout**, between any two tokens, cannot be declared yet: an `@comments` form is
+> fixed text, and the layout skipper calls no rule. `ENGINE-UNIVERSAL-SERVICES.195` adds a comment form
+> whose closer repeats the run its opener chose. Until it lands, a grammar can write its layout as rules
+> under `@whitespace_sensitive` and use idiom 3 there.
 
 ### ⛔ A stop-guard belongs to the CALL SITE, not to the rule
 

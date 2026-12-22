@@ -215,6 +215,10 @@ interpreter and the generated parser. The stimuli generator's generation-time
 store reads the same declaration, so a witness it plans for a lexical gate is
 one the parser accepts.
 
+The same declaration gives a closer chosen by its opener the lifetime of one instance, so a file may hold many:
+Lua's long comments `--[==[ … ]==]`, in the EBNF parser book's *Quantifiers*, idiom 3
+(`ENGINE-UNIVERSAL-SERVICES.195`).
+
 ⭐ **A nesting bound is a count of open scopes** (`ENGINE-UNIVERSAL-SERVICES.133`,
 2026-11-30). To say that a construct nests no deeper than N, open a scope on its opener,
 close it on its closer, and let the opener open only while fewer than N are open:

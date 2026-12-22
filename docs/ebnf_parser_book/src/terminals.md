@@ -90,6 +90,57 @@ Regex literals are where **character classes** (`[abc]`, `[^abc]`), **ranges** (
 shorthands (`\d`, `\w`, `\s`, …) live in a PGEN grammar. They are the most concise way to express a
 lexical token.
 
+### The pattern dialect
+
+A pattern is written in the syntax of Rust's `regex` crate, which compiles it. Both backends compile it
+the same way: as `\A(?:pattern)`, searched in the input from the parse position, so a match must begin
+there (read in the code: `with_anchored_regex` in the interpreter, `compile_regex_slot` in a generated
+parser). Each row below was read with the interpreter; all 15 gave the predicted verdict
+(`docs/tasks/artifacts/engine_universal_services/c194_regex_terminal_probe.py`). In the inputs, `⏎` is a
+line break, which the default layout skips before the string terminal `"b"`.
+
+| What the row shows | `document :=` | Input | Verdict |
+| --- | --- | --- | --- |
+| `$` without `m` holds only at the end of the input | `/a$/ "b"` | `a⏎b` | refused |
+| with `(?m)`, `$` holds before a line break | `/(?m)a$/ "b"` | `a⏎b` | accepted |
+| `$` holds at the end of the input | `/a$/` | `a` | accepted |
+| the first alternative that matches wins, not the longest | `/a\|ab/` | `ab` | refused |
+| the longer alternative written first | `/ab\|a/` | `ab` | accepted |
+| a lazy quantifier stops at its shortest match | `/a+?/` | `aa` | refused |
+| `.` stops at a line break without `s` | `/a.b/` | `a⏎b` | refused |
+| with `(?s)`, `.` crosses a line break | `/(?s)a.b/` | `a⏎b` | accepted |
+| `\d` is Unicode: ARABIC-INDIC DIGIT THREE, U+0663 | `/\d/` | `٣` | accepted |
+| `[0-9]` is ASCII | `/[0-9]/` | `٣` | refused |
+| `(?-u:\d)` is ASCII | `/(?-u:\d)/` | `٣` | refused |
+| `\w` is Unicode: U+00E9 | `/\w/` | `é` | accepted |
+| `^` holds at the parse position (a defect, below) | `"x" /^y/` | `xy` | accepted |
+| `\b` sees no text before the parse position (a defect, below) | `"x" /\by/` | `xy` | accepted |
+| the control: `\B` at the same place | `"x" /\By/` | `xy` | refused |
+
+So a regex alternation is not a grammar choice: a grammar's `|` reads the longest alternative
+(*Rules and expressions*), while a pattern's `|` takes the first one that matches.
+
+**Refused when the pattern compiles: look-around and backreferences.** `(?=…)`, `(?!…)`, `(?<=…)`,
+`(?<!…)` and `\1` are not in the crate's syntax. Write a look-around as a grammar-level `&rule` or
+`!rule` (*Lookaheads*). Where a backreference would repeat what an opener chose, as in a closer
+`]==]` that must match its opener `[==[`, use the lexical fact idiom of *Quantifiers*, idiom 3.
+
+> ⚠️ **An uncompilable pattern is not yet refused when the grammar loads.**
+> - **Today:** the grammar loads, and every attempt at that terminal fails. `--interpret-parse` prints `accepted=false` and
+>   exits 1, with the engine's reason inside the verdict line, for example *"look-around, including look-ahead and
+>   look-behind, is not supported"*. A generated parser reports *"Invalid regex pattern"* for the attempt, and
+>   `--generate-parser` writes the parser all the same.
+> - **The check:** `--lint-grammar` refuses such a grammar, with `does NOT COMPILE`, exit 1.
+> - **The fix:** `ENGINE-UNIVERSAL-SERVICES.194` makes the grammar refused at load on every door: no `accepted=` line,
+>   exit 2, and no generated parser.
+
+> ⚠️ **A defect: `^` and `\b` see no text before the parse position.** The search runs in the input from
+> the parse position onward, so `^` holds there, and a leading `\b` treats the parse position as a word's
+> edge. A trailing `\b`, as in `/define\b/`, sees the text after it and is right. No shipped grammar
+> begins a terminal with `^`, `\b` or `\B`. `ENGINE-UNIVERSAL-SERVICES.194` gives the pattern the whole
+> input: `^` will hold only at the start of the input (with `m`, of a line), and `\b` will read the
+> character before the parse position.
+
 > **Self-hosting guidance.** The regex grammar (`grammars/regex.ebnf`) deliberately avoids `/…/` literals
 > so the generated regex parser does not call Rust's own regex engine (the `REGEX-SELF-HOSTING` campaign).
 > For a *general* grammar that is not trying to be regex-engine-independent, `/…/` literals are perfectly
