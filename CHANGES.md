@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0237 (leaves ENGINE-UNIVERSAL-SERVICES.186 corrected, .177 a decision: the break a downstream crate meets, and the exit-3 line as contract)
+
+- `.186` broke a library caller, contrary to what its leaf said: since `-0236` a field cannot be moved out of a
+  `ParseOutcome` (E0509), and GRAMORPH's crate `probes/pgen` does so twice. Take the field with `take()`, on a local or
+  on the returned value, or borrow it; `take()` compiles on earlier releases too. Measured with `rustc` 1.95.0 on a copy
+  of the shape.
+- `.177`: the exit-3 line of `ast_pipeline --interpret-parse` (standard error; `depth limit of LIMIT nested rule entries
+  met at byte POSITION: no verdict on the text`) is part of the command line's contract.
+- Books: `parse-harness.md` (the migration), `public-api.md` (the stream and the form).
+
 ## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0236 (leaves ENGINE-UNIVERSAL-SERVICES.177, .186, .187 done: a text too deep for a backend gets no verdict, never a rejection)
 
 - The interpreter stops at 2000 nested rule entries and answers `InterpretError::Resource { kind: Depth, position,

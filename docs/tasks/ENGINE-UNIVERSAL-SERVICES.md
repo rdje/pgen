@@ -23852,7 +23852,15 @@ cross) and a new blocking doctrine.
   tree without recursion (`impl Drop`, an explicit worklist), and `pgen::parse_harness::free_tree` does it for a tree
   taken out with `outcome.ast_json.take()`. No new crate; `Cargo.lock` unchanged (features are not locked). **A field
   can no longer be moved out of a `ParseOutcome`**: two lines of PGEN did (`.refusal`, `.ast_json`) and now take or
-  borrow; GRAMORPH's crates use neither the type nor the field (searched 2026-12-22).
+  borrow. ⛔ **Corrected 2026-12-22** (GRAMORPH's message, after `-0236`): this leaf said GRAMORPH's crates use
+  neither the type nor the field. They do: its crate `probes/pgen` depends on PGEN, which my search missed, and at
+  gramorph `ab564c9` two of its lines move `ast_json` out of an outcome (`measure.rs:90-92`, `s7_target.rs:503`) and
+  will not compile at the next pin; its other uses borrow, compare or format a field, which compile (read in its
+  code, not compiled). What compiles, measured with `rustc` 1.95.0 on a copy of this shape (a struct with public
+  `Option` fields and an `impl Drop`): `take()` on a local or on a temporary (`interpret_parse(…)?.ast_json.take()`),
+  `as_ref()`, reading `accepted` or `furthest_position`, formatting a field; a move out of a local or a temporary
+  fails with E0509. `take()` compiles on the old pin too, so a caller can migrate first. The break is named in the
+  message that carries the pushed commit and in `CHANGES.md`.
 - **Acceptance checklist (`TASK-ACCEPTANCE`):**
   - [x] **REPRODUCE / ISSUE** — `parse_probe_stdout_reads_a_tree_of_any_depth` against the harness before the repair:
     `left: Err("parse-harness: could not parse the probe's outcome JSON (invalid JSON: recursion limit exceeded at line 1
@@ -24367,6 +24375,12 @@ cross) and a new blocking doctrine.
     verdict on the text`.
   - **Found on the way, and repaired in the same commit:** the harness could not read back a deep tree (`.186`), a
     caller could not free one (`.186`), and the interpreter recursed on its caller's stack (`.187`).
+  - **Decided after the commit, 2026-12-22 (`PGEN-ENGINE-UNIVERSAL-SERVICES-0237`), on GRAMORPH's question** (it
+    rewrites a check that matched the old rejection line): the exit-3 reading writes nothing to standard output and one
+    line to standard error, `… depth limit of LIMIT nested rule entries met at byte POSITION: no verdict on the text`
+    (the `Display` of `InterpretError::Resource`, one format string, `parse_harness_interpreter.rs`). That form is part
+    of the command line's contract: a change to it is named in the changelog. Measured on the `-0236` build with the
+    book's example: exit 3, stdout 0 bytes, stderr 133 bytes, one line. Written in `public-api.md`.
 - **Acceptance checklist (`TASK-ACCEPTANCE`):**
   - [x] **REPRODUCE / ISSUE** — GRAMORPH's driver `upstream-bug-reports/pgen/depth-result/reproduce.sh` (gramorph
     `0b79ae3`) at the pin: `deep exit=1`, `accepted=false furthest_position=1999 error="Backtrack …"`, its exit 1.

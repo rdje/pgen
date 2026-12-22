@@ -329,8 +329,11 @@ A tree comes back whole whatever its depth, and it can be freed on any stack (si
 `ENGINE-UNIVERSAL-SERVICES.186`). The tree of a nested text is as deep as the text: five JSON levels for each level
 of `nested`, so 2200 levels give a tree 11,003 deep. `serde_json` frees a value recursively, and a 2 MiB stack frees
 the tree of 509 levels of `nested` and no more (debug build); `ParseOutcome` therefore frees its own tree without
-recursion. A field cannot be moved out of
-an outcome: take the tree with `take()`, and free a deep one with `free_tree`:
+recursion. **A field cannot be moved out of an outcome** (since `.186`, a change that breaks a caller which did):
+`outcome.ast_json` by value, or `interpret_parse(…)?.ast_json`, fails with E0509. Take the field with `take()`, on a
+local or on the returned value (`interpret_parse(…)?.ast_json.take()`), or borrow it with `as_ref()`; reading
+`accepted` and `furthest_position` is unchanged, and `take()` compiles on earlier releases too. Free a deep tree with
+`free_tree`; a shallow one may simply be dropped:
 
 ```rust
 use pgen::parse_harness::free_tree;

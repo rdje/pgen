@@ -45,8 +45,12 @@ exit=2
 
 Since 2026-12-22 (`ENGINE-UNIVERSAL-SERVICES.177`) `--interpret-parse` exits **3** when the reading met the
 interpreter's depth limit of 2000 nested rule entries. The text was neither accepted nor rejected, so no `accepted=`
-line is printed: a deeper bound, or the generated parser on a larger stack, may read it. The line names the byte where
-the limit was first met. For `nested := "(" nested ")" | "x"` and 2200 nested parentheses:
+line is printed: a deeper bound, or the generated parser on a larger stack, may read it. Standard output stays empty,
+and one line goes to standard error, in the form `depth limit of LIMIT nested rule entries met at byte POSITION: no
+verdict on the text`, where POSITION is the byte where the limit was first met. A tool may match that form: a change to
+it is a change of this contract and is named in the changelog. A library caller gets the same reading typed, as
+`InterpretError::Resource { kind: ResourceKind::Depth, position, limit }`. For `nested := "(" nested ")" | "x"` and
+2200 nested parentheses (stdout 0 bytes, stderr 133, measured 2026-12-22):
 
 ```text
 $ ast_pipeline nested.ebnf --interpret-parse deep.txt; echo "exit=$?"
