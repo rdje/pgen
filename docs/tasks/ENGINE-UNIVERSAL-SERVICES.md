@@ -23948,6 +23948,25 @@ cross) and a new blocking doctrine.
     both backends, yet it gets its templates by index today. The gen-AST has no Group node (`ASTNode` has `Or`,
     `Sequence`, `Atom`, `Quantified` and `Lookahead`). Of the nine grammars read, none has such a rule with templates.
     The repair's tests pin `r := ("a" -> "x" | "b" -> "y")` all the same.
+  - **Corrected and widened 2026-12-22** (measured on the debug `ast_pipeline` of the `5303d412f` tree):
+    - `r := ("a" -> "x" | "b" -> "y")` is refused at load by both backends: "inline `->` return annotation inside a
+      parenthesized/optional group … (group depth 1) … not implemented by this frontend". So is `item := "a" ("x" ->
+      "X" | "y" -> "Y")`. A nested Or never has templates of its own. Taking none of its rule's templates is therefore
+      the whole repair, and that pin can only check the refusal.
+    - A left-recursive rule is no exception. `expr := expr "+" n -> {…} | expr "-" n -> {…} | n` becomes `expr :=
+      expr_lr_base expr_lr_suffix*`, and the tails' Or is the top-level body of the synthetic rule `expr_lr_suffix`,
+      with its own table. On `1+2-3` the tree is `{l: {l: "1", op: "add", r: "2"}, op: "sub", r: "3"}`.
+    - **The pin case, wrong today:** `item := "a" ("x" | "y") -> {k: $2}` on `ax` gives `{"k": {"k":
+      "<invalid_sequence_access>"}}`. The nested Or's alternative 0 applies the rule's template, and the rule applies
+      it again. With a constant template the second application is invisible: `r := ("a" | "b") -> "x"` gives `"x"`.
+      This is the census's 31 places under a constant or `$text` template.
+  - **The repair, prepared (not applied; no tracked source changes beside the mirror).** The edits below are written
+    as an anchored script under `rust/target/` (ignored); a dry run finds each of its ten anchors exactly once.
+    - Codegen, `generate_or_logic`: the three lookups of `branch_return_annotations[rule][idx]` gain
+      `.filter(|_| top_level)`.
+    - Interpreter: `parse_or` gains `top_level` (true from `parse_rule_body`, false from `parse_node`), and
+      `resolve_branch_annotation` takes it.
+    - The `-> $1` default for a single-element alternative is kept on both.
 - **Consumers told.** Nexsim (VHDL), 2026-12-22, answered that no Nexsim code reads `sign`, `condition_or_label` or
   `binop_chain`: it has no VHDL front end yet. RTLSyn (rtl_frontend) has no session on this host; its record is the
   rtl_frontend book's `import_declaration` row.

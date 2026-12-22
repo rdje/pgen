@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0241 (leaf ENGINE-UNIVERSAL-SERVICES.189: the repair's premises measured and its edits prepared)
+
+- A template inside a group is refused at load on both backends, so a nested Or never has templates of its own.
+- Left-recursion elimination puts the tails in a rule of their own, whose Or is that rule's top-level body.
+- The pin case is `item := "a" ("x" | "y") -> {k: $2}`. On `ax` it gives `{"k": {"k": "<invalid_sequence_access>"}}`
+  today.
+- The edits are written as an anchored script, to be applied after the push.
+
 ## 2026-12-22 - PGEN-ANNOTATION-PLACEMENT-0005 (leaf ANNOTATION-PLACEMENT.1: the in-body census of nine shipped grammars)
 
 - `docs/tasks/artifacts/annotation_placement/inbody_census.py` lists every directive written inside a rule body from
