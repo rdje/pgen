@@ -1,5 +1,9 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-CI-PARITY-GATE-ROT-0147 (leaf CI-PARITY-GATE-ROT.125: mirror run 24 GREEN; documents only)
+
+- Mirror run 24 on `a7fc393cd`: `MIRROR-RC=0`, `prepare` and all 13 replayed workflow commands `ok`, "Local GitHub workflow parity gate passed"; 5 h 20 min under the memory guard (budget 13,312 MB, peak tree 9,632 MB, peak used 87 %). Only documents were committed beside it. The push follows.
+
 ## 2026-12-22 — PGEN-ENGINE-UNIVERSAL-SERVICES-0246 and PGEN-LANG-CAPABILITY-AUDIT-0031 (leaves ENGINE-UNIVERSAL-SERVICES.194 and .195 opened; documents only)
 
 - `.194` (GRAMORPH's report `uncompilable-regex-verdict`): a `/…/` terminal the regex engine refuses gets `accepted=false` and exit 1 from `--interpret-parse`, and `--generate-parser` writes the parser. Decided: the grammar is refused at load on every door, exit 2, no generated parser. Part 2: `^` and `\b` see no text before the parse position; decided: the pattern sees the whole input. Census: 12 shipped grammars hold no such terminal; `systemverilog_lrm_profiled_generated.ebnf:38` holds one, repaired in the leaf first. Probe: `docs/tasks/artifacts/engine_universal_services/c194_regex_terminal_probe.py`.

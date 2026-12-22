@@ -6617,13 +6617,22 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
 - **Owed.** Each site builds the full set or its own `--target-dir` (the pinned site moves with the parity gate's assertion);
   then invariant (12)'s scope widens from tracked Makefiles to tracked gate scripts, RED-first on these four.
 
-### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 23 GREEN 2026-12-21 on `035f08e46`, `PGEN-CI-PARITY-GATE-ROT-0146`; before it run 22 RED 2026-12-19 on `d3743f933`; before it run 21 GREEN 2026-12-18 on `2ff4872cf`, `PGEN-CI-PARITY-GATE-ROT-0145`; before it run 19 GREEN 2026-12-16 on `64c4b8e83`, `PGEN-CI-PARITY-GATE-ROT-0143`; before it run 18 GREEN 2026-12-15 on `afbe37500`, `PGEN-CI-PARITY-GATE-ROT-0140`, and pushed as `5b86e2934` (`PGEN-CI-PARITY-GATE-ROT-0141`); before it run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed, and run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
+### `.125` — the deferred-verification register: full CI after the agreed feature set (`todo`, a STANDING register; ✅ mirror run 24 GREEN 2026-12-22 on `a7fc393cd`, `PGEN-CI-PARITY-GATE-ROT-0147`; before it run 23 GREEN 2026-12-21 on `035f08e46`, `PGEN-CI-PARITY-GATE-ROT-0146`; before it run 22 RED 2026-12-19 on `d3743f933`; before it run 21 GREEN 2026-12-18 on `2ff4872cf`, `PGEN-CI-PARITY-GATE-ROT-0145`; before it run 19 GREEN 2026-12-16 on `64c4b8e83`, `PGEN-CI-PARITY-GATE-ROT-0143`; before it run 18 GREEN 2026-12-15 on `afbe37500`, `PGEN-CI-PARITY-GATE-ROT-0140`, and pushed as `5b86e2934` (`PGEN-CI-PARITY-GATE-ROT-0141`); before it run 16 GREEN 2026-12-08 on `f1da06079`, `PGEN-CI-PARITY-GATE-ROT-0135`, and pushed, and run 14 GREEN 2026-11-12 on `36cd08a1b`, `PGEN-CI-PARITY-GATE-ROT-0131`; DEFERRED again for what comes after; opened 2026-11-05 by the director's session directive §22, `PGEN-OPS-MEMSAFE-0029`)
 
 - **Why.** Directive §22 (`docs/decisions/feedback_small_checks_per_slice_full_verification_after_feature_completion.md`):
   no full CI, broad regression suite, exhaustive audit or verification matrix between implementation slices, and deferred
   verification tracked in a separate task. This leaf is that task.
 - **Activates** when the agreed feature set is implemented, or before a push (the cadence of 400 unpushed or the director's
   explicit order, `docs/decisions/feedback_push_pacing.md`), whichever comes first.
+- **Run 24 GREEN (2026-12-22 10:02:48).** Launched 2026-12-22 04:42:42 on `a7fc393cd` under the memory guard with a budget
+  of 13,312 MB, run 23's (`make -C rust SHELL=/bin/bash ci_workflow_local_gate`). `MIRROR-RC=0`, `prepare` and all 13
+  replayed workflow commands `ok`, and "Local GitHub workflow parity gate passed". The guard: `completed exit=0
+  peak_tree_rss=9632MB elapsed=19203s peak_used=87% peak_swapout=0/s pressure_samples=0` (5 h 20 min). A sampler of the
+  guard's process tree every 60 s (`rust/target/eng171/mirror24/profile.tsv`, ignored, 322 lines) read its peak,
+  10,079 MB over 73 processes, at 05:14:02, 31 min in, and the host's free memory at its lowest, 46 %, at 09:27:15.
+  Beside it only documents were committed: the 30 commits after `a7fc393cd` change no file under `rust/src`,
+  `rust/Makefile`, `rust/Cargo.toml`, `grammars`, `generated`, `scripts` or `.github`. Light readings of the debug
+  `ast_pipeline` ran beside it, each under the guard. The runner removed the run's directory on success.
 - **Run 23 GREEN (2026-12-21 19:33:21).** Launched 2026-12-21 13:39:29 on `035f08e46` (`.184`'s repair,
   `PGEN-ENGINE-UNIVERSAL-SERVICES-0229`, and `OPS-MEMSAFE.16`, `PGEN-OPS-MEMSAFE-0063`) under the memory guard with a
   budget of 13,312 MB, agreed with Nexsim, which asked for less than the Makefile target's 16,384 (the guard was called
