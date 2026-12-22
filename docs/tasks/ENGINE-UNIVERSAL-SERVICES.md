@@ -23798,6 +23798,19 @@ cross) and a new blocking doctrine.
   - line 4894, a malformed `@operator_levels` table (`declared_operator_levels`);
   - line 5149, an alternative with no level (`chain_operator`);
   - line 5171, `.8`'s refusal of a template the chain fold cannot express (`validate_chain_templates`).
+  - **Corrected 2026-12-22 (read in the code):** line 4894 is in `apply_left_recursive_chain_plan`, the caller, not in
+    `rewrite_lr_chain_annotations`. 5149 and 5171 are in `rewrite_lr_chain_annotations`, and 5149 sits in a `for`
+    loop, not a closure. The chain runs `transform_from_raw_ast`, which already returns `anyhow::Result`, then
+    `eliminate_left_recursive_patterns`, then `apply_left_recursive_chain_plan`, then `rewrite_lr_chain_annotations`.
+    None has an early return, and each is called from one place. No test expects the panics: `lr_chain_fold`'s tests
+    check the pure functions' `Err`s.
+- **The repair, prepared (not applied; no tracked source changes beside the mirror).** Twelve edits to
+  `rust/src/ast_pipeline/mod.rs` are written as an anchored script under `rust/target/` (ignored). A dry run finds
+  each anchor exactly once, and the patched text holds none of the three `panic!("{refusal}")`.
+  - The three functions return `Result<_, String>`.
+  - The refusals become `return Err(refusal)`, and the calls propagate with `?`.
+  - `transform_from_raw_ast` maps the error into its `anyhow` error.
+  - What `InterpretError` the interpreter's loader returns, and what `--lint-grammar` prints, are read after the build.
 - **Why it matters.** `interpret_parse` returns `Result<ParseOutcome, InterpretError>`, and its loader runs the same
   pipeline (`load_normalized_gen_ast_for_interpret`, `RustASTPipeline` with `PipelineConfig::default()`). So a caller
   that emits grammars, such as GRAMORPH's driver, would see its thread unwind on one bad grammar, not an `Err` (read in

@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0242 (leaf ENGINE-UNIVERSAL-SERVICES.193: the panics' call chain read and the repair prepared)
+
+- The leaf placed one of the three panics in the wrong function; corrected.
+- The repair, prepared as an anchored script and not yet applied:
+  - the three functions return `Result<_, String>`;
+  - `transform_from_raw_ast` turns the refusal into its error.
+- A dry run finds every anchor once and leaves no panic.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0015 (leaf ANNOTATION-CONTRACT.15: the shipped grammars read for its defects)
 
 - No shipped template holds a number large enough to be changed.
