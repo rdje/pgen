@@ -114,8 +114,16 @@ defect; the generated half and the code are read first.
   - A candidate defect: the wrapper of a nonterminal child, and every quantified node, has span 0..0. A terminal
     child's wrapper has the right span.
 - **Point 9 (`.10`), a candidate defect.**
-  - Left-recursion elimination is on by default. `--lint-grammar` on `e := e "+" num | num`, run with no flag, reads
-    `left_recursion_eliminated=1` (read again 2026-12-22 on the same binary).
+  - Where left-recursion elimination runs with no flag, as far as it is read:
+    - `--lint-grammar`: on `e := e "+" num | num`, with no flag, it reads `left_recursion_eliminated=1` (read again
+      2026-12-22 on the same binary).
+    - The interpreter: its loader's documentation says "LR-elimination on" (`load_normalized_gen_ast_for_interpret`,
+      `rust/src/parse_harness_interpreter.rs`; read in the code, not run).
+    - The parse harness's generated side: it passes `--eliminate-left-recursion` unless told not to
+      (`CompileAndParseOptions::eliminate_left_recursion`, default `true`; read in the code).
+    - `ast_pipeline --generate-parser` without the flag: not yet read. That is the heart of GRAMORPH's question.
+  - Corrected 2026-12-22 (`-0002`): `-0001` said "elimination is on by default" in general, which only the lint
+    measured.
   - The interpreter accepts `1`, `1+2` and `1+2+3`, and the tree of `1+2+3` is `"1"`: the operator and the operands
     after the first are lost.
   - A rule with no left recursion, `"a" "b" | "c"`, returns the raw sequence. The elimination is therefore a candidate
@@ -222,9 +230,13 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | --- | --- | --- |
 | tree | `PGEN-ENGINE-UNIVERSAL-SERVICES-0236` | opened with `.177`'s commit |
 | `.1` | `PGEN-ANNOTATION-CONTRACT-0001` | the specification declared normative; the interpreter half recorded |
+| `.10` | `PGEN-ANNOTATION-CONTRACT-0002` | point 9's reading narrowed to what was read: the lint, the interpreter's loader, the harness's default |
 
 ## Changelog
 
 - `2026-12-22`: Created task tree from GRAMORPH's report of 24 points.
 - `2026-12-22`: `.1` done: the specification declared normative in every document that explains it; the interpreter
   half of points 1 to 12 recorded.
+- `2026-12-22`: point 9 corrected (`-0002`): `-0001` said left-recursion elimination is on by default in general;
+  only the lint measured that. The interpreter's loader and the harness's default are read in the code, and
+  `--generate-parser` without the flag is not yet read.
