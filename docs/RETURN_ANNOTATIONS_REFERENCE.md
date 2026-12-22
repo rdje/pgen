@@ -161,9 +161,9 @@ RULE := "terminal1" | "terminal2"
 |--------|-------------|---------|
 | `$N` | Positional reference to Nth element | `$1`, `$2`, `$3` |
 | `"string"` | String literal | `"array"`, `"object"` |
-| `number` | Number literal (integer-preserving when no fractional part) | `42`, `3.14`, `0` |
+| `number` | Number literal, read as an `f64` and written as an integer when it has no fractional part, else as a float; an integer beyond 2^53 is rounded (`9007199254740993` gives `9007199254740992`) | `42`, `3.14`, `0`, `-2` |
 | `true`/`false` | Boolean literal | `true`, `false` |
-| `null` | Null literal (lowers to `serde_json::Value::Null`) | `null` |
+| `null` | Null literal: JSON `null` in the tree (`{min: $1, max: null}` gives `"max": null`) | `null` |
 | `[...]` | Array construction | `[$1, $2]` |
 | `{...}` | Object construction | `{type: "node", value: $1, optional: null}` |
 
@@ -213,6 +213,9 @@ complex := '(' identifier operator number ')' -> {
 - **Whitespace patterns count**: `/\s*/` is an element and gets a position
 - **Literals count**: Every quoted string gets a position
 - **Groups count as one**: `(a b c)` is one element, not three
+- **There are no labeled elements.** A reference names a position (`$2`) or a field of the rule's own template
+  (`$min` with `-> {min: $2, max: $4}`). `min:number` in a rule body is refused when the grammar loads ("`:number …`
+  is no element of the notation"; measured 2026-12-22).
 
 ### Whole-Match Text — `$text` (alias `$0`)
 
@@ -268,9 +271,12 @@ items := first rest* -> [$1, $2*]
 # If rest matches [a, b, c], result is [first, a, b, c]
 
 # Combining spreads
-merged := list1 list2 -> [...$1, ...$2]  # Explicit spread syntax (future)
-merged := list1 list2 -> [$1*, $2*]      # Current syntax
+merged := list1 list2 -> [$1*, $2*]      # the spread syntax
 ```
+
+`*` and `**` are the only spread suffixes. `$N+`, `$N?` and `[...$1]` are refused when the grammar loads, by the
+interpreter and by code generation alike: "the return template `[$1, $2+]` is refused by
+grammars/return_annotation.ebnf" (measured 2026-12-22, `ANNOTATION-CONTRACT.14`).
 
 `*` does NOT recursively unwrap. If the spread base contains nodes whose `content` is itself `Sequence`/`Quantified`, those nested wrappers stay intact in the resulting array — each pushed element keeps its own structure. Use `**` if you need one extra level of unwrapping.
 
@@ -389,6 +395,11 @@ op := "**" -> {kind: "power"} | "*" -> {kind: "star"} | "/" -> {kind: "slash"}
 - The rule is read as `operand step*`, as every left-recursive rule is, so this costs no more than a chain. A rule
   without the directive is folded from the left as before.
 
+The tie directives `@priority`, `@precedence` and `@associativity` do not group a chain; they choose between
+alternatives of equal length (`docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`, *Semantic Leverage Contract*).
+Without `@operator_levels`, `expr := expr op expr | num` reads `1-2-3` as `(1-(2-3))`, and `@associativity: right` or
+`@precedence` changes nothing there (measured 2026-12-22). `@operator_levels` alone groups the chain.
+
 ## Quantified Groups and Extraction
 
 This is where return annotations become incredibly powerful.
@@ -497,6 +508,10 @@ constant := anything -> "fixed_value"
 - Maximum 3 properties per object  
 - Complex property access chains not supported
 - Only `::` extraction operator supported
+
+These limits are the bootstrap parser's, which reads only the bootstrap-chain grammars. A user grammar's templates are
+read by the generated return-annotation parser, which has none of them. Measured on the interpreter (2026-12-22):
+`{p: $1, q: $2, r: $3, s: {t: $4, u: {v: $1}}}`, four properties nested three deep, gives the tree as written.
 
 ---
 

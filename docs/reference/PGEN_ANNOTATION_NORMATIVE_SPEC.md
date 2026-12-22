@@ -105,6 +105,25 @@ Binding policy note (2026-02-20):
   - EBNF-based stimuli quality coverage (construct-complete generation, gap-target convergence, deterministic replay, and failure shrinking).
   - When a grammar also has an emitted stimuli module artifact (`generated/<grammar>_stimuli.rs`), parity between the in-memory stimuli path and the generated module path is part of the proof surface.
 
+## The Notation's Edges (Normative)
+
+Measured 2026-12-22 (`ANNOTATION-CONTRACT.14`) on the interpreter. Where a sentence names code generation, it was run or
+read there too; the loader is one for both backends.
+- **Where a directive goes.**
+  - A rule-level directive is written on its own line directly above the rule it steers. A directive line steers the
+    rule below it: written under a rule, it steers the next rule, and at the end of a file it is refused.
+  - `@transform` and `@range` written after a rule's element load with no diagnostic and are not applied
+    (`ANNOTATION-PLACEMENT`).
+  - A closing ` ;` is refused, and `regex("…")` is a reference to an undefined rule; a regex terminal is `/…/`.
+- **Spreads.** `*` and `**` are the only spread suffixes. `$N+`, `$N?` and `[...$1]` are refused at load, by the
+  interpreter and by code generation.
+- **References.** A reference names a position or a field of the rule's own template. There are no labeled elements;
+  `min:number` in a rule body is refused at load.
+- **Numbers and null.** A number literal is an `f64` (`UnifiedReturnAST::NumberLiteral`). It is written as an integer
+  when it is whole and within `i64`, else as a float; that is the code of both backends (read in the code generator,
+  `ast_return_transform.rs`). `9007199254740993` gives `9007199254740992`. `null` is JSON `null` (`PgenValue::Null`).
+- **Tie directives and operator levels:** see *Semantic Leverage Contract*, after `@branch_policy`.
+
 ## Scope Layers
 PGEN annotation behavior is defined in three layers:
 

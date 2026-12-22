@@ -895,7 +895,8 @@ Common constructs:
 - Positional capture reference:
   - `-> $1`
 - Spread:
-  - `-> $2*`
+  - `-> $2*`, and the flatten-spread `-> [$2**]`. These are the only spread suffixes: `$N+`, `$N?` and `[...$1]` are
+    refused when the grammar loads.
 - Quantified extraction:
   - `-> $2::first`
   - `-> $2::2*`
@@ -912,6 +913,13 @@ Common constructs:
   - `-> "node"`
 - Identifier literal:
   - `-> node_kind`
+- Number and null literals:
+  - `-> 42`, `-> 3.14`, `-> null`. A number is read as an `f64` and written as an integer when it has no fractional
+    part, so an integer beyond 2^53 is rounded (`9007199254740993` gives `9007199254740992`). `null` is JSON `null`.
+- References name a position (`$2`) or a field of the rule's own template (`$min` with `-> {min: $2, max: $4}`).
+  There are no labeled elements: `min:number` in a rule body is refused when the grammar loads.
+- Measured 2026-12-22 (`ANNOTATION-CONTRACT.14`); the rules where a directive goes are in section 8.1, and the tie
+  directives in section 8.4 B.
 
 Bootstrap behavior notes:
 - Bootstrap parser is intentionally permissive and has known quirks.

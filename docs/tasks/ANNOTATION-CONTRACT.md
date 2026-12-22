@@ -445,3 +445,11 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 - `2026-12-22`: interim answers sent to GRAMORPH by message, before the push: the `.14` points of `-0007` to `-0010`,
   and the defects `ENGINE-UNIVERSAL-SERVICES.189`, `.192` and `.193` with how to avoid each while emitting. The SHA
   follows with the push.
+- `2026-12-22`: `.14` (`-0012`): at GRAMORPH's request, the answers stand in PGEN's own reference documents too.
+  - The annotation reference (`docs/RETURN_ANNOTATIONS_REFERENCE.md`): the number and null rows, the only spread
+    suffixes, no labeled elements, the bootstrap limits as the bootstrap parser's, and the tie directives beside
+    `@operator_levels`.
+  - The user guide's section 7: the same.
+  - The specification: a new section, *The Notation's Edges (Normative)*.
+  - Measured before writing, on code generation as well: `$2?`, `[...$1, ...$2]` and `min:number` are each refused,
+    rc 1, with no parser written.
