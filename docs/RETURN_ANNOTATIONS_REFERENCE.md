@@ -161,7 +161,7 @@ RULE := "terminal1" | "terminal2"
 |--------|-------------|---------|
 | `$N` | Positional reference to Nth element | `$1`, `$2`, `$3` |
 | `"string"` | String literal | `"array"`, `"object"` |
-| `number` | Number literal, read as an `f64` and written as an integer when it has no fractional part, else as a float; an integer beyond 2^53 is rounded (`9007199254740993` gives `9007199254740992`) | `42`, `3.14`, `0`, `-2` |
+| `number` | Number literal, read as an `f64` and written as an integer when it has no fractional part, else as a float. A float needs a fractional part (`1e3` is refused, `1.0e3` gives `1000`). Defects, owned by `ANNOTATION-CONTRACT.15`: an integer beyond 2^53 is rounded (`9007199254740993` gives `9007199254740992`), one outside `i64` gives `0`, and a float that overflows gives the string `"inf"` | `42`, `3.14`, `0`, `-2` |
 | `true`/`false` | Boolean literal | `true`, `false` |
 | `null` | Null literal: JSON `null` in the tree (`{min: $1, max: null}` gives `"max": null`) | `null` |
 | `[...]` | Array construction | `[$1, $2]` |

@@ -12,7 +12,7 @@ table of node shapes and a worked example. Every shape here is exactly what the 
 | `$N` | `{ "type": "positional", "index": <N> }` |
 | `$text` / `$0` | `{ "type": "matched_text" }` |
 | `"…"` / `'…'` | `{ "type": "string", "value": "<inner text>" }` |
-| `42` / `-2.5` | a native JSON number (`i64` for integers, `f64` for floats) |
+| `42` / `-2.5` | a native JSON number (`i64` for integers, `f64` for floats); an integer outside `i64` is `0` today, see [Number literals](references-and-literals.md#number-literals--42--25) |
 | `true` / `false` | a native JSON boolean |
 | `null` | `{ "type": "null" }` |
 | `{ k: v, … }` | `{ "type": "object", "properties": [ { "key": <k>, "value": <v> }, … ] }` |

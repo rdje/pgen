@@ -2404,7 +2404,12 @@ This leaf's job is that the instrument must stop calling it handled.
   `ast_generator_direct.rs:152` aborts parser generation when `strict_validation && has_errors()`
   (strict mode is the CI default / `PGEN_STRICT_ANNOTATION_VALIDATION=1`), and it is regression-
   locked by `return_validator_honors_capture_index_bounds` + `grammar_aware_validation_warns_when_
-  positional_ref_exceeds_branch_bound`. PGEN's return AST is dynamic JSON (no static field-existence
+  positional_ref_exceeds_branch_bound`.
+  ⛔ **Corrected 2026-12-22** (`PGEN-ANNOTATION-CONTRACT-0013`, measured): only `E_RET_POS_OUT_OF_RANGE` is an error,
+  and it fires only when `max_capture_index` is configured. `W_RET_POS_RULE_BOUND` is a warning that strict mode does
+  not count. So `r := "a" "b" -> {n: $3}` generates with exit 0 under `PGEN_STRICT_ANNOTATION_VALIDATION=1`, and the
+  tree holds `"<invalid_sequence_access>"` on both backends. The range is not enforced; the repair is
+  `ANNOTATION-CONTRACT.15`. PGEN's return AST is dynamic JSON (no static field-existence
   on `$1.field`), so the only DECIDABLE completeness condition for synthesized attributes is the
   positional-binding range — which is enforced. The CONSULTED-FACT half ("a `@predicate`'s fact kind
   has an emitting source") is the sound core of `F1` (done there) — it is a data-dependent, not a

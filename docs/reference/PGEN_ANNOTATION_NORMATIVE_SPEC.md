@@ -119,9 +119,16 @@ read there too; the loader is one for both backends.
   interpreter and by code generation.
 - **References.** A reference names a position or a field of the rule's own template. There are no labeled elements;
   `min:number` in a rule body is refused at load.
-- **Numbers and null.** A number literal is an `f64` (`UnifiedReturnAST::NumberLiteral`). It is written as an integer
-  when it is whole and within `i64`, else as a float; that is the code of both backends (read in the code generator,
-  `ast_return_transform.rs`). `9007199254740993` gives `9007199254740992`. `null` is JSON `null` (`PgenValue::Null`).
+- **Numbers and null.** A number literal is read once, by `grammars/return_annotation.ebnf`, for both backends, and
+  stored as an `f64` (`UnifiedReturnAST::NumberLiteral`). It is written as an integer when it is whole and within `i64`,
+  else as a float (`1.0e3` gives `1000`). A float needs a fractional part: `1e3` is refused at load. `null` is JSON
+  `null` (`PgenValue::Null`). The interpreter and the generated parser give the same value for every literal measured.
+  Today the following changes are made without a word; they are defects with an owning leaf (`ANNOTATION-CONTRACT.15`),
+  not part of the contract:
+  - an integer past 2^53 is rounded (`9007199254740993` gives `9007199254740992`);
+  - an integer outside `i64` gives `0`, and an index `$N` outside it reads as `$0`;
+  - a float that overflows gives the string `"inf"`;
+  - `$N` past a branch's elements gives the marker `"<invalid_sequence_access>"`, with a warning only.
 - **Tie directives and operator levels:** see *Semantic Leverage Contract*, after `@branch_policy`.
 
 ## Scope Layers

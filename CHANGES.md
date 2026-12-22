@@ -1,5 +1,19 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0013 (leaf ANNOTATION-CONTRACT.15 opened: a template's number or index is changed without a word; documents only)
+
+- 13 number literals and 4 indices were measured on the interpreter, run on a text, and in the generated source, read
+  there. The two backends agree in every row.
+- They agree on these defects:
+  - an integer outside `i64` gives `0`;
+  - an index outside it reads as `$0`;
+  - an integer past 2^53 is rounded;
+  - an overflowing float gives the string `"inf"`;
+  - `$N` past a branch puts `"<invalid_sequence_access>"` in the tree, with a warning that strict mode does not count.
+- Root cause: `grammars/return_annotation.ebnf:155`'s `unwrap_or(0)` and the `f64` store.
+- The SPEC, the reference, the user guide §7 and the return-annotation book now say so.
+- `GRAMMAR-WELLFORMED` E2's statement that the range is enforced is corrected.
+
 ## 2026-12-22 - PGEN-ANNOTATION-PLACEMENT-0004 (leaf ANNOTATION-PLACEMENT.1: the whole directive × placement matrix measured)
 
 - Every directive of the registry was written above a rule, at the start of an alternative and in the middle of one.

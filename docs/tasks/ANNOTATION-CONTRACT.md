@@ -46,7 +46,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
   Status: `active`
   Goal: the 24 points answered in the documents
   Children: `.1` (the specification declared normative), `.2` to `.13` (blocking points 1 to 12), `.14` (the minor
-  points)
+  points), `.15` (a template's number or index changed without a word)
 
 ## Current Frontier
 
@@ -55,6 +55,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | 1 | `ANNOTATION-CONTRACT.1` | ✅ `done` 2026-12-22 (`-0001`) | the specification declared normative; documents only, written while CI mirror run 24 runs |
 | 2 | `.2` to `.13` | `todo` | the interpreter half is measured (below); the generated half needs a build, after the push and RGX's release slot; answers by 2026-12-24 |
 | 3 | `.14` | `todo` | the minor points |
+| 4 | `.15` | `todo` | numbers and indices changed without a word; a code repair after the push |
 
 ## Leaves
 
@@ -215,6 +216,63 @@ blocking an emitter, 12 minor); this tree answers each of them.
     - `-> null` gives JSON `null`, and `{min: $1, max: null}` gives `{"max":null,"min":"a"}`.
     - RB's `{type: "null"}` is how the return-annotation grammar's own tree writes the literal (`null_literal := 'null'
       -> {type: "null"}`), not the value a user's tree holds.
+
+### ⛔ `.15` — `todo` (opened 2026-12-22 from GRAMORPH's question on `.14`'s number reading) — a template's number or index is changed without a word
+
+- **The question.** GRAMORPH asked whether the interpreter and the generated parser build different trees for a
+  whole number between 2^53 and 2^63. They do not, but both change some literals without saying so.
+- **Measured 2026-12-22** with `docs/tasks/artifacts/annotation_contract/number_probe.py`, about 5 s, on the debug
+  `ast_pipeline` of the `5303d412f` tree, under `PGEN_STRICT_ANNOTATION_VALIDATION=1`. The interpreter column is a
+  run on the text. The generator column is the constant the generated source holds for the field, read in the
+  generated text and not run.
+
+| Template | Interpreter (run) | Generated source (read) | Codes, strict `--trace` |
+| --- | --- | --- | --- |
+| `{n: 42}` | `42` | `PgenValue::Int(42i64)` | none |
+| `{n: 1.5}` | `1.5` | `PgenValue::from_f64(1.5f64)` | none |
+| `{n: 007}` | `7` | `PgenValue::Int(7i64)` | none |
+| `{n: -0.0}` | `0` | `PgenValue::Int(0i64)` | none |
+| `{n: 1.0e3}` | `1000` | `PgenValue::Int(1000i64)` | none |
+| `{n: 1e3}` | refused at load: the template "is refused by grammars/return_annotation.ebnf" | the same refusal | none |
+| `{n: 9007199254740993}` | `9007199254740992` | `PgenValue::Int(9007199254740992i64)` | none |
+| `{n: 9223372036854775807}` | `9223372036854775807` | `PgenValue::Int(9223372036854775807i64)` | none |
+| `{n: 9223372036854775808}` | **`0`** | **`PgenValue::Int(0i64)`** | none |
+| `{n: 18446744073709551616}` | **`0`** | **`PgenValue::Int(0i64)`** | none |
+| `{n: -9223372036854775808}` | `-9223372036854775808` | `PgenValue::Int(-9223372036854775808i64)` | none |
+| `{n: -9223372036854775809}` | **`0`** | **`PgenValue::Int(0i64)`** | none |
+| `{n: 1.0e400}` | **the string `"inf"`** | **`PgenValue::Str("inf")`** | none |
+| `{n: $2}` on `ab` | `"b"` | a reference, read at parse time | none |
+| `{n: $3}` on `ab` | **`"<invalid_sequence_access>"`** | **`PgenValue::Str("<invalid_sequence_access>")`** | `W_RET_POS_RULE_BOUND`, and generation exits 0 |
+| `{n: $9223372036854775807}` on `ab` | **`"<invalid_sequence_access>"`** | the same constant | `W_RET_POS_RULE_BOUND`, and generation exits 0 |
+| `{n: $99999999999999999999}` on `ab` | **`"ab"`, the whole match, as `$0` gives** | a reference, read at parse time | none |
+
+- **The answer to the question.** Both backends read the template through one reader, so the two columns agree in
+  every row. The trees do not differ between backends.
+- **Root causes (read in the code).**
+  1. `grammars/return_annotation.ebnf:155` reads an integer with `@transform: str::parse::<i64>().unwrap_or(0)`. An
+     integer outside `i64` becomes `0`, and an index outside it becomes `$0`. The float rule at `:152` has
+     `unwrap_or(0.0)`; it never fires, because `str::parse::<f64>` gives infinity rather than an error.
+  2. The read value is stored as an `f64` (`UnifiedReturnAST::NumberLiteral { value: f64 }`,
+     `unified_return_ast.rs:71`). An integer past 2^53 is rounded before either backend sees it.
+  3. A non-finite value reaches the tree as the string `"inf"`.
+  4. `$N` past a branch's slots is `W_RET_POS_RULE_BOUND`, a warning (`annotation_validator.rs:230`). Strict mode
+     does not count it, so the run-time marker reaches the tree. `E_RET_POS_OUT_OF_RANGE` fires only when
+     `max_capture_index` is configured. This contradicts `GRAMMAR-WELLFORMED` E2, which says the range is enforced;
+     that leaf is corrected in the same commit.
+- **Decided rules, not defects:** an integer keeps integer typing when it is whole (`1.0e3` gives `1000`, `-0.0`
+  gives `0`). A float needs a fractional part, so `1e3` is refused, with an error.
+- **Repair (owed after the push).**
+  1. An integer literal keeps every digit: the template AST gains an exact integer, and both backends emit
+     `PgenValue::Int` of it.
+  2. An integer or index outside `i64`, and a float that overflows, are refused at load. The message names the
+     literal and the range.
+  3. `$N` past a branch's slots is an error. Before it lands, a census of the shipped grammars' warnings, so that
+     none is refused unawares.
+  4. The rows above become a test on both backends.
+  5. Changing `return_annotation.ebnf` moves the generated return-annotation parser. It owes its re-derivation and
+     a release of that parser.
+- **The documents** say what the table says from `PGEN-ANNOTATION-CONTRACT-0013`: the SPEC numbers row, the reference,
+  the user guide §7, and the return-annotation book's *Number literals* and *AST Envelope*.
 
 ## Measurements: the interpreter half (2026-12-22)
 

@@ -915,7 +915,13 @@ Common constructs:
   - `-> node_kind`
 - Number and null literals:
   - `-> 42`, `-> 3.14`, `-> null`. A number is read as an `f64` and written as an integer when it has no fractional
-    part, so an integer beyond 2^53 is rounded (`9007199254740993` gives `9007199254740992`). `null` is JSON `null`.
+    part. A float needs a fractional part: `1.0e3` gives `1000`, and `1e3` is refused. `null` is JSON `null`.
+  - ⛔ Defects today, the same on both backends (`ANNOTATION-CONTRACT.15`):
+    - an integer beyond 2^53 is rounded (`9007199254740993` gives `9007199254740992`);
+    - an integer outside the 64-bit signed range gives `0`;
+    - a float that overflows gives the string `"inf"`;
+    - `$N` past the branch's elements gives `"<invalid_sequence_access>"` in the tree, and a warning shown only
+      with `--trace`.
 - References name a position (`$2`) or a field of the rule's own template (`$min` with `-> {min: $2, max: $4}`).
   There are no labeled elements: `min:number` in a rule body is refused when the grammar loads.
 - Measured 2026-12-22 (`ANNOTATION-CONTRACT.14`); the rules where a directive goes are in section 8.1, and the tie

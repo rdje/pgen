@@ -98,7 +98,22 @@ integer := /[-+]?[0-9]+/
 
 - An **integer** (`42`, `-7`, `+3`) parses to an `i64`.
 - A **float** (`-2.5`, `1.0e9`) parses to an `f64`. A float requires a fractional part — `2.` and `.5`
-  are not floats; `2` is an integer. The optional exponent (`e`/`E` with optional sign) is supported.
+  are not floats; `2` is an integer. The optional exponent (`e`/`E` with optional sign) is supported; `1e3`
+  has no fractional part and is refused.
+
+> ⛔ **What the `unwrap_or` defaults do today** (measured 2026-12-22, the same on the interpreter and the
+> generated parser; `ANNOTATION-CONTRACT.15`, re-run with
+> `docs/tasks/artifacts/annotation_contract/number_probe.py`):
+>
+> | Template | Value in the tree |
+> | --- | --- |
+> | `{n: 9007199254740993}` | `9007199254740992`: the value is stored as an `f64` after this rule |
+> | `{n: 9223372036854775808}` | `0`: outside `i64`, `unwrap_or(0)` |
+> | `{n: -9223372036854775809}` | `0` |
+> | `{n: 1.0e400}` | the string `"inf"` |
+> | `{n: $99999999999999999999}` on `ab` | `"ab"`: the index became `0`, and `$0` is the whole match |
+>
+> None of these says anything. The repair refuses them at load and keeps an integer exact.
 
 Number literals lower to native JSON numbers in the annotation AST (see
 [AST Envelope](ast-envelope.md)). Use them for constant fields, e.g. `{min: 0, max: 7}`.
