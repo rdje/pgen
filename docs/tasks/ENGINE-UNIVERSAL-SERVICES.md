@@ -23847,6 +23847,32 @@ cross) and a new blocking doctrine.
   - Until it lands, name the relational directives in the interpreter's *Honest bounds* in
     `parse_harness_interpreter.rs`, with the code slice. The book's *Honest bounds (the interpreter)*
     (`docs/book/src/parse-harness.md`) names them since `PGEN-ANNOTATION-CONTRACT-0008`.
+- **The mirror, located (read in the code, not run, 2026-12-22).**
+  - **What the generated parser does.** `semantic_relational_constraint_tokens` (`ast_based_generator.rs`) splices
+    the check into each rule method at its exit (`#relational_guards`). The check runs on `result` after the return
+    template and the rule-level `@transform`, and before `end_pos`. In order:
+    1. `enforce_relational_requires(rule, &result, &[refs])`;
+    2. the `@constraint` expression, whose failure is "Semantic relational constraint failed for rule '{}': {}";
+    3. the `@implies` antecedent and consequent, whose failure is "Semantic implication failed for rule '{}': {} =>
+       {}".
+    Each failure is `create_contextual_error`, an ordinary backtrackable `Err`. A provably true `@constraint` with no
+    `@requires` and no `@implies` is folded away at generation.
+  - **Where the policy comes from.** `rule_relational_constraints(rule)`, a method of the generator, reads
+    `annotations.semantic_annotations[rule]`. Following `STIMULI-SIGNOFF.13.2`, it becomes a free function that both
+    readers call. Moving it emits the same bytes.
+  - **What to mirror, faithfully.** The emitted functions at `ast_based_generator.rs` 8894 to 9700:
+    `enforce_relational_requires`, `evaluate_relational_expression` and its `_inner`,
+    `evaluate_relational_comparison`, `resolve_relational_operand`, `split_semantic_top_level` and its `_once`, and
+    `semantic_encloses_full_parens`, with byte-identical messages. The interpreter already mirrors
+    `resolve_semantic_reference` (`parse_harness_interpreter.rs`, for `@predicate`), which the operands use. The
+    stimuli generator has its own copy (`*_for_sample`, `stimuli_generator.rs` 19060 and on), which the mirror can be
+    checked against.
+  - **Where it goes in the interpreter.** In `parse_rule`, after `apply_post_body_span_transform` and before `let
+    end_pos = s.position;`, inside the closure that returns `ParseResult`, so a refusal backtracks as the generated
+    one does. The provably-true fold is mirrored too, so that no verdict differs.
+  - **Written after the push, with the compiler.** A mirror of about this size needs build feedback, so no patch is
+    prepared beside the mirror. Its tests: `AA:BB` accepted and `AA:AA` refused on both readers, under `$1 != $2`
+    and `$1 != $3`, and the §8.13.4 pair.
 
 ### ⛔ `.191` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` points 11 and `.14`) — a predicate argument that cannot resolve refuses every text, where the grammar should be refused when it loads
 

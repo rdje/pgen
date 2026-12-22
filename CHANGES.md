@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0244 (leaf ENGINE-UNIVERSAL-SERVICES.192: the interpreter's relational mirror located)
+
+Located in the code, for the post-push repair:
+- where the generated parser checks `@requires`, `@constraint` and `@implies`;
+- the functions to mirror;
+- the interpreter's resolver that already exists;
+- the point in `parse_rule` where the check goes.
+
 ## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0243 (leaf ENGINE-UNIVERSAL-SERVICES.190: the shipped grammars' diagnostics counted and the repair prepared)
 
 - No shipped grammar prints an annotation error in either mode; together they print 3,073 warnings.
