@@ -9,6 +9,10 @@ dropped a field" surprises.
 This policy is tool-verified against the codegen
 (`rust/src/ast_based_generator.rs`, `rust/src/ast_return_transform.rs`).
 
+> **Which text decides.** `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` is the normative contract; where this
+> page differs from it, the specification decides (decided 2026-12-22, `ANNOTATION-CONTRACT.1`). The default return
+> is one of the points still being settled (`ANNOTATION-CONTRACT.2`, `docs/tasks/ANNOTATION-CONTRACT.md`).
+
 ## The single-element synthetic `-> $1`
 
 A rule or branch with **no** explicit `-> …` gets a **codegen-only synthetic `-> $1`** ("implicit

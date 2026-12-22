@@ -5,6 +5,25 @@ This document defines the normative contract for PGEN return and semantic annota
 
 The goal is to keep annotation behavior stable for embedding users and to make bootstrap behavior explicit (including known quirks used to break chicken-and-egg cycles).
 
+## Normative Status
+Decided 2026-12-22 (`ANNOTATION-CONTRACT.1`, `docs/tasks/ANNOTATION-CONTRACT.md`):
+
+- This document is the normative contract for return and semantic annotations.
+- These documents explain it and defer to it:
+  - `docs/RETURN_ANNOTATIONS_REFERENCE.md`;
+  - sections 7 and 8 of `PGEN_USER_GUIDE.md`;
+  - the return_annotation and semantic_annotation parser books;
+  - the EBNF book's chapters on return annotations, the return policy and semantic annotations;
+  - the main book's `annotation-system.md`.
+- Where one of those documents says something else, this document decides, and the difference is a defect of that
+  document.
+- An answer written here states what both backends do, the interpreter and the generated parser, measured on a
+  minimal grammar. Where that behaviour is itself a defect, the defect is repaired first, in the task tree that owns
+  the behaviour, and the answer follows.
+- Open points. On 2026-12-22 GRAMORPH found 24 points where these documents disagree with each other or say nothing:
+  12 block an automatic emitter, and 12 are minor. Leaves `ANNOTATION-CONTRACT.2` to `.14` answer them here. Until a
+  point is answered here, no document's text on it is normative.
+
 ## Annotation Role Split
 PGEN uses two distinct annotation languages and they are not interchangeable:
 

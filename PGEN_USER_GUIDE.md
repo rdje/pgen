@@ -7,6 +7,7 @@
 - Use `docs/book/src/roadmap-and-live-status.md` for the current closure/status snapshot (the claim itself lives in `rust/test_data/grammar_quality/done_bar_family_register_v0.json`).
 - Use `docs/reference/PGEN_SOTA_IMPLEMENTATION_ROADMAP.md` for the active roadmap contract.
 - Use `make -C rust SHELL=/bin/bash mdbook_docs_gate` when you want to verify the curated book still builds cleanly.
+- Use `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` as the normative contract for return and semantic annotations. Sections 7 and 8 here explain it; where they differ, the specification decides (decided 2026-12-22, `ANNOTATION-CONTRACT.1`).
 
 ## 1) What PGEN Is
 PGEN is a parser/stimuli platform built around this flow:
@@ -887,6 +888,8 @@ Bundle highlights:
 
 Main grammar: `grammars/return_annotation.ebnf`
 
+Normative contract: `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`. Where this section differs from it, the specification decides.
+
 Common constructs:
 
 - Positional capture reference:
@@ -919,6 +922,8 @@ Bootstrap behavior notes:
 ## 8) Semantic Annotation Features
 
 Main grammar: `grammars/semantic_annotation.ebnf`
+
+Normative contract: `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`. Where this section differs from it, the specification decides.
 
 ### 8.1 Syntax Model
 - Preferred semantic form is named directive:

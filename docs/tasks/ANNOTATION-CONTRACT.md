@@ -7,6 +7,7 @@
 - Roadmap lane: the annotation surface's documentation (`docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`, the
   return-annotation, semantic-annotation, EBNF and platform books, `docs/RETURN_ANNOTATIONS_REFERENCE.md`,
   `PGEN_USER_GUIDE.md`)
+- Family / slice-id prefix: `PGEN-ANNOTATION-CONTRACT-<NNNN>`
 - Created: `2026-12-22`
 - Owner: repo-local workflow
 
@@ -51,9 +52,95 @@ blocking an emitter, 12 minor); this tree answers each of them.
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
-| 1 | `ANNOTATION-CONTRACT.1` | `todo` | after the push carrying `ENGINE-UNIVERSAL-SERVICES.177` (new work never preempts a push) |
-| 2 | `.2` to `.13` | `todo` | in GRAMORPH's order, each measured first |
+| 1 | `ANNOTATION-CONTRACT.1` | ✅ `done` 2026-12-22 (`-0001`) | the specification declared normative; documents only, written while CI mirror run 24 runs |
+| 2 | `.2` to `.13` | `todo` | the interpreter half is measured (below); the generated half needs a build, after the push and RGX's release slot; answers by 2026-12-24 |
 | 3 | `.14` | `todo` | the minor points |
+
+## Leaves
+
+### ✅ `.1` — `done` 2026-12-22 (`PGEN-ANNOTATION-CONTRACT-0001`; documents only) — the specification declared normative
+
+- `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` has a new section, *Normative Status*. It says:
+  - this document is the normative contract;
+  - the other documents explain it and defer to it;
+  - a difference is a defect of the other document;
+  - an answer states what both backends do on a minimal grammar;
+  - the 24 points are open, and no document's text on an open point is normative.
+- Each document that explains the specification now says so:
+  - `docs/RETURN_ANNOTATIONS_REFERENCE.md`, which called itself "the definitive guide";
+  - `PGEN_USER_GUIDE.md`, in its list of companion documents and at sections 7 and 8;
+  - the welcome pages of the return_annotation and semantic_annotation parser books, which called the specification and
+    the reference "the deep normative detail";
+  - the EBNF book's `return-annotations.md`, `return-policy.md` and `semantic-annotations.md`;
+  - the main book's `annotation-system.md`.
+- The decision was taken and told to GRAMORPH on 2026-12-22 (see Decisions). This leaf writes it into the documents.
+
+## Measurements: the interpreter half (2026-12-22)
+
+These readings are from the interpreter only, with one minimal grammar per question:
+`ast_pipeline G.ebnf --interpret-entry-rule R --interpret-parse IN --interpret-parse-ast-json OUT`, run on the debug binary of
+the `5303d412f` tree. No point is answered until the generated parser's tree is read as well. That needs a build, which
+comes after the push. The probe scripts will be tracked with the first answer. A "candidate defect" is not yet called a
+defect; the generated half and the code are read first.
+
+- **Point 1 (`.2`).**
+  - `r := "a" "b"` with no annotation returns the raw sequence of both children. It is neither `$1` nor the last
+    capture.
+  - A one-element body returns its element.
+  - A bare `->` is refused when the grammar loads: "no return template follows `->`".
+- **Point 2 (`.3`).** In `r := "a" | "b" | "c" -> "x"` the annotation binds the last alternative only. REF:593's
+  `'class' | 'function' -> "keyword"` gives "class" for `class` and "keyword" for `function`.
+- **Point 3 (`.4`), a candidate defect.**
+  - Grammar: `x := "a" ("b" | "c") -> {f: $1, g: $2}`.
+  - On `ac` it gives `{f: "a", g: "c"}`.
+  - On `ab` it gives `{f: "a", g: {f: "b", g: "<invalid_sequence_access>"}}`, so an internal marker reaches the tree.
+  - The generation-input dump (`--dump-gen-ast`) files the annotation once, as branch 0 of `x`. From the interpreter's
+    output, it is applied a second time, inside the group's first alternative; this is not yet read in the code.
+- **Point 4 (`.5`).** `l := num ("," num)* -> [$1, $2*]` on `1,2,3` gives `["1", [",", "2"], [",", "3"]]`: pairs that
+  keep their separators.
+- **Point 5 (`.6`).**
+  - Indices are 1-based. On a quantified group, `::1*` gives the separators and `::2*` the items.
+  - An index past the group's length is dropped without a word: `::3*` on a two-element group gives `["1"]`.
+  - REF:451's `::4*` on a three-element group gives `["1"]`, not the four items REF shows.
+  - `::2` without `*` gives `["1", ["2", "3"]]`.
+- **Point 6 (`.7`).** A child with no annotation appears inside JSON as its folded value. `{x: $2}`, where `$2` is
+  `pair := "b" "c"`, gives `{"x": ["b", "c"]}`; when `$2` is a terminal, it gives `"b"`.
+- **Point 7 (`.8`).** The default is the longest match in all three places measured: in a rule (`"a" | "a" "b"` takes
+  `ab`), in an inline group, and in a quantified group.
+- **Point 8 (`.9`).**
+  - `$text` and the rule's span include leading layout and layout between tokens: ` a b` gives ` a b`, span 0..4.
+  - `"a" /\s+/ "b"` accepts `a b` and captures the space, so no implicit skip ran before the regex. It refuses `ab`.
+  - `!"b"` skips layout first, so `a b` is refused.
+  - A candidate defect: the wrapper of a nonterminal child, and every quantified node, has span 0..0. A terminal
+    child's wrapper has the right span.
+- **Point 9 (`.10`), a candidate defect.**
+  - Left-recursion elimination is on by default. `--lint-grammar` on `e := e "+" num | num`, run with no flag, reads
+    `left_recursion_eliminated=1` (read again 2026-12-22 on the same binary).
+  - The interpreter accepts `1`, `1+2` and `1+2+3`, and the tree of `1+2+3` is `"1"`: the operator and the operands
+    after the first are lost.
+  - A rule with no left recursion, `"a" "b" | "c"`, returns the raw sequence. The elimination is therefore a candidate
+    cause, not yet read in the code.
+- **Point 10 (`.11`).** A bare identifier is a string: `-> node_kind` gives `"node_kind"`, and `{kind: node_kind}` gives
+  `{"kind": "node_kind"}`.
+- **Point 11 (`.12`).** The books' forms are refused when the grammar loads:
+  - `@emit_fact: type_name` is refused: "Directive '@emit_fact' expects an object payload." The form that works, as in
+    `grammars/systemverilog.ebnf` and `grammars/regex.ebnf`, is `@emit_fact: { kind: K, name: $2 }`.
+  - `@predicate: has_fact(K, $head)` is refused: "Directive '@predicate' expects a predicate name or structured object
+    payload." The form that works is `@predicate: { name: has_fact, args: [K, $1], phase: post }`.
+  - `@predicate has_fact(K, $1)`, with no colon, is refused: "is no annotation: it is written `@name: payload`".
+  - With the forms that work, `decl := "t" ident ";"` emits `name: $2`, and `use := ident` queries it. `t foo;foo` is
+    accepted and `t foo;bar` refused, so the fact holds `$2`'s text.
+  - Candidate defects, of `ENGINE-UNIVERSAL-SERVICES.176`'s class: a grammar mistake is read as a refusal of the text.
+    - `$head` or `$text` among a predicate's arguments gives "could not resolve attribute reference", and every input
+      is refused.
+    - With no `phase:`, the predicate runs before the rule. `$1` cannot resolve there, and every input is refused with
+      no message.
+- **Point 12 (`.13`).**
+  - The key is `name`. `{kind: …}` is refused: "@fact_kind: unknown field 'kind' (accepted: name, attributes, required,
+    indexes, scope_kind, exportable, artefact_kind, description, visibility)".
+  - `attributes` must be non-empty (V-DECL-2).
+  - `@fact_kind` is not required before `@emit_fact`. A grammar with none works, and an emitted kind that no
+    `@fact_kind` declares is accepted.
 
 ## The points (GRAMORPH's report, verbatim)
 
@@ -126,13 +213,18 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | Date | Leaf | Checks | Result |
 | --- | --- | --- | --- |
 | `2026-12-22` | tree | opened from GRAMORPH's report | `todo` |
+| `2026-12-22` | `.1` | `mdbook build` of `book`, `ebnf_parser_book`, `return_annotation_parser_book`, `semantic_annotation_parser_book`: rc 0 each; `book_stray_backticks.py` on each render: `backticks_outside_code=0` (33, 18, 14, 14 pages); the new text found in each rendered page; `check_table_arity.sh` on the nine staged documents: OK | `done` |
+| `2026-12-22` | `.2` to `.13` | the interpreter half, one minimal grammar per question (above) | measured; the generated half owed |
 
 ## Commit Log
 
 | Leaf | Commit subject or reference | Notes |
 | --- | --- | --- |
 | tree | `PGEN-ENGINE-UNIVERSAL-SERVICES-0236` | opened with `.177`'s commit |
+| `.1` | `PGEN-ANNOTATION-CONTRACT-0001` | the specification declared normative; the interpreter half recorded |
 
 ## Changelog
 
 - `2026-12-22`: Created task tree from GRAMORPH's report of 24 points.
+- `2026-12-22`: `.1` done: the specification declared normative in every document that explains it; the interpreter
+  half of points 1 to 12 recorded.

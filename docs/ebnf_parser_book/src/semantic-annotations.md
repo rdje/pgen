@@ -12,6 +12,10 @@ the complete directive catalog, and the semantic-store lifecycle — is the dedi
 `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`, and
 `docs/reference/PGEN_SEMANTIC_STEERING_CONTROL_MATRIX.md`.
 
+> **Which text decides.** `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` is the normative contract. This chapter
+> and the books it names explain it; where they differ, the specification decides (decided 2026-12-22,
+> `ANNOTATION-CONTRACT.1`). The points still being settled are listed in `docs/tasks/ANNOTATION-CONTRACT.md`.
+
 ## Placement
 
 A standalone `@…` directive binds to the rule that **follows** it (authoritative: `grammars/ebnf.ebnf`,

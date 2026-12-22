@@ -7,6 +7,11 @@ Bootstrap-vs-Generated backends — is the dedicated
 [return_annotation parser book](../../return_annotation_parser_book/src/welcome.md) and
 `docs/RETURN_ANNOTATIONS_REFERENCE.md`.
 
+> **Which text decides.** `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` is the normative contract. This chapter,
+> the [return policy](return-policy.md) and the books named above explain it; where they differ, the specification
+> decides (decided 2026-12-22, `ANNOTATION-CONTRACT.1`). The points still being settled are listed in
+> `docs/tasks/ANNOTATION-CONTRACT.md`.
+
 ## Captures
 
 Inside a sequence, each element is captured positionally, `$1`, `$2`, `$3`, … left to right. **Non-consuming

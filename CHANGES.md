@@ -1,5 +1,20 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0001 (leaf ANNOTATION-CONTRACT.1: the annotation specification is the normative text)
+
+- `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` is the normative contract for return and semantic annotations.
+  It now says so in a new section, *Normative Status*.
+- Every document that explains the specification now says it defers to it, and that where they differ the
+  specification decides:
+  - the return-annotation reference, which called itself "the definitive guide";
+  - the user guide;
+  - the two annotation parser books;
+  - the EBNF book's three annotation chapters;
+  - the main book's annotation page.
+- GRAMORPH's 24 open points are listed in `docs/tasks/ANNOTATION-CONTRACT.md`, with the interpreter's answer to each of
+  points 1 to 12. No point is answered until the generated parser is read too.
+- No behaviour changed; documents only.
+
 ## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0237 (leaves ENGINE-UNIVERSAL-SERVICES.186 corrected, .177 a decision: the break a downstream crate meets, and the exit-3 line as contract)
 
 - `.186` broke a library caller, contrary to what its leaf said: since `-0236` a field cannot be moved out of a

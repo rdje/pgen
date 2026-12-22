@@ -1,6 +1,8 @@
 # Return Annotations Reference Guide
 
-> **The definitive guide to return annotations in pgen parser generator**
+> **A guide to return annotations in the PGEN parser generator.** It explains the normative contract,
+> `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`. Where the two differ, the specification decides (decided
+> 2026-12-22, `ANNOTATION-CONTRACT.1`). The points still being settled are listed in `docs/tasks/ANNOTATION-CONTRACT.md`.
 
 **Status:** Return annotations are implemented in the Rust AST pipeline and fully supported by the tracked return-annotation proof stack. Broad cross-grammar adoption still varies by parser family, but the feature itself is no longer just a design-stage concept.
 

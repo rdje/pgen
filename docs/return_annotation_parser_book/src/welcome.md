@@ -71,5 +71,7 @@ the notable shape changes.
 - `grammars/builtin_return_annotation.ebnf` — the bootstrap-safe variant (implementation-accurate to
   `rust/src/ast_pipeline/unified_return_ast.rs`).
 - `docs/contracts/PGEN_RETURN_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md` — the downstream contract.
-- `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` and `docs/RETURN_ANNOTATIONS_REFERENCE.md` — the
-  deep normative detail this book curates and cross-links.
+- `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` — the normative contract. This book explains it; where
+  they differ, the specification decides (decided 2026-12-22, `ANNOTATION-CONTRACT.1`). The points still being
+  settled are listed in `docs/tasks/ANNOTATION-CONTRACT.md`.
+- `docs/RETURN_ANNOTATIONS_REFERENCE.md` — a longer guide, which defers to the specification too.

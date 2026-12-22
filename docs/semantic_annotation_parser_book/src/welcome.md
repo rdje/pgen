@@ -74,6 +74,8 @@ through the annotation proof spine (`annotation_contract_gate`, `semantic_usage_
 - `grammars/semantic_annotation.ebnf` — the `@name: value` value language (version `2.0`).
 - `grammars/builtin_semantic_annotation.ebnf` — the bootstrap-safe variant.
 - `docs/contracts/PGEN_SEMANTIC_ANNOTATION_PARSER_INTEGRATION_CONTRACT.md` — the downstream contract.
-- `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` and
-  `docs/reference/PGEN_SEMANTIC_STEERING_CONTROL_MATRIX.md` — the deep normative steering semantics this
-  book curates and cross-links.
+- `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` — the normative contract. This book explains it; where
+  they differ, the specification decides (decided 2026-12-22, `ANNOTATION-CONTRACT.1`). The points still being
+  settled are listed in `docs/tasks/ANNOTATION-CONTRACT.md`.
+- `docs/reference/PGEN_SEMANTIC_STEERING_CONTROL_MATRIX.md` — the steering control matrix, which this book
+  cross-links.

@@ -2,6 +2,19 @@
 
 Annotations are one of the defining differences between PGEN and a simpler grammar-to-parser tool.
 
+> **Which text decides.** `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` is the normative contract for return
+> and semantic annotations (decided 2026-12-22, `ANNOTATION-CONTRACT.1`). This page explains it, and so do:
+> - the return_annotation and semantic_annotation parser books;
+> - the EBNF book's chapters on annotations;
+> - `docs/RETURN_ANNOTATIONS_REFERENCE.md`;
+> - `PGEN_USER_GUIDE.md`.
+>
+> Where any of them differs from the specification, the specification decides.
+>
+> On 2026-12-22 GRAMORPH, which generates grammars for PGEN, found 24 points where these documents disagree or say
+> nothing (12 that block an automatic emitter). Leaves `ANNOTATION-CONTRACT.2` to `.14` answer each one in the
+> specification, by what both backends do on a minimal grammar.
+
 ## Two Annotation Families
 
 ### Return annotations
