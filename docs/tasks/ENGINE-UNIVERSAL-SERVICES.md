@@ -23784,6 +23784,84 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.198` — `todo` (ENGINE tier; opened 2026-12-22 from the `ANNOTATION-CONTRACT` both-backends run) — the library's load error drops its cause
+
+- **Measured 2026-12-22**, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree), case `p1d_bare_arrow` of `docs/tasks/artifacts/annotation_contract/both_backends.py` (`r := "a" "b" ->`):
+  - `interpret_parse` returns `InterpretError::Load`, whose text is "parse-harness interpreter: failed to load/normalize
+    grammar: EBNF frontend: rule 'r'". The reason is missing.
+  - `compile_and_parse` returns `HarnessError::Codegen`, whose text carries "rule 'r' Caused by: no return template
+    follows `->`".
+  - `ast_pipeline … --interpret-parse` prints "Error: rule 'r'", then "Caused by: no return template follows `->`", and
+    exits 1.
+  - GRAMORPH reads grammars through `interpret_parse`, so a library caller gets the rule's name without the reason.
+- **Why, read in the code, not run.** `load_normalized_gen_ast_for_interpret` (`rust/src/parse_harness_interpreter.rs`)
+  formats the frontend's `anyhow::Error` as `format!("EBNF frontend: {e}")`. For an `anyhow::Error`, `{e}` prints the
+  outermost context only, while `{e:#}` prints the whole chain. The command line prints the chain because `main`
+  returns the error to `anyhow`.
+- **Decided.** Every `InterpretError::Load` built from an `anyhow::Error` formats it with `{e:#}`.
+- **To do.** Read each `Load(format!(…))` site for the type of its error. Test: the `p1d` grammar through
+  `interpret_parse` names "no return template follows `->`". This changes the library only, not the emitted parsers.
+
+### ⛔ `.197` — `todo` (ENGINE tier; opened 2026-12-22 from the `ANNOTATION-CONTRACT` both-backends run) — a grammar with several annotation mistakes reports one of them at random, on both backends
+
+- **Measured 2026-12-22**, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree). The grammar of case `p11b_name_key`
+  (`docs/tasks/artifacts/annotation_contract/point_cases.py`) holds three mistakes. `@fact_kind` lacks `attributes`
+  above `prog`. `@emit_fact: tname` sits above `decl`. `@predicate: has_fact(tname, $head)` sits above `use`.
+  - `--interpret-parse`, 8 runs: the refusal names rule `decl` 5 times, `prog` twice and `use` once.
+  - `--generate-parser`, 6 runs: `decl` twice, `prog` 3 times, `use` once.
+  - In the both-backends run, the two backends named different rules on `p11b_name_key` and on `p11c_no_fact_kind`.
+- **Why, read in the code, not run.** `compile_semantic_runtime_annotations` (`rust/src/ast_pipeline/semantic_runtime.rs`)
+  loops over `annotations.semantic_annotations`, then over `branch_semantic_annotations`, and returns the first error
+  it meets. Both are `std::collections::HashMap`, whose order changes with each process's random seed. Both backends
+  compile the annotations through this function.
+- **Decided.** Both maps are iterated in rule-name order, so one grammar gives one refusal, every time, on both
+  backends. The message text is unchanged. `Annotations` carries no rule order, so source order would need a new
+  argument, and name order is enough to make the result deterministic.
+- **To do.** Change the loop. Test: load the `p11b` grammar 20 times on each backend and get a single message. The
+  emitted parsers are expected to stay byte-identical, because the compiled maps are keyed and their emission is
+  already ordered (`CODEGEN-DETERMINISM`). Check that with `cmp` on the generated parsers.
+
+### ⛔ `.196` — `todo` (ENGINE tier; opened 2026-12-22 from the `ANNOTATION-CONTRACT` both-backends run) — a relational path into a sub-rule's template does not resolve, so the user guide's §8.13.4 example refuses every text
+
+- **Measured 2026-12-22** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, cases `c192_guide`, `c192_guide_tpl` and `c192_guide_pos`, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree); the generated
+  parser compiled by the parse harness):
+  - **The guide's example as written** (`PGEN_USER_GUIDE.md` §8.13.4: `@constraint: "lhs.id != rhs.id && $1.id.len
+    == 2"`, `@requires: ["lhs.id", "rhs.id", "$1.id.len"]`). The generated parser refuses `{"id":"AA"}|{"id":"BB"}` and
+    `{"id":"AA"}|{"id":"AA"}` with "Semantic @requires contract failed for rule 'pair': unresolved reference
+    'lhs.id'". The guide gives the first as an accepted sample.
+  - **With `-> {id: $2}` on `lhs` and `rhs`:** the same refusal, on both texts.
+  - **The positional form**, `"$1.id != $3.id"` with `@requires: ["$1.id", "$3.id"]` over the same templates: both texts
+    refused, "unresolved reference '$1.id'".
+  - The interpreter accepts all six, because it evaluates no relational directive (`.192`).
+- **Why, read in the generated source, not run** (`resolve_named_semantic_reference`,
+  `resolve_positional_semantic_reference` and `find_semantic_named_descendant`, in the parser written by
+  `--generate-parser` for `c192_guide_tpl`):
+  - A path is walked by key only when the referencing rule's own result is a template (`ParseContent::Shaped` at the
+    root), as `SEMREF-SHAPED` decided on 2026-05-18.
+  - Otherwise each segment is a sub-rule name. `find_semantic_named_descendant` enters only `Sequence`, `Quantified`
+    and `Alternative` content, and its `_ => None` stops at a sub-rule whose result is a template. So `lhs` is found,
+    but `id` inside `lhs`'s template is not.
+  - In the grammar as the guide writes it, no rule is named `id` and `lhs` has no template, so `lhs.id` names nothing
+    under either walk.
+  - `SEMREF-SHAPED`'s record of 2026-05-18 notes the `_ => None` on a child's template; its decision covered the root
+    only. Whether the 2026-02 CHANGES.md entry ("dotted path traversal (for example `lhs.id`) over structured capture
+    payloads") ever held for this shape has not been read.
+  - The stimuli generator does resolve these paths: `.192` measured 8 samples with `--seed 1`, each pairing two
+    different ids. Its resolver (`stimuli_generator.rs`) has not been read here.
+- **Decided.**
+  - A segment that reaches a sub-rule whose result is a template continues into that template by key, with the walk
+    `SEMREF-SHAPED` uses at the root: a rule's declared output is its semantic surface.
+  - A segment that names no key stays unresolved.
+  - The guide's example gains its templates, `-> {id: $2}`, because as written it names no `id`.
+- **To do.**
+  - Change both walks of the resolver in the generator (`ast_based_generator.rs`) and their mirror in the interpreter
+    (`parse_harness_interpreter.rs`, which the `@predicate` path already uses).
+  - Test on both backends with the three forms above.
+  - All 11 generated parsers on disk carry `find_semantic_named_descendant`, so this owes the emission chain
+    (`scripts/emission_chain.sh`).
+  - `.192`'s test on the §8.13.4 pair comes after this leaf.
+  - Until it lands, the guide's §8.13.4 and the specification say what is measured.
+
 ### ⛔ `.195` — `todo` (ENGINE tier; opened 2026-12-22 from GRAMORPH's report `upstream-bug-reports/pgen/repeated-opener-closer`, gramorph commit `94cb118dd`; owns `LANG-CAPABILITY-AUDIT` P1-3) — a closer that repeats what its opener chose, many times in one parse
 
 - **The need (GRAMORPH).** Lua's long comments and strings `[==[ … ]==]` take any level, and a file holds many.
@@ -23830,6 +23908,10 @@ cross) and a new blocking doctrine.
   both backends, then the comment form, then the next release of the generator's families.
 - **Tier.** ENGINE. Neutrality: the token half is `.89`'s existing directive; the layout half is a declared form of
   the engine's skipper, named by no language.
+- **The generated half, measured 2026-12-22** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, cases `c195_lexical` and `c195_store`, the 19 texts on both
+  backends through the library). The compiled generated parser returns the interpreter's verdict and the identical
+  typed tree on all 38 inputs. So `visibility: lexical` disagrees with Lua on 0 of the 19 texts on both backends, and the
+  store form on the same 4 (cases 12, 16, 17 and 19).
 - **Told to GRAMORPH 2026-12-22**, with this commit's id.
 
 ### ⛔ `.194` — `todo` (ENGINE tier; opened 2026-12-22 from GRAMORPH's report `upstream-bug-reports/pgen/uncompilable-regex-verdict`, gramorph commit `94cb118dd`) — an uncompilable `/…/` terminal gets a verdict, and a pattern sees no text before the parse position
@@ -23899,6 +23981,13 @@ cross) and a new blocking doctrine.
       layout, `("else" | "elseif") !word_continue` reads `else x` as two names, because the lookahead's regex terminal
       skips the blank first. `@glued: true` on `word_continue` refuses `else x` and accepts `elsex x`. A boundary
       inside the pattern, `/(?:else|elseif)(?-u:\b)/`, needs neither.
+- **The generated half, measured 2026-12-22** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, cases `c194_*`, through the library). The compiled
+  generated parser returns the interpreter's verdict and the identical typed tree on the 15 dialect rows and the 12
+  rows of part 3. On the two uncompilable patterns, both backends give `accepted=false` and no tree. So the two
+  backends read a pattern alike, the defects of part 2 included.
+- **The exit code of another load refusal, read 2026-12-22** for `.183`'s contract. `r := "a" "b" ->` under
+  `--interpret-parse` prints "Error: rule 'r'", then "Caused by: no return template follows `->`", and exits 1. The
+  library drops the cause: `.198`.
 - **Schedule.** After the push. Part 1 goes with the code leaves; it changes no emitted byte of a grammar that
   compiles. Part 2 goes with the next emission chain.
 - **Tier.** ENGINE.
@@ -23948,10 +24037,18 @@ cross) and a new blocking doctrine.
   - The user guide's §8.13.4 example, `@constraint: "lhs.id != rhs.id && $1.id.len == 2"`, accepts
     `{"id":"AA"}|{"id":"AA"}`. Its stimuli honour the constraint: 8 samples with `--seed 1`, each pairing two
     different ids.
+- **Measured on the generated parser, 2026-12-22** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, both backends through the library, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree)):
+  - `"$1 != $2"`: the generated parser accepts `AA:BB` and `AA:AA`, as the interpreter does. `$2` is the `":"`
+    terminal, so the constraint holds on both texts. This grammar cannot test the mirror.
+  - `"$1 != $3"`: the generated parser accepts `AA:BB` and refuses `AA:AA`, while the interpreter accepts both. This is
+    the difference this leaf repairs.
+  - The §8.13.4 example: the generated parser refuses both texts, `{"id":"AA"}|{"id":"BB"}` included, with
+    "Semantic @requires contract failed for rule 'pair': unresolved reference 'lhs.id'". That is `.196`.
 - **The generated source evaluates it** (read in the code, not run): `--generate-parser` on the `$1 != $2` grammar
   writes `parser.enforce_relational_requires("pair", …)` and `evaluate_relational_expression(… "$1 != $2" …)`, which
-  fails with "Semantic relational constraint failed for rule 'pair'". The generated verdict on `AA:AA` is owed; it
-  needs a build, after the push, and it joins the `ANNOTATION-CONTRACT` probe build.
+  fails with "Semantic relational constraint failed for rule 'pair'". The generated verdict on `AA:AA` was owed to a
+  build. It is measured since `-0248` (above): the generated parser accepts `AA:AA` under `$1 != $2`, because `$2` is
+  the colon, and refuses it under `$1 != $3`.
 - **Known, never owned.** `RGX-0078` recorded it twice as an honest bound: "the INTERPRETER does not evaluate
   `@constraint` at all … A durable closure (interpreter mirror or a constant-false lint) is a separate leaf." That
   leaf was never opened. The bound waited for a content-dependent `@constraint` user. The guide's own example is
@@ -23991,8 +24088,9 @@ cross) and a new blocking doctrine.
     end_pos = s.position;`, inside the closure that returns `ParseResult`, so a refusal backtracks as the generated
     one does. The provably-true fold is mirrored too, so that no verdict differs.
   - **Written after the push, with the compiler.** A mirror of about this size needs build feedback, so no patch is
-    prepared beside the mirror. Its tests: `AA:BB` accepted and `AA:AA` refused on both readers, under `$1 != $2`
-    and `$1 != $3`, and the §8.13.4 pair.
+    prepared beside the mirror. Its tests: under `$1 != $3`, `AA:BB` accepted and `AA:AA` refused on both readers;
+    under `$1 != $2`, both accepted on both readers, because `$2` is the colon (corrected 2026-12-22, `-0248`: this
+    line said `AA:AA` is refused under `$1 != $2`); the §8.13.4 pair after `.196`.
 
 ### ⛔ `.191` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` points 11 and `.14`) — a predicate argument that cannot resolve refuses every text, where the grammar should be refused when it loads
 

@@ -580,9 +580,11 @@ a formal all-inputs proof.
 
 ⛔ **The relational directives are not evaluated** (measured 2026-12-22, `ENGINE-UNIVERSAL-SERVICES.192`). The
 interpreter reads `@constraint`, `@requires` and `@implies` and applies none of them. Under
-`@constraint: "$1 != $2"` above `pair = ident ":" ident`, the interpreter accepts `AA:AA`. The generated source
-evaluates the same constraint (read in the code; its verdict is owed to a build), so the two can disagree on a text
-that breaks a constraint. Until `.192` lands, read a relational constraint's verdict from the generated parser.
+`@constraint: "$1 != $3"` above `pair = ident ":" ident`, the interpreter accepts `AA:AA`, and the generated parser
+refuses it (both measured 2026-12-22 by `docs/tasks/artifacts/annotation_contract/both_backends.py`; `AA:BB` is
+accepted by both). Under `"$1 != $2"` the two agree and accept both texts, because `$2` is the colon. Until `.192`
+lands, read a relational constraint's verdict from the generated parser, except for one shape it refuses wrongly: a
+path into a sub-rule's template, such as `lhs.id` where `lhs := … -> {id: $2}` (`ENGINE-UNIVERSAL-SERVICES.196`).
 
 ⛔ **One shape was a MEASURED exception, and its cause is gone: an un-eliminated left-recursive
 cycle.** A generated parser breaks such a cycle with `check_cycle_id`, whose verdict names one

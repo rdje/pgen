@@ -219,6 +219,12 @@ Relate captures to each other (SC-09):
 | `@requires` | each listed reference must resolve to a non-empty capture |
 | `@implies` | antecedent truth implies consequent truth |
 
+> ⚠️ Measured 2026-12-22. The generated parser enforces the three directives, but it does not yet resolve a path that
+> reaches a sub-rule and continues into that sub-rule's `->` template. For example, `lhs.id` where `lhs := … -> {id:
+> $2}` is refused as "unresolved reference". Decided: such a path continues by key (`ENGINE-UNIVERSAL-SERVICES.196`).
+> The interpreter enforces none of the three yet (`ENGINE-UNIVERSAL-SERVICES.192`). The user guide's §8.13.4 shows
+> the example with both texts.
+
 ## What the language looks like: comments, character spellings, files
 
 Three grammar-level directives say what the engine does not know (`ENGINE-UNIVERSAL-SERVICES.161`, `JSON-RFC8259.6`). Declare each once, by convention at the entry rule:

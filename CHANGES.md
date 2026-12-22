@@ -1,5 +1,15 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0018 and PGEN-ENGINE-UNIVERSAL-SERVICES-0248 (leaves ANNOTATION-CONTRACT.2 to .15 and ENGINE-UNIVERSAL-SERVICES.192, .194 to .198: the generated half measured; three defects opened; documents only)
+
+- Both backends were run on every minimal case through the library (`interpret_parse` and the compiled `compile_and_parse`), by a new tracked driver, `docs/tasks/artifacts/annotation_contract/both_backends.py`, with the cases of points 1 to 12 in `point_cases.py`: 237 inputs, 152 s, peak 646 MB. Apart from 7 relational inputs, the generated parser returns the interpreter's verdict and typed tree on every input, and refuses at load the same grammars.
+- So each candidate defect of the interpreter half is shared by both backends. Point 9's open half: the generated parser returns `"1"` for `1+2+3` too.
+- `.194` (15 dialect rows, 12 part-3 rows, 2 uncompilable patterns) and `.195` (the 19 Lua texts) read alike on both backends: `visibility: lexical` disagrees with Lua on 0 of 19 on both.
+- `.192`: under `"$1 != $3"` the generated parser refuses `AA:AA` and the interpreter accepts it. Under `"$1 != $2"` both accept, because `$2` is the colon. The leaf's planned test and the platform book's example said otherwise; both corrected.
+- Opened `ENGINE-UNIVERSAL-SERVICES.196`: a relational path into a sub-rule's `->` template (`lhs.id`, `$1.id`) does not resolve in the generated parser, so the user guide's §8.13.4 example refuses every text. Decided: such a path continues into the template by key. The guide's example gains its templates (as written it named no `id`) and a measured note; the specification and the semantic book say the same.
+- Opened `.197`: a grammar with several annotation mistakes names one of them at random, on both backends (`compile_semantic_runtime_annotations` iterates a `HashMap`). Decided: rule-name order.
+- Opened `.198`: the library's `InterpretError::Load` drops the cause of a frontend refusal ("EBNF frontend: rule 'r'"); decided: `{e:#}`.
+
 ## 2026-12-22 — PGEN-ENGINE-UNIVERSAL-SERVICES-0247 (leaf ENGINE-UNIVERSAL-SERVICES.194: GRAMORPH's follow-up on how a pattern matches; documents only)
 
 - `terminals.md`, "A pattern matches once": a `/…/` terminal is one token, matched once at the position; what follows it never makes it match again; inside one pattern the engine backtracks. Stated as the contract, as GRAMORPH asked.

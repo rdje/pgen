@@ -1297,6 +1297,9 @@ make -C rust annotation_contract_gate
   - `@constraint`: relational expression is evaluated against resolved capture/reference values.
   - `@implies`: antecedent must not evaluate to true while consequent is false.
   - unresolved references and failed checks return contextual parse errors.
+  - ⚠️ This is the generated parser. The interpreter (`ast_pipeline --interpret-parse`, the library's
+    `interpret_parse`) evaluates none of the three directives yet, so it accepts what the generated parser refuses
+    (`ENGINE-UNIVERSAL-SERVICES.192`).
 - Stimuli runtime behavior (when `@constraint` is present on a rule whose root is a sequence):
   - generator retries sequence synthesis until relational checks pass or attempt budget is exhausted,
   - same contracts are enforced (`@requires`, `@constraint`, `@implies`),
@@ -1882,6 +1885,10 @@ pair = ident ":" ident
   - generation retries until relational checks pass (or attempt budget is exhausted),
   - same `@requires/@constraint/@implies` checks gate sample acceptance.
 - Reference resolution supports positional (`$1`, `$2.field`) and named dotted references (`lhs.id`) including `.len` suffix (for example `$1.len >= 1`).
+  - ⚠️ Measured 2026-12-22 on the generated parser: a path that reaches a sub-rule and continues into that
+    sub-rule's `->` template does not resolve. Examples are `lhs.id` or `$1.id` where `lhs := … -> {id: $2}`. The
+    check refuses with "unresolved reference". Decided: such a path continues into the template by key
+    (`ENGINE-UNIVERSAL-SERVICES.196`). The stimuli generator already resolves it.
 - Stimuli reference support includes nested named/positional paths (for example `lhs.id`, `$1.id`, `$3.id.len`) when referenced capture values are:
   - structured JSON-like payloads,
   - non-structured object-like payloads parsed from `=/:` key-value pairs (with `,`/`;`/newline delimiters and optional outer wrappers).
@@ -1898,16 +1905,28 @@ pair = ident ":" ident
 @constraint: "lhs.id != rhs.id && $1.id.len == 2"
 @requires: ["lhs.id", "rhs.id", "$1.id.len"]
 pair = lhs "|" rhs
-lhs = "{\"id\":\"" ident "\"}"
-rhs = "{\"id\":\"" ident "\"}"
+lhs = "{\"id\":\"" ident "\"}" -> {id: $2}
+rhs = "{\"id\":\"" ident "\"}" -> {id: $2}
 @enum: ["AA", "BB"]
 ident = /[A-Z]{2}/
 ```
 
-Expected behavior:
-- parser and stimuli both resolve nested paths (`lhs.id`, `$1.id`) and optional `.len`,
-- stimuli retries sequence synthesis until constraint holds,
-- emitted samples satisfy the contract (for example `{"id":"AA"}|{"id":"BB"}`).
+`lhs` and `rhs` return `{id: …}`, so `lhs.id` names the `id` key of `lhs`'s result, and `$1.id` the same key through
+the first element. Before 2026-12-22 this example had no templates; no rule is named `id`, so `lhs.id` named nothing.
+
+Behaviour, measured 2026-12-22 on the debug `ast_pipeline` of the `-0236` tree:
+- The stimuli generator resolves `lhs.id`, `rhs.id` and `$1.id.len` and retries until the constraint holds. With
+  `--generate-stimuli --entry-rule pair --seed 1 --count 8` it gives 8 samples, each with two different ids:
+  `{"id":"AA"}|{"id":"BB"}` 5 times and `{"id":"BB"}|{"id":"AA"}` 3 times. The form without templates gives the same.
+
+> ⚠️ **No parser accepts this example correctly yet.**
+> - The generated parser refuses `{"id":"AA"}|{"id":"BB"}` as well as `{"id":"AA"}|{"id":"AA"}`, with "Semantic
+>   @requires contract failed for rule 'pair': unresolved reference 'lhs.id'". A path that reaches a sub-rule and
+>   continues into its template is not resolved. The repair is decided: it continues by key
+>   (`ENGINE-UNIVERSAL-SERVICES.196`).
+> - The interpreter accepts both texts, because it evaluates no relational directive (`ENGINE-UNIVERSAL-SERVICES.192`).
+> - Once both leaves land, `{"id":"AA"}|{"id":"BB"}` is accepted and `{"id":"AA"}|{"id":"AA"}` refused on both
+>   backends.
 
 ### 8.14 SC-10 Coverage-Target Steering Contract (Validator + Parser + Stimuli Baseline)
 

@@ -53,7 +53,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `ANNOTATION-CONTRACT.1` | ✅ `done` 2026-12-22 (`-0001`) | the specification declared normative; documents only, written while CI mirror run 24 runs |
-| 2 | `.2` to `.13` | `todo` | the interpreter half is measured (below); the generated half needs a build, after the push and RGX's release slot; answers by 2026-12-24 |
+| 2 | `.2` to `.13` | `todo` | both halves measured 2026-12-22 (`-0018`): the generated parser agrees with the interpreter on every input (*Measurements: the generated half*); the answers go into the specification next, by 2026-12-24 |
 | 3 | `.14` | `todo` | the minor points |
 | 4 | `.15` | `todo` | numbers and indices changed without a word; a code repair after the push |
 
@@ -152,7 +152,9 @@ blocking an emitter, 12 minor); this tree answers each of them.
     - The directive-only blocks of §8.12.1 list payload forms, not grammars, and are unchanged.
   - **Found.** §8.13.4's `@constraint` is honoured by the stimuli: 8 samples, each pairing two different ids. The
     interpreter honours no `@constraint` at all, and `AA:AA` is accepted under `$1 != $2`. The generated source
-    evaluates it (read, not run). That is `ENGINE-UNIVERSAL-SERVICES.192`.
+    evaluates it (read, not run). That is `ENGINE-UNIVERSAL-SERVICES.192`. Corrected by measurement (`-0018`): under
+    `$1 != $2` the generated parser accepts `AA:AA` too, because `$2` is the colon. The difference shows under
+    `$1 != $3`, and the §8.13.4 example is refused by the generated parser (`ENGINE-UNIVERSAL-SERVICES.196`).
   - Section 8.1 now states the placement rules.
   - Re-run: `python3 docs/tasks/artifacts/annotation_contract/rewrite_ug.py PGEN_USER_GUIDE.md --verify` prints
     "verify: 27 blocks, 0 BAD" on the live guide.
@@ -183,7 +185,8 @@ blocking an emitter, 12 minor); this tree answers each of them.
   - **Written.** The SPEC states the tie directives and their relation to `@operator_levels`. The semantic book's
     table gains `nonassoc`, the list form and a measured table, and its envelope example a note. The guide's §8.4 B
     names `@operator_levels` and the warnings.
-  - The generated half of the tie table joins the probe build after the push.
+  - The generated half of the tie table, measured 2026-12-22 (`-0018`, cases `t_*` of
+    `docs/tasks/artifacts/annotation_contract/both_backends.py`): the same verdict and tree on all 9 rows.
 - **The labeled element `min:number`** (SB/steering-directives.md:45, "documented nowhere else"). Answered 2026-12-22
   (`-0010`), measured on the interpreter:
   - There are no labeled elements. The book's rule is refused when the grammar loads: "`:number "," max:number "}"`
@@ -196,13 +199,14 @@ blocking an emitter, 12 minor); this tree answers each of them.
   - The positional form `[$2, le, $4]` without a template takes `{2,5}`, `{3,3}` and `{05,5}`, and refuses `{5,2}` and
     `{10,9}`.
   - The book's example now uses the template form, with these verdicts and the refusal of the old form.
-- **Read on the interpreter only, the generated half owed** (2026-12-22, `docs/tasks/artifacts/annotation_contract/minor_probe.py`):
+- **Read on the interpreter first** (2026-12-22, `docs/tasks/artifacts/annotation_contract/minor_probe.py`), **then on
+  both backends** (`-0018`, cases `m_*` of `both_backends.py`): the same verdict and tree on all 12 cases. So the
+  generated parser also flattens the mixed `**` forms without complaint, which RB says do not work.
   - **`**` mixed into an array.** REF:293's form, and RB/operators.md:120-122, which says the mixed forms "do not
     work".
     - On `l := num ("," num)*` and `1,2,3`, `[$2**]` gives the four flattened children `, 2 , 3`.
     - `[$1, $2**]` gives `1 , 2 , 3`, and `[$2**, $1]` gives `, 2 , 3 1`.
-    - So the interpreter flattens the mixed forms without complaint. Whether the generated parser does, as RB says
-      it does not, is the open half.
+    - So the interpreter flattens the mixed forms without complaint, and so does the generated parser (`-0018`).
   - **Template size**: REF:492-497 says depth 1 and 3 properties, SPEC:74-78 says no subset.
     - `{p: $1, q: $2, r: $3, s: {t: $4, u: {v: $1}}}`, four properties nested three deep, gives
       `{"p":"a","q":"b","r":"c","s":{"t":"d","u":{"v":"a"}}}`.
@@ -248,6 +252,9 @@ blocking an emitter, 12 minor); this tree answers each of them.
 
 - **The answer to the question.** Both backends read the template through one reader, so the two columns agree in
   every row. The trees do not differ between backends.
+- **Run on both backends 2026-12-22** (`-0018`, cases `n15_*` of `both_backends.py`): the compiled generated parser
+  returns the interpreter column's value on all 16 rows that load, and both backends refuse `1e3` at load. The
+  generated column above is now a run, not only a reading.
 - **Root causes (read in the code).**
   1. `grammars/return_annotation.ebnf:155` reads an integer with `@transform: str::parse::<i64>().unwrap_or(0)`. An
      integer outside `i64` becomes `0`, and an index outside it becomes `$0`. The float rule at `:152` has
@@ -426,6 +433,54 @@ defect; the generated half and the code are read first.
   - `@fact_kind` is not required before `@emit_fact`. A grammar with none works, and an emitted kind that no
     `@fact_kind` declares is accepted.
 
+## Measurements: the generated half (2026-12-22)
+
+Both backends were run through the library, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree):
+`interpret_parse` for the interpreter, and `compile_and_parse` for the generated parser, which the parse harness compiles
+for each case. The driver is `docs/tasks/artifacts/annotation_contract/both_backends.py`. The 52 cases of points 1 to
+12 are `point_cases.py`, the interpreter half's cases unchanged. The run took 152 s under the memory guard (peak
+646 MB) and printed `BOTH-BACKENDS: inputs=237 unexpected_differences=0`. A row counts as the same when the verdict and
+the typed tree, as JSON, are byte-identical. It counts as both refused when both backends refuse the grammar before
+reading the text.
+
+| Point | Leaf | Inputs | Same verdict and tree | Both refused at load | Differ |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `.2` | 9 | 8 | 1 | 0 |
+| 2 | `.3` | 5 | 5 | 0 | 0 |
+| 3 | `.4` | 4 | 4 | 0 | 0 |
+| 4 | `.5` | 4 | 4 | 0 | 0 |
+| 5 | `.6` | 6 | 6 | 0 | 0 |
+| 6 | `.7` | 3 | 3 | 0 | 0 |
+| 7 | `.8` | 6 | 6 | 0 | 0 |
+| 8 | `.9` | 8 | 8 | 0 | 0 |
+| 9 | `.10` | 3 | 3 | 0 | 0 |
+| 10 | `.11` | 2 | 2 | 0 | 0 |
+| 11 | `.12` | 56 | 24 | 32 | 0 |
+| 12 | `.13` | 12 | 6 | 6 | 0 |
+| the minor points | `.14` | 12 | 12 | 0 | 0 |
+| the tie table | `.14` | 9 | 9 | 0 | 0 |
+| the labeled element | `.14` | 4 | 4 | 0 | 0 |
+| numbers and indices | `.15` | 17 | 16 | 1 | 0 |
+
+- **Every reading of the interpreter half holds for the generated parser.** No point has a backend difference, so the
+  candidate defects above are shared by both backends:
+  - point 3's second application of the template inside the group: `ENGINE-UNIVERSAL-SERVICES.189`;
+  - point 8's span 0..0 on the wrapper of a nonterminal child and on every quantified node: owned by `.9`, which reads
+    the code before a defect leaf is opened;
+  - point 9: the generated parser also returns `"1"` for `1+2` (span 0..3) and for `1+2+3` (span 0..5), so the
+    operator and the later operands are lost on both backends. This was point 9's open half. It is owned by `.10`,
+    which reads the code next;
+  - point 11's unresolvable arguments: `ENGINE-UNIVERSAL-SERVICES.191`.
+- **Two findings of the run, each with its own leaf.**
+  - The interpreter library's refusal of a bare `->` (point 1) reads "EBNF frontend: rule 'r'", without its cause.
+    The generated side's refusal carries "no return template follows `->`". Owner: `ENGINE-UNIVERSAL-SERVICES.198`.
+  - On `p11b_name_key` and `p11c_no_fact_kind`, two grammars with several mistakes, the backends named different
+    rules. Run again, each backend names one of the three rules at random. Owner: `ENGINE-UNIVERSAL-SERVICES.197`.
+    On the other 12 grammars that both refuse, the generated parser's cause appears in the interpreter's message, apart
+    from `p1d` above.
+- **The relational rows** (`c192_*`, 10 inputs, 7 different) are recorded in `ENGINE-UNIVERSAL-SERVICES.192` and
+  `.196`. The regex rows (`c194_*`, 29) are in `.194`, and the Lua rows (`c195_*`, 38) in `.195`.
+
 ## The points (GRAMORPH's report, verbatim)
 
 Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.md` at gramorph `2388bba`
@@ -499,6 +554,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | tree | opened from GRAMORPH's report | `todo` |
 | `2026-12-22` | `.1` | `mdbook build` of `book`, `ebnf_parser_book`, `return_annotation_parser_book`, `semantic_annotation_parser_book`: rc 0 each; `book_stray_backticks.py` on each render: `backticks_outside_code=0` (33, 18, 14, 14 pages); the new text found in each rendered page; `check_table_arity.sh` on the nine staged documents: OK | `done` |
 | `2026-12-22` | `.2` to `.13` | the interpreter half, one minimal grammar per question (above) | measured; the generated half owed |
+| `2026-12-22` | `.2` to `.15` | `both_backends.py` on the debug `ast_pipeline` `64513ede80ad`: 237 inputs, `unexpected_differences=0`, guard `peak_tree_rss=646MB elapsed=152s`; the reported rule of `p11b` repeated (interpreter 8 runs, generator 6) | measured: no backend difference outside `.192`'s 7 inputs; `ENGINE-UNIVERSAL-SERVICES.196` to `.198` opened |
 | `2026-12-22` | `.10` | `ast_pipeline g.ebnf --generate-parser -o without.rs`, then the same with `--eliminate-left-recursion -o with.rs`; `cmp`: identical; sha256 `d842c54f2321dea3…` both | measured (code generation only) |
 | `2026-12-22` | `.14` | the codes emitted outside test modules counted from `rust/src/` (75: 11 return, 64 semantic); `$0` and `$0::1` generated under `PGEN_STRICT_ANNOTATION_VALIDATION=1 --trace`, without it, and strict without the trace: rc 0, rc 1 with the code under the trace, rc 0 silent, rc 1 counts only | measured |
 | `2026-12-22` | `.14` | the semantic book's range example on the interpreter with `$3` (`a-z`, `m-m` accepted; `z-a` refused) and with the old `$5` (every input refused, "could not resolve attribute reference '$5'"); the variant and the encodings read in the code | measured / read |
@@ -522,6 +578,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0008` | the user guide's syntax forms answered; 27 example blocks rewritten and each loaded; `ANNOTATION-PLACEMENT` cells and `ENGINE-UNIVERSAL-SERVICES.192` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0009` | the priority directives and `nonassoc` answered; the platform book's left-fold sentence corrected; `ENGINE-UNIVERSAL-SERVICES.193` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0010` | the labeled element answered: it does not exist; the semantic book's example rewritten in the shipped template form |
+| `.2` to `.15` | `PGEN-ANNOTATION-CONTRACT-0018` | the generated half measured: no backend difference on points 1 to 12, the minor points, the tie table or the numbers; `ENGINE-UNIVERSAL-SERVICES.196` to `.198` opened; the user guide's §8.13.4 corrected |
 
 ## Changelog
 
@@ -558,3 +615,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   - The specification: a new section, *The Notation's Edges (Normative)*.
   - Measured before writing, on code generation as well: `$2?`, `[...$1, ...$2]` and `min:number` are each refused,
     rc 1, with no parser written.
+- `2026-12-22`: `.2` to `.15` (`-0018`): the generated half measured with the tracked driver `both_backends.py`; every
+  interpreter reading holds on the generated parser; point 9's open half answered (`"1"` for `1+2+3` on both).
