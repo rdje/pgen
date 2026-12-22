@@ -95,7 +95,27 @@ defect; the generated half and the code are read first.
   - On `ac` it gives `{f: "a", g: "c"}`.
   - On `ab` it gives `{f: "a", g: {f: "b", g: "<invalid_sequence_access>"}}`, so an internal marker reaches the tree.
   - The generation-input dump (`--dump-gen-ast`) files the annotation once, as branch 0 of `x`. From the interpreter's
-    output, it is applied a second time, inside the group's first alternative; this is not yet read in the code.
+    output, it is applied a second time, inside the group's first alternative.
+  - **The generated parser, read in its source, not run** (2026-12-22, `--generate-parser` on the same grammar, code
+    generation only). `cascade_build_x` builds `{f: $1, g: $2}` over the sequence. Inside it, the inline group's
+    alternative 0 is wrapped in `{f: "b", g: "<invalid_sequence_access>"}`, and alternative 1 is `"c"` bare. That is
+    the interpreter's tree.
+  - **Why, read in the code, not run.** The interpreter's `parse_or` serves both a rule's own alternatives and an
+    inline group's alternatives (`parse_node` → `parse_or`). Both call `resolve_branch_annotation(rule_name, idx, …)`,
+    a lookup keyed only by the rule's name and the alternative's index.
+    - `x` has one top-level branch, so its list holds one template, at index 0.
+    - The group's alternative 0 picks that template up.
+    - Alternative 1 finds nothing at index 1, so it falls back to the one-element passthrough.
+    - The interpreter calls itself a mirror of the codegen, and the generated source shows the same.
+  - **What the documents say.** The main book's "Parens-grouped Or with trailing annotation" section has two cases:
+    - a group that is the whole body broadcasts the annotation to its alternatives (`BRANCH-BROADCAST-FIX.2`);
+    - a group inside a longer sequence keeps the 2026-05-14 outer remap (`docs/decisions/feedback_codegen_outer_branch_remap.md`),
+      so the annotation belongs to the outer branch.
+  - **So the answer to point 3 is: annotated as a whole.** The second application inside the group's first
+    alternative is a defect shared by both backends.
+    - Owner: `ENGINE-UNIVERSAL-SERVICES.189`.
+    - Its class is the one `INLINE-ALT-FIX` (2026-05-16) worked around in four grammars by lifting each inline
+      alternation into a named rule, without repairing the engine.
 - **Point 4 (`.5`).** `l := num ("," num)* -> [$1, $2*]` on `1,2,3` gives `["1", [",", "2"], [",", "3"]]`: pairs that
   keep their separators.
 - **Point 5 (`.6`).**
@@ -242,6 +262,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.1` | `PGEN-ANNOTATION-CONTRACT-0001` | the specification declared normative; the interpreter half recorded |
 | `.10` | `PGEN-ANNOTATION-CONTRACT-0002` | point 9's reading narrowed to what was read: the lint, the interpreter's loader, the harness's default |
 | `.10` | `PGEN-ANNOTATION-CONTRACT-0003` | `--generate-parser` with and without the flag: byte-identical source, the eliminated shape in both |
+| `.4` | `PGEN-ANNOTATION-CONTRACT-0004` | point 3: the generated source read, the cause read in the code; the answer is "as a whole", the second application a defect, `ENGINE-UNIVERSAL-SERVICES.189` opened |
 
 ## Changelog
 
@@ -253,3 +274,6 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   `--generate-parser` without the flag is not yet read.
 - `2026-12-22`: point 9 (`-0003`): `--generate-parser` writes byte-identical source with and without
   `--eliminate-left-recursion`, the eliminated shape in both; the flag changes nothing, against its help text.
+- `2026-12-22`: point 3 (`-0004`): the generated source builds the interpreter's tree; the lookup keyed by rule and
+  index gives an inline alternative its rule's template. Answer: annotated as a whole; the defect is
+  `ENGINE-UNIVERSAL-SERVICES.189`.

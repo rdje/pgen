@@ -23784,6 +23784,34 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.189` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 3) — an inline group's alternative takes its rule's branch template of the same index
+
+- **Found** 2026-12-22 while answering GRAMORPH's point 3 (`docs/tasks/ANNOTATION-CONTRACT.md`). The grammar is
+  `x := "a" ("b" | "c") -> {f: $1, g: $2}`.
+  - The interpreter, run: `ab` gives `{f: "a", g: {f: "b", g: "<invalid_sequence_access>"}}`, and `ac` gives
+    `{f: "a", g: "c"}`.
+  - The generated parser, read in its source (`cascade_build_x`, code generation only), not run: the same tree.
+- **Why (read in the code, not run).** The interpreter's `parse_or` serves both a rule's own alternatives and an
+  inline group's. Both look the template up with `resolve_branch_annotation(rule_name, idx, …)`, keyed only by the
+  rule and the index. The main book's rule ("Parens-grouped Or with trailing annotation") files an annotation that
+  follows a group inside a longer sequence on the outer branch (the 2026-05-14 remap). So an inline alternative should
+  take none of its rule's templates. The codegen's lookup is not yet located by name; the generated source reads the
+  same.
+- **Class.** `INLINE-ALT-FIX` (done 2026-05-16) met it as `"<invalid_sequence_access>"` in four released grammars, where
+  an inline alternation led a quantified iteration. It lifted each alternation into a named rule and left the engine
+  as it was. `rust/src/ast_shape_contract.rs` has checks that name the marker, for example one that refuses
+  `/scope/select` holding it.
+- **To do, in order.**
+  1. A census, before any change. List every shipped grammar's rules where an inline group's alternative index meets
+     an explicit branch template of its rule, read from `--dump-gen-ast`, so the trees a repair would move are known.
+     Its memory has not been measured; it runs after the push, under the guard.
+  2. Locate the codegen's lookup and repair both backends together, since the interpreter mirrors the codegen. Pin the
+     repair on both with a combinator case.
+  3. If a shipped parser's tree moves, the repair is a release of that parser: an emission change owes the
+     re-derivation chain.
+- **Neutrality.** The repair is in the engine only, with no grammar identifier.
+- **Owed to GRAMORPH** with the answer to point 3.
+
 ### ⛔ `.188` — `todo` (ENGINE tier, contract; opened 2026-12-22 from `.177`) — the embedding API says a text was too deep with `E_PARSE_FAILURE`
 
 - **What.** `.177` gave the interpreter, the harness and the command line a result with no verdict. The embedding API
