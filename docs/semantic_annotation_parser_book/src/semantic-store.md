@@ -19,20 +19,32 @@ Memory* chapter is the full treatment.
 
 ## Worked shape
 
-A typical declare → emit → query loop (SystemVerilog-style typedef visibility):
+A typical declare → emit → query loop (SystemVerilog-style typedef visibility), as a complete grammar:
 
 ```ebnf
-# DECLARE the fact kind once (often near the top of the grammar)
-@fact_kind: {kind: type_name, exportable: true}
-
-# EMIT a type_name fact when a typedef is parsed
-@emit_fact: type_name
-type_declaration := 'typedef' data_type identifier ';'
-
-# QUERY it: only accept a bare identifier as a type name if it was declared
-@predicate: has_fact(type_name, $head)
+@fact_kind: { name: type_name, attributes: [origin] }
+@entry: true
+prog := item+
+item := type_declaration | variable_declaration
+@emit_fact: { kind: type_name, name: $3, origin: typedef }
+type_declaration := "typedef" data_type identifier ";"
+variable_declaration := known_type_identifier identifier ";"
+@predicate: { name: has_fact, args: [type_name, $1], phase: post }
 known_type_identifier := identifier
+data_type := "int" | "logic"
+identifier := /[a-z_][a-z0-9_]*/
 ```
+
+- **Declare.** `@fact_kind` names the kind with `name`, and lists its attributes, at least one.
+- **Emit.** `@emit_fact` takes an object. Its `name` is the text of `$3`, the identifier the typedef declares.
+- **Query.** `@predicate` takes an object too. `phase: post` runs it after `known_type_identifier` has matched, so
+  `$1` is that rule's identifier. Without a phase, a predicate runs before its rule, where `$1` does not exist yet.
+
+Measured 2026-12-22 on both backends (`docs/tasks/artifacts/annotation_contract/point_cases.py`,
+`p11y_book_store_shape`): `typedef int my_t; my_t x;` is accepted, `my_t x;` is refused, and so is
+`typedef int my_t; your_t x;`. Until that date this page showed `@fact_kind: {kind: …}`, `@emit_fact: type_name`
+and `@predicate: has_fact(type_name, $head)`. Each is refused when the grammar loads (`ANNOTATION-CONTRACT.12` and
+`.13`; the specification's *The Shape of a Rule's Result*, items 11 and 12).
 
 Here the parser will only accept `my_t x;` as a typed declaration *after* it has seen
 `typedef … my_t;` — the store carries that fact forward. This is the mechanism behind PGEN's

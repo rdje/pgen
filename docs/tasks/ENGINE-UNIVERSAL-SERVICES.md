@@ -23784,6 +23784,37 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.201` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 11) — a positional `@emit_fact` reference on a rule that returns an object does not resolve, so every text is refused
+
+- **Measured 2026-12-22 on both backends** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree); the
+  two refuse alike):
+  - `p11x_emit_positional_on_template`: `@emit_fact: { kind: type_name, name: $3, origin: typedef }` above
+    `type_declaration := "typedef" data_type identifier ";" -> {kind: "typedef", name: $3}`. All three texts are
+    refused, `typedef int my_t; my_t x;` included. The interpreter's command line reports `Backtrack { position: 0 }`,
+    furthest position 11.
+  - With `name: $name`, the object's key, the same grammar accepts that text and refuses the other two
+    (`p11z_book_store_templates`). Without the template, `name: $3` works (`p11y_book_store_shape`).
+  - A predicate's positional reference on a rule with a template does resolve: `$1` in `has_fact` above
+    `known_type := identifier -> {kind: "type_ref", name: $1}` is accepted (interpreter, a variant of `p11z`).
+- **Why, read in the code, not run.**
+  - The interpreter resolves an `@emit_fact`'s name and attributes against the rule's result only: the
+    `SemanticRuntimeDirective::EmitFact` arm of `parse_harness_interpreter.rs` passes the result as its own fallback,
+    "its own content is the (inert) fallback". The scope directives' names are resolved the same way.
+  - For a rule with an object template, the result is that object, and a positional reference cannot index it. The
+    resulting "Semantic runtime could not resolve fact name" error is backtracked over, so the parse ends with
+    `Backtrack`.
+  - A predicate falls back to the other view (`FINAL-PHASE-PREDICATE.3`).
+  - The interpreter mirrors the generated parser here.
+- **Decided.** A positional reference in an effect directive (`@emit_fact`, and the scope directives' names)
+  resolves against the rule's children, as a predicate's does. A named reference resolves against the object, as
+  `SEMREF-SHAPED` decided. Both forms then work above a rule that returns an object.
+- **To do.**
+  - Change the effect arm in the generator and its interpreter mirror. Test: `p11x` accepted, refused, refused on
+    both backends.
+  - First, a census of the shipped grammars' effect directives with a positional reference on a rule with an object
+    template. Each such directive refuses every text today.
+  - The emitted effect code changes, so this owes the emission chain.
+
 ### ⛔ `.200` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 8) — a quantifier's iteration node, and a node a list template builds, have span 0..0
 
 - **Measured 2026-12-22 on both backends** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree)). The two return identical trees:
@@ -24143,7 +24174,9 @@ cross) and a new blocking doctrine.
     refused.
   - A predicate with no `phase:` runs before the rule, where `$1` cannot resolve: every input is refused, with no
     message.
-- **The generated parser is owed**; it needs a build, after the push. The interpreter mirrors the codegen.
+- **The generated parser, measured 2026-12-22** (`-0018`, `both_backends.py`, point 11's cases): the same refusals
+  on both backends. A related case with its own cause, an `@emit_fact` positional reference on a rule that returns an
+  object, is `.201`.
 - **Class.** `.176`'s, a grammar mistake read as a refusal of the text. Nearby, the validator's out-of-range check for
   return templates (`E_RET_POS_OUT_OF_RANGE`) runs only with a `max_capture_index`. Code generation passes `None`
   (`ast_generator_direct.rs`; read in the code, not run), so it never fires there.

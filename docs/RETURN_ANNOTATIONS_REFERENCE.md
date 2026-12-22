@@ -168,6 +168,13 @@ RULE := "terminal1" | "terminal2"
 | `null` | Null literal: JSON `null` in the tree (`{min: $1, max: null}` gives `"max": null`) | `null` |
 | `[...]` | Array construction | `[$1, $2]` |
 | `{...}` | Object construction | `{type: "node", value: $1, optional: null}` |
+| `identifier` | A bare identifier is a string (`-> node_kind` gives `"node_kind"`, `{kind: node_kind}` gives `{"kind": "node_kind"}`) | `node_kind` |
+
+**A child without `->`, inside a value.** A reference is written as the child's own value, by the default return:
+a terminal is its text (`r := "a" "b" -> {x: $2}` gives `{"x": "b"}`), a sequence is the list of its children (with
+`pair := "b" "c"`, `r := "a" pair -> {x: $2}` gives `{"x": ["b", "c"]}`), and a choice is the chosen alternative's
+value. Measured on both backends 2026-12-22; the specification's *The Shape of a Rule's Result*, items 6 and 10
+(`ANNOTATION-CONTRACT.7`, `.11`).
 
 ### Special Operators
 
@@ -271,6 +278,12 @@ The spread operator unpacks array/sequence contents:
 # Spreading a quantified group
 items := first rest* -> [$1, $2*]
 # If rest matches [a, b, c], result is [first, a, b, c]
+
+# An iteration of several elements stays whole, separators included (measured on both backends):
+l := num ("," num)* -> [$1, $2*]
+# Input: "1,2,3"   Result: ["1", [",", "2"], [",", "3"]]
+l := num ("," num)* -> [$1, $2::2*]
+# Input: "1,2,3"   Result: ["1", "2", "3"]   (extract the items, then spread)
 
 # Combining spreads
 merged := list1 list2 -> [$1*, $2*]      # the spread syntax
@@ -426,7 +439,7 @@ index_list := index (',' /\s*/ index)*
 Use the double colon operator (`::`) to extract specific elements from quantified groups:
 
 ```ebnf
-# Extract element at index 2 from each repetition
+# Extract the third element (the index; indices count from 1) from each repetition
 index_list := index (',' /\s*/ index)* -> [$1, $2::3*]
 
 # Without spreading (keeps as nested array)
@@ -463,10 +476,12 @@ group and an empty one look alike. Put such a group into a rule of its own, with
 ### Extraction Examples
 
 ```ebnf
-# Extract fourth element (the second index) from each repetition
-list := item (',' /\s*/ item)* -> [$1, $2::4*]
+# Extract the third element (the item) from each repetition: the group has three, ',' /\s*/ item
+list := item (',' /\s*/ item)* -> [$1, $2::3*]
 # Input: "a, b, c, d"
 # Result: ["a", "b", "c", "d"]
+# (Corrected 2026-12-22, ANNOTATION-CONTRACT.6: this example used ::4*, past the group's three
+# elements, which gives ["a"] with no diagnostic; ANNOTATION-CONTRACT.15 makes it an error.)
 
 # Keep extracted elements as nested array
 grouped := item (',' item)* -> [$1, $2::1]
@@ -623,13 +638,13 @@ node := op arg1 arg2 -> {operation: $1, args: [$2, $3]}
 ### Working with Lists
 
 ```ebnf
-# Extract items from comma-separated list
-list := '[' item (',' item)* ']' -> [$2, $3::1*]
+# Extract items from comma-separated list (::2 is the item; ::1 would be the separator)
+list := '[' item (',' item)* ']' -> [$2, $3::2*]
 
 # Build structured result
 function_call := name '(' arg (',' arg)* ')' -> {
     name: $1,
-    args: [$3, $4::1*]
+    args: [$3, $4::2*]
 }
 ```
 
@@ -639,7 +654,7 @@ function_call := name '(' arg (',' arg)* ')' -> {
 # Parse key-value pairs
 object := '{' pair (',' pair)* '}' -> {
     type: "object",
-    pairs: [$2, $3::1*]
+    pairs: [$2, $3::2*]
 }
 
 # Extract from nested patterns

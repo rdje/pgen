@@ -19,7 +19,7 @@ author reaches for:
 | `--lint-grammar` | static well-formedness report, then exit |
 | `--report-certificate-coverage` | per-rule proof/witness/UNKNOWN trustworthiness report |
 | `--dump-gen-ast FILE` (+ `--dump-gen-ast-pretty`) | the normalized generation-input IR |
-| `--eliminate-left-recursion` | run the left-recursion normalization pass |
+| `--eliminate-left-recursion` | accepted, and changes nothing: the elimination runs without it on every path, and the parser written with it is byte-identical to the one written without (measured 2026-12-22, `ANNOTATION-CONTRACT.10`); no switch turns it off |
 | `--generate-stimuli` | in-memory stimuli generation |
 | `--generate-stimuli-module` | emit a generated stimuli module (`generated/<g>_stimuli.rs`) |
 | `--bootstrap-mode` | force the [bootstrap](bootstrap.md) annotation path |

@@ -53,7 +53,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `ANNOTATION-CONTRACT.1` | ✅ `done` 2026-12-22 (`-0001`) | the specification declared normative; documents only, written while CI mirror run 24 runs |
-| 2 | `.2` to `.13` | `active` | answered in the specification 2026-12-22 (`-0019`), *The Shape of a Rule's Result*, both backends measured; points 1 and 2 `done` (`-0020`); next, points 3 to 12's documents, one point at a time; the defects have leaves (`ENGINE-UNIVERSAL-SERVICES.189`, `.191`, `.199`, `.200`; `.15` for point 5) |
+| 2 | `.2` to `.13` | ✅ `done` 2026-12-22 | answered in the specification (`-0019`), *The Shape of a Rule's Result*, both backends measured; every cited document corrected (`-0020`, `-0021`); the defects have leaves (`ENGINE-UNIVERSAL-SERVICES.189`, `.191`, `.199`, `.200`; `.15` for point 5) |
 | 3 | `.14` | `todo` | the minor points |
 | 4 | `.15` | `todo` | numbers and indices changed without a word; a code repair after the push |
 
@@ -76,7 +76,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
   - the main book's `annotation-system.md`.
 - The decision was taken and told to GRAMORPH on 2026-12-22 (see Decisions). This leaf writes it into the documents.
 
-### `.2` to `.13` — `active` — the 12 blocking points: answered in the specification, the documents corrected point by point
+### ✅ `.2` to `.13` — `done` 2026-12-22 (`-0019` to `-0021`) — the 12 blocking points: answered in the specification, the documents corrected point by point
 
 - **Answered** 2026-12-22 (`-0019`): the specification's *The Shape of a Rule's Result (Normative)*, one item per
   point, both backends measured (*Measurements: the generated half*).
@@ -86,7 +86,16 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | --- | --- | --- | --- |
 | 1, the default return | `.2` | REF *Implicit Passthrough*; EB `return-policy.md` (the note, the multi-element paragraph, the table's last row, the bare arrow, the left-recursion caveat); RB `grammar-and-scope.md` (a bare `->` is refused in a grammar) | ✅ `done` 2026-12-22 (`-0020`) |
 | 2, the reach of a trailing `->` | `.3` | EB `return-annotations.md` (no "rule-level annotation"); REF's `keyword` example grouped; the specification's item 2 gains the grouped form, measured (`p2c`, `p2d`: `"x"` and `"keyword"` for every alternative); REF *Branch-Level Attachment* and PB `annotation-system.md` already agreed | ✅ `done` 2026-12-22 (`-0020`) |
-| 3 to 12 | `.4` to `.13` | next | `todo` |
+| 3, a sequence ending in a group | `.4` | PB `annotation-system.md`: the broadcast principle covers a whole body or a whole alternative; the sequence case, its defect (`ENGINE-UNIVERSAL-SERVICES.189`) and the named-rule workaround (`p6c`) | ✅ `done` 2026-12-22 (`-0021`) |
+| 4, `*` on a repetition | `.5` | REF *Spread Operator* (the pairs and the items, measured); EB `return-annotations.md` (the idiom is `$2::2*`); RB `operators.md` (a repetition keeps each iteration whole; a cons shape comes from self-recursion, measured `p4c`); RB `objects-and-arrays.md` and SB `ast-envelope.md` already agreed | ✅ `done` 2026-12-22 (`-0021`) |
+| 5, extraction indices | `.6` | REF (the "index 2" comment; `::4*` on three elements became `::3*`; three "extract items" examples used `::1*`, now `::2*`); UG's array-shaping line; RB `operators.md` already said 1-based | ✅ `done` 2026-12-22 (`-0021`) |
+| 6, a raw child inside JSON | `.7` | REF gains the rule, after *Core Return Types*; SB `ast-envelope.md`'s example agreed | ✅ `done` 2026-12-22 (`-0021`) |
+| 7, the default choice | `.8` | RB `grammar-and-scope.md` (not an ordered choice; *Why the longer form wins*); SPEC's `longest_match` default agreed | ✅ `done` 2026-12-22 (`-0021`) |
+| 8, layout, `$text` and spans | `.9` | the specification's item 8 (`/\s*/` measured, `p8d`: skipped before, matches empty); SB `ast-envelope.md` and REF's `spaced` example agreed | ✅ `done` 2026-12-22 (`-0021`) |
+| 9, left-recursion elimination | `.10` | EB `public-api.md` (the flag changes nothing); PB `annotation-system.md` agreed | ✅ `done` 2026-12-22 (`-0021`) |
+| 10, a bare identifier | `.11` | REF *Core Return Types* gains the row; UG and PB agreed | ✅ `done` 2026-12-22 (`-0021`) |
+| 11, the store directives | `.12` | SB `semantic-store.md` (a complete grammar, measured `p11y`), `steering-directives.md` (the example, the object form, the directive table), `grammar-and-scope.md`, `welcome.md`; EB `semantic-annotations.md` (two fragments and the worked shape, measured `p11z`), `grammar-file-structure.md`; the `@open_scope: {name: module}` cell (refused at load) became `{ kind: module }`; a new defect, `ENGINE-UNIVERSAL-SERVICES.201` | ✅ `done` 2026-12-22 (`-0021`) |
+| 12, `@fact_kind` | `.13` | SB `semantic-store.md` and `steering-directives.md` (`{kind: …}` became `{ name: …, attributes: [...] }`); EB's worked shape gains `attributes` | ✅ `done` 2026-12-22 (`-0021`) |
 
 ### `.14` — `todo` — the minor points, answered one at a time
 
@@ -596,6 +605,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.2` to `.15` | `PGEN-ANNOTATION-CONTRACT-0018` | the generated half measured: no backend difference on points 1 to 12, the minor points, the tie table or the numbers; `ENGINE-UNIVERSAL-SERVICES.196` to `.198` opened; the user guide's §8.13.4 corrected |
 | `.2` to `.13` | `PGEN-ANNOTATION-CONTRACT-0019` | the 12 blocking points answered in the specification, *The Shape of a Rule's Result*; points 8 and 9 read in the code; `ENGINE-UNIVERSAL-SERVICES.199` and `.200` opened; `.15` takes the extraction index |
 | `.2`, `.3` | `PGEN-ANNOTATION-CONTRACT-0020` | points 1 and 2 corrected in REF, the EBNF book and the return book; the grouped choice measured on both backends |
+| `.4` to `.13` | `PGEN-ANNOTATION-CONTRACT-0021` | points 3 to 12 corrected in every document cited; the books' store examples rewritten as complete grammars, measured; `ENGINE-UNIVERSAL-SERVICES.201` opened |
 
 ## Changelog
 
@@ -637,3 +647,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 - `2026-12-22`: `.2` to `.13` (`-0019`): the 12 blocking points answered in the specification; the defects of points 8
   and 9 located in the code and owned by `ENGINE-UNIVERSAL-SERVICES.200` and `.199`.
 - `2026-12-22`: `.2` and `.3` done (`-0020`): points 1 and 2 say the same in every document cited.
+- `2026-12-22`: `.4` to `.13` done (`-0021`): points 3 to 12 say the same in every document cited; the 12 blocking points
+  are closed.

@@ -17,11 +17,16 @@ A `@predicate` gates whether a rule (or branch) may match, by querying the **sem
 treat this identifier as a type name if a `type_name` fact for it was already emitted."
 
 ```ebnf
-@predicate: has_fact(type_name, $head)
+@predicate: { name: has_fact, args: [type_name, $1], phase: post }
 known_type_identifier := identifier
 ```
 
-Built-in predicate functions (the store-query vocabulary):
+A predicate is written as an object: its `name`, its `args` and its `phase`. The call form
+`has_fact(type_name, $head)` is refused when the grammar loads. `$head` is no reference a predicate can resolve,
+and with no `phase:` a predicate runs before its rule, where `$1` does not exist yet (measured 2026-12-22 on both
+backends, `ANNOTATION-CONTRACT.12`). [The Semantic Store](semantic-store.md) shows the whole loop.
+
+Built-in predicate functions (the store-query vocabulary), each written `{ name: …, args: [...] }`:
 
 | Function | True when… |
 | --- | --- |
@@ -117,9 +122,9 @@ These directives write to the store. The lifecycle they drive is detailed in
 
 | Directive | Purpose | Example |
 | --- | --- | --- |
-| `@emit_fact` | emit a fact into the store on a successful match | `@emit_fact: type_name` above a `typedef` rule |
-| `@fact_kind:` | declare a fact kind and its attributes (e.g. `exportable: true`) | `@fact_kind: {kind: type_name, exportable: true}` |
-| `@open_scope` / `@close_scope` | open / close a scope boundary | `@open_scope: {name: module}` above a module rule |
+| `@emit_fact` | emit a fact into the store on a successful match | `@emit_fact: { kind: type_name, name: $3 }` above a `typedef` rule |
+| `@fact_kind:` | declare a fact kind, its attributes (at least one) and options such as `exportable: true` | `@fact_kind: { name: type_name, attributes: [origin] }` |
+| `@open_scope` / `@close_scope` | open / close a scope boundary | `@open_scope: { kind: module }` above a module rule (`{name: module}` is refused when the grammar loads, measured 2026-12-22) |
 | `@export_to_library` / `@import_from_library` | export facts to / import facts from a cross-compilation-unit library artifact | `@export_to_library` above a package rule |
 
 ## Profiles

@@ -47,8 +47,9 @@ unchanged"* (i.e. `$1`):
 
 ## The expression hierarchy
 
-Everything after the arrow is one **expression**. Expressions are an ordered choice (PEG-style — the
-first matching alternative wins), from most specific to most general:
+Everything after the arrow is one **expression**. The grammar lists the expression forms from most specific
+to most general. It declares no `@branch_policy`, so a choice takes its longest alternative, the default
+`longest_match` (corrected 2026-12-22, `ANNOTATION-CONTRACT.8`, where this sentence called it an ordered choice):
 
 ```ebnf
 expression := flat_spread_expression      # $x**
@@ -76,13 +77,12 @@ Each family has its own chapter:
 - objects and arrays → [Objects and Arrays](objects-and-arrays.md);
 - the `::` / `*` / `**` / `.` / `[…]` operators → [Operators](operators.md).
 
-## Ordering matters
+## Why the longer form wins
 
-Because alternation is ordered, the grammar lists `flat_spread_expression` (`**`) **before**
-`spread_expression` (`*`): `$2**` must be tried before `$2*` would otherwise consume only the first
-star and strand the second. Likewise the extraction/access forms are listed before bare
-`positional_reference`, so `$2::1` and `$1.value` bind as a whole rather than degrading to a plain
-`$2` / `$1`.
+The longest alternative wins, so `$2**` reads as a flatten-spread rather than `$2*` followed by a stray star.
+In the same way, `$2::1` and `$1.value` bind as a whole rather than degrading to a plain `$2` or `$1`. The
+grammar still lists `flat_spread_expression` (`**`) before `spread_expression` (`*`), and the extraction and
+access forms before a bare `positional_reference`, but under the longest match that order does not decide.
 
 ## What the language is — and is not
 

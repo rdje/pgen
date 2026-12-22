@@ -25,6 +25,8 @@ CASES = [
     # point 4: * on a repetition
     ("p4a_spread_items", 'l := num ("," num)* -> [$1, $2*]\n' + NUM, "l", ["1", "1,2", "1,2,3"]),
     ("p4b_no_spread", 'l := num ("," num)* -> [$1, $2]\n' + NUM, "l", ["1,2,3"]),
+    ("p4c_self_recursive_spread", 'l := num "," l -> [$1, $3*] | num\n' + NUM, "l", ["1", "1,2", "1,2,3"]),
+    ("p4d_extract_items", 'l := num ("," num)* -> [$1, $2::2*]\n' + NUM, "l", ["1", "1,2,3"]),
     # point 5: extraction indices
     ("p5a_extract_1", 'l := num ("," num)* -> [$1, $2::1*]\n' + NUM, "l", ["1,2,3"]),
     ("p5b_extract_2", 'l := num ("," num)* -> [$1, $2::2*]\n' + NUM, "l", ["1,2,3"]),
@@ -44,6 +46,7 @@ CASES = [
     ("p8a_text_with_layout", 'r := "a" "b" -> $text\n', "r", ["ab", "a b", " a b"]),
     ("p8b_explicit_ws_plus", 'r := "a" /\\s+/ "b"\n', "r", ["a b", "ab"]),
     ("p8c_neg_lookahead_layout", 'r := "a" !"b" /[a-z]/\n', "r", ["ac", "a b", "a c"]),
+    ("p8d_explicit_ws_star", 'r := "a" /\\s*/ "b"\n', "r", ["a b", "ab", "a  b"]),
     # point 9: left recursion without the flag
     ("p9a_direct_lr", 'e := e "+" num | num\n' + NUM, "e", ["1", "1+2", "1+2+3"]),
     # point 10: a bare identifier as a value
@@ -73,4 +76,42 @@ CASES = [
     ('p12d_undeclared_kind', '@fact_kind: { name: other, attributes: [] }\nprog := decl use\n@emit_fact: { kind: tname, name: $2 }\ndecl := "t" ident ";"\n@predicate: { name: has_fact, args: [tname, $1], phase: post }\nuse := ident\nident := /[a-z]+/\n', "prog", ['t foo;foo', 't foo;bar']),
     ('p12e_other_kind_declared', '@fact_kind: { name: other, attributes: [a] }\nprog := decl use\n@emit_fact: { kind: tname, name: $2 }\ndecl := "t" ident ";"\n@predicate: { name: has_fact, args: [tname, $1], phase: post }\nuse := ident\nident := /[a-z]+/\n', "prog", ["t foo;foo", "t foo;bar"]),
     ('p12f_same_kind_declared', '@fact_kind: { name: tname, attributes: [a] }\nprog := decl use\n@emit_fact: { kind: tname, name: $2 }\ndecl := "t" ident ";"\n@predicate: { name: has_fact, args: [tname, $1], phase: post }\nuse := ident\nident := /[a-z]+/\n', "prog", ["t foo;foo", "t foo;bar"]),
+    # the books' store examples (points 11 and 12), each a complete grammar: what the book shows, measured
+    ("p11y_book_store_shape",
+     '@fact_kind: { name: type_name, attributes: [origin] }\n'
+     'prog := item+\n'
+     'item := type_declaration | variable_declaration\n'
+     '@emit_fact: { kind: type_name, name: $3, origin: typedef }\n'
+     'type_declaration := "typedef" data_type identifier ";"\n'
+     'variable_declaration := known_type_identifier identifier ";"\n'
+     '@predicate: { name: has_fact, args: [type_name, $1], phase: post }\n'
+     'known_type_identifier := identifier\n'
+     'data_type := "int" | "logic"\n'
+     'identifier := /[a-z_][a-z0-9_]*/\n',
+     "prog", ["typedef int my_t; my_t x;", "my_t x;", "typedef int my_t; your_t x;"]),
+    ("p11z_book_store_templates",
+     '@fact_kind: { name: type_name, attributes: [origin] }\n'
+     'prog := item+\n'
+     'item := type_declaration | use\n'
+     '@emit_fact: { kind: type_name, name: $name, origin: typedef }\n'
+     'type_declaration := "typedef" data_type identifier ";" -> {kind: "typedef", name: $3}\n'
+     'use := known_type identifier ";" -> {type: $1, name: $2}\n'
+     '@predicate: { name: has_fact, args: [type_name, $1], phase: post }\n'
+     'known_type := identifier -> {kind: "type_ref", name: $1}\n'
+     'data_type := "int" | "logic"\n'
+     'identifier := /[a-z_][a-z0-9_]*/\n',
+     "prog", ["typedef int my_t; my_t x;", "my_t x;", "typedef int my_t; your_t x;"]),
+    # ENGINE-UNIVERSAL-SERVICES.201: a positional @emit_fact reference on a rule with an object template
+    ("p11x_emit_positional_on_template",
+     '@fact_kind: { name: type_name, attributes: [origin] }\n'
+     'prog := item+\n'
+     'item := type_declaration | use\n'
+     '@emit_fact: { kind: type_name, name: $3, origin: typedef }\n'
+     'type_declaration := "typedef" data_type identifier ";" -> {kind: "typedef", name: $3}\n'
+     'use := known_type identifier ";" -> {type: $1, name: $2}\n'
+     '@predicate: { name: has_fact, args: [type_name, $1], phase: post }\n'
+     'known_type := identifier -> {kind: "type_ref", name: $1}\n'
+     'data_type := "int" | "logic"\n'
+     'identifier := /[a-z_][a-z0-9_]*/\n',
+     "prog", ["typedef int my_t; my_t x;", "my_t x;", "typedef int my_t; your_t x;"]),
 ]

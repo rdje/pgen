@@ -1,5 +1,18 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0021 and PGEN-ENGINE-UNIVERSAL-SERVICES-0250 (leaves ANNOTATION-CONTRACT.4 to .13 and ENGINE-UNIVERSAL-SERVICES.201: points 3 to 12 corrected in every document cited; one defect opened; documents only)
+
+- Point 3: the main book's broadcast principle now covers a group that is the whole body or a whole alternative. A group inside a longer sequence belongs to the whole sequence, and the book gives its defect and a measured workaround.
+- Point 4: `[$1, $2*]` on `num ("," num)*` keeps each iteration whole, `["1", [",", "2"], [",", "3"]]`. The EBNF book's list idiom is now `$2::2*`. The return book no longer gives a repetition the cons shape, which only a self-recursive rule makes (measured: `["1", ["2", "3"]]`).
+- Point 5: REF's indices fixed. The "index 2" comment is gone; `::4*` on a three-element group became `::3*`; three "extract items" examples used `::1*`, the separator, and now use `::2*`. The user guide's line now says which is which.
+- Points 6 and 10: REF states how a child without `->` is written inside a value, and lists the bare identifier as a string.
+- Point 7: the return book no longer calls its grammar an ordered choice; the longest alternative wins.
+- Point 8: the specification adds the measured `/\s*/`. Layout is skipped before it, and it matches empty; only a pattern that cannot match empty reads its own layout.
+- Point 9: the EBNF book's flag table says `--eliminate-left-recursion` changes nothing.
+- Points 11 and 12: every store example in the semantic and EBNF books used forms refused at load: `@emit_fact: type_name`, `has_fact(…)` calls, `{kind: …}` and a `@fact_kind` without `attributes`. They are rewritten. The two worked shapes are complete grammars, byte-identical to cases measured on both backends (`p11y`, `p11z`). A table cell's `@open_scope: {name: module}` was refused at load too, and is now `{ kind: module }`.
+- Opened `ENGINE-UNIVERSAL-SERVICES.201`: on a rule that returns an object, `@emit_fact: { name: $3 }` does not resolve, and every text is refused, while a predicate's positional reference resolves. Decided: effect directives resolve positional references against the rule's children.
+- The 12 blocking points (`.2` to `.13`) are closed.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0020 (leaves ANNOTATION-CONTRACT.2 and .3: points 1 and 2 corrected in every document cited; documents only)
 
 - Point 1, the default return. `docs/RETURN_ANNOTATIONS_REFERENCE.md` no longer says every rule gets an implicit `-> $1`: a body of several elements returns all of its children. The EBNF book's `return-policy.md` table said "N captures → the last capture"; now it says all of them, with the measured examples. A bare `->` is refused when the grammar loads, which the EBNF book and the return book's `grammar-and-scope.md` now say. The left-recursion caveat (`ENGINE-UNIVERSAL-SERVICES.199`) is in both.

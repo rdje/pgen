@@ -46,12 +46,14 @@ spread_expression := spreadable_expression '*'
 ```
 
 A trailing `*` **spreads** a capture's children into the surrounding accumulator (array or object
-member list). `[$1, $2*]` produces a head `$1` followed by the children of `$2`. A plain spread builds
-a **cons-shape** list (`[head, [next, …]]`) when applied to a repetition — contrast the flat
-extraction-spread above.
+member list). `[$1, $2*]` produces a head `$1` followed by the children of `$2`. On a repetition, each
+child is one iteration, kept whole: `l := num ("," num)* -> [$1, $2*]` gives `["1", [",", "2"], [",", "3"]]`
+for `1,2,3`. A **cons shape** (`[head, [next, …]]`) comes from a rule that calls itself: `l := num "," l ->
+[$1, $3*] | num` gives `["1", ["2", "3"]]`. Contrast the flat extraction-spread above. (Corrected 2026-12-22,
+`ANNOTATION-CONTRACT.5`, where this paragraph gave a repetition the cons shape; both backends measured.)
 
 ```text
--> [$1, $2*]        # head then spread of $2 (cons-shape tail)
+-> [$1, $2*]        # head, then one element per iteration of $2
 ```
 
 ## Flatten-spread — `$N**`

@@ -23,12 +23,12 @@ A standalone `@…` directive binds to the rule that **follows** it (authoritati
 one may stack:
 
 ```ebnf
-@emit_fact: type_name
+@emit_fact: { kind: type_name, name: $3 }
 type_declaration := "typedef" data_type identifier ";"
 ```
 
 ```ebnf
-@predicate: has_fact(type_name, $head)
+@predicate: { name: has_fact, args: [type_name, $1], phase: post }
 known_type_identifier := identifier
 ```
 
@@ -89,17 +89,33 @@ the store via a `@predicate` rather than matching the identifier unconditionally
 ## A worked shape
 
 ```ebnf
-# declare the fact kind
-@fact_kind: { name: type_name, exportable: true }
-
-# a typedef EMITS a type_name fact for the new name
-@emit_fact: type_name
+@fact_kind: { name: type_name, attributes: [origin] }
+@entry: true
+prog := item+
+item := type_declaration | use
+@emit_fact: { kind: type_name, name: $name, origin: typedef }
 type_declaration := "typedef" data_type identifier ";" -> {kind: "typedef", name: $3}
-
-# a use-site is a known type ONLY if that fact exists
-@predicate: has_fact(type_name, $1)
+use := known_type identifier ";" -> {type: $1, name: $2}
+@predicate: { name: has_fact, args: [type_name, $1], phase: post }
 known_type := identifier -> {kind: "type_ref", name: $1}
+data_type := "int" | "logic"
+identifier := /[a-z_][a-z0-9_]*/
 ```
+
+- `@fact_kind` declares the kind and at least one attribute; `attributes` is required.
+- A typedef emits a `type_name` fact for the new name. `type_declaration` returns an object, so the fact's name is
+  written as that object's key, `$name`.
+- A use site is a known type only if that fact exists: the predicate runs after `known_type` (`phase: post`), so
+  `$1` is its identifier.
+
+Measured 2026-12-22 on both backends (`point_cases.py`, `p11z_book_store_templates`): `typedef int my_t; my_t x;`
+is accepted, and `my_t x;` and `typedef int my_t; your_t x;` are refused. Until that date this example wrote
+`@emit_fact: type_name`, `@predicate: has_fact(type_name, $1)` and a `@fact_kind` without `attributes`. Each is
+refused when the grammar loads (`ANNOTATION-CONTRACT.12` and `.13`).
+
+> ⚠️ On a rule that returns an object, a positional reference in `@emit_fact` does not resolve today:
+> `name: $3` above this `type_declaration` refuses every text (`p11x_emit_positional_on_template`,
+> `ENGINE-UNIVERSAL-SERVICES.201`). Name the object's key, as above.
 
 ## Entry rule — `@entry`
 

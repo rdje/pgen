@@ -166,6 +166,8 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
    - On `l := num ("," num)*` and `1,2,3`, `-> [$1, $2*]` gives pairs: `["1", [",", "2"], [",", "3"]]`.
    - For the items, extract them: `-> [$1, $2::2*]` gives `["1", "2", "3"]`.
    - Without the spread, `-> [$1, $2]` gives the group as one element: `["1", [[",", "2"], [",", "3"]]]`.
+   - A rule that calls itself for the rest of a list nests instead: `l := num "," l -> [$1, $3*] | num` gives
+     `["1", ["2", "3"]]` for `1,2,3`, a head and the tail's value.
 5. **Extraction indices** (point 5). `$N::K*` takes the K-th element of each iteration of the group at `$N`, and K
    counts from 1.
    - On `l := num ("," num)*` and `1,2,3`: `$2::1*` gives the separators, `[$1, $2::1*]` giving `["1", ",", ","]`;
@@ -191,9 +193,12 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
 8. **Layout, `$text` and spans** (point 8).
    - `$text` and a rule's span include the layout the rule skipped, before its first token and between tokens:
      `r := "a" "b" -> $text` gives `" a b"` for ` a b`, span 0..4.
-   - No layout is skipped before a regex terminal whose every match is white space: that terminal reads the layout
-     itself (`GRAMMAR-WELLFORMED.H.16.4a`; read in the code). So REF:192's `/\s+/` matches: `r := "a" /\s+/ "b"`
-     gives `["a", " ", "b"]` for `a b` and refuses `ab`.
+   - No layout is skipped before a regex terminal that cannot match empty and whose every match is white space:
+     that terminal reads the layout itself (`GRAMMAR-WELLFORMED.H.16.4a`, `regex_pattern_owns_its_layout`; read in
+     the code). So REF:192's `/\s+/` matches: `r := "a" /\s+/ "b"` gives `["a", " ", "b"]` for `a b` and refuses
+     `ab`.
+   - `/\s*/` can match empty, so layout is skipped before it and it matches empty: `r := "a" /\s*/ "b"` gives
+     `["a", "", "b"]` for `ab`, for `a b` and for `a  b`.
    - Before any other token, layout is skipped first, and a lookahead skips it too: `r := "a" !"b" /[a-z]/` refuses
      `a b` and accepts `a c`. A lookahead takes no text, and its place in the tree is an empty sequence,
      `["a", [], "c"]`.
@@ -221,6 +226,9 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
     - With no `phase:`, a predicate runs before its rule, where the rule's own children do not exist yet. Write
       `phase: post` to read them.
     - `$head` and `$text` are not references a predicate's arguments can resolve.
+    - On a rule whose template returns an object, an `@emit_fact` names the object's key: `name: $name` above
+      `type_declaration := "typedef" data_type identifier ";" -> {kind: "typedef", name: $3}`. Defect: a positional
+      reference there, `name: $3`, does not resolve, and every text is refused (`ENGINE-UNIVERSAL-SERVICES.201`).
     - Defect: a predicate argument that cannot resolve (`$head`, `$text`, or `$1` before the rule) refuses every
       text, with "could not resolve attribute reference" or with no message, where the grammar should be refused at
       load (`ENGINE-UNIVERSAL-SERVICES.191`).

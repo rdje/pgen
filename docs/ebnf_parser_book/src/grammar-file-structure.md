@@ -107,7 +107,7 @@ A rule may be preceded by one or more `@…` [semantic annotations](semantic-ann
 it is generated:
 
 ```ebnf
-@emit_fact: type_name
+@emit_fact: { kind: type_name, name: $3 }
 type_declaration := "typedef" data_type identifier ";"
 ```
 

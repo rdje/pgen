@@ -18,12 +18,12 @@ opening scopes, restricting a rule to a profile, transforming a matched value, o
 generation. For example, in a SystemVerilog-style grammar:
 
 ```ebnf
-@predicate: has_fact(type_name, $head)
+@predicate: { name: has_fact, args: [type_name, $1], phase: post }
 known_type_identifier := identifier
 ```
 
 ```ebnf
-@emit_fact: type_name
+@emit_fact: { kind: type_name, name: $3 }
 type_declaration := 'typedef' data_type identifier ';'
 ```
 

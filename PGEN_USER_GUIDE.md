@@ -907,7 +907,8 @@ Common constructs:
 - Object shaping:
   - `-> {kind: "node", lhs: $1, rhs: $3}`
 - Array shaping:
-  - `-> [$1, $2::1*]`
+  - `-> [$1, $2::2*]`: on `num ("," num)*`, the items, `["1", "2", "3"]` for `1,2,3`. Indices count from 1, so
+    `$2::1*` gives the separators, `["1", ",", ","]` (measured on both backends, `ANNOTATION-CONTRACT.6`).
 - String literal parity:
   - `-> 'node'`
   - `-> "node"`

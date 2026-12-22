@@ -16,7 +16,7 @@ semantic_annotation := "@" /\s*/ annotation_name /\s*/ ":" /\s*/ annotation_valu
 **above** the rule it applies to — the directive binds to the *following* rule:
 
 ```ebnf
-@predicate: has_fact(type_name, $head)
+@predicate: { name: has_fact, args: [type_name, $1], phase: post }
 known_type_identifier := identifier
 ```
 

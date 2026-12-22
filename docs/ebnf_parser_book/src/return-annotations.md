@@ -64,11 +64,15 @@ flatten it:
 | `$N**` | **flatten-spread** — spread one level deeper (recursive-spread) |
 | `$N::n*` | **extraction-spread** — take element `n` (or `first` / `last`) from each iteration, then spread |
 
-The canonical "first, then the rest" list idiom — used across the shipped grammars — is:
+The canonical "first, then the rest" list idiom extracts each item, then spreads:
 
 ```ebnf
-items := item ( "," item )* -> [ $1, $2* ]          # [first, ...rest]
+items := item ( "," item )* -> [ $1, $2::2* ]       # ["1", "2", "3"] for 1,2,3
 ```
+
+A plain spread keeps each iteration whole, separator included: `[ $1, $2* ]` gives `["1", [",", "2"], [",", "3"]]`
+for `1,2,3`. (Corrected 2026-12-22, `ANNOTATION-CONTRACT.5`: this idiom was written with `$2*` and called
+`[first, ...rest]`; both backends measured.)
 
 `$N**` and `$N::n*` exist for the `X (sep X)*` binop/op-chain shapes where the separator and operand need
 to be lifted out of the per-iteration grouping; see the return_annotation book's operators chapter for the
