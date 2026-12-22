@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0016 (leaf ANNOTATION-CONTRACT.15: the regex row of the bound census corrected)
+
+- The census read regex as having no `W_RET_` warning, because grep treated its trace as binary.
+- With `grep -a`, regex has 97 `W_RET_BRANCH_NOT_SEQUENCE` and no bound hit. The count is 581 across eight grammars.
+- The census script now reads binary-safe and says when a row is not measured.
+
 ## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0242 (leaf ENGINE-UNIVERSAL-SERVICES.193: the panics' call chain read and the repair prepared)
 
 - The leaf placed one of the three panics in the wrong function; corrected.

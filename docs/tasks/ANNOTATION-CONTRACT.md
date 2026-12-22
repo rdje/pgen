@@ -299,8 +299,14 @@ blocking an emitter, 12 minor); this tree answers each of them.
       - Before step 3 makes the bound an error, this rule is fixed (`alias: $3`, the optional group) or removed;
         otherwise the error would refuse `ebnf.ebnf`. Either is a grammar change, and the EBNF parser's release
         carries it.
-    - `W_RET_BRANCH_NOT_SEQUENCE`, `$1` on a branch with one element, appears 484 times across seven grammars. It is
-      not part of this leaf.
+    - `W_RET_BRANCH_NOT_SEQUENCE`, `$1` on a branch with one element, appears 581 times across eight grammars, regex 97
+      among them. It is not part of this leaf.
+    - ⛔ **Corrected 2026-12-22 (`-0016`).** The first reading gave regex no `W_RET_` line and this count as 484 across
+      seven grammars. Regex's trace holds bytes that are not UTF-8, so GNU grep printed no line, only "binary file
+      matches" on standard error, into the guard log. Read again with `grep -a`, regex has 97
+      `W_RET_BRANCH_NOT_SEQUENCE` and still no `W_RET_POS_RULE_BOUND`, so the one bound hit stands. The other eight
+      guard logs hold no such notice. `posbound_census.sh` now reads with `grep -a`, and it says when a row is not
+      measured.
 
 ## Measurements: the interpreter half (2026-12-22)
 
