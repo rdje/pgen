@@ -155,6 +155,34 @@ blocking an emitter, 12 minor); this tree answers each of them.
   - Section 8.1 now states the placement rules.
   - Re-run: `python3 docs/tasks/artifacts/annotation_contract/rewrite_ug.py PGEN_USER_GUIDE.md --verify` prints
     "verify: 27 blocks, 0 BAD" on the live guide.
+- **The priority directives and `nonassoc`** (SPEC:845-848 lists their suites, not the directives; SB:142-143,
+  UG:1187-1189 and SB/ast-envelope.md:33 give their payloads differently; how they relate to `@operator_levels`).
+  Answered 2026-12-22 (`-0009`), measured on the interpreter, with the tie rule read in the code of both backends:
+  - **On a tie.** On `r := "x" -> "first" | "x" -> "second"` and the text `x`:
+    - no directive gives `first`;
+    - `@priority: [1, 9]` or `@precedence: [1, 9]` gives `second`, and `[1, 9, 2]` also gives `second`;
+    - a scalar (`5`) ties every alternative, so the tree is `first`;
+    - `@priority: [9, 1]` with `@precedence: [1, 9]` gives `first` in either order;
+    - `@associativity: right` gives `second`; `nonassoc` and `none` refuse the text;
+    - with `[3, 3]` and `nonassoc` the text is refused, and with `[1, 9]` and `nonassoc` it gives `second`.
+  - **Bad payloads.** `@precedence: {level: 5, associativity: "left"}`, the ast-envelope page's example, is ignored
+    with `W_SEM_INVALID_PRIORITY_PAYLOAD`. `@associativity: sideways` is ignored with
+    `W_SEM_INVALID_ASSOCIATIVITY_PAYLOAD`. Both warnings show only under `--trace`, and strict generation exits 0.
+  - **Against length.** With `@priority: [9, 1]` on `r := "x" -> "short" | "xy" -> "long"`, inside
+    `s := r /[y]*/` on `xy`: `longest_match` gives `long`, while `priority_first` and `ordered` give `short`.
+  - **`@operator_levels`.**
+    - The tie directives do not group a chain. On `e := e "-" e | num`, `1-2-3` is `(1-(2-3))` with no directive,
+      with `@associativity: right`, and with `@precedence: [9, 1]`.
+    - The platform book's levels grammar gives `((1-2)-3)`, `(1+(2*3))` and `((2*3)+1)`. Without its first line,
+      it gives `(1-(2-3))`, `(1+(2*3))` and `(2*(3+1))`.
+    - The book said "Without the directive a left-recursive rule folds from the left"; that holds only when the
+      right operand is another rule (`e := e "-" num` gives `((1-2)-3)`). Corrected.
+  - **Found.** `@operator_levels: ["right: minus"]` on a template with no `kind` panics with exit 101 on the lint, the
+    interpreter and the generator. That is `ENGINE-UNIVERSAL-SERVICES.193`.
+  - **Written.** The SPEC states the tie directives and their relation to `@operator_levels`. The semantic book's
+    table gains `nonassoc`, the list form and a measured table, and its envelope example a note. The guide's §8.4 B
+    names `@operator_levels` and the warnings.
+  - The generated half of the tie table joins the probe build after the push.
 - **Read on the interpreter only, the generated half owed** (2026-12-22, `docs/tasks/artifacts/annotation_contract/minor_probe.py`):
   - **`**` mixed into an array.** REF:293's form, and RB/operators.md:120-122, which says the mixed forms "do not
     work".
@@ -359,6 +387,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | `.14` | the semantic book's range example on the interpreter with `$3` (`a-z`, `m-m` accepted; `z-a` refused) and with the old `$5` (every input refused, "could not resolve attribute reference '$5'"); the variant and the encodings read in the code | measured / read |
 | `2026-12-22` | `.14` | `minor_probe.py`, 14 cases on the interpreter; `--generate-parser` on the `$2+` grammar: rc 1, the same refusal, no parser written | measured |
 | `2026-12-22` | `.14` | `rewrite_ug.py --verify`: 27 blocks, 0 BAD; four claimed warnings under `--trace`; the interpreter on 21 inputs of five examples; the §8.13.4 stimuli, 8 with `--seed 1` | measured |
+| `2026-12-22` | `.14` | 18 tie grammars, 3 length grammars, 10 chain readings and the panicking levels grammar on the interpreter; strict `--generate-parser --trace` on 9 payloads | measured |
 
 ## Commit Log
 
@@ -373,6 +402,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0006` | four minor points answered (`ParseContent::Shaped`, the `@source_encoding` default, the dropped `-> $2`, `$5` on three elements); `ENGINE-UNIVERSAL-SERVICES.191` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0007` | `$N+` and `$N?` refused at load on both paths; the EBNF book's row corrected; four more points read on the interpreter |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0008` | the user guide's syntax forms answered; 27 example blocks rewritten and each loaded; `ANNOTATION-PLACEMENT` cells and `ENGINE-UNIVERSAL-SERVICES.192` opened |
+| `.14` | `PGEN-ANNOTATION-CONTRACT-0009` | the priority directives and `nonassoc` answered; the platform book's left-fold sentence corrected; `ENGINE-UNIVERSAL-SERVICES.193` opened |
 
 ## Changelog
 
@@ -395,3 +425,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   `null` read on the interpreter.
 - `2026-12-22`: `.14` (`-0008`): the user guide's syntax forms answered, its examples rewritten; `@transform`/`@range`
   after an element dropped (`ANNOTATION-PLACEMENT`); the interpreter ignores `@constraint` (`ENGINE-UNIVERSAL-SERVICES.192`).
+- `2026-12-22`: `.14` (`-0009`): the priority directives answered; they break ties and do not group chains;
+  an `@operator_levels` refusal is a panic (`ENGINE-UNIVERSAL-SERVICES.193`).

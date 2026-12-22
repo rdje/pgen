@@ -23784,6 +23784,29 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.193` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — three grammar refusals of the left-recursion rewrite are panics, not errors
+
+- **Measured 2026-12-22** on the debug `ast_pipeline` of the `5303d412f` tree. The grammar is
+  `e := e "-" e -> {op: "minus", left: $1, right: $3} | num -> $1` under `@operator_levels: ["right: minus"]`.
+  Its template writes no `kind`, so alternative 0 has no level.
+  - `--interpret-parse`, `--generate-parser` and `--lint-grammar` each exit **101**. Each prints "thread
+    'pgen-ast-pipeline' … panicked at src/ast_pipeline/mod.rs:5149:45" and then the refusal: "rule 'e' alternative 0
+    has no level: its template's `kind` (None) is not in `@operator_levels` …", and "run with `RUST_BACKTRACE=1`".
+  - The refusal names the rule, the alternative and the reason. It is delivered as a panic.
+- **Where (read in the code, not run).** `rewrite_lr_chain_annotations` (`rust/src/ast_pipeline/mod.rs`) returns `()`,
+  and its three refusals are `panic!("{refusal}")`:
+  - line 4894, a malformed `@operator_levels` table (`declared_operator_levels`);
+  - line 5149, an alternative with no level (`chain_operator`);
+  - line 5171, `.8`'s refusal of a template the chain fold cannot express (`validate_chain_templates`).
+- **Why it matters.** `interpret_parse` returns `Result<ParseOutcome, InterpretError>`, and its loader runs the same
+  pipeline (`load_normalized_gen_ast_for_interpret`, `RustASTPipeline` with `PipelineConfig::default()`). So a caller
+  that emits grammars, such as GRAMORPH's driver, would see its thread unwind on one bad grammar, not an `Err` (read in
+  the code, not run). On the command line, exit 101 reads as a crash, not a refusal.
+- **To do.**
+  - Carry the three refusals out as errors, to `InterpretError::Load` and to a non-zero exit with the message alone.
+  - Test the grammar above on the three commands and on `interpret_parse`.
+  - The shipped grammars generate byte-identical parsers, since no shipped grammar is refused.
+
 ### ⛔ `.192` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — the interpreter does not evaluate `@constraint`, so it accepts what the generated parser refuses
 
 - **Measured on the interpreter, 2026-12-22**, on the debug `ast_pipeline` of the `5303d412f` tree:

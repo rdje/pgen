@@ -33,6 +33,10 @@ semantic_annotation := "@" /\s*/ annotation_name /\s*/ ":" /\s*/ annotation_valu
 @precedence: {level: 5, associativity: "left"}
 ```
 
+> This shows how the annotation language parses an object value. It is not a payload `@precedence` takes. That
+> directive takes a number or a list, and this one is ignored with `W_SEM_INVALID_PRIORITY_PAYLOAD` (see
+> [Steering Directives](steering-directives.md)).
+
 parses to **exactly** this (`parseability_probe --parse-dump-ast-pretty semantic_annotation`, the
 `content.Json` payload — nothing abridged):
 

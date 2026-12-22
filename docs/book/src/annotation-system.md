@@ -669,7 +669,11 @@ Read with `ast_pipeline g.ebnf --interpret-parse t.txt --interpret-parse-ast-jso
 The first level binds tightest; `left` groups from the left, `right` from the right. An alternative finds its level by the
 `kind` its own template writes, or else by the `kind` its operator returns, and the generator refuses a grammar where a
 `kind` the operator can return stands on no level or on two. A rule may name another rule's table, `@operator_levels: expr`.
-Without the directive a left-recursive rule folds from the left, as above. The SystemVerilog grammar declares the table of
+Without the directive, a rule whose right operand is the rule itself, as here, groups from the right. Read without the
+first line, this grammar gives `(1-(2-3))` for `1-2-3` and `(2*(3+1))` for `2*3+1` (measured 2026-12-22). A rule whose
+right operand is another rule, `e := e "-" num | num`, folds from the left without it. `@associativity` and
+`@precedence` do not group a chain; they choose between alternatives of equal length. A table that leaves an alternative
+without a level is refused today by a panic, with exit code 101 (`ENGINE-UNIVERSAL-SERVICES.193`). The SystemVerilog grammar declares the table of
 Table 11-2 since release `1.0.256`; the rules in full are in `docs/RETURN_ANNOTATIONS_REFERENCE.md`, *Operators and their
 levels*.
 

@@ -1221,6 +1221,11 @@ make -C rust annotation_contract_gate
 - Stimuli OR branch behavior:
   - semantic priority/precedence contributes branch sampling bias,
   - associativity biases equal structures toward earlier/later branch order.
+- These directives choose between alternatives; they do not group an operator chain. That is `@operator_levels`
+  (the platform book, *The annotation system*). Without it, `expr := expr op expr | num` reads `1-2-3` as
+  `(1-(2-3))`, and `@associativity: right` changes nothing there (measured 2026-12-22, `ANNOTATION-CONTRACT.14`).
+- Any other payload, such as `{level: 5, associativity: "left"}`, is ignored with `W_SEM_INVALID_PRIORITY_PAYLOAD` or
+  `W_SEM_INVALID_ASSOCIATIVITY_PAYLOAD`, shown only under `--trace`.
 
 #### C) Token-family steering (`@token_class`, `@charset`, `@pattern`)
 - Intended scope:

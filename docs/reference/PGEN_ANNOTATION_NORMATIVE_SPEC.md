@@ -514,6 +514,31 @@ Normative runtime leverage behavior for semantic annotations:
     - `longest_match` (default),
     - `ordered`,
     - `priority_first`.
+  - `@priority`, `@precedence` and `@associativity` (SC-05) break ties between a rule's alternatives. They do not group
+    an operator chain; `@operator_levels` does. Measured on the interpreter 2026-12-22 (`ANNOTATION-CONTRACT.14`); the
+    tie rule is the same in the code of both backends (`ast_based_generator.rs`, `parse_harness_interpreter.rs`):
+    - **Payload.** `@priority` and `@precedence` take a number, which every alternative gets, or a list by alternative
+      index, where a missing entry is 0. Any other payload, such as `{level: 5, associativity: "left"}`, is ignored with
+      `W_SEM_INVALID_PRIORITY_PAYLOAD`.
+    - **Which applies.** `@priority` replaces `@precedence`, in either order. Of two of the same directive, the last
+      applies (read in the code: `effective_rule_branch_priorities`).
+    - **The tie under `longest_match`.** The default policy takes the longer alternative. Between alternatives of
+      equal length, the higher priority wins, and `@associativity` decides what is left:
+      - `left` (the default) keeps the earlier alternative;
+      - `right` takes the later one;
+      - `nonassoc` (also `non_assoc`, `non-assoc` and `none`) refuses the text.
+    - **The tie under `priority_first`.** Priority is compared before length: `@priority: [9, 1]` on
+      `r := "x" | "xy"` takes `x` from `xy`, where `longest_match` takes `xy`.
+    - **Other associativity payloads** are ignored with `W_SEM_INVALID_ASSOCIATIVITY_PAYLOAD`. Both warnings print
+      only under `--trace` (`ENGINE-UNIVERSAL-SERVICES.190`).
+  - `@operator_levels` (`ENGINE-UNIVERSAL-SERVICES.168`) groups the chain of a left-recursive operator rule by a table of
+    levels, tightest first, each `left` or `right`.
+    - Without it, a rule whose right operand is the rule itself (`expr := expr op expr | num`) groups from the right:
+      `1-2-3` is `(1-(2-3))`, and `2*3+1` is `(2*(3+1))`.
+    - With `["left: power", "left: star slash", "left: plus minus", …]` they are `((1-2)-3)` and `((2*3)+1)`.
+    - A rule whose right operand is another rule (`e := e "-" num | num`) folds from the left without it.
+    - `@associativity: right` and `@precedence: [9, 1]` on `e := e "-" e | num` leave `(1-(2-3))` as it is.
+    - A table that leaves an alternative without a level is refused, but by a panic: `ENGINE-UNIVERSAL-SERVICES.193`.
   - SC-06 branch weighting/selection Tier-4 contract:
     - branch-policy payload validation:
       - invalid payloads must emit `W_SEM_INVALID_BRANCH_POLICY_PAYLOAD`,

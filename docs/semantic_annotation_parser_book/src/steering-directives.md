@@ -148,11 +148,25 @@ deterministic (SC-05/SC-06):
 | --- | --- | --- |
 | `@branch_policy` | `longest_match` (default) / `ordered` / `priority_first` | how OR branches are chosen |
 | `@weight` | numeric | weighted-probability sampling bias for stimuli |
-| `@priority` | numeric | deterministic tie-break (overrides `@precedence`) |
-| `@precedence` | numeric | deterministic tie-break (lower than `@priority`) |
-| `@associativity` | `left` / `right` | associativity tie-bias |
+| `@priority` | a number for every alternative, or a list by alternative (`[1, 9]`) | between alternatives of equal length, the higher wins; replaces `@precedence` |
+| `@precedence` | the same | the same, when no `@priority` is given |
+| `@associativity` | `left` (default) / `right` / `nonassoc` | the rest of a tie: the earlier alternative, the later one, or a refusal of the text |
 
-Conflict policy: `@priority` > `@precedence`; duplicate directives are last-wins.
+Conflict policy: `@priority` > `@precedence`; duplicate directives are last-wins. Measured on the interpreter
+(2026-12-22), on `r := "x" -> "first" | "x" -> "second"` and the text `x`:
+
+| Directives above `r` | Tree |
+| --- | --- |
+| none | `first` |
+| `@priority: [1, 9]`, or `@precedence: [1, 9]` | `second` |
+| `@priority: [9, 1]` with `@precedence: [1, 9]`, in either order | `first` |
+| `@associativity: right` | `second` |
+| `@associativity: nonassoc` | refused |
+| `@precedence: {level: 5, associativity: "left"}` | `first`: the payload is ignored, with `W_SEM_INVALID_PRIORITY_PAYLOAD` under `--trace` |
+
+These directives choose between alternatives; they do not group an operator chain. A left-recursive operator rule is
+grouped by `@operator_levels`, described in the platform book, *The annotation system*. Without it, `expr := expr op
+expr | num` reads `1-2-3` as `(1-(2-3))`, and `@associativity: right` or `@precedence` changes nothing there.
 
 ## Error recovery and synchronization
 

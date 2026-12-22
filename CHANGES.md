@@ -1,5 +1,20 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0009 (leaf ANNOTATION-CONTRACT.14: the priority directives; ENGINE-UNIVERSAL-SERVICES.193 opened)
+
+- The annotation specification states what `@priority`, `@precedence` and `@associativity` do, measured on the
+  interpreter:
+  - they break ties between a rule's alternatives;
+  - `nonassoc` refuses an exact tie;
+  - an object payload is ignored with a warning;
+  - they do not group an operator chain, which is `@operator_levels`' work.
+- The semantic book's table gains `nonassoc`, the list form and a measured table of ties. Its envelope example now says
+  it is not a payload `@precedence` takes.
+- The platform book no longer says a left-recursive rule folds from the left without `@operator_levels`: `expr := expr
+  op expr` groups `1-2-3` as `(1-(2-3))` without it.
+- `ENGINE-UNIVERSAL-SERVICES.193` opened: an `@operator_levels` table that leaves an alternative without a level is
+  refused by a panic, with exit code 101, on the lint, the interpreter and the generator.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0008 (leaf ANNOTATION-CONTRACT.14: the user guide's syntax forms; ENGINE-UNIVERSAL-SERVICES.192 opened)
 
 - The user guide's §8.8–§8.17 examples are written in the notation the loader reads. Each directive sits above its
