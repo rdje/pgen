@@ -17,6 +17,8 @@ CASES = [
     # point 2: the reach of a trailing ->
     ("p2a_trailing_on_choice", 'r := "a" | "b" | "c" -> "x"\n', "r", ["a", "b", "c"]),
     ("p2b_ref593_keyword", "r := 'class' | 'function' -> \"keyword\"\n", "r", ["class", "function"]),
+    ("p2c_group_broadcast", 'r := ("a" | "b" | "c") -> "x"\n', "r", ["a", "b", "c"]),
+    ("p2d_ref593_grouped", "r := ('class' | 'function') -> \"keyword\"\n", "r", ["class", "function"]),
     # point 3: a sequence ending in a group
     ("p3a_seq_then_group", 'x := "a" ("b" | "c") -> {f: $1, g: $2}\n', "x", ["ab", "ac"]),
     ("p3b_seq_then_group_d1", 'x := "a" ("b" | "c") -> $1\n', "x", ["ab", "ac"]),

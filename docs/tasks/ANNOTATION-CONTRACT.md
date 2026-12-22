@@ -53,7 +53,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `ANNOTATION-CONTRACT.1` | ✅ `done` 2026-12-22 (`-0001`) | the specification declared normative; documents only, written while CI mirror run 24 runs |
-| 2 | `.2` to `.13` | `todo` | answered in the specification 2026-12-22 (`-0019`), *The Shape of a Rule's Result*, both backends measured; next, the documents that contradict an answer are corrected, one point at a time; the defects have leaves (`ENGINE-UNIVERSAL-SERVICES.189`, `.191`, `.199`, `.200`; `.15` for point 5) |
+| 2 | `.2` to `.13` | `active` | answered in the specification 2026-12-22 (`-0019`), *The Shape of a Rule's Result*, both backends measured; points 1 and 2 `done` (`-0020`); next, points 3 to 12's documents, one point at a time; the defects have leaves (`ENGINE-UNIVERSAL-SERVICES.189`, `.191`, `.199`, `.200`; `.15` for point 5) |
 | 3 | `.14` | `todo` | the minor points |
 | 4 | `.15` | `todo` | numbers and indices changed without a word; a code repair after the push |
 
@@ -75,6 +75,18 @@ blocking an emitter, 12 minor); this tree answers each of them.
   - the EBNF book's `return-annotations.md`, `return-policy.md` and `semantic-annotations.md`;
   - the main book's `annotation-system.md`.
 - The decision was taken and told to GRAMORPH on 2026-12-22 (see Decisions). This leaf writes it into the documents.
+
+### `.2` to `.13` — `active` — the 12 blocking points: answered in the specification, the documents corrected point by point
+
+- **Answered** 2026-12-22 (`-0019`): the specification's *The Shape of a Rule's Result (Normative)*, one item per
+  point, both backends measured (*Measurements: the generated half*).
+- **A point is `done`** when every document GRAMORPH cited for it says what the specification says.
+
+| Point | Leaf | Documents corrected | Status |
+| --- | --- | --- | --- |
+| 1, the default return | `.2` | REF *Implicit Passthrough*; EB `return-policy.md` (the note, the multi-element paragraph, the table's last row, the bare arrow, the left-recursion caveat); RB `grammar-and-scope.md` (a bare `->` is refused in a grammar) | ✅ `done` 2026-12-22 (`-0020`) |
+| 2, the reach of a trailing `->` | `.3` | EB `return-annotations.md` (no "rule-level annotation"); REF's `keyword` example grouped; the specification's item 2 gains the grouped form, measured (`p2c`, `p2d`: `"x"` and `"keyword"` for every alternative); REF *Branch-Level Attachment* and PB `annotation-system.md` already agreed | ✅ `done` 2026-12-22 (`-0020`) |
+| 3 to 12 | `.4` to `.13` | next | `todo` |
 
 ### `.14` — `todo` — the minor points, answered one at a time
 
@@ -583,6 +595,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0010` | the labeled element answered: it does not exist; the semantic book's example rewritten in the shipped template form |
 | `.2` to `.15` | `PGEN-ANNOTATION-CONTRACT-0018` | the generated half measured: no backend difference on points 1 to 12, the minor points, the tie table or the numbers; `ENGINE-UNIVERSAL-SERVICES.196` to `.198` opened; the user guide's §8.13.4 corrected |
 | `.2` to `.13` | `PGEN-ANNOTATION-CONTRACT-0019` | the 12 blocking points answered in the specification, *The Shape of a Rule's Result*; points 8 and 9 read in the code; `ENGINE-UNIVERSAL-SERVICES.199` and `.200` opened; `.15` takes the extraction index |
+| `.2`, `.3` | `PGEN-ANNOTATION-CONTRACT-0020` | points 1 and 2 corrected in REF, the EBNF book and the return book; the grouped choice measured on both backends |
 
 ## Changelog
 
@@ -623,3 +636,4 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   interpreter reading holds on the generated parser; point 9's open half answered (`"1"` for `1+2+3` on both).
 - `2026-12-22`: `.2` to `.13` (`-0019`): the 12 blocking points answered in the specification; the defects of points 8
   and 9 located in the code and owned by `ENGINE-UNIVERSAL-SERVICES.200` and `.199`.
+- `2026-12-22`: `.2` and `.3` done (`-0020`): points 1 and 2 say the same in every document cited.

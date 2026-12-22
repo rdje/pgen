@@ -152,7 +152,10 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
 2. **The reach of a trailing `->`** (point 2). A `->` belongs to the alternative it ends, never to the whole choice.
    - `r := "a" | "b" | "c" -> "x"` gives `"a"`, `"b"` and `"x"`.
    - REF:593's `keyword := 'class' | 'function' -> "keyword"` gives `"class"` for `class` and `"keyword"` for
-     `function`. To give one value for every alternative, write the template on each one.
+     `function`.
+   - To give one value for every alternative, group the choice: `r := ("a" | "b" | "c") -> "x"` gives `"x"` for each
+     text, and `('class' | 'function') -> "keyword"` gives `"keyword"` for both words. Writing the template on each
+     alternative does the same.
 3. **A sequence ending in a group** (point 3). The annotation of `x := "a" ("b" | "c") -> {f: $1, g: $2}` belongs to
    the whole sequence. `$2` is the group's value, so `ac` gives `{"f": "a", "g": "c"}`, and `x := "a" ("b" | "c") ->
    $1` gives `"a"` on both texts.

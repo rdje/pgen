@@ -27,7 +27,8 @@ Before parsing, the host normalizes the input (this is the behavior captured in
 3. trim leading/trailing whitespace;
 4. if the result is empty, return **passthrough**.
 
-So all three of these are equivalent and mean *"return the rule's value unchanged"* (i.e. `$1`):
+So, inside the annotation parser, all three of these are equivalent and mean *"return the rule's value
+unchanged"* (i.e. `$1`):
 
 ```text
 ->            # bare arrow
@@ -35,8 +36,12 @@ So all three of these are equivalent and mean *"return the rule's value unchange
 -> $1         # explicit passthrough
 ```
 
+> ⚠️ **In a grammar, a bare `->` is refused.** `r := "a" "b" ->` is refused when the grammar loads, with "no
+> return template follows `->`", on both backends (measured 2026-12-22, `ANNOTATION-CONTRACT.2`). The grammar's
+> loader refuses it before the normalization above is reached. Write no arrow for the default return.
+
 > **Passthrough** is the implicit default a rule gets when it has **no** explicit `-> …` and its body
-> is a single element. The platform book's grammar-author guidance covers the full implicit-return
+> is a single element. A body of several elements returns all of its children, in order. The platform book's grammar-author guidance covers the full implicit-return
 > policy (single-element body → synthetic `$1`; multi-element sequences and quantified bodies are
 > *not* given an implicit `$1`). This book documents the language you write *inside* `-> …`.
 

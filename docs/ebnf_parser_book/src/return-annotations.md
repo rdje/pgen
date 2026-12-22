@@ -76,8 +76,11 @@ worked patterns and the exact rules on which form to use where.
 
 ## Per-branch annotations
 
-Each non-last branch of an ordered choice may carry its own `-> …` (placed before the `|`); the last
-branch's trailing `-> …` is the rule-level annotation:
+Each branch of a choice may carry its own `-> …`, placed before the `|`. The trailing `-> …` belongs to
+the last branch alone, like any other branch's: `r := "a" | "b" | "c" -> "x"` gives `"a"`, `"b"` and `"x"`. To
+give every branch one value, group the choice: `r := ("a" | "b" | "c") -> "x"` gives `"x"` for each. (Corrected
+2026-12-22, `ANNOTATION-CONTRACT.3`, where this page called the trailing annotation the rule-level one; both
+backends measured.)
 
 ```ebnf
 unary := "-" operand -> {op: "neg", value: $2}

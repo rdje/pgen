@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0020 (leaves ANNOTATION-CONTRACT.2 and .3: points 1 and 2 corrected in every document cited; documents only)
+
+- Point 1, the default return. `docs/RETURN_ANNOTATIONS_REFERENCE.md` no longer says every rule gets an implicit `-> $1`: a body of several elements returns all of its children. The EBNF book's `return-policy.md` table said "N captures → the last capture"; now it says all of them, with the measured examples. A bare `->` is refused when the grammar loads, which the EBNF book and the return book's `grammar-and-scope.md` now say. The left-recursion caveat (`ENGINE-UNIVERSAL-SERVICES.199`) is in both.
+- Point 2, a trailing `->`. The EBNF book's `return-annotations.md` no longer calls it the rule-level annotation. REF's `keyword` example is grouped. The grouped choice was measured on both backends: `r := ("a" | "b" | "c") -> "x"` gives `"x"` for each text, and the specification's item 2 says so.
+- Two cases join `point_cases.py` (`p2c_group_broadcast`, `p2d_ref593_grouped`): 10 inputs, `unexpected_differences=0`.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0019 and PGEN-ENGINE-UNIVERSAL-SERVICES-0249 (leaves ANNOTATION-CONTRACT.2 to .13 and ENGINE-UNIVERSAL-SERVICES.199, .200: the 12 blocking points answered; two defects located and opened; documents only)
 
 - `PGEN_ANNOTATION_NORMATIVE_SPEC.md` gains *The Shape of a Rule's Result (Normative)*, which answers GRAMORPH's 12 blocking points. Each answer gives the values measured on both backends, and each defect is named with its leaf. The *Normative Status* section and the main book's annotation page point to it.

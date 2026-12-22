@@ -11,7 +11,7 @@ This policy is tool-verified against the codegen
 
 > **Which text decides.** `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` is the normative contract; where this
 > page differs from it, the specification decides (decided 2026-12-22, `ANNOTATION-CONTRACT.1`). The default return
-> is one of the points still being settled (`ANNOTATION-CONTRACT.2`, `docs/tasks/ANNOTATION-CONTRACT.md`).
+> is answered there, measured on both backends: *The Shape of a Rule's Result*, item 1 (`ANNOTATION-CONTRACT.2`).
 
 ## The single-element synthetic `-> $1`
 
@@ -43,8 +43,8 @@ grouped := "(" expression ")"
 ```
 
 If `grouped` had an implicit `-> $1`, it would return the literal `(` and throw away the payload. Because
-the codegen refuses to guess, a multi-element sequence with no `-> …` passes its **raw** capture through
-(see below) — but the moment you care about the shape, **write the annotation explicitly**:
+the codegen refuses to guess, a multi-element sequence with no `-> …` returns **all of its children**, in
+order (see below). The moment you care about the shape, **write the annotation explicitly**:
 
 ```ebnf
 grouped := "(" expression ")" -> $2          # return the inner expression
@@ -78,10 +78,18 @@ elements like this:
 | --- | --- |
 | 0 captures | an empty terminal `""` |
 | 1 capture | that capture (the implicit `$1`) |
-| N captures | the **last** capture |
+| N captures | **all of them**, in order: `r := "a" "b"` gives `["a", "b"]` |
 
-That "N captures → last" fallback is exactly why you should not lean on passthrough for a multi-element
-sequence — the result is the *last* element, which is rarely the field you want. Annotate it.
+Corrected 2026-12-22 (`ANNOTATION-CONTRACT.2`): the last row said "the **last** capture". Both backends return
+every child: `r := "a" "b" "c"` gives `["a", "b", "c"]`, and `r := num "+" num` gives `["1", "+", "2"]` for `1+2`.
+Each alternative of a choice follows the same rule: `r := "a" "b" | "c"` gives `["a", "b"]` for `ab` and `"c"` for
+`c`. Positional children are rarely the shape you want, so name the fields with an annotation.
+
+A bare `->` with nothing after it is not "no annotation": the grammar is refused when it loads, with "no return
+template follows `->`".
+
+> ⚠️ In a left-recursive rule, an alternative with no `->` returns its left operand only today:
+> `e := e "+" num | num` gives `"1"` for `1+2+3` (`ENGINE-UNIVERSAL-SERVICES.199`). Give it a template.
 
 ## Rule of thumb
 

@@ -59,7 +59,9 @@ rule_name := pattern -> return_annotation
 
 ### Implicit Passthrough
 
-When no return annotation is specified, or when using branch alternatives, the default behavior is to pass through the entire matched content (implicit `-> $1`).
+When no return annotation is specified, a rule or alternative whose body is one element returns that element (an implicit `-> $1`). A body of several elements returns all of its children, in order: `r := "a" "b"` gives `["a", "b"]`, and `r := num "+" num` gives `["1", "+", "2"]` for `1+2`. A bare `->` with nothing after it is refused when the grammar loads ("no return template follows `->`"). This is item 1 of the specification's *The Shape of a Rule's Result* (`docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`), measured on both backends; corrected 2026-12-22, `ANNOTATION-CONTRACT.2`, where this paragraph said the implicit `-> $1` applies to every rule.
+
+> ⚠️ A left-recursive alternative with no `->` returns its left operand only today: `e := e "+" num | num` gives `"1"` for `1+2+3` (`ENGINE-UNIVERSAL-SERVICES.199`). Give each left-recursive alternative its own template until that leaf lands.
 
 **For regex patterns:**
 ```ebnf
@@ -606,8 +608,10 @@ The system tracks available captured variables:
 # Simple passthrough
 identifier := /\w+/ -> $1
 
-# String literal
-keyword := 'class' | 'function' -> "keyword"
+# String literal: the group gives "keyword" for both words
+keyword := ('class' | 'function') -> "keyword"
+# Without the group, -> belongs to the last alternative only:
+# 'class' | 'function' -> "keyword" gives "class" for class and "keyword" for function
 
 # Array construction
 pair := left right -> [$1, $2]
