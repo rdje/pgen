@@ -164,7 +164,7 @@ deterministic (SC-05/SC-06):
 | Directive | Payload | Effect |
 | --- | --- | --- |
 | `@branch_policy` | `longest_match` (default) / `ordered` / `priority_first` | how OR branches are chosen |
-| `@weight` | numeric | weighted-probability sampling bias for stimuli |
+| `@weight` | numeric | none: the registry lists it, but no code reads it (`ENGINE-UNIVERSAL-SERVICES.169`). Weighted sampling is written as a prefix on an alternative, `@30% a` |
 | `@priority` | a number for every alternative, or a list by alternative (`[1, 9]`) | between alternatives of equal length, the higher wins; replaces `@precedence` |
 | `@precedence` | the same | the same, when no `@priority` is given |
 | `@associativity` | `left` (default) / `right` / `nonassoc` | the rest of a tie: the earlier alternative, the later one, or a refusal of the text |

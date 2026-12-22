@@ -24841,6 +24841,16 @@ cross) and a new blocking doctrine.
 - **What the shipped grammars hold** (census 2026-12-17, a script over the directive lines of `grammars/**/*.ebnf` against the registry):
   - `regex.ebnf` holds 42 directive lines that no code reads: `@generate` 11, `@semantic_value` 10, `@description` 10, `@validate` 5, `@optimize` 2, `@dispatch_table` 2, `@dispatch` 1, `@codegen` 1. Several describe work that is not done, such as `@optimize: … "lookup_table" : "linear_checks"`. `POSITIONAL-PAYLOAD-REFS` saw four of these kinds and found no consumer.
   - Six names are read by other parts of the engine without being in the registry: `@fact_kind`, `@glued`, `@export_to_library`, `@import_from_library`, `@predicate_def`, `@probe_sample`.
+  - **The converse, found 2026-12-22** (`ANNOTATION-PLACEMENT`'s matrix):
+    - `@weight` is in the registry, as `StimuliSteering`, and no code reads it. A search of `rust/src` finds the name
+      only in the registry and in `ebnf_envelope_differential.rs`, which reads the `@30%` prefix node. It is SILENT in
+      all three placements.
+    - The EBNF book's catalog listed `@semantic_value`, `@generate` and `@dispatch_table` as directives the pipeline
+      interprets; corrected in `PGEN-ANNOTATION-PLACEMENT-0004`.
+    - `regex.ebnf:2030` writes `@precedence: {level: 10, context: "any"}`, a payload that is ignored with
+      `W_SEM_INVALID_PRIORITY_PAYLOAD` (`ANNOTATION-CONTRACT`, `-0009`). It is one more line no code acts on, beside the
+      42.
+    - The repair's item 1 becomes two-sided: the registry holds every name the engine reads, and only those.
 - **Repair.**
   1. The registry holds every name that the engine reads, the six above included, so one list answers.
   2. The lint, the interpreter's loader and the generator refuse a rule directive that is not on it, and name the nearest name that is.

@@ -84,6 +84,129 @@ refused ("no rule follows the annotation …"). The user guide's §8.8–§8.17 
 they were rewritten in `PGEN-ANNOTATION-CONTRACT-0008`. These cells are `.1`'s evidence, and `.2`'s contract must
 cover them.
 
+## ⭐ The whole matrix, measured 2026-12-22 (`.1`'s measured half)
+
+Re-run: `python3 docs/tasks/artifacts/annotation_placement/placement_matrix.py` from the repo root. It takes about 75 s,
+uses the debug `ast_pipeline` of the `5303d412f` tree, and writes only under `rust/target/annotation_placement/`.
+
+- **Method.**
+  - **Cells.** Every one of the registry's 56 directives gets one valid payload, written in three placements on one
+    grammar (`item := "a" /[a-z]+/ -> {k: $2} | "b" word`): above the rule, at the start of the first alternative,
+    and between `"a"` and the regex atom.
+  - **The placebo.** Each cell is compared with a placebo in the same placement, the metadata directive
+    `@type: "x_type"`. Any annotation on a rule changes the generated source, because the rule is no longer inlined,
+    so the grammar without one is no baseline. `@type`, `@category` and `@effect` give byte-identical output at each
+    placement.
+  - **What is compared.** The generated source (sha256), 20 samples at `--seed 1`, and the codes printed under
+    `--trace`.
+  - **Companions.** A directive that needs one (`@recover` for the budgets and the recovery hints, `@constraint` for
+    `@requires` and `@implies`, `@coverage_target`, `@invalid_case`, `@deterministic_group`, `@profiles`) has it above
+    the rule, in its cells and in its own placebo.
+- **Verdicts.**
+  - **reaches:** the source or the samples differ from the placebo's.
+  - **warned:** nothing differs, and a new code is printed.
+  - **rejected:** generation exits non-zero.
+  - **SILENT:** nothing differs and nothing is said.
+  - "reaches" is not "honoured correctly": it says the directive changes something there.
+- **The counts.** 50 directives were judged.
+  - Above the rule: 48 reach and 2 are SILENT.
+  - At branch start: 21 reach, 10 warn, 1 is rejected and **18 are SILENT**.
+  - Mid-sequence: **all 50 are SILENT**.
+
+| Directive | Registry capability | Above the rule | Branch start | Mid-sequence |
+| --- | --- | --- | --- | --- |
+| `@transform` | parser+stimuli | reaches | reaches | SILENT |
+| `@type` | validated | placebo | | |
+| `@category` | validated | placebo | | |
+| `@effect` | validated | placebo | | |
+| `@deprecated` | validated | SILENT | SILENT | SILENT |
+| `@sample` | stimuli | reaches | reaches | SILENT |
+| `@precedence` | parser+stimuli | reaches | SILENT | SILENT |
+| `@associativity` | parser+stimuli | reaches | SILENT | SILENT |
+| `@priority` | parser+stimuli | reaches | SILENT | SILENT |
+| `@weight` | stimuli | SILENT | SILENT | SILENT |
+| `@operator_levels` | parser | measured elsewhere | | |
+| `@branch_policy` | parser+stimuli | reaches | SILENT | SILENT |
+| `@recover` | parser+stimuli | reaches | SILENT | SILENT |
+| `@recover_budget` | parser | reaches | warned | SILENT |
+| `@recover_parse_budget` | parser | reaches | warned | SILENT |
+| `@recover_global_budget` | parser | reaches | warned | SILENT |
+| `@sync` | parser+stimuli | reaches | warned | SILENT |
+| `@panic_until` | parser+stimuli | reaches | warned | SILENT |
+| `@range` | parser+stimuli | reaches | SILENT | SILENT |
+| `@enum` | parser+stimuli | reaches | SILENT | SILENT |
+| `@regex` | parser+stimuli | reaches | SILENT | SILENT |
+| `@len` | parser+stimuli | reaches | SILENT | SILENT |
+| `@constraint` | parser+stimuli | reaches | SILENT | SILENT |
+| `@requires` | parser+stimuli | reaches | warned | SILENT |
+| `@implies` | parser+stimuli | reaches | warned | SILENT |
+| `@token_class` | parser+stimuli | reaches | SILENT | SILENT |
+| `@charset` | parser+stimuli | reaches | SILENT | SILENT |
+| `@pattern` | parser+stimuli | reaches | SILENT | SILENT |
+| `@coverage_target` | parser+stimuli | reaches | SILENT | SILENT |
+| `@critical_path` | parser+stimuli | reaches | warned | SILENT |
+| `@invalid_case` | parser+stimuli | reaches | SILENT | SILENT |
+| `@negative` | parser+stimuli | reaches | warned | SILENT |
+| `@seed_group` | parser+stimuli | reaches | warned | SILENT |
+| `@deterministic_group` | parser+stimuli | reaches | SILENT | SILENT |
+| `@profiles` | parser+stimuli | reaches | reaches | SILENT |
+| `@emit_fact` | validated | reaches | reaches | SILENT |
+| `@open_scope` | validated | reaches | reaches | SILENT |
+| `@close_scope` | validated | reaches | reaches | SILENT |
+| `@predicate` | validated | reaches | reaches | SILENT |
+| `@gen_emit_fact` | stimuli | reaches | reaches | SILENT |
+| `@gen_predicate` | stimuli | reaches | reaches | SILENT |
+| `@literal` | stimuli | reaches | reaches | SILENT |
+| `@example` | stimuli | reaches | reaches | SILENT |
+| `@whitespace_sensitive` | parser | reaches | reaches | SILENT |
+| `@whitespace_characters` | parser | reaches | reaches | SILENT |
+| `@comments` | parser | reaches | reaches | SILENT |
+| `@character_spellings` | parser | reaches | reaches | SILENT |
+| `@source_encoding` | parser | reaches | reaches | SILENT |
+| `@default_profile` | parser | reaches | reaches | SILENT |
+| `@entry` | parser | measured elsewhere | | |
+| `@profile_alias` | parser | reaches | reaches | SILENT |
+| `@profile_includes` | parser | reaches | reaches | SILENT |
+| `@tree_measure` | parser | measured elsewhere | | |
+| `@quantified_separator` | stimuli | reaches | reaches | SILENT |
+| `@refusal` | parser | reaches | rejected | SILENT |
+| `@witness` | validated | reaches | reaches | SILENT |
+
+- **Read from it.**
+  - **Mid-sequence drops every directive.** All 50 load, change nothing, and print nothing. `@emit_fact`'s cell of
+    July was one case of a rule with no exception. The gen-AST keeps them in `branch_mid_sequence_semantic_annotations`,
+    which `compile_semantic_runtime_annotations` never reads (the root cause above).
+  - **Branch start drops 18**, with no word: `@precedence`, `@associativity`, `@priority`, `@weight`,
+    `@branch_policy`, `@recover`, `@range`, `@enum`, `@regex`, `@len`, `@constraint`, `@token_class`, `@charset`,
+    `@pattern`, `@coverage_target`, `@invalid_case` and `@deterministic_group`, plus the metadata `@deprecated`.
+  - **The 10 warned branch cells are inert too, and their warning names the wrong cause.** For example,
+    `@recover_budget` warns `W_SEM_RECOVER_BUDGET_WITHOUT_RECOVER` while `@recover: true` stands above the rule; the
+    validator reads the branch's own directives only.
+  - **One cell already meets the contract:** `@refusal` at branch start is refused with "rule 'item' attaches the
+    directive to a branch; it is rule-level". That names the directive, the placement and the reason.
+  - **Above the rule, two are SILENT.**
+    - `@deprecated` is metadata.
+    - `@weight` is in the registry, but no code reads it: a search of `rust/src` finds the name only in the
+      registry. Weighted sampling uses the `@30%` prefix on a branch. This is the converse of
+      `ENGINE-UNIVERSAL-SERVICES.169`'s class, a registry name that nothing reads, and it joins that leaf's first
+      repair item.
+  - **Measured elsewhere:**
+    - `@entry`: an inline one is an error naming the placement (`QUANT-PLUS-ITER`, Step A);
+    - `@operator_levels`: it acts on a left-recursive rule only, and its refusals are
+      `ENGINE-UNIVERSAL-SERVICES.193`;
+    - `@tree_measure`: refused at load until complete and asked by a rule, and each refusal names what is missing.
+- **The contract proposed for `.2`** (the director's rule allows a warning or a halt; this is my proposal, to be
+  measured on the shipped grammars before it lands):
+  - A steering directive in a placement where it does not act is a **load error**. The error names the directive,
+    the placement and the reason, with `@refusal`'s message as the model: "rule 'R' writes @range in the middle of
+    an alternative; it acts only above the rule". The fix it suggests is a placement that acts.
+  - A halt, not a warning, because a dropped steering directive makes a grammar look as if it enforces something it
+    does not, and warnings print only under `--trace` today (`ENGINE-UNIVERSAL-SERVICES.190`).
+  - Metadata (`@type`, `@category`, `@effect`, `@deprecated`, `@witness`) stays accepted anywhere.
+  - The 10 misleading companion warnings are replaced by the placement error.
+  - Before it lands, a census of the shipped grammars' mid-sequence and branch-start directives, so that no shipped
+    grammar is refused unawares. The census of `.189` (`c189_inline_or_census.py`) reads the same dumps.
+
 ⛔ **A stale-claim correction this leaf makes:** earlier in session #208 (commit
 `3b8ac3e8`) I stated that branch-start `EmitFact` "hits a no-op arm
 (`ast_based_generator.rs:3092-3099`)". That was true at `INLINE-ACTIONS.1` (2026-06-09)
@@ -167,7 +290,10 @@ without implementing a single new cell.
 
 ### `.1` — Measure the full (annotation × placement) matrix + design the contract
 
-- **Status: `todo`** — read-only + design.
+- **Status: `active`.** The matrix is measured (2026-12-22, `PGEN-ANNOTATION-PLACEMENT-0004`; the section above) and
+  the contract proposed. Left: the census of the shipped grammars' branch-start and mid-sequence directives, and the
+  director's review of the halt-or-warn choice. The census runs with `.189`'s `systemverilog` census, after the push.
+- Original scope: read-only + design.
 - Enumerate every semantic annotation from `semantic_directive_registry.rs`
   (`DIRECTIVES`) and probe each in both placements. Output: a per-cell verdict —
   **honoured** / **accepted-but-inert** / **dropped** / **rejected**.

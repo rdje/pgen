@@ -36,6 +36,19 @@ The text after `@` is *semantic-annotation source* — its own small value langu
 `{…}` values, function calls, and `$ref` references). Its *meaning* per directive is the steering
 contract.
 
+> ⛔ **A directive inside a rule body acts in few cases today, and is mostly dropped without a word** (measured
+> 2026-12-22 on every directive of the registry; `ANNOTATION-PLACEMENT`, whose re-runnable driver is
+> `docs/tasks/artifacts/annotation_placement/placement_matrix.py`).
+> - **In the middle of an alternative** (`r := "a" @range: 0..255 /[0-9]+/`), none of the 50 directives measured
+>   changes the parser or the samples, and nothing is printed. `number = /[0-9]+/ @range: 0..255` accepts `300`.
+> - **At the start of an alternative**, 21 act. 18 are dropped without a word, among them `@range`, `@enum`,
+>   `@regex`, `@len`, `@constraint`, `@priority`, `@branch_policy` and `@recover`. 10 print a warning about a missing
+>   companion that names the wrong cause. `@refusal` is refused with a message naming the placement.
+> - **Above the rule**, 48 act. The other two are `@deprecated`, which is metadata, and `@weight`, which nothing
+>   reads.
+>
+> Write every rule-level directive above its rule. Making a dropped placement an error is `ANNOTATION-PLACEMENT.2`.
+
 ## The directive catalog (overview)
 
 The directives the AST pipeline interprets, grouped by what they do:
@@ -49,8 +62,8 @@ The directives the AST pipeline interprets, grouped by what they do:
 | Store: compose | `@predicate_def` | name a reusable composed predicate |
 | Cross-file | `@export_to_library`, `@import_from_library` | publish / consume facts across compilation artifacts |
 | Profiles | `@profiles` | restrict a rule to a grammar profile (e.g. `sv_2017` vs `sv_2023`) |
-| Value | `@transform`, `@semantic_value` | post-process a matched value |
-| Stimuli | `@generate`, `@sample`, `@dispatch_table`, … | steer stimuli generation |
+| Value | `@transform` | post-process a matched value |
+| Stimuli | `@sample`, `@literal`, `@example`, `@probe_sample` | steer stimuli generation |
 | Stimuli | `@quantified_separator` | rule-level separator the stimuli generator inserts between STACKED quantified renderings of the annotated rule |
 | Certificate | `@witness` | rule-level text of the grammar's language whose parse commits the rule; read by the certificate with the grammar's own parser, never by the parser or the generator |
 | Stimuli | `@gen_emit_fact`, `@gen_predicate` | GENERATION-side store emission + gate/value-draw for cross-referential constraints that are parse-time-unsound (forward references legal) |
@@ -63,6 +76,10 @@ The directives the AST pipeline interprets, grouped by what they do:
 | Layout | `@glued` | rule-level: no layout in front of this rule's regex terminals |
 | Characters | `@character_spellings` | grammar-level table of the spellings that stand for one character (`\n`, `\x41`), read by `value_compare_codepoint` |
 | Files | `@source_encoding` | grammar-level list of the encodings that a file of the language may have |
+
+`@semantic_value`, `@generate` and `@dispatch_table` appear in shipped grammars, and `@weight` in the registry, but no
+code reads any of them (a search of `rust/src`, 2026-12-22; `ENGINE-UNIVERSAL-SERVICES.169`). This table listed the
+first three until that day. Weighted sampling is written as a prefix on an alternative, `@30% a`.
 
 The store-backed gating directives are the heart of context-aware parsing — for example, "only treat this
 bare identifier as a type name if a `typedef` already emitted a `type_name` fact for it". A grammar rule

@@ -1,5 +1,17 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-PLACEMENT-0004 (leaf ANNOTATION-PLACEMENT.1: the whole directive × placement matrix measured)
+
+- Every directive of the registry was written above a rule, at the start of an alternative and in the middle of one.
+  Each was compared with a metadata placebo in the same place.
+  - Mid-sequence: all 50 directives judged are dropped, with no word.
+  - At the start of an alternative: 18 are dropped silently, and 10 warn with the wrong cause.
+  - Above the rule: 48 act.
+- The EBNF book's *Placement* section says so. Its catalog no longer lists `@semantic_value`, `@generate` and
+  `@dispatch_table`, which no code reads.
+- The semantic book's `@weight` row says nothing reads it; weighted sampling is the `@30%` prefix.
+- The contract proposed for `ANNOTATION-PLACEMENT.2`: a load error naming the directive, the placement and the reason.
+
 ## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0239 (leaf ENGINE-UNIVERSAL-SERVICES.189: the census of inline alternatives that take their rule's template)
 
 - Nine of the ten shipped grammars are read: 45 places where an inline group's alternative meets a template of its
