@@ -206,6 +206,24 @@ uses the debug `ast_pipeline` of the `5303d412f` tree, and writes only under `ru
   - The 10 misleading companion warnings are replaced by the placement error.
   - Before it lands, a census of the shipped grammars' mid-sequence and branch-start directives, so that no shipped
     grammar is refused unawares. The census of `.189` (`c189_inline_or_census.py`) reads the same dumps.
+- **The census, 2026-12-22, nine of the ten shipped grammars** (`PGEN-ANNOTATION-PLACEMENT-0005`):
+  - **How.** `python3 docs/tasks/artifacts/annotation_placement/inbody_census.py rust/target/eus189/*.gen.json`
+    reads the gen-AST dumps that `.189`'s census made today. No grammar has changed since (`git log d0a53ebb8..HEAD
+    -- grammars/` is empty).
+  - **Where in-body directives land.** A directive at the start of a rule's own alternative lands in
+    `branch_semantic_annotations`. One in the middle of an alternative, or anywhere inside a nested group, lands in
+    `branch_mid_sequence_semantic_annotations` with its `group_depth`. Measured on `item := "a" ("x" | @range: 0..255
+    /[0-9]+/)`, `("x" | "y" @range: …)` and `(@range: … /[0-9]+/)+`, each `group_depth` 1. So the census sees nested
+    placements too.
+  - **Result.**
+    - Mid-sequence or nested directives: **none**.
+    - Branch start: **one**, `@sample` on the second alternative of `macro_block_comment_line` in
+      `grammars/systemverilog_preprocessor.ebnf`. The matrix says `@sample` acts there.
+    - The other eight grammars (EBNF, JSON, regex, return-annotation, rtl_const_expr, rtl_frontend,
+      semantic-annotation and VHDL) hold none.
+    - So the proposed load error would refuse none of these nine grammars.
+  - **Left:** SystemVerilog. Its dump is the heavy one, and it runs with `.189`'s `systemverilog` census after the
+    push, under the guard.
 
 ⛔ **A stale-claim correction this leaf makes:** earlier in session #208 (commit
 `3b8ac3e8`) I stated that branch-start `EmitFact` "hits a no-op arm
@@ -291,8 +309,9 @@ without implementing a single new cell.
 ### `.1` — Measure the full (annotation × placement) matrix + design the contract
 
 - **Status: `active`.** The matrix is measured (2026-12-22, `PGEN-ANNOTATION-PLACEMENT-0004`; the section above) and
-  the contract proposed. Left: the census of the shipped grammars' branch-start and mid-sequence directives, and the
-  director's review of the halt-or-warn choice. The census runs with `.189`'s `systemverilog` census, after the push.
+  the contract proposed. The census of nine shipped grammars found one in-body directive, and it acts
+  (`-0005`). Left: the SystemVerilog census (with `.189`'s, after the push), and the director's review of the
+  halt-or-warn choice.
 - Original scope: read-only + design.
 - Enumerate every semantic annotation from `semantic_directive_registry.rs`
   (`DIRECTIVES`) and probe each in both placements. Output: a per-cell verdict —

@@ -1,5 +1,14 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-PLACEMENT-0005 (leaf ANNOTATION-PLACEMENT.1: the in-body census of nine shipped grammars)
+
+- `docs/tasks/artifacts/annotation_placement/inbody_census.py` lists every directive written inside a rule body from
+  gen-AST dumps, with the placement matrix's verdict.
+- Over the nine dumps `.189` made today, it found one: `@sample` at the start of an alternative of
+  `macro_block_comment_line` (SVPP), where it acts.
+- Mid-sequence and nested directives: none.
+- SystemVerilog follows after the push.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0013 (leaf ANNOTATION-CONTRACT.15 opened: a template's number or index is changed without a word; documents only)
 
 - 13 number literals and 4 indices were measured on the interpreter, run on a text, and in the generated source, read
