@@ -375,9 +375,24 @@ backends (`point_cases.py`).
     - **Byte-identity.** The shipped grammars' largest literal is `16`. So every shipped grammar's generated parser
       should be byte-identical before and after, which keeps this out of the emission chain. Only the
       return-annotation parser itself moves.
-    - **To measure before any code.** The plan depends on one claim, read in the code and not run: with no
-      `@transform`, the template parser gives `integer` as its text, a JSON string. Measure it on the interpreter, on
-      a copy of the grammar, with `{n: 9223372036854775808}`, `$99999999999999999999` and `::99999999999999999999`.
+    - **Measured 2026-12-22 (`-0024`), on the interpreter.** Run on `grammars/return_annotation.ebnf` as shipped and
+      on a copy without its three `@transform` lines, entry `return_annotation`, debug `ast_pipeline` `64513ede80ad`:
+
+      | Template text | Shipped grammar | Without the transforms |
+      | --- | --- | --- |
+      | `{n: 9223372036854775808}` | `value: 0` | `value: "9223372036854775808"` |
+      | `{n: 42}` | `value: 42` | `value: "42"` |
+      | `{n: 1.5}` | `value: 1.5` | `value: "1.5"` |
+      | `$99999999999999999999` | `index: 0` | `index: "99999999999999999999"` |
+      | `$2::99999999999999999999*` | **`target: 1`** | `target: "99999999999999999999"` |
+      | `$2::2*` | `index: 2`, `target: 2` | `index: "2"`, `target: "2"` |
+
+      - So the plan's claim holds: without the transforms, every literal reaches the loader as its text. The
+        `number_literal` wrapper is needed, since a bare text would be read as a string literal.
+      - **A new row of the defect.** An extraction index too large for a `usize` becomes `1`, the transform's default:
+        `$2::99999999999999999999*` silently reads as `$2::1*`, the separators. It joins the table's class and the
+        repair's step 2.
+      - The generated template parser is measured when it is regenerated, as part of the repair.
 - **The documents** say what the table says from `PGEN-ANNOTATION-CONTRACT-0013`: the SPEC numbers row, the reference,
   the user guide §7, and the return-annotation book's *Number literals* and *AST Envelope*.
 - **Consumers.**
@@ -672,6 +687,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.4` to `.13` | `PGEN-ANNOTATION-CONTRACT-0021` | points 3 to 12 corrected in every document cited; the books' store examples rewritten as complete grammars, measured; `ENGINE-UNIVERSAL-SERVICES.201` opened |
 | `.14`, `.15` | `PGEN-ANNOTATION-CONTRACT-0022` | the last two documents of the minor points corrected (the return book's mixed `**` and `null`); `.14` done; `.15`'s repair planned, read in the code |
 | `.2` to `.13` | `PGEN-ANNOTATION-CONTRACT-0023` | GRAMORPH's provisional check at `6af3f7d77`: the passages still in disagreement corrected; two answers added to the specification; `$head` corrected to a named reference |
+| `.15` | `PGEN-ANNOTATION-CONTRACT-0024` | the repair's one claim measured on the interpreter: without the transforms every literal reaches the loader as its text; a new row, an extraction index past `usize` read as `1` |
 
 ## Changelog
 
@@ -720,3 +736,4 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 - `2026-12-22`: GRAMORPH's provisional check at `6af3f7d77` (`-0023`): every passage it named corrected, and two
   answers written into the specification; `$head` and `$text` are named references, corrected where the documents
   said they cannot resolve.
+- `2026-12-22`: `.15` (`-0024`): the plan's claim measured; an extraction index past `usize` becomes `1` without a word.

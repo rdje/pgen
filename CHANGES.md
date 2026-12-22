@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0024 (leaf ANNOTATION-CONTRACT.15: the repair's one claim measured; documents only)
+
+- `.15`'s plan rested on one claim read in the code: without its three `@transform` lines, the template grammar gives each number as its text. Measured on the interpreter, on a copy of `grammars/return_annotation.ebnf`: `{n: 9223372036854775808}` gives `"9223372036854775808"` where the shipped grammar gives `0`, and both indices arrive as text too.
+- A new row of the same defect: an extraction index too large for a `usize` becomes `1`, the transform's default. `$2::99999999999999999999*` silently reads as `$2::1*`.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0023 and PGEN-ENGINE-UNIVERSAL-SERVICES-0251 (leaves ANNOTATION-CONTRACT.2 to .13 and ENGINE-UNIVERSAL-SERVICES.191: GRAMORPH's provisional check corrected; documents only)
 
 - GRAMORPH read the documents at `6af3f7d77`, read-only, and named passages that still disagreed with the specification. Each is corrected:
