@@ -11,6 +11,13 @@ Annotations are one of the defining differences between PGEN and a simpler gramm
 >
 > Where any of them differs from the specification, the specification decides.
 >
+> On 2026-12-22 the specification's section *The Shape of a Rule's Result* answered the 12 points where these texts
+> disagreed (`ANNOTATION-CONTRACT.2` to `.13`), each measured on both backends. The points are the default return, the
+> reach of a trailing `->`, a sequence ending in a group, `*` on a repetition, extraction indices, a raw child inside
+> JSON, the default choice, layout and spans, left-recursion elimination, a bare identifier, the store directives and
+> `@fact_kind`. The passages of this page and the others that contradict an answer are being corrected, one point at a
+> time.
+>
 > On 2026-12-22 GRAMORPH, which generates grammars for PGEN, found 24 points where these documents disagree or say
 > nothing (12 that block an automatic emitter). Leaves `ANNOTATION-CONTRACT.2` to `.14` answer each one in the
 > specification, by what both backends do on a minimal grammar.

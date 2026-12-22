@@ -23784,6 +23784,46 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.200` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 8) — a quantifier's iteration node, and a node a list template builds, have span 0..0
+
+- **Measured 2026-12-22 on both backends** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree)). The two return identical trees:
+  - `r := ("a" | "a" "b")+` on `aab`: each iteration's `quantified` node has span 0..0.
+  - `l := num ("," num)* -> [$1, $2]` on `1,2,3`: the template's `element_0` and `element_1` nodes and both
+    `quantified` nodes have span 0..0. The nodes inside them keep their spans: `num` 0..1, `","` 1..2, the inner
+    `element_1` 2..3.
+  - The cases of points 4, 5 and 7 show the same, 12 trees in all.
+- **Why, read in the code, not run.** The span is written as the constant `Span::new(0, 0)`:
+  - for the iteration node, by the generator's quantifier emission (`ast_based_generator.rs`, one site) and by the
+    interpreter's mirror (`parse_harness_interpreter.rs`, five sites);
+  - for a node a template builds, by the template emitters: `ast_return_transform.rs` (four sites),
+    `unified_return_ast.rs` (two), `return_annotation_handler.rs` (one) and `ast_based_generator/cascade.rs` (one).
+  - Not every site is yet tied to a case.
+- **Decided.** An iteration node spans the text of its iteration. A node that a template builds from a child takes
+  that child's span.
+- **To do.** Each site, a both-backends test on the two grammars above, and the spans of a lookahead's empty node read
+  as well. 10 of the 11 generated parsers on disk build `quantified` nodes (`scratch_parser.rs` none; from 4 in
+  `json_parser.rs` to 768 in `systemverilog_parser.rs`), so this owes the emission chain (`scripts/emission_chain.sh`).
+
+### ⛔ `.199` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 9) — a left-recursive alternative with no `->` returns its left operand only
+
+- **Measured 2026-12-22 on both backends** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, case `p9a_direct_lr`, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree)). `e := e "+" num | num`, with
+  `num := /[0-9]+/`, gives `"1"` for `1` (span 0..1), for `1+2` (span 0..3) and for `1+2+3` (span 0..5). The operators
+  and the later operands are lost. Without left recursion, a rule keeps every child: `r := num "+" num` gives
+  `["1", "+", "2"]` (point 1).
+- **Why, read in the code, not run.**
+  - `rewrite_lr_chain_annotations` (`rust/src/ast_pipeline/mod.rs`) gives each left-recursive alternative the
+    template its author wrote. When there is none, it gives `$1` (`UnifiedReturnAST::PositionalRef { index: 1 }`).
+  - In the chain fold (`fold_lr_chain`, `rust/src/ast_pipeline/lr_chain_fold.rs`), `$1` is the running value, the left
+    operand. So each step returns it unchanged, and the seed comes out.
+- **Decided.** An alternative with no `->` keeps every element in the chain too, as point 1's default does. Each
+  step's value is the list of its elements, with `$1` the left operand, so `1+2+3` gives
+  `[["1", "+", "2"], "+", "3"]`.
+- **To do.**
+  - Change the default template in the rewrite, and test both backends on `p9a`.
+  - First, a census of the shipped grammars' left-recursive alternatives that have no `->`: the specs are embedded in
+    each generated parser, so a grammar that has one gets a new tree and new bytes. The census decides whether this
+    owes the emission chain and which releases.
+
 ### ⛔ `.198` — `todo` (ENGINE tier; opened 2026-12-22 from the `ANNOTATION-CONTRACT` both-backends run) — the library's load error drops its cause
 
 - **Measured 2026-12-22**, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree), case `p1d_bare_arrow` of `docs/tasks/artifacts/annotation_contract/both_backends.py` (`r := "a" "b" ->`):

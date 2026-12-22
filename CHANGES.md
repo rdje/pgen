@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0019 and PGEN-ENGINE-UNIVERSAL-SERVICES-0249 (leaves ANNOTATION-CONTRACT.2 to .13 and ENGINE-UNIVERSAL-SERVICES.199, .200: the 12 blocking points answered; two defects located and opened; documents only)
+
+- `PGEN_ANNOTATION_NORMATIVE_SPEC.md` gains *The Shape of a Rule's Result (Normative)*, which answers GRAMORPH's 12 blocking points. Each answer gives the values measured on both backends, and each defect is named with its leaf. The *Normative Status* section and the main book's annotation page point to it.
+- Point 9's defect, located in the code: the left-recursion rewrite gives an alternative with no `->` the template `$1`, and in the chain `$1` is the left operand, so `1+2+3` gives `"1"`. Opened `ENGINE-UNIVERSAL-SERVICES.199`. Decided: the alternative keeps every element, giving `[["1", "+", "2"], "+", "3"]`; a census of the shipped grammars comes first.
+- Point 8's defect, located: each quantifier iteration's node, and each node a list template builds, is written with `Span::new(0, 0)`. Opened `.200`. Decided: an iteration node spans its iteration, and a copied node keeps its child's span. 10 of the 11 generated parsers build such nodes, so the repair owes the emission chain.
+- Point 5: an extraction index past an iteration's elements gives nothing, with no diagnostic. It joins `ANNOTATION-CONTRACT.15`'s repair as an error.
+- Point 8, read in the code: no layout is skipped before a regex terminal whose every match is white space (`GRAMMAR-WELLFORMED.H.16.4a`), which is why `/\s+/` matches.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0018 and PGEN-ENGINE-UNIVERSAL-SERVICES-0248 (leaves ANNOTATION-CONTRACT.2 to .15 and ENGINE-UNIVERSAL-SERVICES.192, .194 to .198: the generated half measured; three defects opened; documents only)
 
 - Both backends were run on every minimal case through the library (`interpret_parse` and the compiled `compile_and_parse`), by a new tracked driver, `docs/tasks/artifacts/annotation_contract/both_backends.py`, with the cases of points 1 to 12 in `point_cases.py`: 237 inputs, 152 s, peak 646 MB. Apart from 7 relational inputs, the generated parser returns the interpreter's verdict and typed tree on every input, and refuses at load the same grammars.

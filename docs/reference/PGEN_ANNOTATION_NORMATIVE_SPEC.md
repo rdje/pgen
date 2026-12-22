@@ -22,7 +22,8 @@ Decided 2026-12-22 (`ANNOTATION-CONTRACT.1`, `docs/tasks/ANNOTATION-CONTRACT.md`
   the behaviour, and the answer follows.
 - Open points. On 2026-12-22 GRAMORPH found 24 points where these documents disagree with each other or say nothing:
   12 block an automatic emitter, and 12 are minor. Leaves `ANNOTATION-CONTRACT.2` to `.14` answer them here. Until a
-  point is answered here, no document's text on it is normative.
+  point is answered here, no document's text on it is normative. The 12 blocking points are answered in *The Shape of
+  a Rule's Result* (2026-12-22, `PGEN-ANNOTATION-CONTRACT-0019`), and the minor points in *The Notation's Edges*.
 
 ## Annotation Role Split
 PGEN uses two distinct annotation languages and they are not interchangeable:
@@ -130,6 +131,101 @@ read there too; the loader is one for both backends.
   - a float that overflows gives the string `"inf"`;
   - `$N` past a branch's elements gives the marker `"<invalid_sequence_access>"`, with a warning only.
 - **Tie directives and operator levels:** see *Semantic Leverage Contract*, after `@branch_policy`.
+
+## The Shape of a Rule's Result (Normative)
+
+Measured 2026-12-22 on both backends, the interpreter and the compiled generated parser (`ANNOTATION-CONTRACT.2` to
+`.13`). The driver is `docs/tasks/artifacts/annotation_contract/both_backends.py`, and its cases are in
+`point_cases.py`. On every case below, the two backends return the same verdict and a byte-identical typed tree. Each
+item answers one of GRAMORPH's blocking points. Where the measured behaviour is a defect, the item names its owning
+leaf; a defect is not part of the contract. The values are written as JSON, a terminal as its text.
+
+1. **The default return** (point 1).
+   - A body of one element with no `->` returns that element: `r := "a"` gives `"a"`.
+   - A body of several elements with no `->` returns all of its children, in order. `r := "a" "b"` gives
+     `["a", "b"]`, and `r := num "+" num` on `1+2` gives `["1", "+", "2"]`. It is neither `$1` nor the last capture.
+   - Each alternative follows the same rule: `r := "a" "b" | "c"` gives `["a", "b"]` for `ab` and `"c"` for `c`.
+   - A bare `->`, with no template after it, is refused when the grammar loads: "no return template follows `->`". It
+     is not the same as no annotation.
+   - Defect: in a left-recursive rule, an alternative with no `->` returns its left operand only.
+     `e := e "+" num | num` gives `"1"` for `1+2` and for `1+2+3` (`ENGINE-UNIVERSAL-SERVICES.199`).
+2. **The reach of a trailing `->`** (point 2). A `->` belongs to the alternative it ends, never to the whole choice.
+   - `r := "a" | "b" | "c" -> "x"` gives `"a"`, `"b"` and `"x"`.
+   - REF:593's `keyword := 'class' | 'function' -> "keyword"` gives `"class"` for `class` and `"keyword"` for
+     `function`. To give one value for every alternative, write the template on each one.
+3. **A sequence ending in a group** (point 3). The annotation of `x := "a" ("b" | "c") -> {f: $1, g: $2}` belongs to
+   the whole sequence. `$2` is the group's value, so `ac` gives `{"f": "a", "g": "c"}`, and `x := "a" ("b" | "c") ->
+   $1` gives `"a"` on both texts.
+   - Defect: on `ab`, the template is also applied inside the group's first alternative. The result is
+     `{"f": "a", "g": {"f": "b", "g": "<invalid_sequence_access>"}}` (`ENGINE-UNIVERSAL-SERVICES.189`).
+4. **`*` on a repetition** (point 4). A spread `$N*` over a quantified group gives one value per iteration, and an
+   iteration of several elements keeps all of them, separators included.
+   - On `l := num ("," num)*` and `1,2,3`, `-> [$1, $2*]` gives pairs: `["1", [",", "2"], [",", "3"]]`.
+   - For the items, extract them: `-> [$1, $2::2*]` gives `["1", "2", "3"]`.
+   - Without the spread, `-> [$1, $2]` gives the group as one element: `["1", [[",", "2"], [",", "3"]]]`.
+5. **Extraction indices** (point 5). `$N::K*` takes the K-th element of each iteration of the group at `$N`, and K
+   counts from 1.
+   - On `l := num ("," num)*` and `1,2,3`: `$2::1*` gives the separators, `[$1, $2::1*]` giving `["1", ",", ","]`;
+     `$2::2*` gives the items, `["1", "2", "3"]`.
+   - Without `*`, `$2::2` keeps the extracted items as one list: `["1", ["2", "3"]]`.
+   - REF:451's group `(',' /\s*/ num)` has three elements. On `1, 2, 3`, `::3*` gives the items, `["1", "2", "3"]`.
+     `::4*`, as REF writes it, gives nothing: `["1"]`.
+   - Defect: an index past an iteration's elements gives nothing, with no diagnostic (`::3*` on a two-element group
+     gives `["1"]`). It is `ANNOTATION-CONTRACT.15`'s class, an index changed without a word, and that leaf owns it.
+6. **A child without `->` inside a JSON value** (point 6). A child is written as its own value, by the rules above:
+   - a terminal is its text: `r := "a" "b" -> {x: $2}` gives `{"x": "b"}`;
+   - a sequence is the list of its children: with `pair := "b" "c"`, `r := "a" pair -> {x: $2}` gives
+     `{"x": ["b", "c"]}`;
+   - a choice is the chosen alternative's value: with `pick := "b" | "c"`, `r := "a" pick -> {x: $2}` on `ab` gives
+     `{"x": "b"}`.
+7. **The default choice** (point 7). With no `@branch_policy`, a choice takes its longest alternative, everywhere: in a
+   rule's own alternatives, in an inline group, and in a group under a quantifier.
+   - `r := "a" | "a" "b"` gives `["a", "b"]` for `ab`.
+   - `r := ("a" | "a" "b") "c"` gives `[["a", "b"], "c"]` for `abc`.
+   - `r := ("a" | "a" "b")+` gives `["a", ["a", "b"]]` for `aab` and `[["a", "b"], "a"]` for `aba`.
+   - `grammars/return_annotation.ebnf` declares no `@branch_policy`, so it also takes the longest alternative. A
+     document that calls it ordered is wrong.
+8. **Layout, `$text` and spans** (point 8).
+   - `$text` and a rule's span include the layout the rule skipped, before its first token and between tokens:
+     `r := "a" "b" -> $text` gives `" a b"` for ` a b`, span 0..4.
+   - No layout is skipped before a regex terminal whose every match is white space: that terminal reads the layout
+     itself (`GRAMMAR-WELLFORMED.H.16.4a`; read in the code). So REF:192's `/\s+/` matches: `r := "a" /\s+/ "b"`
+     gives `["a", " ", "b"]` for `a b` and refuses `ab`.
+   - Before any other token, layout is skipped first, and a lookahead skips it too: `r := "a" !"b" /[a-z]/` refuses
+     `a b` and accepts `a c`. A lookahead takes no text, and its place in the tree is an empty sequence,
+     `["a", [], "c"]`.
+   - Defect: the node of each iteration of a quantified group (`quantified`), and each node that a list template
+     builds from a child, have span 0..0 (`ENGINE-UNIVERSAL-SERVICES.200`).
+9. **Left-recursion elimination** (point 9). Elimination runs with no flag, on every path, and a user never writes
+   around direct left recursion.
+   - Measured: `--lint-grammar` reads `left_recursion_eliminated=1` on `e := e "+" num | num`; the parser
+     `--generate-parser` writes with `--eliminate-left-recursion` is byte-identical to the one it writes without; and
+     both backends parse `1+2+3` with that rule.
+   - Read in the code: the interpreter's loader eliminates, the parse harness passes the flag by default, and the
+     flag can only set what is already set, so no switch turns the elimination off.
+   - The tree of an alternative with no `->` is item 1's defect (`ENGINE-UNIVERSAL-SERVICES.199`).
+10. **A bare identifier** (point 10). A bare identifier in a template is a string: `-> node_kind` gives
+    `"node_kind"`, and `-> {kind: node_kind}` gives `{"kind": "node_kind"}`.
+11. **The store directives** (point 11).
+    - `@emit_fact` takes an object: `@emit_fact: { kind: K, name: $2 }`. The fact's name is the text of the reference:
+      with `decl := "t" ident ";"` emitting `name: $2` and `use := ident` asking `has_fact`, `t foo;foo` is accepted
+      and `t foo;bar` refused. The form `@emit_fact: type_name` is refused at load: "Directive '@emit_fact' expects an
+      object payload."
+    - `@predicate` takes a name or an object: `@predicate: { name: has_fact, args: [K, $1], phase: post }`. The call
+      form `@predicate: has_fact(K, $head)` is refused at load ("expects a predicate name or structured object
+      payload"). Written without a colon, `@predicate has_fact(K, $1)` is refused too: "is no annotation: it is
+      written `@name: payload`".
+    - With no `phase:`, a predicate runs before its rule, where the rule's own children do not exist yet. Write
+      `phase: post` to read them.
+    - `$head` and `$text` are not references a predicate's arguments can resolve.
+    - Defect: a predicate argument that cannot resolve (`$head`, `$text`, or `$1` before the rule) refuses every
+      text, with "could not resolve attribute reference" or with no message, where the grammar should be refused at
+      load (`ENGINE-UNIVERSAL-SERVICES.191`).
+12. **`@fact_kind`** (point 12). The key is `name`: `@fact_kind: { name: K, attributes: [A, …] }`. `kind` is refused:
+    "@fact_kind: unknown field 'kind' (accepted: name, attributes, required, indexes, scope_kind, exportable,
+    artefact_kind, description, visibility)". `attributes` is required and must not be empty (V-DECL-2). `@fact_kind`
+    is not required before `@emit_fact`: a grammar with none works, and an emitted kind that no `@fact_kind`
+    declares is accepted.
 
 ## Scope Layers
 PGEN annotation behavior is defined in three layers:
