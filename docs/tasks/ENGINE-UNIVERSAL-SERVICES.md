@@ -23914,8 +23914,23 @@ cross) and a new blocking doctrine.
   - [x] **LOCKSTEP** — `docs/book/src/parse-harness.md` (the input is a string, read as given, with an example; the
     case count 40 and the atom row), `docs/book/src/annotation-system.md` (which readers ask `@source_encoding`), this
     leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
-- **GRAMORPH's driver** (`reproduce.sh`, read before it runs: it writes only under the scratch directory given) runs
-  after Nexsim's CI window; its reading is recorded here and told to GRAMORPH.
+- **GRAMORPH's driver, read 2026-12-22.** `reproduce.sh`, at gramorph `8998546`, unchanged since; read again before it ran: it
+  writes only under the scratch directory given. It ran against PGEN's crate at `ad1d262e3`, whose code is that of
+  `5303d412f` (`git diff --stat 5303d412f HEAD -- rust/ generated/ grammars/` is empty). RGX and Nexsim each gave a go first.
+  Command: `rust/target/eng171/eus185/stepE.sh`, run with `--offline` under the memory guard.
+  - The guard: `completed exit=0 peak_tree_rss=6784MB elapsed=323s peak_used=79%`; the build took 4 min 46 s.
+  - The driver's table, every row as its report expects:
+
+    | input | interpreted | generated | the report expects |
+    | --- | --- | --- | --- |
+    | `"a"` | accepted | accepted | accept |
+    | `"b"` | refused | refused | reject |
+    | `"a\u{feff}"` | refused | refused | reject |
+    | `"\u{feff}a"` | refused | refused | reject |
+
+  - At the reported pin the last row was refused by the interpreter and accepted by the generated parser. The fix holds
+    on GRAMORPH's own driver.
+  - GRAMORPH asked for nothing more until the pushed commit (2026-12-22). This reading goes to it with that commit.
 
 ### ✅ `.184` — `done` 2026-12-21 (ENGINE (sample generator) tier, plus the SystemVerilog release ceremony; opened 2026-12-21 by CI mirror run 22, `CI-PARITY-GATE-ROT.125`) — the generator cannot write what SystemVerilog `1.0.256` added, and only the mirror reads it
 
