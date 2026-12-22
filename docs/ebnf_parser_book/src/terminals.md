@@ -120,6 +120,24 @@ line break, which the default layout skips before the string terminal `"b"`.
 So a regex alternation is not a grammar choice: a grammar's `|` reads the longest alternative
 (*Rules and expressions*), while a pattern's `|` takes the first one that matches.
 
+#### A pattern matches once
+
+A `/…/` terminal is one token. It is matched once at the parse position, and the regex engine decides
+the match. What follows the terminal in the grammar never makes the pattern match again: not shorter,
+not longer, and not by another alternative. If what follows fails, the terminal's sequence fails. Inside
+one pattern, the engine backtracks as any regex engine does. This is the contract on both backends; a
+generated parser makes one search per attempt, as the interpreter does (read in the code).
+
+| What the row shows | `document :=` and its rules | Input | Verdict |
+| --- | --- | --- | --- |
+| a pattern gives back nothing | `/a+/ "a"` | `aaa` | refused |
+| what follows never makes the pattern try another alternative | `name`, with `name := !reserved /[A-Za-z_][A-Za-z_0-9]*/`, `reserved := /(?:else\|elseif)/ !word_continue`, `word_continue := /[A-Za-z_0-9]/` | `elseif` | accepted: `reserved` matched `else`, then failed |
+| the control: the longer alternative first | the same, with `/(?:elseif\|else)/` | `elseif` | refused |
+| inside one pattern the engine backtracks | the same `name`, with `reserved := /(?:else\|elseif)(?-u:\b)/` | `elseif` | refused |
+
+Read with the interpreter, as the dialect rows above (part 3 of the same probe). A name that is not a
+reserved word, written with this in mind, is in *Lookaheads*.
+
 **Refused when the pattern compiles: look-around and backreferences.** `(?=…)`, `(?!…)`, `(?<=…)`,
 `(?<!…)` and `\1` are not in the crate's syntax. Write a look-around as a grammar-level `&rule` or
 `!rule` (*Lookaheads*). Where a backreference would repeat what an opener chose, as in a closer

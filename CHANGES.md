@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ENGINE-UNIVERSAL-SERVICES-0247 (leaf ENGINE-UNIVERSAL-SERVICES.194: GRAMORPH's follow-up on how a pattern matches; documents only)
+
+- `terminals.md`, "A pattern matches once": a `/…/` terminal is one token, matched once at the position; what follows it never makes it match again; inside one pattern the engine backtracks. Stated as the contract, as GRAMORPH asked.
+- `lookaheads.md`, "A name that is not a reserved word": `name := !reserved /…/` with the boundary inside the reserved words' pattern, and two traps: an alternation followed by a lookahead depends on its order, and a lookahead skips layout before its regex terminal (`@glued: true` fixes it).
+- The probe `c194_regex_terminal_probe.py` gains part 3: 12 rows, 0 disagreeing.
+
 ## 2026-12-22 — PGEN-CI-PARITY-GATE-ROT-0147 (leaf CI-PARITY-GATE-ROT.125: mirror run 24 GREEN; documents only)
 
 - Mirror run 24 on `a7fc393cd`: `MIRROR-RC=0`, `prepare` and all 13 replayed workflow commands `ok`, "Local GitHub workflow parity gate passed"; 5 h 20 min under the memory guard (budget 13,312 MB, peak tree 9,632 MB, peak used 87 %). Only documents were committed beside it. The push follows.

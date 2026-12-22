@@ -8,6 +8,10 @@ the parser is not compiled).
 Part 2, the dialect: one grammar per point and one control, read by the interpreter (`--interpret-parse`, run).
 Each row prints the verdict it got beside the verdict the point predicts, and `ok` when they agree.
 
+Part 3, matching across the terminal (GRAMORPH's follow-up of 2026-12-22): a pattern matches once at the position
+and what follows it in the grammar never makes it match again; the idiom for a name that is not a reserved word.
+Read with the interpreter, as part 2.
+
 usage (from the repo root): python3 docs/tasks/artifacts/engine_universal_services/c194_regex_terminal_probe.py
 Uses the debug ast_pipeline; writes only under rust/target/regex_dialect/ (ignored). Exits 1 if a row disagrees.
 """
@@ -39,6 +43,38 @@ DIALECT = [
     ("digit_ascii", "control: `[0-9]` refuses U+0663", r"/[0-9]/", "\u0663", False),
     ("digit_nou", "control: `(?-u:\\d)` refuses U+0663", r"/(?-u:\d)/", "\u0663", False),
     ("word_unicode", "`\\w` is Unicode: it matches U+00E9", r"/\w/", "\u00e9", True),
+]
+
+
+# Part 3: (tag, point, document body and further rules, input, predicted verdict)
+NAME = r"name := !reserved /[A-Za-z_][A-Za-z_0-9]*/"
+WORD = r"word_continue := /[A-Za-z_0-9]/"
+ACROSS = [
+    ("giveback", "a pattern gives back nothing: `\"a\"` after `/a+/` finds no `a` left", r'/a+/ "a"', "aaa", False),
+    ("noretry", "what follows a pattern never makes it try another alternative: `!word_continue` fails after `else`, "
+     "and `elseif` is read as a name", "name\n" + NAME + "\nreserved := /(?:else|elseif)/ !word_continue\n" + WORD,
+     "elseif", True),
+    ("noretry_ctl", "control: the longer alternative written first", "name\n" + NAME +
+     "\nreserved := /(?:elseif|else)/ !word_continue\n" + WORD, "elseif", False),
+    ("inside", "inside one pattern the engine does backtrack: with the boundary in the pattern, the order is free",
+     "name\n" + NAME + "\nreserved := /(?:else|elseif)(?-u:\\b)/", "elseif", False),
+    ("idiom_word", "the idiom refuses a reserved word", "name\n" + NAME + "\nreserved := /(?:else|elseif)(?-u:\\b)/",
+     "else", False),
+    ("idiom_longer", "the idiom accepts a name that begins with a reserved word", "name\n" + NAME +
+     "\nreserved := /(?:else|elseif)(?-u:\\b)/", "elsex", True),
+    ("idiom_list", "the idiom between names separated by layout: the second name is a reserved word", "name+\n" + NAME +
+     "\nreserved := /(?:else|elseif)(?-u:\\b)/", "x else", False),
+    ("idiom_list_ctl", "control: the same list without a reserved word", "name+\n" + NAME +
+     "\nreserved := /(?:else|elseif)(?-u:\\b)/", "x elsex", True),
+    ("choice", "a grammar choice of literals reads the longest, so its order is free too", "name\n" + NAME +
+     "\nreserved := (\"else\" | \"elseif\") !word_continue\n" + WORD, "elseif", False),
+    ("layout", "a lookahead after a terminal skips layout first: `!word_continue` sees the `x` past the blank, so "
+     "`else` is read as a name", "name+\n" + NAME + "\nreserved := (\"else\" | \"elseif\") !word_continue\n" + WORD,
+     "else x", True),
+    ("glued", "with `@glued: true` on `word_continue`, the lookahead reads the byte right after `else`: refused",
+     "name+\n" + NAME + "\nreserved := (\"else\" | \"elseif\") !word_continue\n@glued: true\n" + WORD, "else x", False),
+    ("glued_ctl", "control: the glued form accepts a name that begins with a reserved word",
+     "name+\n" + NAME + "\nreserved := (\"else\" | \"elseif\") !word_continue\n@glued: true\n" + WORD, "elsex x", True),
 ]
 
 
@@ -91,7 +127,17 @@ def main():
         print(f"  {'ok ' if ok else 'BAD'} {tag}: document := {body} on {text!r}: accepted={got} "
               f"(predicted {want}; exit {rc}) — {point}")
     print(f"rows disagreeing: {bad} of {len(DIALECT)}")
-    sys.exit(1 if bad else 0)
+    print("part 3: matching across the terminal (interpreter)")
+    bad3 = 0
+    for tag, point, body, text, want in ACROSS:
+        _, g, i = cell("x_" + tag, body, text)
+        rc, out = run([g, "--interpret-entry-rule", "document", "--interpret-parse", i])
+        got = verdict(out)
+        ok = got == want
+        bad3 += not ok
+        print(f"  {'ok ' if ok else 'BAD'} {tag}: on {text!r}: accepted={got} (predicted {want}; exit {rc}) — {point}")
+    print(f"rows disagreeing: {bad3} of {len(ACROSS)}")
+    sys.exit(1 if bad or bad3 else 0)
 
 
 if __name__ == "__main__":

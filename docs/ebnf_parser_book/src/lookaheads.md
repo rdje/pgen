@@ -36,6 +36,44 @@ Each leading `!"…"` is a zero-width assertion, so the matched character is cap
 consuming* element — note the positional reference `$5` skips the four non-consuming lookaheads. Count the
 lookaheads when you write the `$N`.
 
+### A name that is not a reserved word
+
+Guard the name's pattern with a negative lookahead on the reserved words, and write the word boundary
+**inside** the reserved words' pattern:
+
+```ebnf
+name     := !reserved /[A-Za-z_][A-Za-z_0-9]*/
+reserved := /(?:else|elseif)(?-u:\b)/
+```
+
+| Input | Entry | Verdict | Why |
+| --- | --- | --- | --- |
+| `else` | `name` | refused | a reserved word |
+| `elseif` | `name` | refused | inside one pattern the regex engine backtracks: `else` fails the boundary, `elseif` passes it |
+| `elsex` | `name` | accepted | a name that begins with a reserved word |
+| `x else` | `name+` | refused | the second name is a reserved word; layout before `reserved` is skipped as before the name |
+| `x elsex` | `name+` | accepted | the control |
+
+`(?-u:\b)` is the ASCII word boundary. The regex crate defines a plain `\b` by its Unicode `\w`, which
+matches `é` (*Terminals*, the dialect rows), so `\b` would count such a letter as part of the word. With
+the boundary in the pattern, the order of the words does not matter.
+
+Two other spellings are traps:
+
+- **An alternation followed by a lookahead depends on its order.** With
+  `reserved := /(?:else|elseif)/ !word_continue` and `word_continue := /[A-Za-z_0-9]/`, `elseif` is
+  **accepted** as a name. The pattern matches `else`, `!word_continue` fails on the `i`, and the pattern is
+  not tried again (*Terminals*, "A pattern matches once"). Written `/(?:elseif|else)/`, the same rule refuses
+  `elseif`. A grammar choice of literals, `("else" | "elseif") !word_continue`, reads the longest and
+  refuses `elseif` in either order.
+- **A lookahead skips layout before its regex terminal.** In a grammar that skips layout (the default),
+  `reserved := ("else" | "elseif") !word_continue` reads `else x` as two names. `!word_continue` skips
+  the blank and sees the `x`. Put `@glued: true` above `word_continue`, and the lookahead reads the byte
+  right after `else`: `else x` is refused, and `elsex x` is accepted.
+
+Every row above was read with the interpreter
+(`docs/tasks/artifacts/engine_universal_services/c194_regex_terminal_probe.py`, part 3).
+
 ## Lexical follow-restriction: `[> … ]` and `[>! … ]`
 
 PGEN has a dedicated **lexical annotation** for the common "this token must (not) be followed by a word

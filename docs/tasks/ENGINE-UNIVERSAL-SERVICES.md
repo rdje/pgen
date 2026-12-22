@@ -23891,6 +23891,14 @@ cross) and a new blocking doctrine.
 - **The dialect is now in the book.** `docs/ebnf_parser_book/src/terminals.md`, "The pattern dialect", has the probe's
   15 rows. GRAMORPH asked for the page, and relies on three rows: `$` without `m`, the first matching alternative, and
   `.` without `s`.
+  - **GRAMORPH's follow-up, 2026-12-22 (`-0247`).** It asked that two points become contract, since its Lua seeds
+    depend on them, and asked for an idiom.
+    - "A pattern matches once" in `terminals.md`: what follows a terminal never makes its pattern match again.
+    - "A name that is not a reserved word" in `lookaheads.md`.
+    - Part 3 of the probe reads 12 rows, 0 disagreeing. One trap is worth GRAMORPH's attention: in a grammar that skips
+      layout, `("else" | "elseif") !word_continue` reads `else x` as two names, because the lookahead's regex terminal
+      skips the blank first. `@glued: true` on `word_continue` refuses `else x` and accepts `elsex x`. A boundary
+      inside the pattern, `/(?:else|elseif)(?-u:\b)/`, needs neither.
 - **Schedule.** After the push. Part 1 goes with the code leaves; it changes no emitted byte of a grammar that
   compiles. Part 2 goes with the next emission chain.
 - **Tier.** ENGINE.
