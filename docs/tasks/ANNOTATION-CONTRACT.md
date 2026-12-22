@@ -278,8 +278,29 @@ blocking an emitter, 12 minor); this tree answers each of them.
     writing typed trees, integers will stay source text in tokens until the exact integer ships. Its report (gramorph
     `e0a1ddb`) withdraws its "they differ above 2^53" line. It lists this leaf with the workaround: keep whole literals
     within ±2^53 and every `$N` within its branch. At the push it will check the four documents against the table.
-  - The shipped grammars: none was read for these literals yet. The repair's census of `W_RET_POS_RULE_BOUND` is
-    step 3 above.
+  - **The shipped grammars, read 2026-12-22 (`-0015`):**
+    - **Number literals.** The nine non-SystemVerilog gen-AST dumps of `ENGINE-UNIVERSAL-SERVICES.189` hold 20
+      number literals in return templates: regex 10, semantic-annotation 8, return-annotation 2. The largest is
+      `16`. No template line of the ten shipped grammars, SystemVerilog included, has a run of 16 digits or more.
+      So the number defects reach no shipped grammar.
+    - **`$N` past a branch.**
+      - How: `bash docs/tasks/artifacts/annotation_contract/posbound_census.sh`, the debug `ast_pipeline` under
+        `--trace`, one grammar at a time under the guard. The nine grammars took 4 min (07:01 to 07:05); the
+        tracked script was checked on `ebnf` and `json`, with the same lines.
+      - Result: one `W_RET_POS_RULE_BOUND`, at `grammars/ebnf.ebnf:563`: `import_statement := "import"
+        quoted_string ("as" identifier_literal)? -> {type: "import", path: $2, alias: $4}`. The body has three
+        top-level elements.
+      - The released EBNF parser (`parseability_probe`, entry rule `import_statement`) and the interpreter both give
+        `alias: "<invalid_sequence_access>"` for `import "g.ebnf" as ns`. The alias is lost, and the text without
+        `as ns` gives the same tree.
+      - **The rule is dead.** Nothing in `ebnf.ebnf` references `import_statement`, and no other rule matches
+        `import`. A file holding `import "g.ebnf" as ns` is refused at position 0, and no book page names the rule.
+        So no text read from the entry rule meets the marker.
+      - Before step 3 makes the bound an error, this rule is fixed (`alias: $3`, the optional group) or removed;
+        otherwise the error would refuse `ebnf.ebnf`. Either is a grammar change, and the EBNF parser's release
+        carries it.
+    - `W_RET_BRANCH_NOT_SEQUENCE`, `$1` on a branch with one element, appears 484 times across seven grammars. It is
+      not part of this leaf.
 
 ## Measurements: the interpreter half (2026-12-22)
 

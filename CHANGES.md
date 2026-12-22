@@ -1,5 +1,13 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0015 (leaf ANNOTATION-CONTRACT.15: the shipped grammars read for its defects)
+
+- No shipped template holds a number large enough to be changed.
+- One template references past its branch: `import_statement` in `grammars/ebnf.ebnf`, whose alias is always lost.
+  The rule is unreachable from the grammar's entry.
+- It is fixed or removed before the bound becomes an error.
+- `docs/tasks/artifacts/annotation_contract/posbound_census.sh` reproduces the read.
+
 ## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0241 (leaf ENGINE-UNIVERSAL-SERVICES.189: the repair's premises measured and its edits prepared)
 
 - A template inside a group is refused at load on both backends, so a nested Or never has templates of its own.
