@@ -23950,8 +23950,13 @@ cross) and a new blocking doctrine.
   - Before the strict check, every `AnnotationSeverity::Error` diagnostic is printed on standard error as
     `error[CODE]: rule 'R', annotation N: message`, with the annotation's text beneath it.
   - The strict failure's message adds "each error is printed above".
-  - Whether an error then fails generation outside CI too is the director's call. The measurement above says it would
-    refuse no shipped grammar.
+  - **Decided 2026-12-22 (`-0245`):** errors are printed in every mode, and the strict switch keeps its meaning.
+    - Outside CI, generation still succeeds unless `PGEN_STRICT_ANNOTATION_VALIDATION=1`.
+    - `PGEN_STRICT_ANNOTATION_VALIDATION=0` is a documented user switch ("to keep non-blocking diagnostics"), so
+      changing what it does is outside this leaf.
+    - The leaf's harm was silence. Printing every error with its code and rule ends it.
+    - The measurement above says failing outside CI would refuse no shipped grammar. That remains available as a
+      later change, if the director wants it.
 
 ### ⛔ `.189` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 3) — an inline group's alternative takes its rule's branch template of the same index
 

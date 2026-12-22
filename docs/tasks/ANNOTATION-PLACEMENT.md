@@ -312,6 +312,16 @@ without implementing a single new cell.
   the contract proposed. The census of nine shipped grammars found one in-body directive, and it acts
   (`-0005`). Left: the SystemVerilog census (with `.189`'s, after the push), and the director's review of the
   halt-or-warn choice.
+- **Decided 2026-12-22 (`-0006`): the halt.**
+  - The director's rule allows a warning or a halt, so the choice is a default and mine to set.
+  - A steering directive in a placement where it does not act is a load error, on every reader: the lint, the
+    interpreter's loader and the generator.
+  - Why:
+    - a dropped `@range` or `@constraint` makes a grammar look as if it enforces what it does not;
+    - a warning prints only under `--trace` today (`ENGINE-UNIVERSAL-SERVICES.190`);
+    - `@refusal` at branch start already halts, with the message the contract wants;
+    - the census of nine shipped grammars finds no grammar the error would refuse.
+  - Metadata stays free. The SystemVerilog census still runs before the code lands.
 - Original scope: read-only + design.
 - Enumerate every semantic annotation from `semantic_directive_registry.rs`
   (`DIRECTIVES`) and probe each in both placements. Output: a per-cell verdict —

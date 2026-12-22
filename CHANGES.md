@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-PLACEMENT-0006 and PGEN-ENGINE-UNIVERSAL-SERVICES-0245 (two defaults decided)
+
+- `ANNOTATION-PLACEMENT.2`: a steering directive in a placement where it does not act will be a load error. A
+  warning would print only under `--trace`.
+- `ENGINE-UNIVERSAL-SERVICES.190`: annotation errors will be printed in every mode. Generation keeps failing on them
+  only in strict mode, which is a documented user switch.
+
 ## 2026-12-22 - PGEN-ENGINE-UNIVERSAL-SERVICES-0244 (leaf ENGINE-UNIVERSAL-SERVICES.192: the interpreter's relational mirror located)
 
 Located in the code, for the post-push repair:
