@@ -931,6 +931,20 @@ Normative contract: `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`. Where th
   - examples: `@type: "Expression"`, `@precedence: 5`, `@range: 0..10`
 - Payloads may be scalar, list, or expression depending on directive.
 - Legacy/raw semantic payloads are still accepted for compatibility, but typed named directives are the contract surface for steering behavior.
+- **Placement.** A rule-level directive is written on its own line, **directly above** the rule it steers. Measured
+  on 2026-12-22 (`ANNOTATION-CONTRACT.14`):
+  - A directive line steers the rule **below** it. Written under a rule, it silently steers the next rule instead,
+    and at the end of the file it is refused ("no rule follows the annotation …: an annotation line steers the rule
+    below it").
+  - Written after a rule's elements on the same line, `@transform` and `@range` load without a diagnostic, but
+    nothing applies them: `number = /[0-9]+/ @range: 0..255` accepts `300`. That silent drop is owned by
+    `ANNOTATION-PLACEMENT` ([`docs/tasks/ANNOTATION-PLACEMENT.md`](docs/tasks/ANNOTATION-PLACEMENT.md)).
+  - A rule ends at the end of its line or at the next rule: a closing ` ;` is refused ("`;` … is no element of the
+    notation").
+  - A regex terminal is written `/…/`. `regex("…")` is a reference to an undefined rule named `regex`, which
+    `--lint-grammar` reports as an error. A `$` inside a terminal binds to the end of the input, so a terminal that
+    must match inside a longer text carries no `^…$`.
+  - The examples in §8.8–§8.17 follow these rules. Each loads, and each directive lands on the rule it names.
 
 ### 8.2 Bootstrap vs Generated Semantic Parsers
 - Bootstrap mode is intentionally limited/permissive and exists only to break the chicken-and-egg dependency for annotation parser generation.
@@ -1379,49 +1393,54 @@ make -C rust annotation_contract_gate
 
 #### Example: Numeric literal rule with transform + range
 ```ebnf
-number = regex("[0-9]+") @transform: str::parse::<i64>().unwrap_or(0) @range: 0..255 ;
+@transform: str::parse::<i64>().unwrap_or(0)
+@range: 0..255
+number = /[0-9]+/
 ```
 - Parser: parses token, enforces `0..255`, then transforms to typed terminal string output.
 - Stimuli: prefers values in range domain and still validates against regex.
 
 #### Example: Identifier rule with enum + regex + len
 ```ebnf
-ident = regex("[A-Z]+") @enum: ["AA", "AB", "BC"] @regex: "^A[A-Z]$" @len: [2, 2] ;
+@enum: ["AA", "AB", "BC"]
+@regex: "^A[A-Z]$"
+@len: [2, 2]
+ident = /[A-Z]+/
 ```
 - Effective allowed values are intersection of all constraints (`AA`, `AB`).
 
 #### Example: Ambiguous alternation prefix warning
 ```ebnf
-statement = "if" expr | "if" stmt ;
+statement = "if" expr | "if" stmt
 ```
 - Grammar-aware validator emits `W_GRAM_AMBIGUOUS_PREFIX` for `statement` because both branches start with the same quoted terminal (`"if"`).
 
 #### Example: FIRST-set overlap via nullable prefix
 ```ebnf
-prefix = "a"? ;
-statement = prefix "if" | "if" expr ;
+prefix = "a"?
+statement = prefix "if" | "if" expr
 ```
 - Grammar-aware validator emits `W_GRAM_FIRST_SET_OVERLAP` because `prefix "if"` can start with `"if"` when `prefix` is empty.
 
 #### Example: Nullable branch shadow risk
 ```ebnf
-statement = "if"? | "while" expr ;
+statement = "if"? | "while" expr
 ```
 - Grammar-aware validator emits `W_GRAM_NULLABLE_BRANCH_SHADOW` because branch 1 is nullable and appears before later alternatives.
 
 #### Example: Expression rule branch steering
 ```ebnf
-expr = term | expr "+" term ;
 @precedence: [1, 9]
 @associativity: right
+expr = term | expr "+" term
 ```
 - Parser and stimuli both bias toward later branch under exact ties because of right associativity and higher branch precedence value.
 
 #### Example: Explicit branch policy steering
 ```ebnf
-stmt = if_stmt | while_stmt ;
 @branch_policy: priority_first
 @priority: [1, 10]
+stmt = if_stmt | while_stmt
 ```
 - Parser and stimuli apply branch policy before fallback tie-breaks:
   - `longest_match` (default),
@@ -1430,9 +1449,9 @@ stmt = if_stmt | while_stmt ;
 
 #### Example: Coverage-target steering baseline
 ```ebnf
-expr = additive | multiplicative ;
 @coverage_target: 3
 @critical_path: true
+expr = additive | multiplicative
 ```
 - Current behavior:
   - validator enforces typed payloads and coherence warnings,
@@ -1441,10 +1460,10 @@ expr = additive | multiplicative ;
 
 #### Example: Relational contract baseline (validator + parser runtime)
 ```ebnf
-pair = ident ":" ident ;
 @constraint: "$1 != $2"
 @requires: ["$1", "$2"]
 @implies: "$1 => $2"
+pair = ident ":" ident
 ```
 - Current behavior:
   - validator enforces payload shapes/coherence,
@@ -1453,8 +1472,8 @@ pair = ident ":" ident ;
 
 #### Example: Relational coherence warning
 ```ebnf
-pair = ident ":" ident ;
 @requires: ["$1", "$2"]
+pair = ident ":" ident
 ```
 - Validator emits:
   - `W_SEM_RELATIONAL_HINT_WITHOUT_CONSTRAINT`
@@ -1462,10 +1481,10 @@ pair = ident ":" ident ;
 
 #### Example: Recovery hints runtime baseline
 ```ebnf
-stmt = declaration | assignment ;
 @recover: true
 @sync: [";", "end"]
 @panic_until: ["}"]
+stmt = declaration | assignment
 ```
 - Validator enforces typed payloads and contract coherence.
 - Current generated parser behavior:
@@ -1593,22 +1612,22 @@ Invalid payload examples (validator warnings):
 
 Example A: `@recover` disabled
 ```ebnf
-stmt = declaration | assignment ;
 @recover: false
 @sync: [";"]
+stmt = declaration | assignment
 ```
 - OR-branch failure returns normal backtrack error.
 - Recovery hints are inactive.
 
 Example B: token-based recovery with `panic_until` priority
 ```ebnf
-stmt = declaration | assignment ;
 @recover: true
 @recover_budget: 2
 @recover_parse_budget: 6
 @recover_global_budget: 20
 @sync: [";"]
 @panic_until: ["}"]
+stmt = declaration | assignment
 ```
 - On full OR failure:
   - parser scans from rule start,
@@ -1622,10 +1641,10 @@ stmt = declaration | assignment ;
 
 Example C: no marker found
 ```ebnf
-stmt = declaration | assignment ;
 @recover: true
 @sync: [";"]
 @panic_until: ["}"]
+stmt = declaration | assignment
 ```
 - If none of the markers are found in remaining input:
   - parser falls back to EOF advance.
@@ -1635,29 +1654,29 @@ Example D: no forward progress possible
 
 Example E: budget exhaustion blocks further recovery
 ```ebnf
-stmt = declaration | assignment ;
 @recover: true
 @recover_budget: 1
 @sync: [";"]
+stmt = declaration | assignment
 ```
 - First eligible failure can recover.
 - Subsequent eligible failures in the same parse for `stmt` do not recover once budget is exhausted.
 
 Example F: parse-scope budget exhaustion
 ```ebnf
-stmt = declaration | assignment ;
 @recover: true
 @recover_parse_budget: 2
 @sync: [";"]
+stmt = declaration | assignment
 ```
 - After two successful recoveries (across all rules) in one parse call, further recoveries are blocked for that parse run.
 
 Example G: global budget exhaustion
 ```ebnf
-stmt = declaration | assignment ;
 @recover: true
 @recover_global_budget: 5
 @sync: [";"]
+stmt = declaration | assignment
 ```
 - After five successful recoveries on the parser instance lifetime, additional parse calls do not recover until a new parser instance is created.
 
@@ -1703,26 +1722,26 @@ Notes:
 
 Example H: recovery fallback sample (panic marker preferred)
 ```ebnf
-start = missing_left | missing_right ;
 @recover: true
 @sync: [";"]
 @panic_until: ["}"]
+start = missing_left | missing_right
 ```
 - If all OR branches fail during stimuli generation:
   - emitted fallback sample is `"}"` (first non-empty `@panic_until` token).
 
 Example I: sync fallback sample
 ```ebnf
-start = missing_left | missing_right ;
 @recover: true
 @sync: [";"]
+start = missing_left | missing_right
 ```
 - With no `@panic_until`, fallback sample becomes first non-empty `@sync` token (`";"` here).
 
 Example J: fallback inactive without `@recover`
 ```ebnf
-start = missing_left | missing_right ;
 @sync: [";"]
+start = missing_left | missing_right
 ```
 - OR exhaustion remains an error; no recovery fallback sample is emitted.
 
@@ -1828,8 +1847,8 @@ If `@requires` or `@implies` is present without `@constraint`, validator emits:
 
 Example:
 ```ebnf
-pair = ident ":" ident ;
 @requires: ["$1", "$2"]
+pair = ident ":" ident
 ```
 
 #### 8.13.3 Deterministic Contract Notes
@@ -1857,13 +1876,13 @@ pair = ident ":" ident ;
 #### 8.13.4 Nested-Path Stimuli Example
 
 ```ebnf
-pair = lhs "|" rhs ;
-lhs = "{\"id\":\"" ident "\"}" ;
-rhs = "{\"id\":\"" ident "\"}" ;
-ident = regex("^[A-Z]{2}$") @enum: ["AA", "BB"] ;
-
 @constraint: "lhs.id != rhs.id && $1.id.len == 2"
 @requires: ["lhs.id", "rhs.id", "$1.id.len"]
+pair = lhs "|" rhs
+lhs = "{\"id\":\"" ident "\"}"
+rhs = "{\"id\":\"" ident "\"}"
+@enum: ["AA", "BB"]
+ident = /[A-Z]{2}/
 ```
 
 Expected behavior:
@@ -1907,8 +1926,8 @@ If `@critical_path` is enabled while effective `@coverage_target` is missing or 
 
 Example:
 ```ebnf
-expr = atom ;
 @critical_path: true
+expr = atom
 ```
 
 #### 8.14.3 Stimuli Steering Behavior
@@ -1969,8 +1988,8 @@ If `@negative` is enabled while effective `@invalid_case` is missing or disabled
 
 Example:
 ```ebnf
-stmt = atom ;
 @negative: true
+stmt = atom
 ```
 
 #### 8.15.3 Parser Runtime Behavior
@@ -2119,22 +2138,24 @@ This is intentional so authors can detect directives that are syntactically vali
 
 Pattern A: coarse lexical class
 ```ebnf
-code = regex("[0-9]+") @token_class: upper ;
+@token_class: upper
+code = /[0-9]+/
 ```
 - Effective behavior uses `[A-Z]+` for matching and generation.
 
 Pattern B: constrained alphabet
 ```ebnf
-hex_chunk = regex("[a-z]+") @charset: [A-F0-9] ;
+@charset: [A-F0-9]
+hex_chunk = /[a-z]+/
 ```
 - Effective behavior uses `[A-F0-9]+`.
 
 Pattern C: exact override
 ```ebnf
-flag = regex("[a-z]+")
-  @token_class: upper
-  @charset: [A-F0-9]
-  @pattern: ^Q{2}$ ;
+@token_class: upper
+@charset: [A-F0-9]
+@pattern: ^Q{2}$
+flag = /[a-z]+/
 ```
 - Effective behavior uses `^Q{2}$` due to precedence.
 

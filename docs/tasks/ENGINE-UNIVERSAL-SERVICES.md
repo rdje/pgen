@@ -23784,6 +23784,34 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.192` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — the interpreter does not evaluate `@constraint`, so it accepts what the generated parser refuses
+
+- **Measured on the interpreter, 2026-12-22**, on the debug `ast_pipeline` of the `5303d412f` tree:
+  - `@constraint: "$1 != $2"` above `pair = ident ":" ident` (with `ident = /[A-Z]{2}/`): `AA:BB` and `AA:AA` are
+    both accepted, and so is `AA:AA` under `"$1 != $3"`.
+  - The user guide's §8.13.4 example, `@constraint: "lhs.id != rhs.id && $1.id.len == 2"`, accepts
+    `{"id":"AA"}|{"id":"AA"}`. Its stimuli honour the constraint: 8 samples with `--seed 1`, each pairing two
+    different ids.
+- **The generated source evaluates it** (read in the code, not run): `--generate-parser` on the `$1 != $2` grammar
+  writes `parser.enforce_relational_requires("pair", …)` and `evaluate_relational_expression(… "$1 != $2" …)`, which
+  fails with "Semantic relational constraint failed for rule 'pair'". The generated verdict on `AA:AA` is owed; it
+  needs a build, after the push, and it joins the `ANNOTATION-CONTRACT` probe build.
+- **Known, never owned.** `RGX-0078` recorded it twice as an honest bound: "the INTERPRETER does not evaluate
+  `@constraint` at all … A durable closure (interpreter mirror or a constant-false lint) is a separate leaf." That
+  leaf was never opened. The bound waited for a content-dependent `@constraint` user. The guide's own example is
+  one, and GRAMORPH reads grammars through the interpreter (`interpret_parse`).
+- **The interpreter's stated bounds do not name it.** `rust/src/parse_harness_interpreter.rs`'s *Honest bounds*
+  defer `@predicate` gates, `@emit_fact` and scope effects, and the non-default branch policies, but not
+  `@constraint`, `@requires` or `@implies`.
+- **To do.**
+  - Mirror the relational contract (`@constraint`, `@requires`, `@implies`) in the interpreter through the same
+    function the codegen evaluates, after `STIMULI-SIGNOFF.13.2`'s shared-extraction precedent for `@enum`, `@regex`,
+    `@range` and `@len`.
+  - Test both readers on `AA:BB` and `AA:AA` and on the §8.13.4 pair.
+  - Until it lands, name the relational directives in the interpreter's *Honest bounds* in
+    `parse_harness_interpreter.rs`, with the code slice. The book's *Honest bounds (the interpreter)*
+    (`docs/book/src/parse-harness.md`) names them since `PGEN-ANNOTATION-CONTRACT-0008`.
+
 ### ⛔ `.191` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` points 11 and `.14`) — a predicate argument that cannot resolve refuses every text, where the grammar should be refused when it loads
 
 - **Measured on the interpreter, 2026-12-22**, on the debug `ast_pipeline` of the `5303d412f` tree. Each case is a

@@ -578,6 +578,12 @@ corpus needs it), and the full-corpus, all-registered-grammars byte-identity. As
 this platform, the honest statement is *divergence-free over the tested corpus with a shared core* — not
 a formal all-inputs proof.
 
+⛔ **The relational directives are not evaluated** (measured 2026-12-22, `ENGINE-UNIVERSAL-SERVICES.192`). The
+interpreter reads `@constraint`, `@requires` and `@implies` and applies none of them. Under
+`@constraint: "$1 != $2"` above `pair = ident ":" ident`, the interpreter accepts `AA:AA`. The generated source
+evaluates the same constraint (read in the code; its verdict is owed to a build), so the two can disagree on a text
+that breaks a constraint. Until `.192` lands, read a relational constraint's verdict from the generated parser.
+
 ⛔ **One shape was a MEASURED exception, and its cause is gone: an un-eliminated left-recursive
 cycle.** A generated parser breaks such a cycle with `check_cycle_id`, whose verdict names one
 blocking frame; until 2026-12-22 the interpreter had no cycle guard and reached the same situations

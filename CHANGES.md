@@ -1,5 +1,24 @@
 # CHANGES.md
 
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0008 (leaf ANNOTATION-CONTRACT.14: the user guide's syntax forms; ENGINE-UNIVERSAL-SERVICES.192 opened)
+
+- The user guide's §8.8–§8.17 examples are written in the notation the loader reads. Each directive sits above its
+  rule, a regex terminal is written `/…/`, and the closing ` ;` is gone.
+  - Before, none of the 27 rule-bearing blocks loaded as written. A ` ;` is refused, and `regex("…")` names an
+    undefined rule.
+  - Each block now loads, and each directive lands on its rule. The warnings and verdicts the examples describe were
+    measured on the interpreter.
+- Section 8.1 of the guide states where a directive goes, and what happens when it is written elsewhere.
+- `ANNOTATION-PLACEMENT` gains two measured cells. `@transform` and `@range` written after a rule's element are
+  dropped with no diagnostic, so `number = /[0-9]+/ @range: 0..255` accepts `300`.
+- `ENGINE-UNIVERSAL-SERVICES.192` opened: the interpreter does not evaluate `@constraint`, `@requires` or `@implies`,
+  and it accepts `AA:AA` under `$1 != $2`. The platform book's *Honest bounds (the interpreter)* now says so.
+
+## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0007 (leaf ANNOTATION-CONTRACT.14: `$N+` and `$N?` are refused when a grammar loads)
+
+- The EBNF book's spread row no longer offers `$N+` and `$N?`. Both are refused when the grammar loads, by the
+  interpreter and by code generation; `*` is the only spread suffix.
+
 ## 2026-12-22 - PGEN-ANNOTATION-CONTRACT-0006 (leaf ANNOTATION-CONTRACT.14: four minor points answered; ENGINE-UNIVERSAL-SERVICES.191 opened)
 
 - The annotation specification names the shaped variant `ParseContent::Shaped`, serialized as `"Json"`, as the code

@@ -118,7 +118,44 @@ blocking an emitter, 12 minor); this tree answers each of them.
     `[$1, $2+]` is refused by grammars/return_annotation.ebnf: Backtrack at position 0".
   - `--interpret-parse` exits 1. `--generate-parser` also exits 1 with the same line and writes no parser.
   - `*` is the only spread suffix, and the EBNF book's row now says so.
-- **Read on the interpreter only, the generated half owed** (2026-12-22, `rust/target/eng171/ac/minor/minor_probe.py`):
+- **The user guide's syntax forms** (UG:1377-1419, and to §8.17): the examples wrote `number = regex("[0-9]+")
+  @transform: … @range: 0..255 ;`, directives after the rule, and a closing ` ;`. Answered 2026-12-22 (`-0008`), measured:
+  - **The forms.**
+    - A closing ` ;` is refused when the grammar loads: "`;` at byte 76 of the rule body is no element of the
+      notation".
+    - `regex("…")` is a reference to an undefined rule `regex`. `--lint-grammar` reports it as an error, and every
+      input is refused at 0.
+    - A directive line under a rule attaches to the next rule. `@precedence` and `@associativity` written under
+      `expr = term | expr "+" term` landed on `term`, and at the end of a file the line is refused.
+    - `@transform` and `@range` written after the element load with no diagnostic, even in strict mode with `--trace`,
+      and nothing applies them. Inline, `300` is accepted under `@range: 0..255`; above the rule it is refused.
+      These cells are recorded in `ANNOTATION-PLACEMENT`.
+    - `$` in a terminal binds to the end of the input: `/[A-Z]{2}$/` refuses `AA:BB` at 0, while `/^[A-Z]{2}/` takes
+      it.
+  - **The rewrite.** The 27 rule-bearing `ebnf` blocks of §8.8–§8.17 were rewritten by
+    `docs/tasks/artifacts/annotation_contract/rewrite_ug.py`, with each directive above its rule, `/…/`, and no ` ;`.
+    - Its `--verify` mode loads each block as written, with a stub for each undefined name. It requires
+      `--lint-grammar` and the gen-AST dump to exit 0, and checks that each directive lands on the rule below it.
+      Run fresh, the live guide gives 27 blocks, 0 BAD; the guide of `56b7ec52f` gives 27 BAD, since none loads.
+    - Two faults in the script were found and fixed before these readings. Its first `--verify` read a gen-AST left
+      by an earlier run at the same line number; it now deletes it first. Its conversion is one-way: on a guide
+      already converted it would move a directive onto the rule above, so `--write` now refuses a guide with no
+      old-form line.
+    - The warnings four examples claim fire: `W_GRAM_AMBIGUOUS_PREFIX`, `W_GRAM_FIRST_SET_OVERLAP`,
+      `W_GRAM_NULLABLE_BRANCH_SHADOW`, and `W_SEM_RELATIONAL_HINT_WITHOUT_CONSTRAINT` (twice).
+    - The interpreter's verdicts match the guide:
+      - the identifier takes `AA` and `AB` and refuses `BC`, `AC`, `A` and `ABC`;
+      - `number` takes `0` to `255` and refuses `256`;
+      - `@token_class: upper` takes `AB` and refuses `12`, and `@charset: [A-F0-9]` takes `A0F` and refuses `abc`;
+      - `@pattern: ^Q{2}$` takes `QQ` and refuses `Q`, `QQQ` and `AB`.
+    - The directive-only blocks of §8.12.1 list payload forms, not grammars, and are unchanged.
+  - **Found.** §8.13.4's `@constraint` is honoured by the stimuli: 8 samples, each pairing two different ids. The
+    interpreter honours no `@constraint` at all, and `AA:AA` is accepted under `$1 != $2`. The generated source
+    evaluates it (read, not run). That is `ENGINE-UNIVERSAL-SERVICES.192`.
+  - Section 8.1 now states the placement rules.
+  - Re-run: `python3 docs/tasks/artifacts/annotation_contract/rewrite_ug.py PGEN_USER_GUIDE.md --verify` prints
+    "verify: 27 blocks, 0 BAD" on the live guide.
+- **Read on the interpreter only, the generated half owed** (2026-12-22, `docs/tasks/artifacts/annotation_contract/minor_probe.py`):
   - **`**` mixed into an array.** REF:293's form, and RB/operators.md:120-122, which says the mixed forms "do not
     work".
     - On `l := num ("," num)*` and `1,2,3`, `[$2**]` gives the four flattened children `, 2 , 3`.
@@ -321,6 +358,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | `.14` | the codes emitted outside test modules counted from `rust/src/` (75: 11 return, 64 semantic); `$0` and `$0::1` generated under `PGEN_STRICT_ANNOTATION_VALIDATION=1 --trace`, without it, and strict without the trace: rc 0, rc 1 with the code under the trace, rc 0 silent, rc 1 counts only | measured |
 | `2026-12-22` | `.14` | the semantic book's range example on the interpreter with `$3` (`a-z`, `m-m` accepted; `z-a` refused) and with the old `$5` (every input refused, "could not resolve attribute reference '$5'"); the variant and the encodings read in the code | measured / read |
 | `2026-12-22` | `.14` | `minor_probe.py`, 14 cases on the interpreter; `--generate-parser` on the `$2+` grammar: rc 1, the same refusal, no parser written | measured |
+| `2026-12-22` | `.14` | `rewrite_ug.py --verify`: 27 blocks, 0 BAD; four claimed warnings under `--trace`; the interpreter on 21 inputs of five examples; the §8.13.4 stimuli, 8 with `--seed 1` | measured |
 
 ## Commit Log
 
@@ -334,6 +372,7 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0005` | `E_RET_POS_ZERO` retired; the specification's code list made whole (11 return, 64 semantic) and stable; `ENGINE-UNIVERSAL-SERVICES.190` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0006` | four minor points answered (`ParseContent::Shaped`, the `@source_encoding` default, the dropped `-> $2`, `$5` on three elements); `ENGINE-UNIVERSAL-SERVICES.191` opened |
 | `.14` | `PGEN-ANNOTATION-CONTRACT-0007` | `$N+` and `$N?` refused at load on both paths; the EBNF book's row corrected; four more points read on the interpreter |
+| `.14` | `PGEN-ANNOTATION-CONTRACT-0008` | the user guide's syntax forms answered; 27 example blocks rewritten and each loaded; `ANNOTATION-PLACEMENT` cells and `ENGINE-UNIVERSAL-SERVICES.192` opened |
 
 ## Changelog
 
@@ -354,3 +393,5 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   `ENGINE-UNIVERSAL-SERVICES.191`.
 - `2026-12-22`: `.14` (`-0007`): `$N+` and `$N?` answered (refused at load); `**` mixed, template size, numbers and
   `null` read on the interpreter.
+- `2026-12-22`: `.14` (`-0008`): the user guide's syntax forms answered, its examples rewritten; `@transform`/`@range`
+  after an element dropped (`ANNOTATION-PLACEMENT`); the interpreter ignores `@constraint` (`ENGINE-UNIVERSAL-SERVICES.192`).

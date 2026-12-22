@@ -68,6 +68,22 @@ honoured in both placements is **UNMEASURED**. Enumerating that matrix is `.1`'s
 job — and per this session's standing lesson, it must be *measured*, not inferred
 from prose.
 
+⭐ **Two more cells measured, 2026-12-22** (opened from `ANNOTATION-CONTRACT.14`, a user-guide example; debug
+`ast_pipeline` of the `5303d412f` tree; a control with the same directives above the rule):
+
+| grammar | `--generate-parser` | the generated source | interpreter on `42` | interpreter on `300` | diagnostic |
+|---|---|---|---|---|---|
+| `@transform: str::parse::<i64>().unwrap_or(0)` and `@range: 0..255` **above** `number = /[0-9]+/` | rc 0, 147,459 bytes | holds `255` twice | `TransformedTerminal "42"` | refused | n/a |
+| the same two written **after** the element, `number = /[0-9]+/ @transform: … @range: 0..255` | rc 0, 144,355 bytes | holds `255` **0** times | `Terminal "42"` | ⛔ **accepted** | ⛔ **none**: lint rc 0, and strict generation (`PGEN_STRICT_ANNOTATION_VALIDATION=1 --trace`) rc 0 and silent |
+
+⇒ `@transform` and `@range` at mid-sequence are **dropped**, in the shape of the `@emit_fact` cell above. The gen-AST
+dump puts both in `branch_mid_sequence_semantic_annotations` at `syntax_position` 1. A directive written on the line
+**under** a rule is a third case. It is not dropped, but it attaches to the next rule: `@precedence` and
+`@associativity` written under `expr = term | expr "+" term` landed on `term`. At the end of a file the same line is
+refused ("no rule follows the annotation …"). The user guide's §8.8–§8.17 examples were written in both forms, and
+they were rewritten in `PGEN-ANNOTATION-CONTRACT-0008`. These cells are `.1`'s evidence, and `.2`'s contract must
+cover them.
+
 ⛔ **A stale-claim correction this leaf makes:** earlier in session #208 (commit
 `3b8ac3e8`) I stated that branch-start `EmitFact` "hits a no-op arm
 (`ast_based_generator.rs:3092-3099`)". That was true at `INLINE-ACTIONS.1` (2026-06-09)
