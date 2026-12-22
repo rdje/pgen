@@ -53,8 +53,15 @@ Root-level parser-family handoff docs (`PGEN_*_PARSER_INTEGRATION_CONTRACT.md`) 
   - default via `AstDumpOptions::default()`
 
 ## Versioning
-- Contract version constant: `EMBEDDING_API_VERSION = "2.4.1"` (this line read `2.0.0` through `2.1.0` — corrected
+- Contract version constant: `EMBEDDING_API_VERSION = "2.4.2"` (this line read `2.0.0` through `2.1.0` — corrected
   forward 2026-10-18)
+  - `2.4.2` (2026-12-22, `ANNOTATION-CONTRACT.15`): a defect fix, the same on both backends. `parse_annotation` on
+    `AnnotationFamily::Return` refuses (`E_PARSE_FAILURE`) a template whose number literal or index does not fit:
+    `{n: 9223372036854775808}`, `{n: 1.0e400}`, `$99999999999999999999`, `$1::99999999999999999999*`. The generated
+    backend now reads the tree it parsed, as the pipeline's template loader does; until `2.4.1` it only parsed, and
+    accepted these. The bootstrap backend reads the template grammar's two number shapes only: `1e3` is refused and
+    `inf` is an identifier, as on the generated backend. Every template whose numbers fit keeps its verdict. No
+    signature, tree or dump byte changes.
   - `2.4.1` (2026-12-16, `ENGINE-UNIVERSAL-SERVICES.152`): a deep AST dump no longer ends the host process (ledger
     `SV-0141`, `SVPP-0076`, `VHDL-0009`, `REGEX-0169`). The dump is encoded on the stack the parse ran on; until `2.4.0` the
     tree was handed to the calling thread and copied, written and freed there by recursion. No signature, verdict, tree or

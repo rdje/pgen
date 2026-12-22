@@ -1,5 +1,10 @@
 # CHANGES.md
 
+## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0026 (leaf ANNOTATION-CONTRACT.15, slice 1's follow-up: embedding API `2.4.2`, and the gates `-0025` owed)
+
+- The embedding API is now `2.4.2`, a patch. `-0025` narrowed `parse_annotation`'s verdict on a return template whose number does not fit, and left the version at `2.4.1`. The constant's entry, the API contract, the platform book's *Embedding* page and services register, the integration contract and the codebase analysis now say so.
+- `-0025` was committed without `COMMIT.md` step 2, the clippy flow. It ran now and passes both stages. So do the embedding API tests with and without features (72 and 22 passed), and the stimuli gate on the grammar `-0025` changed (15 of 15 targets resolved, 154 of 154 samples parse; before the change 15 of 15 and 168 of 168). The grammar certification table, re-derived, is unchanged; its record gains one line.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0025 (leaf ANNOTATION-CONTRACT.15, slice 1: a template's number is read exactly, and one that does not fit is refused)
 
 - A return template's number literal is now read exactly. An integer is a 64-bit integer, so `9007199254740993` stays `9007199254740993`. A literal or an index that does not fit refuses the grammar when it loads, on both backends, with a message that names it. Until now these values changed without a word: `9223372036854775808` became `0`, `1.0e400` the string `"inf"`, `$99999999999999999999` became `$0` (the whole match), and `$2::99999999999999999999*` became `$2::1*` (the separators).

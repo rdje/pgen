@@ -280,7 +280,7 @@ backends (`point_cases.py`).
   - `references-and-literals.md` said `null` lowers to a `{type: "null"}` node. It now separates the grammar's own
     node from the value a user's tree holds, JSON `null`, with the two measured trees.
 
-### ⏳ `.15` — slice 1 `done` 2026-12-22 (`-0025`), slice 2 `todo` (opened 2026-12-22 from GRAMORPH's question on `.14`'s number reading) — a template's number or index is changed without a word
+### ⏳ `.15` — slice 1 `done` 2026-12-22 (`-0025`, its follow-up `-0026`: API `2.4.2` and the owed gates), slice 2 `todo` (opened 2026-12-22 from GRAMORPH's question on `.14`'s number reading) — a template's number or index is changed without a word
 
 - **The question.** GRAMORPH asked whether the interpreter and the generated parser build different trees for a
   whole number between 2^53 and 2^63. They do not, but both change some literals without saying so.
@@ -478,6 +478,59 @@ backends (`point_cases.py`).
       user guide, the return book's four pages, the integration contract, this leaf, `docs/TASK_TREE.md`,
       `MEMORY.md`, `CHANGES.md`; the per-frame census record re-stamped (`mod.rs` moved by one line;
       `derive_margins.sh` on both census files unchanged, debug 2.12x, release 16.57x).
+- ✅ **Slice 1's follow-up, `-0026` (2026-12-22).**
+  - ⛔ **A step skipped, mine.** `-0025` was committed without `COMMIT.md` step 2, the clippy flow every Rust change
+    owes (`make -C rust SHELL=/opt/homebrew/bin/bash clippy_on_rust_change`, strict on the generated parsers too).
+    The doctrines passed, and nothing in them runs clippy, so nothing refused the commit. The flow runs for this
+    commit and covers `-0025`'s Rust as well; its result is below.
+  - **The embedding API version.** `-0025` narrowed `parse_annotation`'s verdict on `AnnotationFamily::Return` and
+    left `EMBEDDING_API_VERSION` at `2.4.1`. Every change of that surface carries an entry, and each entry says
+    whether a verdict moved. Now `2.4.2`, a patch under the API's own rule (a backward-compatible fix: every template
+    whose numbers fit keeps its verdict): the constant and its entry (`embedding_api.rs`),
+    `rust/docs/EMBEDDING_API_CONTRACT.md`, the platform book's *Embedding* page and services register, the
+    integration contract, and `docs/reference/RUST_CODEBASE_ANALYSIS.md`'s consumer surfaces (step 3 of
+    `COMMIT.md`, owed by `-0025` too).
+  - **Gates run for it (2026-12-22, 16:15 to 16:23, one at a time under the memory guard, 4 compile jobs, on the
+    `7bc6e9080` tree with this commit's edit).** The stimuli gate was run on the one grammar `-0025` changed, through a
+    scratch contract holding that entry alone (`PGEN_EBNF_STIMULI_QUALITY_CONTRACT`), and once more on the grammar as
+    `1e94a1cb6` held it, for the before reading; the full contract was not run.
+
+    | Check | Verdict | Peak, time |
+    | --- | --- | --- |
+    | `make -C rust clippy_on_rust_change` (strict source lint, then the generated parsers, strict) | pass, both stages | 5,103 MB, 250 s |
+    | `cargo build --features "generated_parsers ebnf_dual_run" --bin ast_pipeline` | pass | 6,733 MB, 66 s |
+    | `ebnf_stimuli_quality_gate.sh`, `grammars/builtin_return_annotation.ebnf` after `-0025` | 15 targets, 15 resolved, 0 left; stage 3: rules 31/31, branches 21/21, 154/154 samples parse | 57 MB, 10 s |
+    | the same, the grammar before `-0025` | 15 targets, 15 resolved, 0 left; stage 3: rules 32/32, branches 21/21, 168/168 | 58 MB, 16 s |
+    | `cargo test --features "generated_parsers ebnf_dual_run" --lib embedding_api` | 72 passed, 0 failed, 19 ignored (the regex trace-of-parse-path tests, ignored by design), `both_return_backends_give_one_verdict_on_a_number` among the passes | 4,987 MB, 76 s |
+    | `cargo test --lib embedding_api` (no features) | 22 passed, 0 failed | 1,781 MB, 25 s |
+
+    The rule count falls by one because `-0025` removed `rust_f64_number`; the samples include `-56.4` and `+2`, the
+    two shapes of the new `number_literal`. The first launch of the stimuli step stopped on my scratch copy of the old
+    grammar, named `builtin_return_annotation_before.ebnf`: the gate takes the grammar's name from the file's, and
+    refused the mismatch. Named as the original, it passed. During clippy the host stood at 88 % used, with other
+    sessions' jobs beside mine; the guard did not stop.
+  - **A third owed step, found by this commit's hook.** `GRAMMAR-CERT-CURRENCY` (and `SV-CEREMONY-INSTRUMENTS`, which
+    runs it) refused the first attempt: `grammars/return_annotation.ebnf` led the published certification table by
+    59 commits, against a budget of 10. The check counts COMMITTED history, so `-0025`'s own hook could not see its
+    grammar change; this one could. `bash scripts/check_grammar_certification.sh --restamp` (152 s, 136 MB, no
+    compile): "the published table equals a fresh derivation, 1754 bytes"; one line appended to
+    `docs/tasks/artifacts/grammar_cert_status/derivations.tsv`. The table does not move.
+  - **Acceptance checklist (`TASK-ACCEPTANCE`), for `-0026`:**
+    - [x] **REPRODUCE / ISSUE** — `7bc6e9080`'s `rust/src/embedding_api.rs` holds `EMBEDDING_API_VERSION = "2.4.1"`
+      with `parse_annotation`'s verdict narrowed; `COMMIT.md` step 2 did not run between the code edit and that commit
+      (my omission; its logs were since overwritten by this run, so the absence is my record, not a file).
+    - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: I worked from the doctrines' verdict, and no doctrine runs clippy or
+      reads the API version against a verdict change. WHERE: `COMMIT.md` step 2, and the version history above
+      `EMBEDDING_API_VERSION`. Signature: `make -n -C rust clippy_on_rust_change` names `./scripts/clippy_on_rust_change.sh`,
+      the step's one command, which no doctrine script calls; `git ls-files rust/target/clippy_gate` is empty, as a
+      generated output's should be.
+    - [x] **FIX** — the version `2.4.2` with its entry in every document that states it; the owed gates run.
+    - [x] **ADDRESSED (verified)** — `clippy` pass on both stages; the API tests pass with and without features.
+    - [x] **NO REGRESSION** — `clippy` strict pass; the stimuli gate on the changed grammar resolves 15/15 with
+      `sample_parse_failures=0` (154/154) against 15/15 and 168/168 before; no generated artifact moves (the edit is
+      a constant and comments).
+    - [x] **LOCKSTEP** — `embedding_api.rs`, `rust/docs/EMBEDDING_API_CONTRACT.md`, the platform book's *Embedding*
+      page and services register, the integration contract, `RUST_CODEBASE_ANALYSIS.md`, this leaf, `CHANGES.md`.
 - **Slice 2, `todo`: repair steps 3 and 3b.** `$N` past a branch's slots, and an extraction index past an iteration's
   elements, become errors. `grammars/ebnf.ebnf:563`'s `import_statement` is fixed first (`alias: $3`).
   - **A second population, measured 2026-12-22.** A branch of one element is not checked against the bound: the
@@ -497,6 +550,12 @@ backends (`point_cases.py`).
     for a branch of one element) becomes one function, called by the validator and by a check at the end of
     `transform_from_raw_ast` that refuses, naming the rule, the branch, `$N` and the bound. Engine records
     (`_pgen_lr_chain_synthetic`) are skipped, as the lookahead check skips them.
+  - **Step 3b's check exists already (read in the code, 2026-12-22).** `detect_lookahead_slot_templates`
+    (`grammar_wellformedness.rs`) reports an extraction past its group as kind `slice_arity` ("`$N::K*` extracts child
+    K of the repeated group at slot N, which has only M child(ren)"), and skips a slot past the branch ("W_RET_POS_RULE_BOUND's
+    population, not this arm's"). It runs under `--lint-grammar` alone. So slice 2 raises `slice_arity` and the
+    branch bound at load, from the same functions, rather than writing a third reading; the other kinds of that arm
+    (`la_slot`, `slice_child`, `slice_base`, `raw_guarded`) stay lint findings, outside this leaf.
 - **The documents** say what the table says from `PGEN-ANNOTATION-CONTRACT-0013`: the SPEC numbers row, the reference,
   the user guide §7, and the return-annotation book's *Number literals* and *AST Envelope*.
 - **Consumers.**

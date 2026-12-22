@@ -32,7 +32,10 @@ which public items are undocumented, then the recipe, a chapter in this book, th
 
 ### Current API surface
 
-The embedding API version is **`2.4.1`**. `2.4.1` keeps the promise below for an AST dump too: a deep input no longer ends
+The embedding API version is **`2.4.2`**. `2.4.2` fixes a defect of the return-annotation family, the same on both
+backends: `parse_annotation` refuses a template whose number literal or index does not fit (`{n: 9223372036854775808}`,
+`$99999999999999999999`), where the generated backend accepted it and the value became `0` or `$0` when the template was
+used (`ANNOTATION-CONTRACT.15`). `2.4.1` keeps the promise below for an AST dump too: a deep input no longer ends
 the host process while its tree is written out. `2.4.0` makes the SystemVerilog parser and its preprocessor report their
 release and AST schema number through the API, so a consumer can check at start-up that its tree-walking code was
 written for the schema the linked parser writes (the regex parser already reported its own). `2.3.0` added

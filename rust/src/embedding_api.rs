@@ -102,7 +102,15 @@ use std::str::FromStr;
 /// `2.4.1` (`ENGINE-UNIVERSAL-SERVICES.152`): an AST dump is encoded on the stack its parse ran on, so a deep input no longer
 /// ends the host process on the way out (ledger `SV-0141`, `SVPP-0076`, `VHDL-0009`, `REGEX-0169`). No signature, verdict or
 /// dump byte changes.
-pub const EMBEDDING_API_VERSION: &str = "2.4.1";
+///
+/// `2.4.2` (`ANNOTATION-CONTRACT.15`): a defect fix, the same on both backends. [`parse_annotation`] on
+/// [`AnnotationFamily::Return`] refuses (`E_PARSE_FAILURE`) a template whose number literal or index does not fit
+/// (`{n: 9223372036854775808}`, `{n: 1.0e400}`, `$99999999999999999999`, `$1::99999999999999999999*`): the generated
+/// backend now reads the tree it parsed, as the pipeline's template loader does, and the bootstrap backend reads the
+/// template grammar's two number shapes only (`1e3` refused, `inf` an identifier). Until `2.4.1` such a template was
+/// accepted by the generated backend, and its value became `0`, `"inf"`, `$0` or `::1` where it was used. Every
+/// template whose numbers fit keeps its verdict; no signature, tree or dump byte changes.
+pub const EMBEDDING_API_VERSION: &str = "2.4.2";
 
 /// Stable schema version for serialized embedding API metadata.
 pub const EMBEDDING_API_SCHEMA_VERSION: u32 = 3;

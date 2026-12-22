@@ -62,7 +62,7 @@ Define the current downstream integration contract for PGEN's `return_annotation
   `positional_reference`'s `index` and `extraction_target`'s index are the literal's text. The template loader reads
   that text exactly: an integer as an `i64`, a float as a finite `f64`, an index as an `i64` or a `usize`. A literal or
   an index that does not fit refuses the grammar at load, naming the literal and the range.
-- ⛔ **Published-surface impact: a narrowing, the same on both backends.** `parse_annotation` (and `_result`,
+- ⛔ **Published-surface impact: a narrowing, the same on both backends; embedding API `2.4.1` → `2.4.2`.** `parse_annotation` (and `_result`,
   `_named`) on `AnnotationFamily::Return` refuses, with `E_PARSE_FAILURE`, a template whose number literal or index
   does not fit: `{n: 9223372036854775808}`, `{n: 1.0e400}`, `$99999999999999999999`, `$1::99999999999999999999*`.
   - The Generated backend now reads the tree it parsed, as the pipeline's template loader does. Until this change it
