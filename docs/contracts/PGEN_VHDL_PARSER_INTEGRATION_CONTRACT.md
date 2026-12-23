@@ -117,6 +117,15 @@ The grammar of this release is a subset of IEEE 1076-2019, and a smaller one tha
 Because a reserved word can be read as a name, a wrong statement can be accepted as another one: `wait (clk);` is read as the call of a procedure named `wait`.
 <!-- ANCHOR_END: not-read -->
 
+## Known wrong trees in release 1.0.11 (planned for the next release)
+
+- `VHDL-0014`: `v := +v;` gives `sign: {type: "binop_chain", level: "additive", sign: [[], "+"], lhs:
+  "<invalid_sequence_access>", rest: "<invalid_sequence_access>"}`, where `-v` gives `sign: [[], "-"]`.
+- `VHDL-0015`: `exit when v > 0;` gives `condition_or_label: {condition_or_label: <the condition>}`, one level too deep; `exit l;` is right.
+
+Both have one cause, in the engine: an inline group's first alternative takes its rule's template
+(`ENGINE-UNIVERSAL-SERVICES.189`, measured 2026-12-22 and 2026-12-23).
+
 ## Maintenance Update 2026-12-16 — an AST dump of a deep input no longer ends the host process (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; release/contract/schema versions UNCHANGED)
 
 - **What was wrong (ledger `VHDL-0009`).** A parse runs on a thread of its own and refuses what is too deep for it. Its AST dump did not:

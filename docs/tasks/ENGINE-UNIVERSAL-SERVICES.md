@@ -22454,7 +22454,7 @@ cross) and a new blocking doctrine.
 - **FIX (priced, not built).** Key edge B's tool prerequisite on the GENERATOR'S SOURCE rather than its binary (the codegen sources — `rust/src/ast_pipeline/ast_based_generator.rs` and the annotation backends — or a content digest of them, the shape `.32` already chose for the grammar edge: *"content-addressed freshness must key on the GRAMMAR"*), or, cheaper and exact, make the regenerate step content-addressed on its OUTPUT: emit to a temporary path and replace the tracked-shape parser only when the bytes differ, so a byte-identical re-emission never moves the mtime and nothing downstream rebuilds. RED control: after `focus_systemverilog` + `cargo build`, a second `focus_systemverilog` must be a no-op (`--dry-run` rc 0) — today it is rc 3. ACCEPTANCE: two consecutive gate runs with no source change rebuild nothing; the union + v2005 gates together drop from ≈62 min to ≈38 min on this host.
 - **ADDRESSED / NO REGRESSION** — pending. PARKED behind the SV lane lock (director 2026-08-21): it slows the release ceremony, it does not change what any gate measures — every certificate, lane and pin of `-0367` is keyed on binaries the probe sha proved identical across the rebuild.
 
-### ⛔ `.96` — `todo` (ROUTED + PARKED — codegen/interpreter typing tier; NOT SV-release-blocking, the grammar has an exact spelling that avoids it; opened 2026-09-04 by `SV-CORPUS-GRAD.3.41`, `PGEN-SV-CORPUS-GRAD-0368`) — **AN INLINE ALTERNATION INSIDE A QUANTIFIER, INSIDE AN ANNOTATED MULTI-ALTERNATIVE RULE, IS TYPED WITH THE ENCLOSING RULE'S PER-ALTERNATIVE TEMPLATES: `s := t -> {kind:"tagged", body:$1} | o ( op o | q )* -> {kind:"chain", first:$1, rest:$2}` on `a+b!` yields `rest: [{kind:"tagged", body:"+"}, {kind:"chain", first:{kind:"q"}, rest:"<invalid_sequence_access>"}]` — the inner group's branch 0 wears template 0 (`tagged`) and its branch 1 wears template 1 (`chain`), while the lifted spelling `o step*` / `step := op o | q` yields the correct `rest: [["+", "b"], {kind:"q"}]`.**
+### ⛔ `.96` — `todo` (owned by `.189` since 2026-12-23: the same defect, measured on all ten grammars there; this leaf closes with it. Was: ROUTED + PARKED — codegen/interpreter typing tier; opened 2026-09-04 by `SV-CORPUS-GRAD.3.41`, `PGEN-SV-CORPUS-GRAD-0368`) — **AN INLINE ALTERNATION INSIDE A QUANTIFIER, INSIDE AN ANNOTATED MULTI-ALTERNATIVE RULE, IS TYPED WITH THE ENCLOSING RULE'S PER-ALTERNATIVE TEMPLATES: `s := t -> {kind:"tagged", body:$1} | o ( op o | q )* -> {kind:"chain", first:$1, rest:$2}` on `a+b!` yields `rest: [{kind:"tagged", body:"+"}, {kind:"chain", first:{kind:"q"}, rest:"<invalid_sequence_access>"}]` — the inner group's branch 0 wears template 0 (`tagged`) and its branch 1 wears template 1 (`chain`), while the lifted spelling `o step*` / `step := op o | q` yields the correct `rest: [["+", "b"], {kind:"q"}]`.**
 
 - **REPRODUCE / ISSUE (measured 2026-09-04, interpreter `--interpret-parse … --interpret-parse-ast-json`, `ast_pipeline` at `2d4ac32c6812ac54…`).** Tracked reproducer `docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/` — `inline_alt.ebnf` (the defect), `lifted.ebnf` (the workaround), `in.txt` = `a+b!`. Both grammars ACCEPT; the typed ASTs differ exactly as quoted above (`INTERPRET-PARSE: … accepted=true` on both; the `inline_alt` tree carries `<invalid_sequence_access>` in `rest[1].rest`). First seen on the shipped SV grammar: `expression_base`'s chain spelled `expression_operand ( binary_operator attribute_instance* expression_operand | inside_operator )*` typed the first binary step of `always_comb y = b & c | d ^ e;` as `{kind: "tagged_union", body: {kind: "bitwise_and"}}` — `expression_base`'s alternative-0 template applied to the group's branch 0 — on an `inside`-free control whose tree had to stay byte-identical (`rust/target/s341/g_inline_alt.ebnf`, interpreter AST JSON HEAD vs candidate, `first diff at …/rest/0`).
 - **ROOT CAUSE (WHY + WHERE) — NOT YET LOCATED; the tell is exact.** The inner group's alternatives are numbered 0/1 and receive the outer rule's templates 0/1 by INDEX, so the typing pass resolves *"which annotation template applies to Alternative branch N"* against the nearest annotated RULE rather than the alternation node that produced N. `<invalid_sequence_access>` is the existing corruption class (`SV-AST-SHAPE-FIDELITY.2.4`, TOOLBOX §1.2 entry-relative dumps) on the `rest: $2` of a template whose `$2` does not exist for the single-element branch. The EBNF frontend refuses an inline `->` inside a group (`EBNF-FRONTEND-SILENT-TRUNCATION.4`, *"the lift workaround"*), which is the same lift this defect needs — so the frontend already knows an inline group cannot carry its own template; what it does not refuse is a group that silently BORROWS one. Owner to locate: the return-annotation realization for `Alternative` nodes nested under `Quantified` inside an annotated rule (interpreter `parse_harness_interpreter.rs` AND the codegen emission — the two are held byte-identical by the differential gate, so both sides are expected to carry it; the codegen side is UNMEASURED here).
@@ -24267,7 +24267,7 @@ cross) and a new blocking doctrine.
   an inline alternation led a quantified iteration. It lifted each alternation into a named rule and left the engine
   as it was. `rust/src/ast_shape_contract.rs` has checks that name the marker, for example one that refuses
   `/scope/select` holding it.
-- **Census, 2026-12-22, nine of the ten shipped grammars** (`docs/tasks/artifacts/engine_universal_services/c189_inline_or_census.py`).
+- **Census, 2026-12-22 and 2026-12-23, the ten shipped grammars** (`docs/tasks/artifacts/engine_universal_services/c189_inline_or_census.py`).
   - **Method.** Each grammar's parser-path gen-AST (`--generate-parser --dump-gen-ast`, debug `ast_pipeline` of the
     `5303d412f` tree) is read under the memory guard. Every Or other than its rule's top-level one is inline. A place
     is an inline alternative whose index has a template of its rule.
@@ -24284,6 +24284,24 @@ cross) and a new blocking doctrine.
     | `vhdl` | 225 | 2 | 2 | 2 | 224 MB |
     | `systemverilog_preprocessor` | 378 | 10 | 2 | 4 | 403 MB |
     | `regex` | 641 | 88 | 27 | 38 | 819 MB |
+    | `systemverilog` | 1897 | 15 | 12 | 18 | 1,523 MB |
+
+    `systemverilog` was read on 2026-12-23 with the debug `ast_pipeline` of the `9cc571eb6` tree (`45036aedd8ea`), the
+    others on 2026-12-22. Of its 18 places, 13 sit inside a lookahead (8 rules), and 1 is discarded by its template:
+    `event_expression`'s `[$1, $2::2*]` keeps element 2 of each step, the expression, and drops the separator `( or |
+    , )` where the wrong template lands (`posedge a or posedge b, c` gives the three expressions). **4 move a released
+    tree** (release `parseability_probe` of 2026-12-18, SystemVerilog `1.0.256`, both IEEE 1800 profiles):
+    - `class_property`'s const arm, `( assign ( class_new | constant_expression ) )?`, both alternatives. `const local
+      int X = 5;` gives `init: {kind: "const", qualifiers: "<invalid_sequence_access>", data_type:
+      "<invalid_sequence_access>", name: "<invalid_sequence_access>", init: []}`, and `= new("events")` gives `init:
+      {kind: "decl", qualifiers: <the constructor call>, body: "<invalid_sequence_access>"}`. New: ledger `SV-0164`.
+    - `randomize_call`'s variable list and 2023's `extends c(default)`: `{items: {items: "<invalid_sequence_access>"}}`.
+      These two are `SV-0162` (`SV-AST-SHAPE-FIDELITY.23`, found 2026-12-18), the same defect. `randomize(null) with
+      {…}` is right (`items: "null"`, the alternative without a template); `randomize(a)` without `with` reads as a call
+      of a task named `randomize` and never reaches the rule.
+  - **Ledger.** `SV-0164`, `VHDL-0014` (`sign`), `VHDL-0015` (`exit when`) and `RTL-FE-0003` (`import p::*`), each
+    re-measured on 2026-12-23 on VHDL `1.0.11` and rtl_frontend `1.0.6` with the same probe; `SV-0162`'s root cause now
+    names this leaf.
 
   - **Which of the 45 places can move a tree.**
     - 31 are under a `$text` or constant template (`true`, `[]`), which ignores the children. None can move a tree.
@@ -24339,16 +24357,23 @@ cross) and a new blocking doctrine.
     - Interpreter: `parse_or` gains `top_level` (true from `parse_rule_body`, false from `parse_node`), and
       `resolve_branch_annotation` takes it.
     - The `-> $1` default for a single-element alternative is kept on both.
+- **This leaf owns `.96`.** `.96` (opened 2026-09-04) is the same defect. It was parked behind the SystemVerilog lane lock,
+  which the director lifted on 2026-12-16. `.189` was opened without that search; `.96` closes with this leaf.
+  `SV-AST-SHAPE-FIDELITY.23` planned to lift its two groups into named rules. The engine repair makes that edit
+  unneeded, so `.23` waits for this leaf. `TOOLBOX.md` §1.5d gives the lift as the fix at every site, and changes with
+  the repair.
 - **Consumers told.** Nexsim (VHDL), 2026-12-22, answered that no Nexsim code reads `sign`, `condition_or_label` or
   `binop_chain`: it has no VHDL front end yet. RTLSyn (rtl_frontend) has no session on this host; its record is the
   rtl_frontend book's `import_declaration` row.
 - **To do, in order.**
-  1. The census of `systemverilog` (702,041 bytes), after the push, under the guard. Its peak scales from regex's
-     819 MB for 310,296 bytes; that is an estimate, not a measurement.
+  1. ✅ The census of `systemverilog`, 2026-12-23 (above): 1,523 MB peak by `/usr/bin/time -l`, 89 s; the guard read
+     1,337 MB and 92 s.
   2. Locate the codegen's lookup and repair both backends together, since the interpreter mirrors the codegen. Pin the
      repair on both with a combinator case.
   3. If a shipped parser's tree moves, the repair is a release of that parser: an emission change owes the
-     re-derivation chain.
+     re-derivation chain. Trees move in SystemVerilog, VHDL and rtl_frontend. The emitted parsers of `ebnf`,
+     `systemverilog_preprocessor` and `regex` also have places, with no tree moved on the texts read; the chain's sweeps
+     say whether one moves. SystemVerilog's release is `1.0.257`, with `SV-AST-SHAPE-FIDELITY.19` to `.25`: one chain.
 - **Neutrality.** The repair is in the engine only, with no grammar identifier.
 - **Owed to GRAMORPH** with the answer to point 3.
 

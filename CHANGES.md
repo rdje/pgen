@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-23 — PGEN-ENGINE-UNIVERSAL-SERVICES-0252 (leaf ENGINE-UNIVERSAL-SERVICES.189: the census of the ten grammars and the ledger; LIVE-DOC-CONTAINMENT.14: the SystemVerilog book's code spans)
+
+- `.189`'s census read SystemVerilog, the tenth shipped grammar: 18 places where an inline group's alternative takes its rule's template. 13 sit inside a lookahead and 1 is discarded by its template; 4 move a released tree. `class_property`'s initializer holds the rule's own template, `const local int X = 5;` (new ledger `SV-0164`); `randomize(a) with {…}` and 2023's `extends c(default)` lose their contents (`SV-0162`, already open).
+- Ledger rows for the other two families, re-measured on VHDL `1.0.11` and rtl_frontend `1.0.6`: `VHDL-0014` (`+v`), `VHDL-0015` (`exit when`), `RTL-FE-0003` (`import p::*`). The VHDL book's claim that the leading sign is unaffected is corrected.
+- `.189` owns `ENGINE-UNIVERSAL-SERVICES.96`, the same defect opened 2026-09-04. Its engine repair replaces `SV-AST-SHAPE-FIDELITY.23`'s planned grammar lift, and rides SystemVerilog `1.0.257` with `.19` to `.25`.
+- The SystemVerilog book: 60 stray backticks and 9 code spans reading as prose, on four pages, now 0 and 0 (`LIVE-DOC-CONTAINMENT.14`). The paste-token passage rendered code and prose swapped; each repaired span was read in the render.
+
 ## 2026-12-23 — PGEN-ANNOTATION-CONTRACT-0029 (leaf ANNOTATION-CONTRACT.17: the left-recursion pass retracts the annotations of the rules it deletes)
 
 - The direct-left-recursion normalization creates `<rule>_lr_alt<N>` rules and deletes them once the plan has folded them into the base rule. Their annotations stayed, and the validator reported each template as one of a missing rule: 19 `W_RET_RULE_NOT_FOUND` on SystemVerilog, each naming a rule no author wrote. The retraction now removes the deleted rules' entries from the five per-rule annotation maps.

@@ -87,6 +87,12 @@ The rtl_frontend parser carries two version axes:
 | 1.0.0 | 1.0.1 | **RTL-FE-Slice-1..7** — initial 156-annotation baseline. Dispatch wrappers (design_item/package_item/module_item/generate_item), keyword leaves, expression dispatch + 10-rule binop_chain hierarchy, declarations + module structure, parameter/port rules, module instantiation/ports/statements/signals/datatypes mass batch. **NOTE:** the ten `binop_chain` levels' `rest` shape in this baseline was defective for multi-operand input (`RTL-FE-0001`, the inline-alternation-`$N` `"<invalid_sequence_access>"` malformation) — see schema `2` for the correction. |
 | 0.1.0 | 1.0.0 | Foundation baseline. Grammar (`grammars/rtl_frontend.ebnf`) un-annotated except for `rtl_frontend_file -> {type, items}` root. AST dump is the recursive-envelope shape across all rules. |
 
+## Known wrong trees in release 1.0.6 (planned for the next release)
+
+- `RTL-FE-0003`: `import p::*;` gives `member: {member: "<invalid_sequence_access>", package: "<invalid_sequence_access>"}`,
+  where `import p::x;` gives `x`. The cause is in the engine: an inline group's first alternative takes its rule's
+  template (`ENGINE-UNIVERSAL-SERVICES.189`, measured 2026-12-22 and 2026-12-23).
+
 ## Release 1.0.6 / Contract 1.0.6 Highlights — ENGINE-UNIVERSAL-SERVICES.163, .164, .178 and .179 (2026-12-18): memory in line with the depth, and a deep text refused (schema stays 3)
 
 - **Memory** (`.163`). Peak footprint of `assign y = (…(a)…);` in a module, one parse at a time:

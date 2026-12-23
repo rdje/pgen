@@ -291,10 +291,10 @@ each one a sentence of the standard that a corpus row had been failing on:
   block comment stays, and a `//` inside a string literal is the string's. OpenTitan writes this in its
   `` `DV_CHECK_RANDOMIZE_WITH_FATAL(req, … // TODO … ) `` calls and in RTL assertion macros: four corpus
   rows moved `fail → pass` under the pipeline and none the other way.
-- **The paste token joins its sides in an object macro too** (§22.5.1: *"A `` delimits lexical tokens
-  without introducing white space"*): `` `define YUCK /``* garbage *``/ `` expands to a comment, as a
+- **The paste token joins its sides in an object macro too** (§22.5.1: *"A ``` `` ``` delimits lexical tokens
+  without introducing white space"*): ``` `define YUCK /``* garbage *``/ ``` expands to a comment, as a
   function macro's substitution always did. In a source line the token stays for the parser to judge.
-- **A well-formed `` `line `` directive is consumed** (§22.12: *"the `line directive shall set the line
+- **A well-formed `` `line `` directive is consumed** (§22.12: *"the `` `line `` directive shall set the line
   number and file name of the following line"*). The expansion stage is the tool that maintains the current
   file and line, so `` `__FILE__ `` and `` `__LINE__ `` after it read the assigned location, the event log
   records the directive (`line_directive`), and the parser never sees it. A malformed one — a level other
@@ -379,7 +379,7 @@ each one a sentence of the standard that a corpus row had been failing on:
   the parser reads. An undefined name is refused as *"neither a defined macro nor a compiler directive"* (§22.5.1
   gives a usage its meaning by substitution — no definition, no derivation; a vendor's own directive falls under
   the same sentence), a function-like macro used bare or with an argument list the file never closes under
-  *"the parentheses are always required in the macro call"* and Syntax 22-3, a `` `" `` / `` `\`" `` / `` `` ``
+  *"the parentheses are always required in the macro call"* and Syntax 22-3, a `` `" `` / `` `\`" `` / ``` `` ```
   outside macro text as no token of the language, and an `` `end_keywords `` that closes no region under 1364-2005
   §19.11 *"must be paired"*. Through `1.0.250` the stage kept the leftover as written and the SV grammar's
   `compiler_directive` residue — the RAW lane's design, an opaque backtick line accepted so an unexpanded file
@@ -423,22 +423,22 @@ Four more landed with `SVPP-EXPANSION.6b.5`, each named by a row of the disposit
 The same slice found a defect no parser could see: the formal-list scanner treated an apostrophe as
 a string quote — SystemVerilog has none (§5.9) — so `` `define DV_FCOV_INSTANTIATE_CG(NAME_, COND_ =
 1'b1, ARGS_ = ()) `` had been read as *two* formals since the scanner's first commit, a third actual
-dropped without a word and `` new``ARGS_ `` pasted into the legal identifier `newARGS_`. Only a rule
+dropped without a word and ``` new``ARGS_ ``` pasted into the legal identifier `newARGS_`. Only a rule
 that *refuses* (extra actuals) made it visible; the fix moved four OpenTitan files to `pass`.
 
 **The order around a paste** (`SVPP-EXPANSION.5`(i)). A ``` `` ``` token *"delimits lexical tokens
 without introducing white space, allowing identifiers to be constructed"* (§22.5.1), and the identifier
-being constructed is very often a **macro name**: UVM's `` `uvm_pack_``TYPE``(ARG, p) ``, OpenTitan's
-`` `dv_``SEV_(…) ``, Surelog's `` ```rname``_ADR ``. Two rules decide what such a chain means, and both
+being constructed is very often a **macro name**: UVM's ``` `uvm_pack_``TYPE``(ARG, p) ```, OpenTitan's
+``` `dv_``SEV_(…) ```, Surelog's ```` ```rname``_ADR ````. Two rules decide what such a chain means, and both
 are Verilator's measured readings (its own `t_preproc.v` goldens) and sv2v's:
 
-- **An operand that is a defined macro usage is expanded before the join.** `` `A``b```C `` with
-  `` `A `` = `a` and `` `C `` = `c` is `abc`; `` XXS_```SOME `` with `` `SOME `` = `some` is
-  `XXS_some`; `` `XTYPE``_frame `` with `` `XTYPE `` = `sonet` is the identifier `sonet_frame` — and
+- **An operand that is a defined macro usage is expanded before the join.** ```` `A``b```C ```` with
+  `` `A `` = `a` and `` `C `` = `c` is `abc`; ```` XXS_```SOME ```` with `` `SOME `` = `some` is
+  `XXS_some`; ``` `XTYPE``_frame ``` with `` `XTYPE `` = `sonet` is the identifier `sonet_frame` — and
   stays one even when a macro named `sonet_frame` exists, because the joined text is not looked up
   again.
 - **An undefined usage joined by a paste is looked up as the whole constructed name, in place.**
-  `` `QA``_b `` with no `QA` and a `QA_b` is `` `QA_b ``'s expansion; `` `CHOICE_``FOO```SUFFIX `` with
+  ``` `QA``_b ``` with no `QA` and a `QA_b` is `` `QA_b ``'s expansion; ```` `CHOICE_``FOO```SUFFIX ```` with
   `` `SUFFIX `` = `_MAGIC` is `` `CHOICE_FOO_MAGIC ``'s — not `` `CHOICE_FOO `` followed by `_MAGIC`,
   which is what the engine produced until this slice (`1_MAGIC`, a token no parser accepts) because the
   substitution step had deleted the pastes before the rescan could see what they joined. A constructed
@@ -473,10 +473,10 @@ expansion shall include the quotation mark, substitution of actual arguments, an
 macros"* — three things. The engine did the first two, on one of its two paths: the renderer lived in the
 function-macro substitution step, so an OBJECT macro's region was never rendered at all (OpenTitan's
 `` `define SSCTRL_PATH `"`SSCTRL_HPATH`" `` reached the parser with its markers on and was refused inside
-`{`SSCTRL_PATH, ".", signal}`), and a usage embedded in a region — through an actual (`` `stringify(`name1) ``)
+`` {`SSCTRL_PATH, ".", signal} ``), and a usage embedded in a region — through an actual (`` `stringify(`name1) ``)
 or in the body (`` `"`SSCTRL_HPATH`" ``) — was never expanded because the rescan does not enter a string. The
 escaped quote `` `\`" `` was mis-rendered too: the close scan matched its last two bytes, so the clause's own
-`` `define msg(x,y) `"x: `\`"y`\`"`" `` came out as `"left side: `\"right side`\""` where the clause prints
+`` `define msg(x,y) `"x: `\`"y`\`"`" `` came out as `` "left side: `\"right side`\"" `` where the clause prints
 `"left side: \"right side\""`. One renderer now does all three, in the rescan, for both paths, and it applies to
 expansion text only:
 
@@ -508,14 +508,14 @@ comparison is re-runnable (`docs/tasks/artifacts/svpp_expansion/string_region/pr
 
 **A plain string in macro text is opaque** (`SVPP-EXPANSION.5`(k)). The same clause that defines the `` `" `` form
 says of a plain one: *"the use of " always starts a string literal and must have a terminating ". Any characters
-embedded inside this string literal, including `", become part of the string in the replaced macro text"* — and its
+embedded inside this string literal, including `` `" ``, become part of the string in the replaced macro text"* — and its
 own worked example is `` `define H(x) "Hello, x" ``, which *"will print: Hello, x"*. The engine had been substituting
 a formal there, which is Icarus's reading and which MANGLES a message whose prose happens to be a formal's name — the
 census read 66 such sites against 6 that rely on it: iverilog's `` `define check(value, expected, error) `` printed
 `"  8'h5 %0h, got %0h"` for `"  expected %0h, got %0h"`, OpenTitan's `pwrmgr_base_vseq.sv` printed `"in %0d fast clock
 cycles_before_rst_lc_src"`, UVM's field macros warned about `"UVM_ALL_ON|UVM_HEX"` instead of `"FLAG"`. The six
 that rely on substitution are design code written for commercial simulators — OpenTitan's
-`` "tb.dut.gen_classes[``i``].u_accu.u_prim_count.cnt_q[0]" ``, where the paste tokens MARK the formal — so the two
+``` "tb.dut.gen_classes[``i``].u_accu.u_prim_count.cnt_q[0]" ```, where the paste tokens MARK the formal — so the two
 tool readings are the named values of one policy, with the standard's as the default:
 
 ```text

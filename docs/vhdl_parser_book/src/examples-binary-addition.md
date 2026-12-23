@@ -177,6 +177,13 @@ for the optional unary `+`/`-` (`(plus | minus)?` in
 **deliberately left as an inline optional** by the `VHDL-0001` fix
 because it is not an iteration lead and was empirically unaffected.
 
+⛔ **Corrected 2026-12-22 (measured on `1.0.11`, ledger `VHDL-0014`).** The
+optional is affected for `+`. `v := +v;` gives `sign: {type: "binop_chain",
+level: "additive", sign: [[], "+"], lhs: "<invalid_sequence_access>", rest:
+"<invalid_sequence_access>"}`: the group's first alternative takes the rule's own
+template. `v := -v;` gives `sign: [[], "-"]`, as written. The repair is the
+engine's (`ENGINE-UNIVERSAL-SERVICES.189`), in the next release.
+
 ## Walker code — the left-fold
 
 ```rust

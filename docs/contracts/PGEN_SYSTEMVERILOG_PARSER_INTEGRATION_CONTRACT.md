@@ -2068,6 +2068,10 @@ plus a closed list of spellings (`docs/decisions/project_sv_opt_in_tolerance_pro
   the node of `q.sum() with (…)`: A.8.2's `array_method_name` takes any method name, and the tie goes to the built-in.
 - `SV-0162`: `obj.randomize(v, w) with (v) { … }` and `std::randomize(y) with { … }` lose their variables
   (`args: {items: {items: "<invalid_sequence_access>"}}`), and under `sv_2023` so does `class c extends b(default);`.
+- `SV-0164`: a constant class property's initializer, `const local int X = 5;`, is `init: {kind: "const", qualifiers:
+  "<invalid_sequence_access>", …}`, the rule's own template; `= new(…)` gives `{kind: "decl", …}`. `SV-0162` and `SV-0164`
+  have one cause, an inline group's alternative that takes its rule's template, and one engine repair
+  (`ENGINE-UNIVERSAL-SERVICES.189`).
 - `SV-0163`: `c::m` with `c` a class gives `{kind: "package_scope", body: {kind: "package", name: c}}`, as `pk::m` does with
   `pk` a package: read the label as "a name before `::`".
 - `SV-AST-SHAPE-FIDELITY.25`: three lists come as a head and a tail (`for (int j = 0, k = 1; …)`, the productions of a

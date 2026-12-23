@@ -1023,6 +1023,10 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
   (`docs/systemverilog/2023/md/section-Annex_A-normative-formal-syntax.md:179`).
 - **Repair, planned.** The toolbox's one: each group lifted into a named rule without a template, so `args` is the list of
   names, `null`, or `default` as written. With `.22`, so that `obj.randomize(v)` without `with` gives the same node as with it.
+- **Re-planned 2026-12-23.** The defect is the engine's, `ENGINE-UNIVERSAL-SERVICES.189` (the census of all ten
+  grammars is there). Its repair gives the group's alternatives their default, `-> $1`, in every family at once, so the
+  grammar needs no lift. This leaf waits for it and checks the four forms on the release. The same census found
+  `class_property`'s initializer wrong in the same way (`SV-0164`).
 - **Done when** the census reads `exposed=0`, the four forms above give their names, and a release note says so.
 
 ### `.24` — A class named before `::` is called a package (`todo`, opened 2026-12-18; ledger `SV-0163`; planned: release `1.0.257`)

@@ -207,7 +207,7 @@ Each is a bare `{kind}` object (no body) — the keyword token is redundant with
 | `case_statement` | `{value, alternatives}`. |
 | `case_statement_alternative` | `{choices, body}`. |
 | `loop_statement` (3 kinds) | `{kind: "while", condition, body}` / `{kind: "for", var, range, body}` / `{kind: "infinite", body}`. |
-| `exit_statement` | `{condition_or_label}`. ⛔ With `when`, `condition_or_label` today holds `{condition_or_label: <condition>}`, one level too deep; `exit l;` is right (measured 2026-12-22, `ENGINE-UNIVERSAL-SERVICES.189`). |
+| `exit_statement` | `{condition_or_label}`. ⛔ With `when`, `condition_or_label` today holds `{condition_or_label: <condition>}`, one level too deep; `exit l;` is right (measured 2026-12-22, `ENGINE-UNIVERSAL-SERVICES.189`, ledger `VHDL-0015`). |
 | `wait_statement` | `{timeout}` — the optional `for expression` clause. |
 | `assert_statement` | `{condition, report, severity}`. |
 | `report_statement` | `{message, severity}`. |
