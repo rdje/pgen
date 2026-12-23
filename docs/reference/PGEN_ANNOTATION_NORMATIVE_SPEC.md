@@ -709,7 +709,9 @@ Normative runtime leverage behavior for semantic annotations:
     - With `["left: power", "left: star slash", "left: plus minus", …]` they are `((1-2)-3)` and `((2*3)+1)`.
     - A rule whose right operand is another rule (`e := e "-" num | num`) folds from the left without it.
     - `@associativity: right` and `@precedence: [9, 1]` on `e := e "-" e | num` leave `(1-(2-3))` as it is.
-    - A table that leaves an alternative without a level is refused, but by a panic: `ENGINE-UNIVERSAL-SERVICES.193`.
+    - A table that leaves an alternative without a level refuses the grammar when it loads, with an error that names the
+      rule and the alternative: exit 1 on the command line, `InterpretError::Load` from `interpret_parse`. Until
+      2026-12-23 it was a panic, exit 101 (`ENGINE-UNIVERSAL-SERVICES.193`).
   - SC-06 branch weighting/selection Tier-4 contract:
     - branch-policy payload validation:
       - invalid payloads must emit `W_SEM_INVALID_BRANCH_POLICY_PAYLOAD`,
@@ -1070,18 +1072,26 @@ semantic codes that were already emitted, and it listed one retired code as stab
   - `W_SEM_UNKNOWN_DIRECTIVE`
   - `W_SEM_UNSATISFIABLE_VALUE_DOMAIN`
 
-When a diagnostic is shown, today (measured 2026-12-22 on the debug `ast_pipeline` of the `5303d412f` tree, with
-`r := "a" "b" -> $0::1`, whose diagnostic is the error `E_RET_WHOLE_MATCH_NOT_COMPOSABLE`):
+When a diagnostic is shown (since 2026-12-23, `ENGINE-UNIVERSAL-SERVICES.190`; measured on the debug `ast_pipeline`
+`9a9fe8f7e137` with `r := "a" "b" -> $0::1`, whose diagnostic is the error `E_RET_WHOLE_MATCH_NOT_COMPOSABLE`):
 
-- Outside strict mode, that is with neither `CI` nor `PGEN_STRICT_ANNOTATION_VALIDATION` set true, no diagnostic is
-  printed unless `--trace` is given, and generation goes on, even for an error: the grammar above generates with
-  exit 0 and no message.
-- In strict mode, generation fails with exit 1 and prints only the counts: "Annotation validation failed: 1
-  error(s), 0 warning(s)". The code and the rule are printed only under `--trace`.
-- An emitter that must see its mistakes sets `PGEN_STRICT_ANNOTATION_VALIDATION=1` and passes `--trace`; the
-  trace grows with the grammar, so on a large one it is long.
-- An error that is silent outside strict mode, and a failure that names neither code nor rule, are defects of
-  the tool, not of this contract: `ENGINE-UNIVERSAL-SERVICES.190`.
+- Every error-class diagnostic is printed on standard error, in every mode, with its code, its rule and the number of
+  the rule's annotation, counted from 1, then the annotation's text. A diagnostic with no annotation number says only
+  the rule (`error[CODE]: rule 'R': message`):
+
+  ```text
+  error[E_RET_WHOLE_MATCH_NOT_COMPOSABLE]: rule 'r', annotation 1: Cannot apply extraction ('::') to the whole-match `$0`/`$text`: it is a flat string with no elements to index. Use `$1`..`$N` to compose on a captured child.
+    -> $0::1
+  ```
+
+- Outside strict mode, that is with neither `CI` nor `PGEN_STRICT_ANNOTATION_VALIDATION` set true, generation goes on
+  after the lines: the grammar above generates with exit 0.
+- In strict mode, generation fails with exit 1 after the lines: "Annotation validation failed: 1 error(s), 0
+  warning(s); each error is printed above. …".
+- Warnings are printed only under `--trace`: the ten shipped grammars print 5,268 of them and no error (measured
+  2026-12-22 and 2026-12-23).
+- Until 2026-12-23 an error was silent outside strict mode, and strict mode printed only the counts; the code and the
+  rule were in the trace alone.
 
 Strict mode behavior:
 - Strict mode warning promotion is policy-controlled, not blanket:

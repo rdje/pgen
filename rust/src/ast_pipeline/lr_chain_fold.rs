@@ -361,7 +361,7 @@ pub fn chain_operator(
     let Some(kinds) = operator_kinds else {
         return Err(format!(
             "ENGINE-UNIVERSAL-SERVICES.168: rule '{rule}' alternative {alt_index} has no level: its template's `kind` \
-             ({own_kind:?}) is not in `@operator_levels`, and its first part after any lookahead is no rule whose every              alternative returns a `kind`"
+             ({own_kind:?}) is not in `@operator_levels`, and its first part after any lookahead is no rule whose every alternative returns a `kind`"
         ));
     };
     let missing: Vec<&str> = kinds

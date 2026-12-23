@@ -4567,7 +4567,7 @@ mod tests {
         assert!(profiles.contains(&"narrow"), "the declared gating profile must report: {profiles:?}");
         assert!(
             profiles.contains(&UNDECLARED_PROFILE_SENTINEL),
-            "the undeclared-profile state must report — it is where EVERY gated rule vanishes at              once: {profiles:?}"
+            "the undeclared-profile state must report — it is where EVERY gated rule vanishes at once: {profiles:?}"
         );
         // Reported under the profile that GATES the target, never under the one that keeps it.
         assert!(!profiles.contains(&"wide"), "must NOT report where the target is live: {profiles:?}");

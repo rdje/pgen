@@ -4263,6 +4263,38 @@ mod tests {
         );
     }
 
+    /// `ENGINE-UNIVERSAL-SERVICES.193`: a grammar the left-recursion rewrite refuses is refused with an error the caller
+    /// reads, `InterpretError::Load`, not a panic that unwinds the caller's thread. The template writes no `kind`, so
+    /// alternative 0 has no level of `@operator_levels` (one of the rewrite's three refusals; through `-0029` each was a
+    /// `panic!`, and the command line exited 101).
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn eus193_a_grammar_the_left_recursion_rewrite_refuses_is_a_load_error_not_a_panic() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test_scratch/eus193_levels");
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let grammar = dir.join("lr_levels.ebnf");
+        std::fs::write(
+            &grammar,
+            concat!(
+                "@operator_levels: [\"right: minus\"]\n",
+                "@entry: true\n",
+                "e := e \"-\" e -> {op: \"minus\", left: $1, right: $3} | num -> $1\n",
+                "num := /[0-9]+/ -> $0\n",
+            ),
+        )
+        .expect("write grammar");
+        let outcome = std::panic::catch_unwind(|| interpret_parse(&grammar, "1-2", &InterpretOptions::default()));
+        let result = outcome.expect("the left-recursion rewrite panicked on a grammar it refuses");
+        match result {
+            Err(InterpretError::Load(message)) => assert!(
+                message.contains("rule 'e' alternative 0 has no level"),
+                "the refusal names the rule and the alternative: {message}"
+            ),
+            Err(other) => panic!("not a load error: {other:?}"),
+            Ok(outcome) => panic!("a grammar whose alternative has no level was read: accepted={}", outcome.accepted),
+        }
+    }
+
     /// `ENGINE-UNIVERSAL-SERVICES.176`: a profile the grammar does not declare is a setup error on every gen-AST door
     /// (the plain reading, the reading with selections, the refusal reading) and on the path door, before any
     /// reading; an alias, a declared name and no profile read as before; an unprofiled grammar takes any name.

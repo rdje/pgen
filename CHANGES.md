@@ -1,5 +1,12 @@
 # CHANGES.md
 
+## 2026-12-23 — PGEN-ENGINE-UNIVERSAL-SERVICES-0253 (leaves ENGINE-UNIVERSAL-SERVICES.193: the left-recursion rewrite's refusals are errors, not panics; ENGINE-UNIVERSAL-SERVICES.190: an annotation error is printed with its code and rule in every mode)
+
+- An `@operator_levels` table that leaves an alternative without a level, and the rewrite's two other refusals, panicked: `--interpret-parse`, `--generate-parser` and `--lint-grammar` exited 101 at `src/ast_pipeline/mod.rs:5176`. They are now returned as errors: the command line prints `Error: … rule 'e' alternative 0 has no level: …` and exits 1, and `interpret_parse` returns `InterpretError::Load`. A new test fails on the old code (the panic) and passes on the change.
+- An annotation error was silent outside strict mode, and strict mode printed only the counts. Every error is now printed on standard error, in every mode, as `error[CODE]: rule 'R', annotation N: message` with the annotation beneath it (a diagnostic without a number says only the rule); strict mode still exits 1, and warnings stay behind `--trace`. The ten shipped grammars have no annotation error; SystemVerilog, the tenth read, prints 2,195 warnings and no error.
+- Measured: every generated artifact re-derives byte-identically; the library suite (1,643 passed), both harness suites and clippy pass; both backends agree on 277 inputs. After the hook refused the first commit (a literal the engine-neutrality register lacks), the changed tests, clippy and tier 2 ran again on the final tree.
+- The rewrite's refusal and a test's message each held a run of 14 spaces; both now read with one.
+
 ## 2026-12-23 — PGEN-ENGINE-UNIVERSAL-SERVICES-0252 (leaf ENGINE-UNIVERSAL-SERVICES.189: the census of the ten grammars and the ledger; LIVE-DOC-CONTAINMENT.14: the SystemVerilog book's code spans)
 
 - `.189`'s census read SystemVerilog, the tenth shipped grammar: 18 places where an inline group's alternative takes its rule's template. 13 sit inside a lookahead and 1 is discarded by its template; 4 move a released tree. `class_property`'s initializer holds the rule's own template, `const local int X = 5;` (new ledger `SV-0164`); `randomize(a) with {…}` and 2023's `extends c(default)` lose their contents (`SV-0162`, already open).

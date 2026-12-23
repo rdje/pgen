@@ -3,12 +3,12 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_identity.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "PGEN-ANNOTATION-CONTRACT-0029: derive_margins.sh on both census files unchanged (debug 2.12x, release 16.57x; separations 5.55x, 7.32x); mod.rs moved by the retraction of retracted rules' annotations (emission byte-identical, tier 2) and one test",
-    "verified_at_commit": "34e38f86cb35fc7e965be2439ec17a62fb2ac00f",
+    "confirmed_by": "PGEN-ENGINE-UNIVERSAL-SERVICES-0253: derive_margins.sh re-run on both census files, tightest margins 2.12x and 16.57x unchanged; the slice returns the left-recursion refusals as errors",
+    "verified_at_commit": "89c3fb094026c6af7f4972704ccaf0ad86ceab86",
     "inputs": {
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_debug_96MiB.txt": "c59db06daa8f67559c0c1145790d4b69de7d45f0d666bb80ddc2db1bd6d9689b",
       "docs/tasks/artifacts/engine_universal_services/eus79a_per_frame_census/census_release_96MiB.txt": "9e0af14d880a68a704e59e50f55db16ee494c43996a51faa56243d094b926713",
-      "rust/src/ast_pipeline/mod.rs": "1a90e54c29d677430383e3797623160535aede3fc3de51b2ef4c0af1c4086c9a",
+      "rust/src/ast_pipeline/mod.rs": "42832fa46ce24420d2ba39d7acc5eef5008caaa80ea95dd3298cad0b9066a218",
       "rust/src/dedicated_parse_stack.rs": "6524e327bf3c8392dffe7e1a846de29e00f2d5ce3d297e11e77642ec6de54db9"
     }
   },

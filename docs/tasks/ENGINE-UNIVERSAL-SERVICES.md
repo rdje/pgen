@@ -24064,7 +24064,7 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Told to GRAMORPH 2026-12-22**, with this commit's id.
 
-### ⛔ `.193` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — three grammar refusals of the left-recursion rewrite are panics, not errors
+### ✅ `.193` — `done` 2026-12-23 (`-0253`, with `.190`; ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — three grammar refusals of the left-recursion rewrite are panics, not errors
 
 - **Measured 2026-12-22** on the debug `ast_pipeline` of the `5303d412f` tree. The grammar is
   `e := e "-" e -> {op: "minus", left: $1, right: $3} | num -> $1` under `@operator_levels: ["right: minus"]`.
@@ -24099,6 +24099,63 @@ cross) and a new blocking doctrine.
   - Carry the three refusals out as errors, to `InterpretError::Load` and to a non-zero exit with the message alone.
   - Test the grammar above on the three commands and on `interpret_parse`.
   - The shipped grammars generate byte-identical parsers, since no shipped grammar is refused.
+- **The change (`-0253`), as prepared.** `rewrite_lr_chain_annotations`, `apply_left_recursive_chain_plan` and
+  `eliminate_left_recursive_patterns` return `Result<_, String>`; the three refusals are `return Err(refusal)` and travel
+  up with `?`; `transform_from_raw_ast` makes the refusal its `anyhow` error. `interpret_parse`'s loader already turns a
+  normalization error into `InterpretError::Load("normalization: …")`, and the command line prints `Error: …` and exits 1.
+- **The test.** `eus193_a_grammar_the_left_recursion_rewrite_refuses_is_a_load_error_not_a_panic`
+  (`rust/src/parse_harness_interpreter.rs`, cfg `ebnf_dual_run`): `interpret_parse` on the grammar above, under
+  `catch_unwind`, must return `InterpretError::Load` holding "rule 'e' alternative 0 has no level".
+- **Measured 2026-12-23** (`rust/target/eng171/eus193/chain.sh`, 03:25 to 04:43, one chain with `.190`):
+
+  | Step | Result | Peak | Time |
+  | --- | --- | --- | --- |
+  | before: HEAD's `mod.rs` with the test | fails: "the left-recursion rewrite panicked on a grammar it refuses"; the panic at `src/ast_pipeline/mod.rs:5176:45` | 5,498 MB | 122 s |
+  | after | passes, with `.190`'s two tests | 4,303 MB | 153 s |
+  | the three commands, before (debug `ast_pipeline` `45036aedd8ea`, the `9cc571eb6` tree) | `--interpret-parse`, `--generate-parser`, `--lint-grammar`: each exits 101, "panicked at src/ast_pipeline/mod.rs:5176:45" | | |
+  | the three commands, after (`9a9fe8f7e137`) | each exits 1 and prints `Error: ENGINE-UNIVERSAL-SERVICES.168: rule 'e' alternative 0 has no level: …`, with no panic; `--generate-parser` writes no parser | | |
+  | library suite | 1,643 passed, 0 failed, 38 ignored | 7,155 MB | 462 s |
+  | combinator suite | pass | 917 MB | 353 s |
+  | semantic suite | pass | 1,184 MB | 2262 s |
+  | both backends | 277 inputs, 0 unexpected | 5,565 MB | 298 s |
+  | clippy | pass, both stages | 6,374 MB | 111 s |
+  | tier 2 | all 11 generated artifacts byte-identical (0 sites) | 1,423 MB | 131 s |
+
+  The second pass (`rust/target/eng171/eus193/chain2.sh`, 05:14 to 05:28, held 05:16 to 05:19 for a peer's gate), on the
+  final tree, after the hook's refusal and the edits that `.190` and the finding below describe:
+
+  | Step | Result | Peak | Time |
+  | --- | --- | --- | --- |
+  | the changed tests | 5 passed: this leaf's, the three of `annotation_error_line_tests`, and the test that held the second run of spaces | 5,104 MB | 117 s |
+  | build | `e2acf4dd4234` | 6,504 MB | 117 s |
+  | the three commands | each exits 1 with the refusal, now with one space, and no panic | | |
+  | `.190`'s grammar | exit 0 by default and 1 in strict mode, each with the line `error[E_RET_WHOLE_MATCH_NOT_COMPOSABLE]: rule 'r', annotation 1: …` | | |
+  | clippy | pass, both stages | 9,961 MB | 189 s |
+  | tier 2 | all 11 generated artifacts byte-identical (0 sites) | 1,526 MB | 206 s |
+
+  The guard samples, so it misses a compile's short peak: ARCHOGEN read one of the first chain's `rustc` at 9.28 GiB at 03:30,
+  when the after-test step ended and the build began (03:30:26). The debug build's footprint is 14 to 20 GB
+  (`docs/tasks/CI-PARITY-GATE-ROT.md`, `.130`).
+- **Found while measuring, fixed in this commit.** The refusal's text held a run of 14 spaces ("no rule whose every
+  [14 spaces] alternative"): the run was inside the literal's second line, `rust/src/ast_pipeline/lr_chain_fold.rs:364`, after
+  the `\` that ends line 363 and its leading spaces. A search of `rust/src` for six or more spaces between two words,
+  outside comments, found one more: a test's message at `rust/src/ast_pipeline/grammar_wellformedness.rs:4570`, also 14.
+  The 16 others are test inputs that mean their spaces. The hook refused the first commit (`.190` below), so this slice's
+  compiles ran a second time anyway, and both texts were set right before that second pass. Nothing reads either text: a
+  search of `rust/`, `docs/` and `scripts/` finds them only at their own lines.
+- **Acceptance checklist (`TASK-ACCEPTANCE`), for `-0253`:**
+  - [x] **REPRODUCE / ISSUE** — `ast_pipeline lr_levels.ebnf --lint-grammar` (and `--interpret-parse`, `--generate-parser`)
+    on the grammar above exits 101 with "panicked at src/ast_pipeline/mod.rs:5176:45", on `45036aedd8ea`.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the rewrite's three refusals were `panic!("{refusal}")`, in functions that
+    returned `()`. WHERE: `rewrite_lr_chain_annotations` (the alternative with no level, and `.8`'s template refusal) and
+    `apply_left_recursive_chain_plan` (a malformed table), `rust/src/ast_pipeline/mod.rs`; `--lint-grammar` and
+    `--interpret-parse` show the same panic line, so the three doors share it.
+  - [x] **FIX** — ENGINE tier: the refusals are returned, and `transform_from_raw_ast` carries them as its error.
+  - [x] **ADDRESSED (verified)** — the test fails before and passes after; the three commands exit 1 with the refusal and
+    no panic on `9a9fe8f7e137`.
+  - [x] **NO REGRESSION** — `check_generated_reproducibility.sh --verify`: all 11 artifacts byte-identical (0 sites); the library suite 1,643 passed, 0 failed; both harness suites; `clippy` on the changed lines; both backends 277 inputs, 0 unexpected. The second pass, on the final tree: tier 2 byte-identical again (0 sites), `clippy` passes, the 5 changed tests pass.
+  - [x] **LOCKSTEP** — the change, its test, the main book's *Annotation system* page (`@operator_levels`), the
+    annotation specification, this leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`, the per-frame census re-stamp.
 
 ### ⛔ `.192` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — the interpreter does not evaluate `@constraint`, so it accepts what the generated parser refuses
 
@@ -24188,7 +24245,7 @@ cross) and a new blocking doctrine.
   - Measure the shipped grammars first, so that no shipped predicate is refused.
 - **Owed to GRAMORPH** with the answer to point 11.
 
-### ⛔ `.190` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — an annotation error is silent outside strict mode, and strict mode names neither code nor rule
+### ✅ `.190` — `done` 2026-12-23 (`-0253`, with `.193`; ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT.14`) — an annotation error is silent outside strict mode, and strict mode names neither code nor rule
 
 - **Measured 2026-12-22** on the debug `ast_pipeline` of the `5303d412f` tree, with the grammar
   `r := "a" "b" -> $0::1`. Its diagnostic is the error `E_RET_WHOLE_MATCH_NOT_COMPOSABLE`.
@@ -24225,6 +24282,7 @@ cross) and a new blocking doctrine.
     | semantic_annotation | 0 | 0 | 158 |
     | systemverilog_preprocessor | 0 | 0 | 101 |
     | vhdl | 0 | 0 | 112 |
+    | systemverilog (2026-12-23) | 0 | 0 | 2,195 |
 
   - **Read from it.**
     - No shipped grammar has an error-class diagnostic in either mode. So printing errors in every mode changes no
@@ -24235,7 +24293,10 @@ cross) and a new blocking doctrine.
     - So warnings stay behind the trace, as the leaf's condition says.
     - Regex's 60 `W_SEM_UNKNOWN_DIRECTIVE` match `.169`: its 42 unread lines, plus `@fact_kind` 11 and
       `@predicate_def` 7, which other parts read without the registry.
-    - SystemVerilog follows after the push, with `.189`'s census.
+    - SystemVerilog, read 2026-12-23 on the `-0253` build (`9a9fe8f7e137`), the tenth row: no error in either mode, and
+      2,195 warnings in both: `W_GRAM_FIRST_SET_OVERLAP` 1,062, `W_RET_BRANCH_NOT_SEQUENCE` 1,055 (as `.15` counted),
+      `W_SEM_UNKNOWN_DIRECTIVE` 57, `W_SEM_DIRECTIVE_OVERRIDDEN` 11, `W_GRAM_NULLABLE_BRANCH_SHADOW` 10; 1,805 and
+      1,748 MB, 269 and 290 s. With it the ten grammars print 5,268 warnings and no error.
 - **The repair, prepared (not applied; no tracked source changes beside the mirror).** One edit to
   `rust/src/ast_pipeline/ast_generator_direct.rs` is written as an anchored script under `rust/target/` (ignored),
   and its dry run finds the anchor once.
@@ -24249,6 +24310,40 @@ cross) and a new blocking doctrine.
     - The leaf's harm was silence. Printing every error with its code and rule ends it.
     - The measurement above says failing outside CI would refuse no shipped grammar. That remains available as a
       later change, if the director wants it.
+- **The change (`-0253`).** The prepared edit, with one change: the lines are built by `annotation_error_lines`
+  (`rust/src/ast_pipeline/ast_generator_direct.rs`), which the generator prints on standard error, so a test can read
+  them. `N` counts the rule's annotations from 1, as the validator does everywhere (`idx + 1`).
+- **The commit hook refused the first attempt** (2026-12-23, 04:49; ENGINE-NEUTRALITY,
+  `scripts/check_engine_neutrality.sh`): `annotation_error_lines` wrote `-` for a diagnostic with no annotation number,
+  and a punctuation literal in an engine file needs a row in the neutrality register. The line now leaves the annotation
+  part out when there is no number, `error[CODE]: rule 'R': message`, so no literal is needed, and the gate reads OK. The
+  validator reports no error without a number today: the four diagnostics it gives without one are warnings
+  (`W_RET_RULE_NOT_FOUND`, `W_GRAM_AMBIGUOUS_PREFIX`, `W_GRAM_FIRST_SET_OVERLAP`, `W_GRAM_NULLABLE_BRANCH_SHADOW`).
+- **The tests.** `annotation_error_line_tests`: the grammar above gives a line that begins
+  `error[E_RET_WHOLE_MATCH_NOT_COMPOSABLE]: rule 'r', annotation ` (cfg `ebnf_dual_run`); a report holding only a
+  warning gives no line; a hand-built error without a number gives `error[E_RET_WHOLE_MATCH_NOT_COMPOSABLE]: rule 'r':
+  an error`.
+- **Measured 2026-12-23** (the same chain as `.193`):
+
+  | Reading | Default mode | Strict mode |
+  | --- | --- | --- |
+  | before (`45036aedd8ea`) | exit 0; "SOTA parser generated" and the inventory line, no word of the error | exit 1; "Annotation validation failed: 1 error(s), 0 warning(s). …", no code, no rule |
+  | after (`9a9fe8f7e137`) | exit 0; first `error[E_RET_WHOLE_MATCH_NOT_COMPOSABLE]: rule 'r', annotation 1: Cannot apply extraction ('::') to the whole-match …` and `  -> $0::1` | exit 1; the same two lines, then "…; each error is printed above. …" |
+
+- **Acceptance checklist (`TASK-ACCEPTANCE`), for `-0253`:**
+  - [x] **REPRODUCE / ISSUE** — `--generate-parser` on `r := "a" "b" -> $0::1` exits 0 and says nothing of
+    `E_RET_WHOLE_MATCH_NOT_COMPOSABLE` outside strict mode, and names neither code nor rule in it (`45036aedd8ea`).
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: each diagnostic was printed only as a trace line. WHERE:
+    `generate_parser_ast_based` (`rust/src/ast_pipeline/ast_generator_direct.rs`). `PGEN_TRACE_VERBOSITY=debug
+    ast_pipeline whole.ebnf --generate-parser --trace` on `048cecc13aa5` prints the error at line 18,341 of the trace,
+    `[annotation-validator][error][E_RET_WHOLE_MATCH_NOT_COMPOSABLE][return][rule='r']` from `ast_generator_direct.rs:107`;
+    the same command without `--trace` prints nothing of it.
+  - [x] **FIX** — ENGINE tier: every error-class diagnostic is printed on standard error in every mode; warnings stay
+    behind the trace; the strict switch keeps its meaning.
+  - [x] **ADDRESSED (verified)** — the two tests pass; the table above.
+  - [x] **NO REGRESSION** — `check_generated_reproducibility.sh --verify`: all 11 artifacts byte-identical (0 sites); the library suite 1,643 passed, 0 failed; both harness suites; `clippy` on the changed lines; both backends 277 inputs, 0 unexpected; no shipped grammar has an error (the census), so none prints a new line. The second pass, on the final tree: tier 2 byte-identical again (0 sites), `clippy` passes, the 5 changed tests pass.
+  - [x] **LOCKSTEP** — the change, its tests, the annotation specification's *Typed Annotation Validator Contract*, this
+    leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
 
 ### ⛔ `.189` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 3) — an inline group's alternative takes its rule's branch template of the same index
 

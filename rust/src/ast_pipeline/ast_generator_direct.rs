@@ -3,7 +3,9 @@
 
 use crate::ast_pipeline::{
     ASTNode, Annotations, BranchAnnotation, TransformedASTJson, UnknownSemanticDirectivePolicy,
-    annotation_validator::{AnnotationSeverity, AnnotationValidator, AnnotationValidatorConfig},
+    annotation_validator::{
+        AnnotationSeverity, AnnotationValidationReport, AnnotationValidator, AnnotationValidatorConfig,
+    },
     ast_based_generator::AstBasedGenerator,
 };
 use anyhow::{Context, Result};
@@ -123,9 +125,16 @@ pub fn generate_parser_ast_based(
             }
         }
 
+        // `ENGINE-UNIVERSAL-SERVICES.190`: an error is said in every mode, with its code, rule and annotation, so an
+        // author or an emitter learns of it without running as CI does. Warnings stay behind the trace: the shipped
+        // grammars print 3,073 of them and no error (measured 2026-12-22).
+        for line in annotation_error_lines(&validation_report) {
+            eprintln!("{line}");
+        }
+
         if strict_validation && validation_report.has_errors() {
             return Err(anyhow::anyhow!(
-                "Annotation validation failed: {} error(s), {} warning(s). Strict mode is enabled by CI default or PGEN_STRICT_ANNOTATION_VALIDATION=1; set PGEN_STRICT_ANNOTATION_VALIDATION=0 to keep non-blocking diagnostics.",
+                "Annotation validation failed: {} error(s), {} warning(s); each error is printed above. Strict mode is enabled by CI default or PGEN_STRICT_ANNOTATION_VALIDATION=1; set PGEN_STRICT_ANNOTATION_VALIDATION=0 to keep non-blocking diagnostics.",
                 validation_report.error_count(),
                 validation_report.warning_count()
             ));
@@ -262,6 +271,93 @@ pub(crate) fn snake_to_pascal(name: &str) -> String {
         return words;
     }
     format!("Grammar{}", pascal(name, |c| c.is_ascii_alphanumeric()))
+}
+
+/// `ENGINE-UNIVERSAL-SERVICES.190`: the lines that say each error-class annotation diagnostic, in the order the validator
+/// reports them: `error[CODE]: rule 'R', annotation N: message`, then the annotation's text when the diagnostic carries
+/// it. A diagnostic of the whole rule has no annotation number, and its line says none. A warning gives no line.
+fn annotation_error_lines(report: &AnnotationValidationReport) -> Vec<String> {
+    let mut lines = Vec::new();
+    for diagnostic in report.diagnostics.iter().filter(|d| d.severity == AnnotationSeverity::Error) {
+        let place = diagnostic.annotation_index.map(|i| format!(", annotation {i}")).unwrap_or_default();
+        lines.push(format!(
+            "error[{}]: rule '{}'{}: {}",
+            diagnostic.code, diagnostic.rule_name, place, diagnostic.message
+        ));
+        if let Some(annotation_text) = &diagnostic.annotation {
+            lines.push(format!("  -> {annotation_text}"));
+        }
+    }
+    lines
+}
+
+#[cfg(test)]
+mod annotation_error_line_tests {
+    use super::annotation_error_lines;
+    use crate::ast_pipeline::annotation_validator::{
+        AnnotationDiagnostic, AnnotationKind, AnnotationSeverity, AnnotationValidationReport, AnnotationValidator,
+    };
+
+    /// `ENGINE-UNIVERSAL-SERVICES.190`: the grammar `r := "a" "b" -> $0::1` has the error
+    /// `E_RET_WHOLE_MATCH_NOT_COMPOSABLE`; through `-0252` `--generate-parser` said nothing of it outside strict mode,
+    /// and strict mode named neither code nor rule. Its line names both.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn an_annotation_error_is_said_with_its_code_and_rule() {
+        use crate::ast_pipeline::{PipelineConfig, RustASTPipeline};
+        let text = "@entry: true\nr := \"a\" \"b\" -> $0::1\n";
+        let envelope = crate::ebnf_frontend::parse_ebnf_text_to_raw_ast_envelope(text, "whole", None)
+            .expect("the frontend reads the grammar text");
+        let raw_ast = envelope["raw_ast"].as_array().expect("envelope.raw_ast").clone();
+        let (grammar, _rule_order, annotations) = RustASTPipeline::new(PipelineConfig::default())
+            .transform_from_raw_ast(&raw_ast)
+            .expect("the grammar loads");
+        let annotations = annotations.expect("the grammar has a template");
+        let report = AnnotationValidator::default().validate_annotations_with_grammar(&annotations, &grammar);
+        let lines = annotation_error_lines(&report);
+        assert!(
+            lines.iter().any(|line| line.starts_with("error[E_RET_WHOLE_MATCH_NOT_COMPOSABLE]: rule 'r', annotation ")),
+            "the error's line names its code and rule: {lines:?}"
+        );
+    }
+
+    /// A warning stays behind the trace: it gives no line.
+    #[test]
+    fn a_warning_gives_no_line() {
+        let report = AnnotationValidationReport {
+            diagnostics: vec![AnnotationDiagnostic {
+                code: "W_RET_BRANCH_NOT_SEQUENCE",
+                severity: AnnotationSeverity::Warning,
+                kind: AnnotationKind::Return,
+                rule_name: "r".to_string(),
+                annotation_index: Some(0),
+                message: "a warning".to_string(),
+                annotation: None,
+            }],
+        };
+        assert!(annotation_error_lines(&report).is_empty());
+    }
+
+    /// An error with no annotation number names none. The validator reports none such today (the four diagnostics it
+    /// gives without a number are warnings), so the report is built by hand.
+    #[test]
+    fn an_error_without_an_annotation_number_names_none() {
+        let report = AnnotationValidationReport {
+            diagnostics: vec![AnnotationDiagnostic {
+                code: "E_RET_WHOLE_MATCH_NOT_COMPOSABLE",
+                severity: AnnotationSeverity::Error,
+                kind: AnnotationKind::Return,
+                rule_name: "r".to_string(),
+                annotation_index: None,
+                message: "an error".to_string(),
+                annotation: None,
+            }],
+        };
+        assert_eq!(
+            annotation_error_lines(&report),
+            vec!["error[E_RET_WHOLE_MATCH_NOT_COMPOSABLE]: rule 'r': an error".to_string()]
+        );
+    }
 }
 
 #[cfg(test)]

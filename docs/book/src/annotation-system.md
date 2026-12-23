@@ -680,7 +680,9 @@ Without the directive, a rule whose right operand is the rule itself, as here, g
 first line, this grammar gives `(1-(2-3))` for `1-2-3` and `(2*(3+1))` for `2*3+1` (measured 2026-12-22). A rule whose
 right operand is another rule, `e := e "-" num | num`, folds from the left without it. `@associativity` and
 `@precedence` do not group a chain; they choose between alternatives of equal length. A table that leaves an alternative
-without a level is refused today by a panic, with exit code 101 (`ENGINE-UNIVERSAL-SERVICES.193`). The SystemVerilog grammar declares the table of
+without a level refuses the grammar when it loads. The refusal names the rule and the alternative (`rule 'e' alternative 0
+has no level: …`); the command line prints it and exits 1, and `interpret_parse` returns it as `InterpretError::Load`.
+Until 2026-12-23 it was a panic, exit code 101 (`ENGINE-UNIVERSAL-SERVICES.193`). The SystemVerilog grammar declares the table of
 Table 11-2 since release `1.0.256`; the rules in full are in `docs/RETURN_ANNOTATIONS_REFERENCE.md`, *Operators and their
 levels*.
 

@@ -4424,6 +4424,7 @@ impl RustASTPipeline {
                 &mut rule_order,
                 Some(&mut annotations),
             )
+            .map_err(|refusal| anyhow!(refusal))?
         } else {
             crate::pgen_trace_debug!(
                 "[mod.rs][transform_from_raw_ast()] ⏭️  Left-recursion elimination disabled by configuration"
@@ -4475,7 +4476,7 @@ impl RustASTPipeline {
         grammar_tree: &mut HashMap<String, ASTNode>,
         rule_order: &mut Vec<String>,
         mut annotations: Option<&mut Annotations>,
-    ) -> LeftRecursionEliminationOutcome {
+    ) -> std::result::Result<LeftRecursionEliminationOutcome, String> {
         crate::pgen_trace_debug!(
             "[mod.rs][eliminate_left_recursive_patterns()] 🔧 Starting left-recursion elimination pass"
         );
@@ -4538,7 +4539,7 @@ impl RustASTPipeline {
                 grammar_tree,
                 rule_order,
                 annotations.as_deref_mut(),
-            );
+            )?;
             transformation_count += 1;
             eliminated_base_rules.push(plan.base_rule.clone());
             transformed_rules.insert(plan.base_rule.clone());
@@ -4601,7 +4602,7 @@ impl RustASTPipeline {
             transformation_count
         );
 
-        LeftRecursionEliminationOutcome {
+        Ok(LeftRecursionEliminationOutcome {
             ran: true,
             eliminated_base_rules,
             normalized_direct_alternatives: normalized_direct,
@@ -4609,7 +4610,7 @@ impl RustASTPipeline {
             indirect_clone_rules: indirect.synthesized_clone_rules,
             indirect_refusals: indirect.refusals,
             indirect_guard_chains: indirect.synthesized_guards,
-        }
+        })
     }
 
     /// GRAMMAR-WELLFORMED.A2.5 — delete the synthetic `<rule>_lr_altN` rules the normalization
@@ -4910,7 +4911,7 @@ impl RustASTPipeline {
         grammar_tree: &mut HashMap<String, ASTNode>,
         rule_order: &mut Vec<String>,
         annotations: Option<&mut Annotations>,
-    ) {
+    ) -> std::result::Result<(), String> {
         // `ENGINE-UNIVERSAL-SERVICES.168`: with `@operator_levels`, an alternative that ends in the rule ends in its
         // operand rule instead, so the steps stay one flat list for the fold to group.
         let levels: Option<Vec<unified_return_ast::ChainLevelEntry>> = match annotations
@@ -4918,7 +4919,7 @@ impl RustASTPipeline {
             .and_then(|annotations| lr_chain_fold::declared_operator_levels(annotations, &plan.base_rule))
         {
             Some(Ok(table)) => Some(table),
-            Some(Err(refusal)) => panic!("{refusal}"),
+            Some(Err(refusal)) => return Err(refusal),
             None => None,
         };
         let flat_plan;
@@ -5031,8 +5032,9 @@ impl RustASTPipeline {
                 &wrapper_original_body_lengths,
                 annotations,
                 levels.as_deref(),
-            );
+            )?;
         }
+        Ok(())
     }
 
     /// Strategy 3a annotation rewrite. Mutates `annotations` to:
@@ -5060,7 +5062,9 @@ impl RustASTPipeline {
         wrapper_original_body_lengths: &[usize],
         annotations: &mut Annotations,
         levels: Option<&[unified_return_ast::ChainLevelEntry]>,
-    ) {
+    ) -> std::result::Result<(), String> {
+        // `ENGINE-UNIVERSAL-SERVICES.193`: a refusal of the grammar is returned, never panicked, so a caller gets an
+        // error (the command line exits non-zero with the message; `interpret_parse` returns it).
         // ---- 1. Migrate base_rule's per-branch annotations to helper_base_rule.
         // The base rule's branch_return_annotations Vec was indexed against
         // the original Or's branch positions. After LR-elim, helper_base_rule
@@ -5173,7 +5177,7 @@ impl RustASTPipeline {
                             table,
                         ) {
                             Ok(operator) => Some(operator),
-                            Err(refusal) => panic!("{refusal}"),
+                            Err(refusal) => return Err(refusal),
                         }
                     }
                 };
@@ -5195,7 +5199,7 @@ impl RustASTPipeline {
         if let Err(refusal) =
             lr_chain_fold::validate_chain_templates(&plan.base_rule, &wrapper_specs)
         {
-            panic!("{refusal}");
+            return Err(refusal);
         }
 
         // ---- 3. Build the synthetic chain-fold annotation that's attached as
@@ -5311,6 +5315,7 @@ impl RustASTPipeline {
                 .branch_return_annotations
                 .insert(plan.helper_suffix_rule.clone(), suffix_branch_annotations);
         }
+        Ok(())
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.168`: the plan with each step's last part, where it is the rule itself, read as the operand
