@@ -987,24 +987,48 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
 - **Root cause.** Every part of `tf_port_item_sv_only` is optional (`data_type_or_implicit` may be empty, `tf_port_name_2?`), so an item matches empty text, and nothing asks for the name outside a prototype.
 - **Repair, planned.** An item needs at least one written part; a declaration's item needs its name, a prototype's does not (`extern function void f(int);` stays legal). The corpus is read for unnamed ports in declarations first.
 
+- **Candidate, read 2026-12-23** (ast_pipeline `9a9fe8f7e137`, the `-0253` tree's first build; `--interpret-parse` with `--interpret-parse-ast-json`, on candidate grammars under `rust/target/eng171/sv257/` (ignored); `g19.ebnf`). IEEE 1800-2023 footnote 28 (Annex A `:3493`) reads as 2017's
+  footnote 23. `class_constructor_prototype ::= function new [ ( [ tf_port_list ] ) ] ;` (`:580`) is not a
+  function_prototype, so its ports are named; `dpi_function_proto` and `method_prototype` are prototypes.
+  - A declaration's item requires its name. A prototype's item, `tf_port_item_prototype_sv_only`, keeps the name optional
+    behind a `!( rparen | comma )` guard; the function, task and DPI prototypes and the tolerated method prototype with a
+    lifetime read it.
+  - Turned to refusals: `function void f(int); endfunction`, `task t(input); endtask`, `extern function new(int);`,
+    `covergroup cg(int); endgroup`. `f()` and `new()` give no port where they gave one empty port. `extern function void
+    f(int);`, `extern task t(input int, output logic);`, a DPI import with unnamed ports, and every named list read as
+    before. Verilog-2005 already refuses `function f(input);`.
+  - Owed: the corpus read for unnamed ports in declarations.
 ### `.20` — A bare name as an index is read as a method call (`todo`, opened 2026-12-18; ledger `SV-0158`; planned: release `1.0.257`)
 
 - **Found 2026-12-18.** `a[i] = 0` gives the index `{kind: "method", body: {initial: {kind: "tf", … tf_identifier_bare i}, chain: []}}`. Over 120 corpus files (seed 7), 65 read, 262 index items: 14 are `method`, all bare names, in 4 files.
 - **Root cause.** `bit_select_expression := method_call | $ | expression`: a bare name is a whole `method_call` and a whole `expression`, the two tie, and the tie goes to the first. IEEE 1800-2017 A.8.4 `bit_select ::= { [ expression ] }` (`section-41-data-read-api.md:3157`).
 - **Repair, planned.** The index is an `expression`; a call with arguments or a method chain stays a call inside it. With `.21`.
 
+- **Candidate, read 2026-12-23** (ast_pipeline `9a9fe8f7e137`, the `-0253` tree's first build; `--interpret-parse` with `--interpret-parse-ast-json`, on candidate grammars under `rust/target/eng171/sv257/` (ignored); `g20.ebnf`): the `method_call` alternative removed. It came from `cb1c1ab15`
+  (2026-03-18), for an unparenthesized method call in an index; `expression` reads those as primaries. Of 12 indices
+  (`a[i]`, `b[f(x)]`, `c[q.size()]`, `e[obj.get_n()]`, `g[m.n.size()]`, `p[cfg.get_index]`, `r[this.idx]`, `k[q[$]]`,
+  `t[$]`, …), each that read `method` reads `expression` holding the name, the call or the chain; `$` stays `dollar`; the
+  verdict and the furthest position are unchanged.
 ### `.21` — A name in the index of an element whose member follows reads as a constant primary (`todo`, opened 2026-12-18; ledger `SV-0159`; planned: release `1.0.257`)
 
 - **Found 2026-12-18** reading the tree `.11`'s two chains give. In `a[i+1].b` the name `i` is `{kind: "ps_parameter", name: {kind: "generate_scoped", …}}`; in `e[k+1]` the name `k` is `{kind: "hierarchical", …}`. One name, two readings by what follows the bracket.
 - **Root cause.** `hierarchical_index_operand` reads a name as a `constant_primary`, kept so for the byte identity of `SV-CORPUS-GRAD.3.31`; every other index is an `expression`.
 - **Repair, planned.** The index before a member is an `expression`, as A.8.4 writes it, with `.20`: one release for how a name in an index is read.
 
+- **Candidate, read 2026-12-23** (ast_pipeline `9a9fe8f7e137`, the `-0253` tree's first build; `--interpret-parse` with `--interpret-parse-ast-json`, on candidate grammars under `rust/target/eng171/sv257/` (ignored); `g21.ebnf`): `hierarchical_bit_select` reads `bit_select_expression`, the rule
+  of every other index, and `hierarchical_index_expression` and `hierarchical_index_operand` go. `a[i+1].b`'s `i` and
+  `s[-j].v`'s `j` read `hierarchical`, as `e[k+1]`'s `k` does. `clist[b[0]++].m`, `q[$-1].delete()`, `t[(p = 2)].w` and
+  `clist[f()].m` are accepted as before.
 ### `.22` — A call of a user's method reads as a built-in array method (`todo`, opened 2026-12-18; ledger `SV-0160`; planned: release `1.0.257`)
 
 - **Found 2026-12-18** reading a tree of the certificate's member-path probes. `class c; function int get(int i); … endclass … x = obj.get(1);` gives `{kind: "built_in", body: {kind: "array_manipulation", body: {method: {kind: "method_identifier", body: {body: "get"}}, …}}}`, the node `q.sum() with (item * 2)` gives. Measured on `1.0.255` and `1.0.256` alike (`rust/target/eng171/mp/f5.sv`).
-- **Root cause.** `method_call_body := built_in_method_call | method_identifier attribute_instance* lparen list_of_arguments rparen | method_identifier attribute_instance*`, and IEEE 1800-2017 A.8.2 (`docs/systemverilog/2017/md/section-41-data-read-api.md:2938`) writes `array_method_name ::= method_identifier | unique | and | or | xor`. A call with arguments matches the first two to the same end, and the tie goes to the first. The kind names the tie, not the text.
+- **Root cause.** `method_call_body := built_in_method_call | method_identifier attribute_instance* lparen list_of_arguments rparen | method_identifier attribute_instance*`, and IEEE 1800-2017 A.8.2 (`docs/systemverilog/2017/md/section-41-data-read-api.md:2969`; cited as `:2938` until 2026-12-23, a line of `list_of_arguments`) writes `array_method_name ::= method_identifier | unique | and | or | xor`. A call with arguments matches the first two to the same end, and the tie goes to the first. The kind names the tie, not the text.
 - **Repair, planned.** A built-in node where the text says what only the built-in form has: `with ( … )`, the names `unique`, `and`, `or`, `xor`, `randomize`. Everything else is a call: `call_with_args` or `method_bare`. Which names a consumer treats as array methods (`sum`, `find`, …) is the declaration's to say, as the standard leaves it. The corpus is read for the calls that move first.
 
+- **Candidate, read 2026-12-23** (ast_pipeline `9a9fe8f7e137`, the `-0253` tree's first build; `--interpret-parse` with `--interpret-parse-ast-json`, on candidate grammars under `rust/target/eng171/sv257/` (ignored); `g22.ebnf`): `array_manipulation_call` has two arms, one of the names `unique`,
+  `and`, `or`, `xor` (the `with` clause optional), or a method name with a `with ( … )` clause. `obj.get(1)`, `q.sum()`
+  and `q.size()` read `call_with_args`. The forms with `with` and the keyword names give byte-identical nodes.
+  `obj.randomize()`, which read as an array method named `randomize`, reads as the `randomize` built-in.
 ### `.23` — The variables of a `randomize` with a `with` clause, and the `default` of a base-class constructor, are lost (`todo`, opened 2026-12-18; ledger `SV-0162`; planned: release `1.0.257`)
 
 - **Found 2026-12-18** reading the trees Nexsim asked about (its `PGEN_NEXSIM_FRONTEND_DELIVERABLES.md`, "Classes, Scopes And
@@ -1040,6 +1064,11 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
 - **Repair, planned.** A scope written `name ::` says only that, `{kind: "scope", name}`, unless the parser's own record of
   declared class names tells them apart; which of the two is chosen is read on the corpus first.
 
+- **Candidate, read 2026-12-23** (ast_pipeline `9a9fe8f7e137`, the `-0253` tree's first build; `--interpret-parse` with `--interpret-parse-ast-json`, on candidate grammars under `rust/target/eng171/sv257/` (ignored); `g24.ebnf`): `class_scope` first in `primary_hier_scope_prefix`. Both arms
+  match a declared class's `p10::` to the same end, and the tie went to the package arm. `p10::cnt` reads `class_scope`;
+  `pk::pkv` (a declared package) and `c2#(bit)::k` read as before. A name the file does not declare reads `package_scope`
+  as before; whether it should read a neutral scope is read on the corpus first, and so are the other rules that build a
+  package scope.
 ### `.25` — A list is given as a head and a tail, or in two shapes by what comes first (`todo`, opened 2026-12-18; planned: release `1.0.257`)
 
 - **Found 2026-12-18**, same reading. The order is kept in each case, but a consumer has to put the list back together:
@@ -1052,6 +1081,22 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
     `mixed_string_parameter_port_list` with `first_type`, `type_tail`, `string_list`, `decl_tail`).
 - **Repair, planned.** Each is one ordered list: the variables of a `for` declaration, the productions and their items, the
   parameters of a port list, whatever kind comes first. A positional parameter value (`p9 #(int, 3)`) binds by that order.
+- **Widened 2026-12-23, with Nexsim's agreement** (its message of 05:42). The grammar has 20 `{first, rest}` templates;
+  4 are this leaf's randsequence ones, and 12 more are lists of the same kind, which become ordered lists in `1.0.257`
+  too: case items (plain, `matches`, `inside`), case-generate, randcase and `rs_case` items, struct/union members
+  (`data_type`, `block_data_type`), UDP table entries (combinational, sequential) and non-ANSI UDP port declarations
+  (the `sv_2017` and `sv_2023` twins). Four stay: the delay triple (`#(rise, fall, turn-off)`, named positions) and the
+  module-path condition chain (an operand and operator steps). The release note lists every moved field.
+- **Candidate, read 2026-12-23** (ast_pipeline `9a9fe8f7e137`, the `-0253` tree's first build; `--interpret-parse` with `--interpret-parse-ast-json`, on candidate grammars under `rust/target/eng171/sv257/` (ignored); `g25d.ebnf`), under `sv_2017` and `sv_2023`:
+  - `for (int j = 0, k = 1, l = 2; …)` gives `{var_keyword, data_type, variables: [{name, value}, …]}` with j, k, l in
+    order: IEEE 1800-2017 A.6.8 gives the variables one data type (`section-41-data-read-api.md:2342`; 2023 Annex A
+    `:2327`).
+  - A randsequence's productions, a production's items and a `rand join`'s items are lists; so is each of the 12.
+  - A parameter port list is one `declarations` list of `parameter_port_declaration` nodes, whatever comes first:
+    `mixed`, `mixed_string` and `type_only` go, since that rule's own `type` arm reads them (`#(type T = int, U = bit,
+    int N = 2)` gives a `type` item holding T and U, then the `int` item). A list that begins with bare assignments
+    gives `{kind: "implicit_parameter", items}` first: "The parameter keyword can be omitted in a parameter port list"
+    (IEEE 1800-2017 6.20.1, `section-65536-216-bits.md:1003`).
 - **Told Nexsim 2026-12-18** (its review of "Classes, Scopes And Processes", answered by message with `.23` to `.25` and the
   forms the tree already gives). Offered with `1.0.257`: a page of the SystemVerilog book, "Where names are declared", one row
   per declaring construct with its kind and the fields that hold its declarations, in place of a generic scope marker; and

@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-23 — PGEN-SV-AST-SHAPE-FIDELITY-0018 (leaves SV-AST-SHAPE-FIDELITY.19 to .25: the repairs of SystemVerilog 1.0.257, read on candidate grammars)
+
+- Documents only. Each of the seven repairs is written on a copy of the SystemVerilog grammar and read on the interpreter: a port of a function declaration needs its name and `()` has no port (`.19`); every index is an expression (`.20`, `.21`); a call of a user's method is a call (`.22`); a declared class before `::` is a class scope (`.24`); every head-and-tail list is one ordered list (`.25`).
+- `.25` is widened, with Nexsim's agreement, from the four forms it named to every list of that shape: case items, case-generate, randcase and `rs_case` items, struct members, UDP table entries and non-ANSI UDP port declarations. The delay triple and the module-path condition chain stay, since they are not lists.
+- `.22`'s citation of the standard's `array_method_name` is corrected (line 2969, not 2938).
+
 ## 2026-12-23 — PGEN-ENGINE-UNIVERSAL-SERVICES-0253 (leaves ENGINE-UNIVERSAL-SERVICES.193: the left-recursion rewrite's refusals are errors, not panics; ENGINE-UNIVERSAL-SERVICES.190: an annotation error is printed with its code and rule in every mode)
 
 - An `@operator_levels` table that leaves an alternative without a level, and the rewrite's two other refusals, panicked: `--interpret-parse`, `--generate-parser` and `--lint-grammar` exited 101 at `src/ast_pipeline/mod.rs:5176`. They are now returned as errors: the command line prints `Error: … rule 'e' alternative 0 has no level: …` and exits 1, and `interpret_parse` returns `InterpretError::Load`. A new test fails on the old code (the panic) and passes on the change.
