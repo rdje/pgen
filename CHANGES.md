@@ -1,5 +1,11 @@
 # CHANGES.md
 
+## 2026-12-23 — PGEN-ANNOTATION-CONTRACT-0029 (leaf ANNOTATION-CONTRACT.17: the left-recursion pass retracts the annotations of the rules it deletes)
+
+- The direct-left-recursion normalization creates `<rule>_lr_alt<N>` rules and deletes them once the plan has folded them into the base rule. Their annotations stayed, and the validator reported each template as one of a missing rule: 19 `W_RET_RULE_NOT_FOUND` on SystemVerilog, each naming a rule no author wrote. The retraction now removes the deleted rules' entries from the five per-rule annotation maps.
+- Measured: SystemVerilog gives 0 `W_RET_RULE_NOT_FOUND` (19 before), and the nine other grammars none. A new test fails on the old code ("annotations of rules the grammar lacks: ["e_lr_alt1", "e_lr_alt2"]") and passes on the change. Every generated artifact re-derives byte-identically, `systemverilog` among them; the library suite (1,640 passed), both harness suites and clippy pass; both backends agree on 277 inputs.
+- `ANNOTATION-CONTRACT` is done.
+
 ## 2026-12-22 — PGEN-ANNOTATION-CONTRACT-0028 (leaf ANNOTATION-CONTRACT.16: the bootstrap reader reads the template grammar's language, and the bootstrap grammar names it)
 
 - The hand-written bootstrap return reader (`--bootstrap-mode`, the embedding API's `ParserBackend::Bootstrap`) now reads the language of `grammars/return_annotation.ebnf`, with that grammar's verdict and tree. Until now it differed on 49 of 196 test templates: it refused white space and comments inside a reference (`$1 . a`, `$1 /* c */`), took keys such as `{a-b: 1}` and `{1: 2}`, read `\"` as an escape, and took an accessor after a spread or `::` after an accessor. Templates of the tracked grammars were not affected: all 2,393 read the same on both readers before and after.

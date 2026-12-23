@@ -4583,8 +4583,12 @@ impl RustASTPipeline {
             indirect_lr_elimination::IndirectEliminationOutcome::default()
         };
 
-        let retracted =
-            Self::retract_consumed_normalization_rules(&normalized_direct, grammar_tree, rule_order);
+        let retracted = Self::retract_consumed_normalization_rules(
+            &normalized_direct,
+            grammar_tree,
+            rule_order,
+            annotations.as_deref_mut(),
+        );
         if retracted > 0 {
             crate::pgen_trace_debug!(
                 "[mod.rs][eliminate_left_recursive_patterns()] 🧹 Retracted {} consumed normalization rule(s) — the planner inlined them, so leaving them defined would publish useless symbols",
@@ -4631,10 +4635,16 @@ impl RustASTPipeline {
     /// surviving body still names is kept, so a plan that did not apply — or applied partially —
     /// leaves a working grammar rather than a dangling reference. The fixed point matters for the
     /// same reason: retracting one rule can orphan another that only it named.
+    ///
+    /// ⭐ `ANNOTATION-CONTRACT.17`: a retracted rule's annotations go with it. Until 2026-12-22 its templates stayed in
+    /// `branch_return_annotations`, and the validator reported each as the template of a missing rule
+    /// (`W_RET_RULE_NOT_FOUND`, 19 on SystemVerilog, each naming a `<rule>_lr_alt<N>` no author wrote). The snapshot
+    /// `pre_lr_elim_branch_return_annotations` is the inventory's and is left as it is.
     fn retract_consumed_normalization_rules(
         synthesized: &[String],
         grammar_tree: &mut HashMap<String, ASTNode>,
         rule_order: &mut Vec<String>,
+        annotations: Option<&mut Annotations>,
     ) -> usize {
         if synthesized.is_empty() {
             return 0;
@@ -4665,6 +4675,15 @@ impl RustASTPipeline {
             grammar_tree.remove(rule_name);
         }
         rule_order.retain(|rule_name| !retracted.contains(rule_name));
+        if let Some(annotations) = annotations {
+            for rule_name in &retracted {
+                annotations.branch_return_annotations.remove(rule_name);
+                annotations.branch_semantic_annotations.remove(rule_name);
+                annotations.branch_mid_sequence_semantic_annotations.remove(rule_name);
+                annotations.semantic_annotations.remove(rule_name);
+                annotations.lexical_follow_restrictions.remove(rule_name);
+            }
+        }
         retracted.len()
     }
 
@@ -8487,6 +8506,46 @@ mod tests {
         let template = raw("return_annotation.ebnf");
         assert!(bootstrap.as_array().is_some_and(|rules| rules.len() >= 30), "{bootstrap}");
         assert_eq!(bootstrap, template);
+    }
+
+    /// `ANNOTATION-CONTRACT.17`: the left-recursion pass deletes the `<rule>_lr_alt<N>` rules it creates once the plan
+    /// has baked their templates into the base rule, and their annotations go with them. Until 2026-12-22 the templates
+    /// stayed, and the validator reported each as the template of a missing rule (`W_RET_RULE_NOT_FOUND`, 19 on
+    /// SystemVerilog, each naming a rule no author wrote).
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn the_left_recursion_pass_retracts_the_annotations_of_the_rules_it_deletes() {
+        let text = "e := e \"+\" id -> {l: $1, r: $3} | e \"*\" id -> {m: $1, r: $3} | id -> $1\nid := /[a-z]+/\n";
+        let envelope = crate::ebnf_frontend::parse_ebnf_text_to_raw_ast_envelope(text, "lr", None)
+            .expect("the frontend reads the grammar text");
+        let raw_ast = envelope["raw_ast"].as_array().expect("envelope.raw_ast").clone();
+        let (grammar, rule_order, annotations) = RustASTPipeline::new(PipelineConfig::default())
+            .transform_from_raw_ast(&raw_ast)
+            .expect("the grammar loads");
+        let annotations = annotations.expect("the grammar has templates");
+        assert!(
+            rule_order.iter().all(|rule| !rule.contains("_lr_alt")),
+            "the pass retracts the rules it normalized: {rule_order:?}"
+        );
+        let mut orphans: Vec<&String> = annotations
+            .branch_return_annotations
+            .keys()
+            .chain(annotations.branch_semantic_annotations.keys())
+            .chain(annotations.branch_mid_sequence_semantic_annotations.keys())
+            .chain(annotations.semantic_annotations.keys())
+            .chain(annotations.lexical_follow_restrictions.keys())
+            .filter(|rule| !grammar.contains_key(*rule))
+            .collect();
+        orphans.sort();
+        assert!(orphans.is_empty(), "annotations of rules the grammar lacks: {orphans:?}");
+        let report = AnnotationValidator::default().validate_annotations_with_grammar(&annotations, &grammar);
+        let missing: Vec<&String> = report
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.code == "W_RET_RULE_NOT_FOUND")
+            .map(|diagnostic| &diagnostic.rule_name)
+            .collect();
+        assert!(missing.is_empty(), "W_RET_RULE_NOT_FOUND on {missing:?}");
     }
 }
 

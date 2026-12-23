@@ -872,7 +872,9 @@ not by guesswork:
   longer the semantic entry (`expr`); it becomes the base rule. (The direct form's `_lr_altN` rules
   are prepended too, but only for the duration of the pass: once the planner inlines them they are
   **retracted**, so they never reach codegen and never appear in a rule order the author can
-  observe.) Driving an LR-eliminated grammar therefore requires
+  observe. Since 2026-12-22 their annotations are retracted with them (`ANNOTATION-CONTRACT.17`); until then
+  their templates stayed, and the validator reported each as the template of a missing rule,
+  `W_RET_RULE_NOT_FOUND`, 19 times on SystemVerilog.) Driving an LR-eliminated grammar therefore requires
   naming the real entry explicitly (the suite does, applying the same entry to both the interpreter and
   the oracle so the differential stays valid). In practice this is invisible: codegen **requires** an
   `@entry: true` declaration, so the positional fallback survives only in the interpreter, where a

@@ -3,7 +3,7 @@
 ## Metadata
 
 - Tree ID: `ANNOTATION-CONTRACT`
-- Status: `active` (opened 2026-12-22 from GRAMORPH's report)
+- Status: ✅ `done` 2026-12-23 (`-0029`; opened 2026-12-22 from GRAMORPH's report)
 - Roadmap lane: the annotation surface's documentation (`docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`, the
   return-annotation, semantic-annotation, EBNF and platform books, `docs/RETURN_ANNOTATIONS_REFERENCE.md`,
   `PGEN_USER_GUIDE.md`)
@@ -58,7 +58,7 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | 3 | `.14` | ✅ `done` 2026-12-22 (`-0005` to `-0012`, `-0022`) | the minor points; each answer stands in every document cited |
 | 4 | `.15` | ✅ `done` 2026-12-22 (`-0025`, `-0026`, `-0027`) | numbers read exactly, out-of-range refused at load (slice 1); `$N` past a branch and an extraction past an iteration become errors (slice 2) |
 | 5 | `.16` | ✅ `done` 2026-12-22 (`-0028`) | the bootstrap reader reads the template grammar's language (slice 1); the bootstrap grammar is that grammar's productions without their templates, held equal by a test (slice 2) |
-| 6 | `.17` | `todo`, next | the left-recursion pass leaves the templates of the rules it deletes: 19 warnings on SystemVerilog no author can act on |
+| 6 | `.17` | ✅ `done` 2026-12-23 (`-0029`) | the left-recursion pass retracts the annotations of the rules it deletes: the 19 warnings on SystemVerilog are gone, every generated parser byte-identical |
 
 ## Leaves
 
@@ -805,7 +805,7 @@ backends (`point_cases.py`).
     `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`; the per-frame census record re-stamped (`mod.rs` moved;
     `derive_margins.sh` on both census files unchanged, debug 2.12x, release 16.57x, separations 5.55x and 7.32x).
 
-### `.17` — `todo` (opened 2026-12-22, found in `.15` slice 2's census) — the left-recursion pass leaves the templates of the rules it deletes
+### `.17` — ✅ `done` 2026-12-23 (`-0029`; opened 2026-12-22, found in `.15` slice 2's census) — the left-recursion pass leaves the templates of the rules it deletes
 
 - **Measured 2026-12-22**, the debug `ast_pipeline` `289dfc7f9a5e` on `grammars/systemverilog.ebnf`, `--generate-parser
   --trace` at `PGEN_TRACE_VERBOSITY=low`, under the guard (459 s, 1,797 MB): 19 `W_RET_RULE_NOT_FOUND`, each on a rule
@@ -818,7 +818,58 @@ backends (`point_cases.py`).
 - **Why it matters.** The warning names a rule no author wrote, so it cannot be acted on, and 19 of them stand
   beside any `W_RET_RULE_NOT_FOUND` an author's own grammar would earn.
 - **Repair.** Retract the entries with the rules, then show the generated parsers byte-identical and the warning gone.
-  Scheduled after `.16`.
+- **The change (`-0029`).** `retract_consumed_normalization_rules` takes the pass's annotations and, for each rule it
+  deletes, removes its entries from the five per-rule maps: `branch_return_annotations`, `branch_semantic_annotations`,
+  `branch_mid_sequence_semantic_annotations`, `semantic_annotations`, `lexical_follow_restrictions`. The snapshot
+  `pre_lr_elim_branch_return_annotations` is taken before the normalization creates any `_lr_alt` rule (read in the
+  code, `eliminate_left_recursive_patterns`), so it holds none and stays as it is.
+- **The test.** `the_left_recursion_pass_retracts_the_annotations_of_the_rules_it_deletes` (`mod.rs`, under
+  `ebnf_dual_run`) loads `e := e "+" id -> {l: $1, r: $3} | e "*" id -> {m: $1, r: $3} | id -> $1` and asserts that
+  no `_lr_alt` rule survives, that no annotation map names a rule the grammar lacks, and that the validator gives no
+  `W_RET_RULE_NOT_FOUND`.
+- **The proof, planned** (`rust/target/eng171/ac0029/chain.sh`, one step at a time under the guard): the test on
+  HEAD's `mod.rs` plus the test only (it must fail), then on the change; `posbound_census.sh systemverilog` (before:
+  19 `W_RET_RULE_NOT_FOUND` and 1,055 `W_RET_BRANCH_NOT_SEQUENCE`, measured in `.15`) and over the nine other
+  grammars; the library suite, both harness suites, both backends, clippy, and tier 2 last (every generated parser
+  byte-identical, `systemverilog` among them). It runs when the host has a slot (about 01:50 local).
+- **Measured 2026-12-23** (`rust/target/eng171/ac0029/chain.sh`, 01:32 to 02:34, one step at a time under the guard;
+  the debug `ast_pipeline` built at 01:37, `45036aedd8ea`).
+
+  | Check | Verdict | Peak, time |
+  | --- | --- | --- |
+  | the new test on HEAD's `mod.rs` plus the test only | fails, as it must: "annotations of rules the grammar lacks: ["e_lr_alt1", "e_lr_alt2"]" | 4,526 MB, 122 s |
+  | the new test on the change | passes | 5,068 MB, 88 s |
+  | `posbound_census.sh systemverilog` | 0 `W_RET_RULE_NOT_FOUND` (19 before); 1,055 `W_RET_BRANCH_NOT_SEQUENCE`, as before | 245 s |
+  | `posbound_census.sh`, the nine other grammars | no `W_RET_RULE_NOT_FOUND` (none before); `W_RET_BRANCH_NOT_SEQUENCE` as `.15` counted it on eight (ebnf 93, json 4, regex 97, rtl_const_expr 7, rtl_frontend 49, semantic_annotation 123, systemverilog_preprocessor 96, vhdl 112), and 2 on `return_annotation`'s `number_literal`, whose two one-element branches gained `-> {type: "number", text: $1}` in `-0025` (14:50), after `.15`'s census (07:01) | 268 s |
+  | the library suite (`lib_unit_test_gate`'s command) | 1,640 passed, 0 failed, 38 ignored | 6,608 MB, 403 s |
+  | `parse_harness_combinator_suite::gate` | pass | 945 MB, 314 s |
+  | `parse_harness_semantic_suite::gate` | pass | 1,491 MB, 1,533 s |
+  | `both_backends.py` | 277 inputs, 0 unexpected differences | 4,946 MB, 356 s |
+  | `make -C rust clippy_on_rust_change` | pass, both stages | 4,328 MB, 131 s |
+  | `check_generated_reproducibility.sh --verify` | all 11 artifacts re-derive byte-identically (0 sites), `systemverilog` among them | 1,633 MB, 131 s |
+
+- **Acceptance checklist (`TASK-ACCEPTANCE`), for `-0029`:**
+  - [x] **REPRODUCE / ISSUE** — `posbound_census.sh systemverilog` gave 19 `W_RET_RULE_NOT_FOUND`, each on a rule named
+    `<rule>_lr_alt<N>` (measured in `.15`); the new test on the old code: "annotations of rules the grammar lacks:
+    ["e_lr_alt1", "e_lr_alt2"]".
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the retraction deleted the normalized rules from the tree and the rule order
+    and left their entries in the annotation maps. WHERE: `retract_consumed_normalization_rules` (`ast_pipeline/mod.rs`).
+    Signature: `PGEN_TRACE_VERBOSITY=debug ast_pipeline lr.ebnf --generate-parser --trace` on the test's grammar
+    (with `@entry: true`): the pinned debug binary `048cecc13aa5` (2026-12-18) prints
+    `[annotation-validator][warning][W_RET_RULE_NOT_FOUND][return][rule='e_lr_alt2']` and the same for `e_lr_alt1`;
+    on SystemVerilog the 19 name `expression_lr_alt1` to `_alt5`, `constant_expression_lr_alt1` and `_alt2`, and 12 more.
+  - [x] **FIX** — ENGINE tier: the retraction takes the pass's annotations and removes the retracted rules' entries
+    from the five per-rule maps.
+  - [x] **ADDRESSED (verified)** — 0 `W_RET_RULE_NOT_FOUND` on SystemVerilog and on the nine other grammars; the new
+    test passes; the change's `45036aedd8ea` prints no warning on the test's grammar, and its emitted parser is
+    byte-identical to `048cecc13aa5`'s.
+  - [x] **NO REGRESSION** — `check_generated_reproducibility.sh --verify`: all 11 artifacts byte-identical (0 sites),
+    `systemverilog` among them; the library suite and both harness suites pass; `clippy` strict pass; both backends
+    277 inputs, 0 unexpected; `W_RET_BRANCH_NOT_SEQUENCE` as before on SystemVerilog and on eight of the nine others,
+    the ninth's 2 coming from `-0025`'s templates (the table).
+  - [x] **LOCKSTEP** — the pass, its test, the platform book's *Parse harness* page, this leaf, `docs/TASK_TREE.md`,
+    `CHANGES.md`, `MEMORY.md`; the per-frame census record re-stamped (`mod.rs` moved; `derive_margins.sh` on both
+    census files unchanged, debug 2.12x, release 16.57x, separations 5.55x and 7.32x).
 
 ## Measurements: the interpreter half (2026-12-22)
 
@@ -1055,6 +1106,8 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
 | `2026-12-22` | `.14` | `rewrite_ug.py --verify`: 27 blocks, 0 BAD; four claimed warnings under `--trace`; the interpreter on 21 inputs of five examples; the §8.13.4 stimuli, 8 with `--seed 1` | measured |
 | `2026-12-22` | `.14` | 18 tie grammars, 3 length grammars, 10 chain readings and the panicking levels grammar on the interpreter; strict `--generate-parser --trace` on 9 payloads | measured |
 | `2026-12-22` | `.14` | the book's labeled rule (refused at load, 3 texts); the template form with and without `view: shaped`, 4 texts each; the positional form, 5 texts | measured |
+| `2026-12-22` | `.16` | `rust/target/eng171/ac0028/phase_b.sh` and `phase_b2.sh` (the table in `.16`): tier 2 11/11 byte-identical, the fixed-point gate, the library suite 1,639 passed, both harness suites, clippy, both backends 277/0, the return suites 107/107 on each reader | measured |
+| `2026-12-23` | `.17` | `rust/target/eng171/ac0029/chain.sh` (the table in `.17`): the new test fails before and passes after; SystemVerilog 0 `W_RET_RULE_NOT_FOUND` (19 before); tier 2 11/11 byte-identical; the library suite 1,640 passed; both harness suites, clippy, both backends 277/0 | measured |
 
 ## Commit Log
 
@@ -1127,3 +1180,9 @@ Copied from GRAMORPH's `upstream-bug-reports/pgen/annotation-references/README.m
   answers written into the specification; `$head` and `$text` are named references, corrected where the documents
   said they cannot resolve.
 - `2026-12-22`: `.15` (`-0024`): the plan's claim measured; an extraction index past `usize` becomes `1` without a word.
+- `2026-12-22`: `.15` done (`-0025` to `-0027`): a template's number is read exactly and one that does not fit is refused
+  at load; a template that reads past its alternative refuses the grammar; embedding API `2.4.2`.
+- `2026-12-22`: `.16` done (`-0028`): the bootstrap reader reads the template grammar's language, and
+  `builtin_return_annotation.ebnf` is that grammar's productions without their templates; embedding API `2.4.3`.
+- `2026-12-23`: `.17` done (`-0029`): the left-recursion pass retracts the annotations of the rules it deletes; the 19
+  `W_RET_RULE_NOT_FOUND` on SystemVerilog are gone. The tree is done.
