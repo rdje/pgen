@@ -4213,3 +4213,17 @@ not mistake "no tree" for "forgotten"):
   PGEN's decision: the order stands, and the preprocessor moves ahead of TypeScript only if a consumer needs
   unpreprocessed C first; GRAMORPH agreed to the order and the scope.
 - **Tier.** GRAMMAR (a new family). After SystemVerilog `1.0.257`'s commit.
+
+### `.13` — take in GRAMORPH's grammar of JavaScript (`todo`, opened 2026-12-29 when GRAMORPH delivered it)
+
+- **The file, as GRAMORPH gave it on 2026-12-29:** `.gramorph/grammars/javascript.ebnf` in its checkout (read-only from
+  here), written from its commit `6669035`, 164,137 bytes, 506 rules, SHA-256
+  `75bd8b76c2ebf2b28e45b002aca78c8b7ff23f335147d428864da3386faa7830`. ECMAScript 2026; entry `document`, and a caller
+  that knows a file's kind may start at `script` or `module`. GRAMORPH's evidence at PGEN `69e3942`: `--lint-grammar`
+  with no warning; the interpreter and the generated parser agree with oxc on 1,343 questions and 674 held-out files and
+  give the same 580 trees, which also agree with Acorn's; no new PGEN feature needed.
+- **Acceptance and licence:** as `.12`'s: the bytes copied as given and their SHA-256 checked, both backends run here
+  before any claim, the registry and the book's pages planned with it; no push carries it before the director settles
+  GRAMORPH's licence. TypeScript follows from GRAMORPH when its questions are written (its build passed on both backends,
+  3,622 files and 2,420 trees, 2026-12-29). The generator's time on it is `ENGINE-UNIVERSAL-SERVICES.217`.
+- **Tier.** GRAMMAR (a new family). After `.12`.

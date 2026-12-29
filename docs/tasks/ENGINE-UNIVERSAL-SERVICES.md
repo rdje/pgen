@@ -23807,6 +23807,20 @@ cross) and a new blocking doctrine.
   `@emit_fact` (their trees or verdicts can move), and section 9 of the chapter says it. With `.205`; owes the
   re-derivation chain.
 
+### ⛔ `.217` — `todo` (ENGINE tier, the code generator; speed; opened 2026-12-29 from GRAMORPH's note, not a defect report) — the generator's time grows faster than the number of rules
+
+- **What GRAMORPH measured (its figures, not yet read here).** The generator's CPU time per grammar: 24 s for C (316
+  rules), 37 s for Rust (404), 104 s for JavaScript (506), 350 s for TypeScript (1,058). A sample on JavaScript put 78 %
+  of it in `branch_prefix_trie_guard` calling `rule_second_byte_summary` (`rust/src/ast_pipeline/first_set.rs`).
+  Command: `ast_pipeline javascript.ebnf --generate-parser --eliminate-left-recursion -o out.rs`.
+- **GRAMORPH's reading, unproved.** A summary is cached only when no rule was tainted and `cap_fired` is false
+  (`first_set.rs`, the test after the walk); `MAX_RULE_CHAIN_DEPTH` is 64, and long rule chains may fire it, so the same
+  summary may be computed again on every query.
+- **Plan.** Read it here first: the sample and the count of uncached summaries (and of `cap_fired`) on GRAMORPH's
+  JavaScript grammar, copied in locally with `LANG-CAPABILITY-AUDIT.13` (its licence is open: no push carries it), and on
+  SystemVerilog. Functionality comes first (director, 2026-12-15): a quick repair only, if the reading names one, and
+  the generated parsers byte-identical before and after.
+
 ### ⛔ `.215` — `todo` (ENGINE tier, the interpreter and the code generator; opened 2026-12-28 from GRAMORPH's report) — a `$name` in `@emit_fact` or `@predicate` is not found in a node that `-> $N` passed on
 
 - **Reported 2026-12-28** by GRAMORPH (its report `name-of-a-passed-on-node`, a grammar of 15 lines and a driver,

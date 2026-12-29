@@ -11,6 +11,21 @@ metadata:
   originSessionId: 5737d722-67a3-4fc9-8c42-f79e2ff1db07
 ---
 
+**⛔ THE CADENCE YIELDS TO A WAITING CONSUMER (director, 2026-12-29 — narrows the rule below; its other clauses stand):**
+> "Honoring the push cadence is only when no downstream project needs the fixes contained in the new release."
+
+**Context (2026-12-29).** SystemVerilog `1.0.257` was committed with 18 commits unpushed, and I held the push for the
+400 cadence. The director ordered it: "Please push becuse GRAMORPH, NEXSIM and maybe RGX await it".
+
+**Decision.** The 400 cadence applies only while no downstream project (Nexsim, RGX, GRAMORPH, RTLSyn, any consumer of a
+parser) needs a fix the unpushed commits carry. When one does, the push is due at once, at any count: the full CI mirror
+and the fresh-clone doctrine replay run first, as before every push, and I schedule them myself without asking.
+
+**Consequences.**
+- After every release, ask which consumers wait for its fixes; if one does, the push follows the release's pre-flight.
+- A push with no waiting consumer still waits for 400; a handoff or an exit is still no trigger.
+- The 2026-12-07 ruling for RGX ("please agree with RGX directly what is best") is the same rule seen from one consumer.
+
 **⛔ ACTIVE RULE (director, 2026-10-01 — RAISES the cadence, supersedes 300; every other clause of the 2026-07-13 rule stands):**
 > "So, please set the official push cadence to 400. And log it as an ADR"
 
