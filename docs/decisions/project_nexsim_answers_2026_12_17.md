@@ -33,7 +33,7 @@ metadata:
 | Named fields for the optional parts? | Yes, in the same release. Absent and present but empty stay different | `.9` |
 | Where does each item stand? | Start and end byte in the expanded text, for a list of nodes agreed the same day | `.10` |
 | Who groups `a + b * c`? | The parser, if the cost allows it. Otherwise Nexsim does | `.11` |
-| Does the March list still hold? | It is still its list of record. It thinks that its own bridge should build the bundle of `PGD-05`, and it raises that with the director. **PGEN does not start on `PGD-05`** | open on the director's side |
+| Does the March list still hold? | It is still its list of record. It thinks that its own bridge should build the bundle of `PGD-05`, and it raises that with the director. **PGEN does not start on `PGD-05`** | **DECIDED 2026-12-28.** The director delegated both decisions to Nexsim (*"I just delegate those decisions now to NEXSIM."*), and Nexsim decided: its bridge crate builds the bundle from PGEN's AST dump, so PGEN builds nothing for `PGD-05`. `D-PARSER-INTEGRATION` starts after two engine slices of its own and its co-simulation server, and Nexsim asks PGEN before its first build of `pgen` |
 | What is parsed first? | A proposal, not agreed yet: a counter and its testbench, then a package with a typedef. Release `1.0.255` parses both files of such a slice | |
 | How many files, how long may it take? | No measured value, and no guess. It asks the director about the time | `ENGINE-UNIVERSAL-SERVICES.57` stays open |
 

@@ -3,13 +3,13 @@
     "_verifier": "bash scripts/check_baseline_identity.sh --verify rust/test_data/grammar_quality/verilog_2005_conformance_contract_v0.json (doctrine BASELINE-IDENTITY, SV-CORPUS-GRAD.13c.2x.2). DERIVED — re-stamp with --stamp, never hand-edit.",
     "_what_this_proves": "the expectations in this file were RE-DERIVED against the inputs below, at the commit below, by the run named in `confirmed_by`. The enforcer re-hashes those inputs on every run: if one differs, this baseline no longer describes your tree and the honest act is to re-derive, not to quote.",
     "expectations": "confirmed",
-    "confirmed_by": "auto re-stamped by a GREEN verilog_2005_conformance_gate run: cert=1301/417/870/14 spf=0 prf=0 seeds=[0,7,42] lint_profile_orphans=0 corpus_checks=369/0_mismatches aliases=2",
-    "verified_at_commit": "6234fa5b53138fabb9110ad59be65f7f860c3ae6",
+    "confirmed_by": "auto re-stamped by a GREEN verilog_2005_conformance_gate run: cert=1296/420/862/14 spf=0 prf=0 seeds=[0,7,42] lint_profile_orphans=0 corpus_checks=369/0_mismatches aliases=2",
+    "verified_at_commit": "182d40a3bbd6c08d2ba82eab70575a297bbc5a43",
     "inputs": {
-      "generated/systemverilog_parser.rs": "b8a2e24d432a172b7b6e7664e4e407a3d6ed30ed1c88f3e72ac6be522ad4623e",
-      "grammars/systemverilog.ebnf": { "kind": "ebnf_raw_ast", "digest": "d13f1fbc5320eb1208cd3a9b367f730a988ba453af3876be54ea9e1fb1304a28" },
-      "rust/src/ast_pipeline/grammar_wellformedness.rs": "19a8e4aac47bef78165ba32e80665946a760cb6dd08c3a774da295475ce8577d",
-      "rust/src/ast_pipeline/indirect_lr_elimination.rs": "6f183d4dad98560ee574cd133bba7233cc88f1c906a3affb78087cfffe6e8680",
+      "generated/systemverilog_parser.rs": "b610fb70068d859b807b8533a9be2aff4efeed476d6e679f0f9893aa245b48b4",
+      "grammars/systemverilog.ebnf": { "kind": "ebnf_raw_ast", "digest": "179f4da457e08454f114714eba45513b2776b0de6996339226b63d5ace8852ff" },
+      "rust/src/ast_pipeline/grammar_wellformedness.rs": "336bfc559eb53b5d9fa2226fc6d3ceffc43a80908f67ddc976e8c86b858a0ebc",
+      "rust/src/ast_pipeline/indirect_lr_elimination.rs": "b57a81ce447802221330adf86725928334aa5e7bacbd3a0e88fa67b3a07198dc",
       "rust/src/ast_pipeline/stimuli_generator.rs": "dd8ae90e112f1c39f8296094dd92183c6c0c869cf8e071c776cfa44aad59257c"
     }
   },
@@ -55,9 +55,9 @@
       "library_text:verilog_2005",
       "systemverilog_parseable_file:verilog_2005"
     ],
-    "expected_total": 1301,
-    "expected_proof": 417,
-    "expected_witness": 870,
+    "expected_total": 1296,
+    "expected_proof": 420,
+    "expected_witness": 862,
     "expected_unknown": 14,
     "expected_sample_parse_failures": 0,
     "expected_proof_reverify_failures": 0,
@@ -1120,5 +1120,5 @@
       "note": "Uses the `else`-action form task enables cannot take; a plain `wait_order (a, b);` is a legal 1364-2005 task enable (see the accept corpus)."
     }
   ],
-  "rebaseline_note": "SV-CORPUS-GRAD.3.60 (2026-09-14, PGEN-SV-CORPUS-GRAD-0393, release 1.0.230): +1 total (1190 -> 1191: data_type_or_implicit_declared, reachable on the 1364-2005 profile through the net and port declarations), witness 804 -> 805, proof 372 and unknown 14 unchanged. Earlier: SV-CORPUS-GRAD.13n (2026-09-01, PGEN-SV-CORPUS-GRAD-0316, GRAMMAR tier, ledger SV-0075, release 1.0.202): +2 AND ALL-POSITIVE, adjudicated rather than re-stamped. The `net_type` alternation gained its two MISSING LRM branches -- `tri0` and `tri1`, absent for the whole life of the flattened grammar -- so exactly two new rules exist and BOTH are witnessed. Every moved criterion is total+2 / witness+2, IDENTICALLY at seeds 0, 7 and 42, while proof, UNKNOWN, sample_parse_failures and profile_orphans are all UNCHANGED and the residual stays []. That is the shape a legitimate widening has: nothing became unknown, nothing stopped being witnessed. The verilog_2005 arm moves TOO -- unlike SV-CORPUS-GRAD's config/use_clause precedent, where the new rule was profile-gated OUT -- and that is correct here, because tri0/tri1 are IEEE 1364-2005 net types (Annex A A.2.2.1:219) and are deliberately NOT gated."
+  "rebaseline_note": "SV-AST-SHAPE-FIDELITY.21 and .22 (2026-12-24, PGEN-SV-AST-SHAPE-FIDELITY-0019, release 1.0.257, ledger SV-0159, SV-0160): -5 total (1301 -> 1296), measured by `--dump-rule-profiles` on HEAD's grammar and the release's. Five rules leave the verilog_2005 universe: hierarchical_index_expression with its two left-recursion helpers hierarchical_index_expression_lr_base and hierarchical_index_expression_lr_suffix, and hierarchical_index_operand (.21: an index is an `expression`), and built_in_method_call, now gated to the SystemVerilog profiles (.22: IEEE 1364-2005 A.8.2 has `function_call ::= hierarchical_function_identifier { attribute_instance } ( expression { , expression } )` and no method call; `randomize` occurs nowhere in that standard and Annex B reserves `and`, `or`, `xor`). proof 417 -> 420: array_manipulation_call, array_method_name and kw_unique_58037c00 are unreachable on this profile once the built-in is gated. witness 870 -> 862 (the five removed rules had been witnessed, the three proved ones too). unknown 14 -> 14, the IDENTICAL set; the union stays UNKNOWN 0, fully_certified. ⛔ The release's first candidate, without the gate, read unknown 16 and union UNKNOWN 2 (context_member_method_call, identifier_rooted_method_chain): .22 took the bare name out of the built-in, which under this profile had been the generator's cheap way to end a member chain, so no probe wrote one; a variant with HEAD's built-in rules restored read 14 again, and the gate is the LRM's own reading. Seeds 0/7/42 read the same tuple. || PREVIOUS: SV-CORPUS-GRAD.3.60 (2026-09-14, PGEN-SV-CORPUS-GRAD-0393, release 1.0.230): +1 total (1190 -> 1191: data_type_or_implicit_declared, reachable on the 1364-2005 profile through the net and port declarations), witness 804 -> 805, proof 372 and unknown 14 unchanged. Earlier: SV-CORPUS-GRAD.13n (2026-09-01, PGEN-SV-CORPUS-GRAD-0316, GRAMMAR tier, ledger SV-0075, release 1.0.202): +2 AND ALL-POSITIVE, adjudicated rather than re-stamped. The `net_type` alternation gained its two MISSING LRM branches -- `tri0` and `tri1`, absent for the whole life of the flattened grammar -- so exactly two new rules exist and BOTH are witnessed. Every moved criterion is total+2 / witness+2, IDENTICALLY at seeds 0, 7 and 42, while proof, UNKNOWN, sample_parse_failures and profile_orphans are all UNCHANGED and the residual stays []. That is the shape a legitimate widening has: nothing became unknown, nothing stopped being witnessed. The verilog_2005 arm moves TOO -- unlike SV-CORPUS-GRAD's config/use_clause precedent, where the new rule was profile-gated OUT -- and that is correct here, because tri0/tri1 are IEEE 1364-2005 net types (Annex A A.2.2.1:219) and are deliberately NOT gated."
 }

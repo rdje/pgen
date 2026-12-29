@@ -118,3 +118,10 @@ outside it, naming the alternative that excluded it (`implicit_handle_or_class_s
 carried — an LRM nonterminal welded into a keyword — was deleted by `.13c.2m` (release 1.0.244). The
 sweep asserts that the four renderings AGREE on the compared half; it does not assert that what they
 agree on is right.
+
+⛔ **A member can have two spellings** (SV-AST-SHAPE-FIDELITY.24, release 1.0.257). The canonical rule's package
+arm is `non_typedef_scope_node`, the callable receiver's `non_typedef_package_scope`: the same language with
+different templates (one tags `package_scope` or `scope`). `SPELLING_ALIASES` names the second spelling, and
+control 0 refuses the run (`CONTROL FAILED`, rc 2) when the alias rule's alternatives, templates stripped, or its
+directive lines differ from the rule it stands for. An alias is a claim the sweep re-derives, never a synonym
+taken on trust. Without it, the release chain of 1.0.257 read `extra=['package_scope']` on the receiver.

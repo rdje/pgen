@@ -676,6 +676,21 @@ the leaf: 90 rule(s) new to the measurement (+9,520,101), 6 retired (-2,102,572)
 rules reach
 ```
 
+SystemVerilog `1.0.257` is the second case. It reads names, indices, calls and lists as they are written
+(`SV-AST-SHAPE-FIDELITY.19` to `.25`), on an engine whose inline groups no longer take their rule's template
+(`ENGINE-UNIVERSAL-SERVICES.189`). On the same 192 files:
+
+| Counter | `1.0.256` | `1.0.257` | Change |
+| --- | --- | --- | --- |
+| `entries` | 417,806,747 | 426,290,493 | +2.03 % |
+| `memo_hits` | 175,248,748 | 177,343,760 | +1.20 % |
+| `committed` | 6,904,353 | 6,812,582 | −1.33 % |
+
+Again no sampled file changes its verdict. 12 rules are new to the measurement (+10,427,869 entries) and 6 are retired (−366,587). Of the rise on rules that were
+already there, all but +28,565 entries falls inside the sub-graph the new rules reach. The two rises are rows under
+the same invariant, owned by `SV-SPEED.6`. Counted on the two release probes, a parse retires +0.18 % more instructions on
+80 files of the corpus (geometric mean), between −0.67 % and +1.46 % per file.
+
 ⚠️ **The honest bound:** this invariant explains nothing about the rise. It records who owns it. The
 owning leaf still has to attribute the rise to the changes that caused it, then remove it, prove it
 irreducible under a coded invariant, or show it is the price of the language.

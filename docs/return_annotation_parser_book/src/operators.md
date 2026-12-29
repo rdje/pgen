@@ -137,11 +137,15 @@ A few real, tool-confirmed constraints to design around:
   Measured 2026-12-22 on both backends, with the same tree on each (`ANNOTATION-CONTRACT.14`, cases `m_flat_*` of
   `docs/tasks/artifacts/annotation_contract/both_backends.py`). Until that date this bullet said the mixed forms do
   not work. The separators stay in the list; `[$1, $2::2*]` keeps only the items.
-- **Binary-operator / op-chain lists need a named op-rule.** For a `next (OP next)*` op-chain, using an
-  **inline alternation** as the iteration lead corrupts the positional model and yields
-  `<invalid_sequence_access>` (the defect `ENGINE-UNIVERSAL-SERVICES.189`: the rule's annotation is applied again
-  inside the group's first alternative). The fix is to lift the operator to a *named* rule
-  (e.g. `additive_op := plus | minus`, the `systemverilog.ebnf` `binary_operator` idiom) and capture a
-  bare `rest: $2` — not `$2*` / `$2**` / `$2::2*`.
+- **Binary-operator / op-chain lists: an inline operator group gives its token.** In a `next (OP next)*` chain, an
+  inline alternation as the operator takes none of the rule's templates, so each iteration is the operator's text and
+  the operand: `e := num (("+" | "-") num)* -> {first: $1, rest: $2}` gives `{"first": "1", "rest": [["+", "2"],
+  ["-", "3"]]}` on `1+2-3` and `{"first": "1", "rest": []}` on `1` (case `p189a` of
+  `docs/tasks/artifacts/annotation_contract/point_cases.py`, measured on both backends 2026-12-23). Capture a bare `rest: $2`, not `$2*` / `$2**` /
+  `$2::2*`, which drop the pairing of operator and operand.
+  - Until `ENGINE-UNIVERSAL-SERVICES.189` (2026-12-23) the rule's annotation was applied again inside the group's first
+    alternative and gave `<invalid_sequence_access>`, so this bullet asked for a *named* operator rule (`additive_op :=
+    plus | minus`, the `systemverilog.ebnf` `binary_operator` idiom). A named rule is still the way to give the
+    operator a template of its own, such as `{kind: "plus"}`.
 - **Pure lists use `::N*`.** For a plain `X (sep X)*` list, the flat idiom `[$1, $2::2*]` is the
   correct, supported form (Category A); see [Objects and Arrays](objects-and-arrays.md).

@@ -59,6 +59,8 @@ engine_universal_services/es54_lr_elimination_bisect/grammar_axis.tsv	note	the b
 engine_universal_services/es96_inline_alt_template/in.txt	input	a one-line text the experiment parses
 engine_universal_services/es96_inline_alt_template/in_a.txt	input	a one-line text the experiment parses
 engine_universal_services/es96_inline_alt_template/in_opt.txt	input	a one-line text the experiment parses
+engine_universal_services/eus202_single_alt_predicate/in_other.txt	input	a one-line text the guard must accept (a name that is not a typedef before `::`), read by run.sh
+engine_universal_services/eus202_single_alt_predicate/in_typedef.txt	input	a one-line text the guard must refuse (a typedef name before `::`), read by run.sh
 engine_universal_services/eus69a_host_derived_reservation/generated_digests_after_regeneration.txt	note	the eleven generated parsers' digests after a full regeneration, under a header that says why the proof was made that way
 engine_universal_services/eus69a_host_derived_reservation/red_controls.txt	note	the record of a mutation battery run by hand: one mutation per lock under a heading in a person's words, with the verdict lines
 engine_universal_services/eus69a_overshoot_census/census_debug_96MiB_shapes_AFTER.txt	note	the census after the fix of ENGINE-UNIVERSAL-SERVICES.85, before against after per shape, with a person's reading
@@ -175,6 +177,7 @@ spine_bench/probe_provenance.txt	note	one line: which candidate and base probes 
 stamp_recycle/refused_change.diff	patch	the refused change of PGEN-RGX-0078-0210: the fail memos, the guard and the semantic state recycled across parses
 structured_witness_synth/ab_matrix_current_vintage.txt	note	the A/B matrix of STRUCTURED-WITNESS-SYNTH.1 at one parser vintage, with the tool, the target rule and the reading in a person's comments
 structured_witness_synth/pass3f_verification_summary.txt	note	the verification of pass 3f of STRUCTURED-WITNESS-SYNTH.3 summed up: what landed and what each check read
+sv_ast_shape_fidelity/where_names_are_declared/declarations.sv	input	one SystemVerilog declaration of each construct that declares a name, every name unique (n_*), read by where_names.py for the SystemVerilog book's page Where Names Are Declared
 sv_corpus_grad/cert_union_adjudication/attribution_arm.txt	note	the attribution arm of SV-CORPUS-GRAD.13c.2x(a): why this arm is the faithful before, with the run under it
 sv_corpus_grad/cert_union_adjudication/corpus_full_before_after.txt	note	the full external corpus before and after the fix of SV-CORPUS-GRAD.13c.2y, with why the file exists
 sv_corpus_grad/cert_union_adjudication/corpus_implies_after.txt	note	the four real files with an implies assertion after the fix, with a control the author did not build

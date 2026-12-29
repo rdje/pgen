@@ -130,8 +130,8 @@ exactly what it saw before.
 ## The Closed-Loop Residual Ratchet
 
 The promotion floor above guards a *ratio*. The **closed-loop residual** —
-`closed_loop_replay_targets_total`, the coverage targets the replay stage still
-cannot witness — is guarded by its own two-sided ratchet in the SystemVerilog
+`closed_loop_replay_targets_total`, the coverage targets the loop aimed the replay
+stage at and the replay still cannot witness (see *What the residual counts* below) — is guarded by its own two-sided ratchet in the SystemVerilog
 stimuli quality gate.
 
 It exists because of a measured failure. The residual was *echoed* into
@@ -152,7 +152,7 @@ The ratchet is declared in the contract, per profile:
 ```
 
 Those pins are **literal zero** on both profiles — every coverage target the replay
-stage enumerates is witnessed. Getting there took the whole `SV-EXH-PROOF.7.4.6.x`
+stage is aimed at is witnessed. Getting there took the whole `SV-EXH-PROOF.7.4.6.x`
 campaign (`127 → 83 → 4 → 0`), and because the ratchet is two-sided, zero is now the
 *only* passing value: a single target that stops being witnessed fails the gate, and
 there is no room left below to bank.
@@ -194,6 +194,49 @@ divergence rather than treating them alike:
 The grammar is deliberately *not* part of that configuration: a grammar change
 moving the residual is precisely what the ratchet exists to catch.
 
+### What the residual counts: what the loop left unwitnessed
+
+The closed loop has two generation passes. The **initial** stage draws a few samples (eight at
+the pinned configuration) and writes a gap report: every reachable rule and branch those samples
+did not witness. The **replay** stage reads that report (`--target-report-input`) and aims its
+attempts at those targets. Then it writes its own gap report.
+
+The residual counts a target only when **both** gap reports list it: the loop aimed at it and did
+not close it. A target the initial stage already witnessed is not in the initial gap, so the
+replay is never aimed at it. Whether the replay's own draws happen to hit it again is chance, not
+a measure of the generator. Since `ENGINE-UNIVERSAL-SERVICES.204` (2026-12-24) such a target is
+listed in the manifest under `witnessed_by_initial_only` and is not counted.
+
+Until then the gate counted the replay's whole gap, and the chance showed. On SystemVerilog
+`1.0.257` one of the eight initial `sv_2023` samples held this config declaration, verbatim (the
+generator writes `//x` comments as trivia):
+
+```systemverilog
+config WsY;//x
+//x
+design\foo //x
+;cell\foo use\foo ;//x
+endconfig//x
+```
+
+That sample witnessed `config_rule_statement`'s fifth alternative (`cell_clause use_clause semi`)
+and `use_clause`'s second. The replay, not aimed at either, picked `config_rule_statement` 13
+times and never its fifth alternative, so the gate read `2 > pinned ceiling 0` and stopped the
+release. No generator or grammar change caused it: generating from either rule directly writes
+every alternative. Over the 24 stored replay runs, the two counts differed on 3, each only by
+targets the initial stage witnessed.
+
+Two figures are reported:
+
+| summary key | what it counts | read by |
+|---|---|---|
+| `closed_loop_replay_targets_total` | the residual: replay-gap targets that were also initial-gap targets | the ratchet |
+| `closed_loop_replay_debt_total` | the replay's whole gap, raw | the non-increasing check (the replay may not leave more debt than the initial stage) |
+
+A self-check of the count runs at every gate start, beside the ratchet's own. It uses six
+fixture pairs: a target the loop aimed at counts, a target only the initial stage witnessed does
+not, and a gap with no targets counts 0. It refuses (exit 2) on a miss.
+
 ### Where it is enforced
 
 The skip above has a cost: a run that only reaches this gate through another gate never reads the ratchet.
@@ -232,7 +275,8 @@ green run.
 Alongside `summary.txt` the gate now writes
 `closed_loop_replay_targets.json` — the per-profile target *list* behind the
 aggregate count, with each target's `id`, `reason`, `rule_name`, `node_path` and
-`depends_on`. Saving that file before a change makes the next delta a list diff
+`depends_on`. Each profile also carries `replay_debt_count` (the raw replay debt) and
+`witnessed_by_initial_only` (the ids the replay missed but the initial stage witnessed). Saving that file before a change makes the next delta a list diff
 instead of an inference: an earlier slice had to *infer* the identity of one
 moved target from an aggregate count and a 2017/2023 asymmetry, because only the
 summary had been kept.

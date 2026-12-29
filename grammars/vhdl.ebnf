@@ -381,8 +381,12 @@ loop_statement := kw_while expression kw_loop sequential_statement* kw_end kw_lo
                 | kw_for identifier kw_in discrete_range kw_loop sequential_statement* kw_end kw_loop semi              -> {kind: "for",     var: $2, range: $4, body: $6}
                 | kw_loop sequential_statement* kw_end kw_loop semi                                                       -> {kind: "infinite", body: $2}
 
-exit_statement := kw_exit (kw_when expression | identifier (kw_when expression)?)? semi
-               -> {condition_or_label: $2}
+exit_statement := kw_exit loop_label_ref? when_clause? semi
+               -> {loop_label: $2, condition: $3}
+loop_label_ref := !kw_when identifier
+               -> $2
+when_clause := kw_when expression
+            -> $2
 # CORPUS-GRAD-ALL.2.2 — LRM IEEE 1076 §10.2, all three optional clauses:
 #   wait_statement ::= [label:] wait [sensitivity_clause] [condition_clause] [timeout_clause] ;
 # The rule previously carried ONLY the timeout clause `(kw_for expression)?`, so every

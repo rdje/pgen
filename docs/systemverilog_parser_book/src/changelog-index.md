@@ -34,6 +34,49 @@ This book is **live** and tracks current main HEAD. Versioning summary:
 
 - The most recent release is the first entry below; the contract's *Contract Identity* section holds its number.
 
+### 1.0.257 / Contract 1.0.257 — SV-AST-SHAPE-FIDELITY.19 to .25, on ENGINE-UNIVERSAL-SERVICES.189 (`PGEN-SV-AST-SHAPE-FIDELITY-0019`, 2026-12-29), ledger `SV-0157` to `SV-0160` and `SV-0162` to `SV-0164` (`Released`), **schema 35 → 36**: names, indices, calls and lists say what is written
+
+**The tree changes shape where a name, an index, a call or a list is written.** [Schema Versioning](schema-versioning.md)
+row 36 lists every change, the [Json Carrier](json-carrier.md) gives each rule's new template, and the contract's release
+notes give each before and after. Four of them, on this text:
+
+```systemverilog
+package p; int v; endpackage
+class c;
+  int q[$];
+  function void f(); endfunction
+  function int get(int i); return q[i]; endfunction
+endclass
+module m;
+  c o = new;
+  int n;
+  initial begin
+    n = o.get(1) + p::v;
+    case (n) 0: ; default: ; endcase
+  end
+endmodule
+```
+
+| What | `1.0.256` | `1.0.257` |
+|---|---|---|
+| the ports of `function void f();` | one port with nothing in it, `[{attributes: [], direction: [], var_keyword: [], data_type: {kind: "implicit", …}, port_spec: []}]` | `[]`: A.2.6 writes `( [ tf_port_list ] )`, so `f()` has no port (`SV-0157`) |
+| the index `i` of `q[i]` | `{kind: "method", body: {initial: {kind: "tf", …}, chain: []}}`: a call of a method named `i` | `{kind: "expression", body: {kind: "primary", body: {kind: "hierarchical", name: {name: {body: "i"}, root: [], scope: []}, …}}}` (`SV-0158`) |
+| `o.get(1)` | `{kind: "built_in", body: {kind: "array_manipulation", body: {method: {kind: "method_identifier", …}, …}}}`: a built-in array method | `{kind: "call_with_args", name: {body: "get"}, attributes: [], args}` (`SV-0160`) |
+| the items of the `case` | `{first: <0: ;>, rest: [<default: ;>]}` | `[<0: ;>, <default: ;>]`, one list (`SV-AST-SHAPE-FIDELITY.25`) |
+
+`p::v` reads as before, `{kind: "package_scope", body: {body: {kind: "package", name: {body: "p"}}}}`: the file declares `p` as a
+package. A name the file declares as a class reads `class_scope`, and any other name `{kind: "scope", name}`, for the
+consumer to resolve (`SV-0163`). Also read now: a name in the index of an element whose member follows is an expression
+(`a[i+1].b`, `SV-0159`); the variables of `obj.randomize(v, w) with (v) { … }` and `std::randomize(y) with { … }`, and
+`extends b(default)` under `sv_2023` (`SV-0162`); a constant class property's initializer (`SV-0164`). Refused now: a port
+without a name outside a prototype (`function void f(int);`, A.2.7 footnote 23, `SV-0157`). So, under `typedef int T;`,
+`function int f(input T);` names its port `T`, of an implicit type, where `1.0.256` read `T` as the type of a port
+without a name.
+
+On the corpus no verdict moves: 2,931 of the 10,027 trees accepted under `sv_2017` move, and every place where one differs
+is one of these changes. Where names are declared, and in which field, is the page [Where Names Are
+Declared](where-names-are-declared.md), versioned with this release.
+
 ### 1.0.256 / Contract 1.0.256 — SV-AST-SHAPE-FIDELITY.8 to .18, SV-PARSE-STRICT.5 to .8 and .10, on ENGINE-UNIVERSAL-SERVICES.163 to .180 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18), ledger `SV-0142` to `SV-0145`, `SV-0147` to `SV-0156` and `SV-0161` (`Released`), **schema 34 → 35**: the tree says what the standard writes
 
 **The tree changes shape.** [Schema Versioning](schema-versioning.md) row 35 lists every change, the

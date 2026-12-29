@@ -5097,6 +5097,7 @@ impl AstBasedGenerator {
                 .get(rule_name)
                 .and_then(|branches| branches.get(0).cloned())
                 .flatten()
+                .filter(|_| top_level)
                 .or_else(|| {
                     Self::synthesize_default_passthrough_for_single_element_branch(branch)
                 });
@@ -5508,7 +5509,8 @@ impl AstBasedGenerator {
                         .branch_return_annotations
                         .get(rule_name)
                         .and_then(|branches| branches.get(idx).cloned())
-                        .flatten();
+                        .flatten()
+                        .filter(|_| top_level);
                     let resolved_annotation: Option<BranchAnnotation> = explicit_annotation
                         .or_else(|| {
                             Self::synthesize_default_passthrough_for_single_element_branch(
@@ -5609,7 +5611,8 @@ impl AstBasedGenerator {
                     .branch_return_annotations
                     .get(rule_name)
                     .and_then(|branches| branches.get(idx).cloned())
-                    .flatten();
+                    .flatten()
+                    .filter(|_| top_level);
                 let resolved_annotation: Option<BranchAnnotation> = explicit_annotation
                     .or_else(|| {
                         Self::synthesize_default_passthrough_for_single_element_branch(alternative)

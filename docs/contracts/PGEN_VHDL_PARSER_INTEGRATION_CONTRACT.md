@@ -7,9 +7,12 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 
 ## Contract Identity
 - Contract version:
-  - `1.0.9`
+  - `1.0.10`
 - Parser release version:
-  - `1.0.11` (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.165`, `.178` and `.179`, 2026-12-18, ledger `VHDL-0013`: **a nested text costs
+  - `1.0.12` (`ENGINE-UNIVERSAL-SERVICES.189`, 2026-12-29, ledger `VHDL-0014`, `VHDL-0015`: **`+v` and `exit` give their trees**. An inline
+    group's first alternative no longer takes its rule's template, so `+v` gives `sign: [[], "+"]` as `-v` gives `[[], "-"]`;
+    `exit` reads IEEE 1076-2019 10.12 in two fields, `loop_label` and `condition`. AST-dump schema `3` → `4`)
+  - previously `1.0.11` (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.165`, `.178` and `.179`, 2026-12-18, ledger `VHDL-0013`: **a nested text costs
     memory in line with its depth**, no longer with its square; **a comment in front of `/` is skipped**; **a text nested deeper
     than the parse stack can follow is refused with the diagnostic**, by `--parse` and by `--parse-dump-ast`, and never ends
     the process. AST-dump schema `3` unchanged; no verdict and no tree of the VHDL corpus moves)
@@ -65,6 +68,7 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
   - `1.3.2` (`ENGINE-UNIVERSAL-SERVICES.43`, 2026-08-21, backward-compatible fix completing `1.3.1`): crossing the 4096-frame recursion ceiling now returns its clean `E_PARSE_FAILURE` in **bounded time**. `1.3.1` guaranteed the host's STACK and left the parse unbounded — measured on this family's shipped parser, 400 nested parens were accepted in 0.09 s and 600 returned no result in 90 s. ⭐ VHDL is where the finding was proven ENGINE-level rather than SystemVerilog-specific: its generated parser was byte-identical across the concurrent SV grammar campaign (`generated_reproducibility_gate` tier 2, 11/11) and showed the identical threshold, so a defect present in an unchanged parser was not introduced by a change to a different one. The ceiling now files its failures under a depth stamp; see the Stack-Robustness Contract in `rust/docs/EMBEDDING_API_CONTRACT.md`. The generated VHDL parser IS regenerated (engine-level codegen change); no accept-set and no AST-shape change.
   - history: `1.3.1` (`SV-CORPUS-GRAD.8c.3`, 2026-07-22, backward-compatible stack-robustness fix): every VHDL embedding parse runs on a dedicated 256 MiB-stack thread, so over-deep recursion returns a clean `E_PARSE_FAILURE` diagnostic (the engine's 4096-frame recursion ceiling) instead of aborting the host process with a stack-overflow SIGABRT. See the Stack-Robustness Contract in `rust/docs/EMBEDDING_API_CONTRACT.md`. No parser release/schema bump — the generated parser artifact is unchanged.
 - VHDL AST-dump schema version:
+  - `4` (release `1.0.12`, ledger `VHDL-0014`, `VHDL-0015`: `+v`'s `sign` is the token pair, and `exit` gives `{loop_label, condition}`; `condition_or_label` is gone)
   - `3` (unchanged by release `1.0.4` — acceptance widening only; the last shape change is the `1.0.3` AST-Shape Corrections batch)
 - Current grammar family label:
   - `vhdl`
@@ -73,7 +77,7 @@ This is the document downstream projects embedding the PGEN VHDL parser should r
 - Per-family gate:
   - `make -C rust SHELL=/opt/homebrew/bin/bash vhdl_parser_book_gate`
 
-## What release 1.0.11 does not read
+## What release 1.0.12 does not read
 
 <!-- ANCHOR: not-read -->
 The grammar of this release is a subset of IEEE 1076-2019, and a smaller one than these documents said until 2026-12-17. Of 203 texts with one ordinary construct each, written from the standard's clauses, it refuses **106** (leaf `CORPUS-GRAD-ALL.2.4`), in `1.0.10` and in `1.0.11` alike, and it accepts 34 of the 161 invalid texts written beside them, in both (measured on the candidate of `1.0.11`, 2026-12-18). `1.0.11` repairs one row of the list, a comment in front of `/`. The next release reads them all.
@@ -125,6 +129,31 @@ Because a reserved word can be read as a name, a wrong statement can be accepted
 
 Both have one cause, in the engine: an inline group's first alternative takes its rule's template
 (`ENGINE-UNIVERSAL-SERVICES.189`, measured 2026-12-22 and 2026-12-23).
+
+## Release 1.0.12 / Contract 1.0.10 — ENGINE-UNIVERSAL-SERVICES.189 (2026-12-29): `+v` and `exit` give their trees (ledger `VHDL-0014`, `VHDL-0015`); schema 3 → 4
+
+Every value below is the release's compiled parser's, read against `1.0.11`'s on the same text (2026-12-24).
+
+| Text | Through `1.0.11` | Since `1.0.12` |
+| --- | --- | --- |
+| `v := +v;` (`VHDL-0014`) | `sign: {type: "binop_chain", level: "additive", sign: [[], "+"], lhs: "<invalid_sequence_access>", rest: "<invalid_sequence_access>"}` | `sign: [[], "+"]`, as `-v` gives `[[], "-"]` |
+| `exit when v > 0;` (`VHDL-0015`) | `{condition_or_label: {condition_or_label: <the condition>}}` | `{loop_label: [], condition: <the condition>}` |
+| `exit l;` | `{condition_or_label: [[[], "l"], []]}` | `{loop_label: [[], "l"], condition: []}` |
+| `exit l when v > 0;` | `{condition_or_label: [[[], "l"], [[[], "when"], <the condition>]]}` | `{loop_label: [[], "l"], condition: <the condition>}` |
+| `exit;` | `{condition_or_label: []}` | `{loop_label: [], condition: []}` |
+
+- **Cause.** One engine defect: an inline group's first alternative took its rule's template
+  (`ENGINE-UNIVERSAL-SERVICES.189`). The engine repair gives `+v` its tree. `exit` needed the grammar too: with the group
+  given its default, `exit when v > 0;` gave `[[[], "when"], <cond>]` under the rule's own `condition_or_label`. The
+  statement now reads, as IEEE 1076-2019 10.12 writes it (`[ label : ] exit [ loop_label ] [ when condition ] ;`, `docs/vhdl/2019/md/section-10-sequential-statements.md:1171`), an optional label that is not the
+  word `when` and an optional condition, in two fields.
+- **What did not change.** Over the VHDL corpus `stimuli/vhdl/subs` and the shape contract, 13,723 texts of which 4,396
+  are accepted by both releases, no verdict moves; 39 trees move, 30 by an `exit` and 9 by a unary plus, and no other
+  field (2026-12-24). The corpus's characterization (its 13,720 files, `stimuli/run_external_corpus.sh vhdl 60 8 0` on
+  the release probe, 2026-12-29) reads 4,393 accepted and 9,327 refused, its results and refusal positions
+  byte-identical to `1.0.11`'s.
+- **For a consumer:** read `loop_label` and `condition`; `condition_or_label` is gone. A name is still the raw token pair
+  (`[[], "l"]`) in this release.
 
 ## Maintenance Update 2026-12-16 — an AST dump of a deep input no longer ends the host process (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; release/contract/schema versions UNCHANGED)
 
@@ -226,13 +255,14 @@ Both have one cause, in the engine: an inline group's first alternative takes it
 
 The VHDL parser carries two version axes:
 
-1. **Parser release version** (`1.0.11`). Tracks the parser library's release identity. Bumped on every functional change, including bug fixes, perf work, and grammar changes.
-2. **AST-dump schema version** (`3`). Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
+1. **Parser release version** (`1.0.12`). Tracks the parser library's release identity. Bumped on every functional change, including bug fixes, perf work, and grammar changes.
+2. **AST-dump schema version** (`4`). Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
 
 A single parser release can carry the same schema version as the previous release (no shape change) or a bumped schema version (shape changed). The two version numbers move independently.
 
 | Schema version | First parser release | Notable changes |
 |---|---|---|
+| 4 | 1.0.12 | **`ENGINE-UNIVERSAL-SERVICES.189`, ledger `VHDL-0014`, `VHDL-0015`.** `v := +v;` gives `sign: [[], "+"]` (through `1.0.11` a `binop_chain` object holding `<invalid_sequence_access>`), and an `exit` statement `{loop_label, condition}`, each `[]` when absent (through `1.0.11` `{condition_or_label}`, whose value took four shapes). |
 | 3 | 1.0.3 | **POST-SV-AUDIT Category-A batch (breaking, not a parser bug).** 17 static-conclusive Category-A raw-envelope list-shape corrections in `grammars/vhdl.ebnf` from the POST-SV-AUDIT.2.3 static classification (`docs/POST_SV_AUDIT_LEDGER.md`, `PGEN-POST-SV-AUDIT-0004`). 14 bare-list rules — `library_clause`, `use_clause`, `selected_name`, `identifier_list`, `generic_interface_list`, `port_interface_list`, `parameter_list`, `enumeration_type_definition`, `index_constraint`, `association_list`, `sensitivity_list`, `actual_parameter_part`, `choices`, `aggregate_choice_list` — no longer expose the raw `{first, rest}` envelope (`rest` was the raw `[[sep, item], …]` single-token-separator iteration a consumer had to walk past); each is corrected to the canonical extraction-spread `[$F, $R::2*]` and now emits a **top-level clean flat array** (`return_object` → `return_array`). The `target` aggregate branch (`{kind: "aggregate", first, rest}` → `{kind: "aggregate", items: [$2, $3::2*]}`) and both `aggregate` branches (`named_first` / `positional_first` — only the trailing iteration `rest` cleaned to `rest: [$5::2*]`, the meaningful `first_choices` / `first_value` / `second` fields kept) stay `return_object` with a new `normalized_text`. All separators are single tokens (comma / semi / dot / bar); **no** inline-alternation, **no** `<invalid_sequence_access>` corruption — this is a clean Category-A shape improvement and is **not** logged in `docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md` (that ledger is reserved for the `<invalid_sequence_access>` corruption/crash class). Annotation count **256** (UNCHANGED — the bare-list rules flip `return_object` → `return_array`; the `target`-aggregate + `aggregate` ones stay `return_object` with a new `normalized_text`; no count delta). **112** distinct rules (UNCHANGED). Same accept set (no grammar acceptance change — purely the annotation form). Schema bumped `2 → 3` because the 17 rule shapes changed in a consumer-visible way. Gate-locked. |
 | 2 | 1.0.2 | **VHDL-0001 correctness fix (breaking).** The `additive` (`simple_expression`) and `multiplicative` (`term`) `binop_chain` levels no longer emit `"<invalid_sequence_access>"` for multi-operand input. The two iteration-lead inline operator alternations — `(plus \| minus \| ampersand)` in `simple_expression` and `(star \| slash \| kw_mod \| kw_rem)` in `term` — that were the lead element of a `( … term )* ` / `( … factor )* ` iteration (and corrupted the positional model so the bare `rest: $N` mis-recursed) are lifted into **named** rules `adding_operator := plus -> {kind: "plus"} \| minus -> {kind: "minus"} \| ampersand -> {kind: "concat"}` and `multiplying_operator := star -> {kind: "mul"} \| slash -> {kind: "div"} \| kw_mod -> {kind: "mod"} \| kw_rem -> {kind: "rem"}`, matching vhdl's own `logical_operator` / `relational_operator` `{kind: …}` idiom. The `simple_expression` / `term` `binop_chain` annotations are **unchanged** (`{type: "binop_chain", level, sign, lhs, rest}` / `{type: "binop_chain", level, lhs, rest}`); only the inline group became a named rule, so each level's `rest` is now a clean `[ <op-envelope>, <operand> ]` array where the **op-envelope is the typed `{kind: …}` object** (uniform with the `logical` / `relational` levels — vhdl's op-envelope is the `{kind}` object, not a raw token array). The leading `(plus \| minus)?` sign in `simple_expression` is **not** an iteration lead and was empirically unaffected — left as-is. Annotation count `249 → 256` (the 3 new `adding_operator` + 4 new `multiplying_operator` `return_object` branches); distinct rules `110 → 112` (the new `adding_operator` / `multiplying_operator`). All annotations remain `return_object`. Same accept set (no grammar acceptance change — purely the two alternation lifts + their 7 branch annotations). Gate-locked. |
 | 1.0.0 | 1.0.1 | **VHDL-Slice-1** — initial 249-annotation baseline (110 distinct rules). Design units, declarations, types, statements, expressions (binop_chain shape across the 5-level operator hierarchy), and literals all typed. **NOTE:** the `additive` (`simple_expression`) and `multiplicative` (`term`) `binop_chain` `rest` shapes in this baseline were defective (`VHDL-0001`, the inline-alternation-`$N` `"<invalid_sequence_access>"` malformation on multi-operand input) — see schema `2` for the correction. |

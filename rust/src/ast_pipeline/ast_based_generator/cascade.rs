@@ -515,18 +515,22 @@ impl AstBasedGenerator {
     /// the synthetic `-> $1` single-element default, else pass-through). The
     /// fused form binds `content` by MOVE (the protocol's `raw_content.clone()`
     /// exists only to also feed the post/final raw capture, which is statically
-    /// absent for a plan rule).
+    /// absent for a plan rule). `top_level` is false for a nested `Or`'s
+    /// alternative, which takes no template of its rule, only the default
+    /// (`ENGINE-UNIVERSAL-SERVICES.189`).
     fn cascade_branch_transform(
         &self,
         rule_name: &str,
         branch_index: usize,
         alternative: &ASTNode,
+        top_level: bool,
     ) -> Result<TokenStream> {
         let explicit_annotation: Option<BranchAnnotation> = self
             .branch_return_annotations
             .get(rule_name)
             .and_then(|branches| branches.get(branch_index).cloned())
-            .flatten();
+            .flatten()
+            .filter(|_| top_level);
         let resolved_annotation: Option<BranchAnnotation> = explicit_annotation.or_else(|| {
             Self::synthesize_default_passthrough_for_single_element_branch(alternative)
         });
@@ -1913,11 +1917,13 @@ impl AstBasedGenerator {
                 }
             }
             let branch_logic = self.mtb_build_node_logic(branch, rule_name)?;
+            // ENGINE-UNIVERSAL-SERVICES.189: a nested one-branch `Or` takes no template of its rule.
             let resolved_annotation: Option<BranchAnnotation> = self
                 .branch_return_annotations
                 .get(rule_name)
                 .and_then(|branches| branches.first().cloned())
                 .flatten()
+                .filter(|_| top_level)
                 .or_else(|| {
                     Self::synthesize_default_passthrough_for_single_element_branch(branch)
                 });
@@ -1972,7 +1978,7 @@ impl AstBasedGenerator {
                     }
                 }
                 let branch_logic = self.mtb_build_node_logic(alternative, rule_name)?;
-                let transform = self.cascade_branch_transform(rule_name, idx, alternative)?;
+                let transform = self.cascade_branch_transform(rule_name, idx, alternative, top_level)?;
                 // The `-0101` $text fix — see `build_transform_position_sync`.
                 let position_sync = Self::build_transform_position_sync(&transform);
                 dispatch_arms.push(quote! {
@@ -2014,7 +2020,7 @@ impl AstBasedGenerator {
                 }
             }
             let branch_logic = self.mtb_build_node_logic(alternative, rule_name)?;
-            let transform = self.cascade_branch_transform(rule_name, idx, alternative)?;
+            let transform = self.cascade_branch_transform(rule_name, idx, alternative, top_level)?;
             // The `-0101` $text fix — see `build_transform_position_sync`.
             let position_sync = Self::build_transform_position_sync(&transform);
             winner_arms.push(quote! {

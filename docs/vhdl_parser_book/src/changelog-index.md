@@ -21,6 +21,31 @@ The SystemVerilog parser's changelog index is long because its return-annotation
 
 This book is **live** and tracks current main HEAD. The entries below mirror the "Schema Versioning" table and the Resolved-Defects sections in `docs/contracts/PGEN_VHDL_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
 
+### 1.0.12 / Contract 1.0.10 — ENGINE-UNIVERSAL-SERVICES.189 (`PGEN-SV-AST-SHAPE-FIDELITY-0019`, 2026-12-29), ledger `VHDL-0014`, `VHDL-0015` — `+v` and `exit` give their trees, **schema 3 → 4**
+
+Every value below is the release's compiled parser's, read against `1.0.11`'s on the same text (2026-12-24).
+
+| Text | Through `1.0.11` | Since `1.0.12` |
+| --- | --- | --- |
+| `v := +v;` (`VHDL-0014`) | `sign: {type: "binop_chain", level: "additive", sign: [[], "+"], lhs: "<invalid_sequence_access>", rest: "<invalid_sequence_access>"}` | `sign: [[], "+"]`, as `-v` gives `[[], "-"]` |
+| `exit when v > 0;` (`VHDL-0015`) | `{condition_or_label: {condition_or_label: <the condition>}}` | `{loop_label: [], condition: <the condition>}` |
+| `exit l;` | `{condition_or_label: [[[], "l"], []]}` | `{loop_label: [[], "l"], condition: []}` |
+| `exit l when v > 0;` | `{condition_or_label: [[[], "l"], [[[], "when"], <the condition>]]}` | `{loop_label: [[], "l"], condition: <the condition>}` |
+| `exit;` | `{condition_or_label: []}` | `{loop_label: [], condition: []}` |
+
+- **Cause.** One engine defect: an inline group's first alternative took its rule's template
+  (`ENGINE-UNIVERSAL-SERVICES.189`). The engine repair gives `+v` its tree. `exit` needed the grammar too: with the group
+  given its default, `exit when v > 0;` gave `[[[], "when"], <cond>]` under the rule's own `condition_or_label`. The
+  statement now reads, as IEEE 1076-2019 10.12 writes it (`[ label : ] exit [ loop_label ] [ when condition ] ;`, `docs/vhdl/2019/md/section-10-sequential-statements.md:1171`), an optional label that is not the
+  word `when` and an optional condition, in two fields.
+- **For a consumer:** read `loop_label` and `condition`; `condition_or_label` is gone. A name is still the raw token pair
+  (`[[], "l"]`) in this release.
+
+**Consumers.** Read a `sign` as the token pair, and an `exit` as `loop_label` and `condition`. Over the VHDL corpus (13,723 texts, 4,396 accepted by both releases) no verdict moves and 39 trees move: 30 by an
+`exit`, 9 by a unary plus, no other field (measured 2026-12-24, `1.0.11`'s probe against `1.0.12`'s). The corpus's
+characterization (its 13,720 files, `stimuli/run_external_corpus.sh vhdl 60 8 0` on the release probe, 2026-12-29) reads
+4,393 accepted and 9,327 refused, and its results and refusal positions are byte-identical to `1.0.11`'s.
+
 ### 1.0.11 / Contract 1.0.9 — ENGINE-UNIVERSAL-SERVICES.163, .164, .165, .178 and .179 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18), ledger `VHDL-0013` — memory in line with the depth, a comment in front of `/`, a deep text refused
 
 **Memory.** A nested expression costs memory in line with its depth, no longer with its square. Peak footprint of

@@ -3,7 +3,7 @@
 ## Metadata
 
 - Tree ID: `ANNOTATION-CONTRACT`
-- Status: ✅ `done` 2026-12-23 (`-0029`; opened 2026-12-22 from GRAMORPH's report)
+- Status: ⏳ `active`: `.19` open, for the first session after SystemVerilog `1.0.257`'s commit (opened 2026-12-22 from GRAMORPH's report)
 - Roadmap lane: the annotation surface's documentation (`docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`, the
   return-annotation, semantic-annotation, EBNF and platform books, `docs/RETURN_ANNOTATIONS_REFERENCE.md`,
   `PGEN_USER_GUIDE.md`)
@@ -47,7 +47,9 @@ blocking an emitter, 12 minor); this tree answers each of them.
   Goal: the 24 points answered in the documents
   Children: `.1` (the specification declared normative), `.2` to `.13` (blocking points 1 to 12), `.14` (the minor
   points), `.15` (a template's number or index changed without a word), `.16` (the bootstrap grammar refuses every
-  object), `.17` (the left-recursion pass leaves the templates of the rules it deletes)
+  object), `.17` (the left-recursion pass leaves the templates of the rules it deletes), `.18` (point 1's answer was
+  missing from the return-annotation book's envelope table), `.19` (the book does not say which children `**`
+  unwraps)
 
 ## Current Frontier
 
@@ -59,6 +61,8 @@ blocking an emitter, 12 minor); this tree answers each of them.
 | 4 | `.15` | ✅ `done` 2026-12-22 (`-0025`, `-0026`, `-0027`) | numbers read exactly, out-of-range refused at load (slice 1); `$N` past a branch and an extraction past an iteration become errors (slice 2) |
 | 5 | `.16` | ✅ `done` 2026-12-22 (`-0028`) | the bootstrap reader reads the template grammar's language (slice 1); the bootstrap grammar is that grammar's productions without their templates, held equal by a test (slice 2) |
 | 6 | `.17` | ✅ `done` 2026-12-23 (`-0029`) | the left-recursion pass retracts the annotations of the rules it deletes: the 19 warnings on SystemVerilog are gone, every generated parser byte-identical |
+| 7 | `.18` | ✅ `done` 2026-12-29 (`-0030`) | the return-annotation book's envelope table said a bare `->` and no `->` were a `$1` passthrough; corrected from an interpreter reading |
+| 8 | `.19` | ⛔ `todo` | the book's *Flatten-spread* says `**` unwraps any child whose content is a sequence; a referenced rule's list, an optional and `$N::K**` stay nested, as the specification says; the generated half is measured after the chain |
 
 ## Leaves
 
@@ -871,6 +875,65 @@ backends (`point_cases.py`).
     `CHANGES.md`, `MEMORY.md`; the per-frame census record re-stamped (`mod.rs` moved; `derive_margins.sh` on both
     census files unchanged, debug 2.12x, release 16.57x, separations 5.55x and 7.32x).
 
+### `.18` — ✅ `done` 2026-12-29 (`-0030`, with `PGEN-SV-AST-SHAPE-FIDELITY-0019`; opened 2026-12-24) — point 1's answer was missing from one more page: the return-annotation book's envelope table
+
+- **Found 2026-12-24**, while I answered GRAMORPH's question on the conventions a complete grammar should follow. The
+  table *Node shapes* of `docs/return_annotation_parser_book/src/ast-envelope.md` ends with the row "`->` /
+  *(empty)* | passthrough (equivalent to `$1`)". Point 1 (`.2`) corrected the same book's `grammar-and-scope.md`
+  and did not list this page.
+- **Measured 2026-12-24** on the interpreter (`rust/target/rel257/bin/debug/ast_pipeline`, `--interpret-parse`):
+  - `r := "a" "b" ->` is refused at load: "no return template follows `->`";
+  - `r := "a" "b"`, no `->`, accepts `ab` (`INTERPRET-PARSE: … input_bytes=2 accepted=true`), and its tree holds
+    both children, not `$1`. That is the specification's item 1.
+- **The repair.** The row now says what each of the two forms does and points to the specification's item 1.
+  Nothing else on the page names a default. GRAMORPH was told the same day, with the reading above.
+- [x] **ROOT CAUSE** — the `.2` list of pages for point 1 did not include `ast-envelope.md`; the row predates the
+  answer (`--interpret-parse` readings above).
+- [x] **ADDRESSED** — the row.
+- [x] **NO REGRESSION** — documents only: no source, grammar or generated file is touched; the book builds and
+  its render has no stray backtick.
+
+### `.19` — ⛔ `todo` (after SystemVerilog `1.0.257`'s commit; opened 2026-12-24 from GRAMORPH's note) — the return-annotation book does not say which children `**` unwraps
+
+- **Found 2026-12-24** from GRAMORPH's note, measured at its pin `69e394208`: `[$2**]` flattens a rule's own
+  repetition, but a list from an optional rule (`x?`), from a plain reference, or from a part of a group (`$2::1**`)
+  stays a list in the list. GRAMORPH asked whether the specification means something else. It writes its grammars
+  around it and asks for nothing.
+- **Read on the interpreter here 2026-12-24** (`rust/target/rel257_try2/bin/debug/ast_pipeline G --interpret-parse F
+  --interpret-parse-ast-json`, grammars and trees in `rust/target/eng171/eus206/flat/`; every reading
+  `accepted=true`). With `items := num ("," num)* -> [$1, $2::2*]`, `bare := num ("," num)*`, `num := /[0-9]/`:
+
+  | Template on `top` | Text | Result |
+  | --- | --- | --- |
+  | `"a" items "b" -> [$2**]` and `-> [$2*]` | `a 1,2,3 b` | `[["1", "2", "3"]]` |
+  | `"a" items? "b" -> [$2**]` and `-> [$2*]` | `a 1,2,3 b` | `[["1", "2", "3"]]` |
+  | `"a" bare "b" -> [$2**]` and `-> [$2*]` | `a 1,2,3 b` | `bare`'s value as one element |
+  | `"a" (items ";")* "b" -> [$2::1**]` | `a 1,2; 3; b` | `[["1", "2"], ["3"]]` |
+  | `"a" (items ";")* "b" -> [$2::1***]` | `a 1,2; 3; b` | `["1", "2", "3"]` |
+  | `l := num ("," num)* -> [$2**]` (the book's own case) | `1,2,3` | `[",", "2", ",", "3"]` |
+  | `"a" items+ "b" -> [$2*]` | `a 1,2 3,4 b` | `[["1", "2"], ["3", "4"]]` |
+  | `"a" items+ "b" -> [$2**]` | `a 1,2 3,4 b` | `["1", "2", "3", "4"]` |
+
+- **So:** a spread takes the iterations of a repetition, and `**` also unwraps each iteration whose value is a list (a
+  repeated rule that returns a list, as `items+` above, or the regex grammar's `piece`). A spread of one value (a
+  referenced rule's result, an optional's match) gives that value as one element, under `*` and `**` alike.
+- **The behaviour is the specification's.** Point 4 keeps a referenced rule's value whole under a spread
+  (`l := num "," l -> [$1, $3*] | num` gives `["1", ["2", "3"]]`), and the grammar of templates makes `$N::K**` a
+  spread of `$N::K*`, its flat spread being `$N::K***`
+  (`docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`: point 4 in *The Shape of a Rule's Result*, and *Bootstrap Return
+  Annotation Contract*). The book's *Flatten-spread* section
+  (`docs/return_annotation_parser_book/src/operators.md`) and its glossary say only that `**` unwraps "any pushed
+  child whose own content is a `Sequence`/`Quantified`", which reads as any list.
+- **The repair:** the section and the glossary say which children `**` unwraps (the iterations of a repetition or
+  group of the rule's own body), that a referenced rule's value and an optional's match stay whole, and that
+  `$N::K**` is a spread of the extraction and `$N::K***` its flat spread. The rows above become cases of
+  `point_cases.py` read on both backends; the generated half is read after the SystemVerilog `1.0.257` chain (the
+  script builds a tool, and no compile runs beside the chain).
+- **Moved 2026-12-29 to the first session after `1.0.257`'s commit.** `both_backends.py` builds a tool crate on the
+  library and then compiles each case's generated parser. The director asked for a clean stop after that commit, so
+  these compiles wait. The book text is drafted (`rust/target/eng171/eus206/flat/book_draft.md`), and it lands with
+  the generated half's reading, not before it.
+
 ## Measurements: the interpreter half (2026-12-22)
 
 These readings are from the interpreter only, with one minimal grammar per question:
@@ -912,6 +975,14 @@ defect; the generated half and the code are read first.
     - Owner: `ENGINE-UNIVERSAL-SERVICES.189`.
     - Its class is the one `INLINE-ALT-FIX` (2026-05-16) worked around in four grammars by lifting each inline
       alternation into a named rule, without repairing the engine.
+    - **Repaired 2026-12-23** (`ENGINE-UNIVERSAL-SERVICES.189`, both backends and the census that plans the generated
+      code): an inline group's alternatives take none of their rule's templates, only the default. `ab` gives `{"f":
+      "a", "g": "b"}` (`p3a`); a group in the middle of a sequence, in a later alternative or under a quantifier is
+      read the same way (`p189a` to `p189d`), and a named rule still gives an alternative a template of its own
+      (`p189e`). Measured on both backends 2026-12-23 (`both_backends.py`, `inputs=288 unexpected_differences=0`;
+      `p3a` and `p189a` to `p189e` give the same value on the interpreter and the generated parser on every input).
+      An emitter no longer needs to lift a group for the template's sake. The answer goes to GRAMORPH
+      with the SHA of the push that carries the repair.
 - **Point 4 (`.5`).** `l := num ("," num)* -> [$1, $2*]` on `1,2,3` gives `["1", [",", "2"], [",", "3"]]`: pairs that
   keep their separators.
 - **Point 5 (`.6`).**

@@ -875,7 +875,16 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
 - **Found 2026-12-18, when the syntax closure gate was first run on the release's grammar: an instrument that reads the grammar's text did not know the lifted rule.** The gate begins with the scope-prefix rendering sweep (`SV-CORPUS-GRAD.40`), and that sweep finds the renderings of A.8.4's `[ class_qualifier | package_scope ]` by what follows them: `hierarchical_identifier`, or the callable receiver's inline loop `( non_keyword_identifier hierarchical_bit_select dot …`. This leaf made that loop `callable_receiver_segment*`, so the sweep found no rendering in `split_callable_receiver_scope`, and its red control refused: *"not a found rendering carrying `class_scope` — nothing to strip"*. The same drift as `.3.42`'s, which went unseen for four weeks. Repaired in the sweep (`docs/tasks/artifacts/sv_corpus_grad/scope_prefix_rendering_drift/sweep_scope_prefix_renderings.py`): `callable_receiver_segment*` is a third follower, and the inline loop stays one. Measured: `SCOPE-PREFIX-RENDERING-DRIFT-RED-CONTROL: stripped=class_scope@split_callable_receiver_scope rc=1 drift_reported=yes`; `SCOPE-PREFIX-RENDERING-DRIFT: sites=4 drift=0 pinned=2 members=2 attribution_broken=0 attribution_rederived=yes` (117 s). The attribution of `.13c.2j` holds on the release: `class_scope` and `local` flip the reproducers at the callable receiver alone.
 - **Found 2026-12-18, when the Verilog-2005 conformance gate was first run on the release's grammar: a lifted group that one profile cannot reach.** This leaf lifted `system_tf_call`'s `( comma ( clocking_event )? )?` into `trailing_clocking_event`. `clocking_event` is a SystemVerilog rule, so under `verilog_2005` the new rule is the comma alone, and the loop before it, `( comma !at_sign ( expression )? )*`, always takes a comma first: the rule adds to no text that profile accepts. As an inline group nobody counted it; as a rule the certificate does, and read it UNKNOWN under `verilog_2005` at seeds 0, 7 and 42, in the canonical basis and in the union (HEAD, measured the same morning with HEAD's binary: `1249/397/838/14`, union UNKNOWN 1, `member_identifier`). IEEE 1800-2017 A.8.2 writes the tail, `system_tf_identifier ( expression { , [ expression ] } [ , [ clocking_event ] ] )` (`docs/systemverilog/2017/md/section-41-data-read-api.md:2922`); IEEE 1364-2005 A.8.2 has no clocking event in a system call. *Repair:* the rule is given the SystemVerilog profiles, as its twin `trailing_notifier_2` has `verilog_2005` (`tce.py`, `q` → `r`). *Checked:* the lint's counters are the same; through the interpreter, `$display(a, )`, `$display(a, , b)`, `$f(a, b)`, `$f(a, )`, `$f(a, @(posedge c))`, `$rose(a, @(posedge clk))` and `$past(a, 1, , @(posedge c))` give the same tree and verdict before and after under all three profiles (`CMP: readings=21 differing=0`); the repro bank on the build, `checked=2079 … failures=0`.
 
-### `.10` — No item, statement or expression says where it stands in the source (✅ DONE 2026-12-18, release `1.0.256`, `PGEN-SV-AST-SHAPE-FIDELITY-0017`; opened 2026-12-17 from Nexsim's first slice)
+### `.10` — No item, statement or expression says where it stands in the source (`todo` — ⛔ REOPENED 2026-12-29: marked done in error by `PGEN-SV-AST-SHAPE-FIDELITY-0017`; opened 2026-12-17 from Nexsim's first slice; planned: release `1.0.258`)
+
+> ⛔ **CORRECTION, 2026-12-29: this leaf was never built, and its heading said done in a published commit.** The
+> commit of release `1.0.256` (`96cbf3b4e`, `PGEN-SV-AST-SHAPE-FIDELITY-0017`) marked `.8` to `.18` done together. Read
+> again on 2026-12-29, after Nexsim (now reading the tree to simulate designs) asked again for source ranges: the tree of
+> a two-module file from the `1.0.257` candidate's release probe (SHA-256 `302a0206…`), `--parse-dump-ast … --profile
+> sv_2017 --preprocess`, holds one `span`, the entry node's, and no `_meta`. Nothing in the release's record, its book
+> or its contract says a range was added; only this heading did. The same file read for its neighbours: `.11` holds
+> (`binary` nodes, no `operand_chain`), `.13` holds (`left`/`right`, no `lo`/`hi`). **Owned here, with the engine's
+> part in `PARSE-SOTA.11.2`; planned for release `1.0.258`**, after `1.0.257`'s commit. Nexsim was told the same day.
 
 - **What.** Only the node of the whole file has a `span`. In the tree of a small testbench, none of the objects below it has one. A front end needs the place of each item for its messages and for a debugger. Nexsim's list calls it blocking (`PGD-06`).
 - **What exists.** The way back through the preprocessor: `origin_of_position` takes a byte of the expanded text and names the file and the line. And a design: `PARSE-SOTA.11`, the additive key `_meta` on every typed object, approved by the director and not built.
@@ -998,6 +1007,67 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
     f(int);`, `extern task t(input int, output logic);`, a DPI import with unnamed ports, and every named list read as
     before. Verilog-2005 already refuses `function f(input);`.
   - Owed: the corpus read for unnamed ports in declarations.
+- ⛔ **The candidate refuses a legal file, found 2026-12-24 by the release chain's pipeline lanes** (run 2, scratch
+  `rust/target/rel257`). Against `1.0.256`'s dumps, `pipeline_lane_sv_2017` and `pipeline_lane_sv_2023` each move ONE
+  verdict, pass to fail: iverilog `ivtest/ivltests/sv_type_identifier_task_function_argument_name.v` at byte 160
+  (16:30), the `)` of `function int f_name(input T);` under `typedef int T;`. `1.0.256`'s release probe accepts it and
+  the candidate's refuses it (`furthest_position=160`).
+  - **Reduced** to six lines (`typedef int T; module test; function int f_name(input T); return 0; endfunction
+    endmodule`) and read with `--interpret-parse` under `sv_2017`: HEAD's grammar gives `accepted=true
+    furthest_position=97` and the candidate's `accepted=false furthest_position=57`, the same on the engines of
+    `1.0.256` and `1.0.257`. The grammar moved it, not the engine. `input T value`, and `input T` with no typedef, are
+    accepted by both.
+  - **Root cause: this leaf's required name.** `data_type_or_implicit` is a choice, and the longest alternative wins at
+    the choice itself: with `T` a visible typedef it takes the data type `T`. The name the item now requires then fails
+    at `)`, and the engine does not re-open the choice. Through `1.0.256` the name was optional: the file was accepted
+    with `T` read as a type and the port without a name, which is footnote 23's illegal reading.
+  - **Why nothing before the lanes saw it.** The raw lane does not preprocess. It fails this file before and after (the
+    file defines a macro), so the raw AST sweep and the family sweep could not see the move. The pin
+    `fixed_tf_port_name_shadows_unit_typedef.sv` holds only the non-ANSI form (`input T;`, the file's line 33). The
+    ANSI item of line 16 had no pin, because it was accepted with the wrong tree.
+  - **Repair.** The declaration's item reads its type through `data_type_or_implicit_declared` (SV-CORPUS-GRAD.3.60):
+    `data_type &( declaration_identifier | hash ) | implicit_data_type`, the same node shapes. A typedef name that no
+    declarator follows is then the port's name under an implicit type. The prototype's item keeps
+    `data_type_or_implicit` and its optional name. Read on the interpreter (`rust/target/rel257/bin/debug/ast_pipeline`,
+    `--interpret-parse` with `--interpret-parse-ast-json`, candidate `g_final8.ebnf` under `rust/target/eng171/sv257/`):
+    - the whole file, its macro expanded by hand: `accepted=true furthest_position=2448` of 2,449 bytes under
+      `sv_2017` and `sv_2023`. The candidate stops at 160, and HEAD reads to 2448.
+    - its 14 ANSI port items: the four that shadow the typedef (`f_name`'s, `f_type_list`'s second, `t_name`'s,
+      `t_type_list`'s second) give `data_type: {kind: "implicit", …}` and `port_spec: {name: {body: "T"}, …}`, where
+      HEAD gave the type `T` and `port_spec: []`. The other ten are byte-identical.
+    - this leaf's refusals stay refusals at the same byte (`function void f(int); endfunction` 29, `task t(input);
+      endtask` 22, `extern function new(int);` 32, `covergroup cg(int); endgroup` 27). `extern function void f(int);`,
+      `extern task t(input int, output logic);`, a DPI import with unnamed ports, `function void f();`, `input T [3:0] x`,
+      the prototype `extern function void f(input T);` and the wildcard-escape control `import q::*; … f(input a,
+      output b)` give byte-identical trees.
+    - newly accepted, as the standard reads: `f(input T = 5)`, `f(T)` and `f(input T [3:0])` under `typedef int T`,
+      each with `T` the port's name.
+  - **Its reach.** On a text the candidate accepts, the repair cannot move the tree: a type that a name follows reads as
+    before, and the lookahead covers the lone-name escape guard of `data_type_or_implicit`. Only an item the candidate
+    refuses can change, and it can only become accepted.
+  - **New pin** `fixed_ansi_tf_port_item_name_shadows_unit_typedef.sv` (`ACCEPT`, `sv_2017,sv_2023`): `f(input T)`,
+    `g(input T value, T)` and `t(input T, output int r)`. The candidate refuses it at byte 636 under both profiles,
+    and the repair accepts it.
+  - **Cost.** Run 2 of the chain is void. A grammar edit moves `generated/systemverilog_parser.rs`, so the chain runs
+    again whole on the repaired grammar.
+- ⛔ **The syntax closure gate's lookahead pin moved, found 2026-12-23 22:16 by the release chain** (step
+  `fam_sv_syntax_closure_gate`, rc 2, 581 s): `unreachable_branches_inside_lookahead=47 !=
+  expected_inside_lookahead_branches=45`, with the contract stale: `indirect_lr_elimination.rs` moved since its stamp.
+  - **Root cause: this leaf's guard, on purpose.** `tf_port_item_prototype_sv_only` opens with `!( rparen | comma )`,
+    two alternatives inside a lookahead. A text diff of every `&( … | … )` and `!( … | … )` group between HEAD's
+    grammar and the release's finds this group and no other. The gate's 21 lookahead-only rules are unchanged.
+  - **Repair.** `rust/test_data/grammar_quality/systemverilog_syntax_closure_contract.json`:
+    `expected_inside_lookahead_branches` 45 -> 47, and its note names the rule and the clause, as the gate asks. The
+    identity block is the gate's to re-stamp on a green run.
+- **The certificate's universe, re-pinned 2026-12-23** (`fam_sv_cert_recognized_union_gate`, rc 2 at 23:45, 3,126 s):
+  every seed's total and witness +6, unknown 15 and union 0 unchanged. `--dump-rule-profiles` on HEAD's grammar and the
+  release's reads the `sv_2017` universe 1654 and 1660. Joining: this leaf's `tf_port_item_prototype_sv_only`,
+  `tf_port_list_prototype_sv_only` and `parenthesized_tf_port_list_prototype`, plus nine scope rules of `.24` and `.25`.
+  Leaving: `.21`'s `hierarchical_index_expression` (with its two left-recursion helpers) and `hierarchical_index_operand`,
+  and `.25`'s `mixed_parameter_port_list` and `mixed_string_parameter_port_list`. The 15 unknown rules hash the same as two
+  runs of `1.0.256`'s grammar. `systemverilog_recognized_cert_union_contract.json`: 1654 / 1615 / 1630 -> 1660 / 1621 /
+  1636, with a note naming every rule.
+
 ### `.20` — A bare name as an index is read as a method call (`todo`, opened 2026-12-18; ledger `SV-0158`; planned: release `1.0.257`)
 
 - **Found 2026-12-18.** `a[i] = 0` gives the index `{kind: "method", body: {initial: {kind: "tf", … tf_identifier_bare i}, chain: []}}`. Over 120 corpus files (seed 7), 65 read, 262 index items: 14 are `method`, all bare names, in 4 files.
@@ -1029,6 +1099,64 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
   `and`, `or`, `xor` (the `with` clause optional), or a method name with a `with ( … )` clause. `obj.get(1)`, `q.sum()`
   and `q.size()` read `call_with_args`. The forms with `with` and the keyword names give byte-identical nodes.
   `obj.randomize()`, which read as an array method named `randomize`, reads as the `randomize` built-in.
+- ⛔ **Regression found 2026-12-23 by the pins pre-screen** of the stacked candidate (`g_final3`, 2,079 arms, 12:50).
+  Six pins that must be accepted were refused, 13 arms: `fixed_hier_index_task_enable.sv` (also `verilog_2005`),
+  `control_method_call_on_concatenation.sv`, `fixed_local_scope_subroutine_call.sv`,
+  `fixed_queue_element_method_dollar_index.sv`, `control_queue_element_method_constant_index.sv` and
+  `control_local_scope_type_pattern.sv`. A bisect over the stacked candidates (the interpreter, `sv_2017`) puts every one
+  at `g22`. Each stops right after a method name written without parentheses in a call position: `top.u1[0].t;`,
+  `{foo_s, foo_s}.f1`, `(get_c).c1_f`, `q[$-1].delete;`, `q[0].delete;`, `local::T'{1, 2}.a`.
+  - **Root cause.** `callable_method_call_body` had two arms, the built-in and `call_with_args`, and no bare arm.
+    Through `g21` the built-in arm took any method name, with optional arguments, so it read the bare form.
+    `method_call_body` has the third arm, `method_bare`.
+  - **Repair** (`g_final4`): `| method_identifier attribute_instance* -> {kind: "method_bare", name: $1, attributes: $2}`
+    in `callable_method_call_body`, the form A.8.2 writes (`method_call_body ::= method_identifier { attribute_instance }
+    [ ( list_of_arguments ) ] | built_in_method_call`). The arms' union is `g21`'s language again. The six pins read
+    HEAD's verdict and furthest position.
+- ⛔ **The rule of the four names lost the standard's name, found 2026-12-23 by the release prep.** `g22` named it
+  `array_method_keyword`, so A.8.2's production `array_method_name` matched no rule of the grammar: the keyword census
+  (`stimuli/sv/lrm_keyword_enumeration_census.py`, the `SV-CEREMONY-INSTRUMENTS` doctrine) read its four keywords
+  `present` under `1.0.256` and `unmatched_production` on `g_final5`.
+  - **Repair** (`g_final6`): the rule is `array_method_name` again; A.8.2's `method_identifier` alternative is the second
+    arm of `array_manipulation_call`, which a `with` clause selects. The census on `g_final6` is `1.0.256`'s byte for
+    byte (`census.tsv`; `census.md` differs only in the grammar's digest), and its self-test passes, 17 of 17.
+  - **No tree moves**: the 14 pin rows that call an array method (`sv_2017`, `sv_2023`) give the same verdict, position
+    and tree on `g_final5` and `g_final6` (`ast_pipeline_189c`, `--interpret-parse-ast-json`, byte-identical).
+- ⛔ **Verilog 2005 lost its full certificate, found 2026-12-23 by the release chain's re-pin work** (before the
+  step `fam_verilog_2005_conformance_gate`; its pin read on the release grammar first). The certificate under
+  `verilog_2005` read total 1297, proof 417, witness 864, unknown 16, where HEAD reads 1301 / 417 / 870 / 14, and its union
+  went from UNKNOWN 0 (`fully_certified=true`) to UNKNOWN 2: `context_member_method_call` and
+  `identifier_rooted_method_chain`.
+  - **Diagnosis** (`PGEN_CERT_COVERAGE_DEBUG_PROBES=1 PGEN_REACH_PATH_DUMP=1`, seed 0). Not the engine: HEAD's grammar on
+    a build of the `.189` engine with HEAD's parser reads 1301 / 417 / 870 / 14 exactly. Not the parser: the release
+    grammar reads HEAD's witness, `reg \foo; specify if(\foo .\foo_0 .\foo_0 .\foo_0 ) …`, through
+    `context_member_method`, ending `method_bare` (`--interpret-parse`). The generator: on the release grammar, the
+    plannable probes of the whole method-call family (14 rules) write `\foo (<real>)`, with no member chain.
+  - **Root cause: this leaf.** HEAD's `array_method_name` began with `method_identifier`, so under `verilog_2005` the
+    built-in (the first alternative of `callable_method_call_body`) was the cheap way to end a member chain with a bare
+    name. That was this leaf's misreading. The repair took the bare name out, and no probe wrote a member chain.
+    Three variants, each restoring one changed rule set to HEAD's text, measured it: the index (`.21`) unknown 20,
+    `callable_method_call_body` without `method_bare` unknown 16, and `array_manipulation_call` plus
+    `array_method_name` unknown 14.
+  - **Repair** (`g_final7`): `built_in_method_call` carries `@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]`.
+    A built-in method exists in SystemVerilog only. IEEE 1364-2005 A.8.2 has `function_call ::=
+    hierarchical_function_identifier { attribute_instance } ( expression { , expression } )` and no method call
+    (`docs/verilog/2005/txt/section-Annex_A-normative-formal-syntax-definition.txt:852`). `randomize` occurs nowhere in
+    that standard, and Annex B reserves `and`, `or` and `xor`.
+  - **Measured 2026-12-24.**
+    - The `verilog_2005` certificate reads 1296 / 420 / 862 / 14 at seeds 0, 7 and 42. The 14 are HEAD's set (the
+      list hashes `fae403c2` at HEAD and on the repair), and the union is UNKNOWN 0 with `fully_certified=true`.
+    - Leaving the universe: `built_in_method_call`. Newly proved unreachable: `array_manipulation_call`,
+      `array_method_name` and `kw_unique_58037c00`. The SystemVerilog universes are unchanged.
+    - Trees under `sv_2017`, `sv_2023` and `sv_2023_tolerant`, on a file holding `obj.get(1)`, `q.sum() with (…)`,
+      `obj.randomize()`, `q.unique`, `q.and`, `q.size()` and `a.b.c.d`: byte-identical to the release candidate's.
+    - Under `verilog_2005`, one reading moves: `o.randomize()` is `call_with_args`, a call of a user's function, as 1364
+      reads it. `a.b.f(1)`, `a.b.c.d`, `q.unique` and `t.u.go;` are unchanged.
+    - The two `verilog_2005` refusal pins (`accepts_invalid_v2005_array_method_with.sv`,
+      `invalid_v2005_scope_randomize.sv`) and the conformance corpus's `reject/v2005_array_method_with.sv` keep their
+      verdict and byte. The dual-run differential holds no divergence.
+  - The conformance contract is re-pinned by name: 1301 / 417 / 870 -> 1296 / 420 / 862, unknown 14.
+
 ### `.23` — The variables of a `randomize` with a `with` clause, and the `default` of a base-class constructor, are lost (`todo`, opened 2026-12-18; ledger `SV-0162`; planned: release `1.0.257`)
 
 - **Found 2026-12-18** reading the trees Nexsim asked about (its `PGEN_NEXSIM_FRONTEND_DELIVERABLES.md`, "Classes, Scopes And
@@ -1069,6 +1197,62 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
   `pk::pkv` (a declared package) and `c2#(bit)::k` read as before. A name the file does not declare reads `package_scope`
   as before; whether it should read a neutral scope is read on the corpus first, and so are the other rules that build a
   package scope.
+- **Corpus read 2026-12-23** (a text count over the 8,115 files of `stimuli/sv/subs` and UVM, a scratch script under
+  `rust/target/eng171/sv257/`): `NAME::` where the file declares `NAME` as a class, 8,480 uses in 301 files; as a package,
+  8,438 in 169 (`uvm_pkg` 7,904); not declared in the file, parameterized (a class by its syntax), 1,215 in 296; not
+  declared, plain, 31,477 in 1,893 (names ending in `pkg` 28,025, `type_id` 1,018, `process` 248, other `uvm_*` 502,
+  other 1,932). Most names before `::` are declared in another file.
+- **Decided with Nexsim 2026-12-23** (its message: "take the reading the leaf planned"; it reads none of these shapes
+  yet): a name the file declares as a package reads `{kind: "package", name}` (and `$unit` as before); a name declared as
+  a class reads `class_scope` wherever a scope is read, each site listing its class arm first; any other name reads
+  `{kind: "scope", name}`, for the consumer to resolve at elaboration.
+- **Candidate `g24n`** (the interpreter, `ast_pipeline` `9a9fe8f7e137`): the rules `declared_package_scope` (the
+  `package_name` fact) and `undeclared_scope`, with typedef-guarded wrappers where HEAD read `non_typedef_package_scope`;
+  the class arm first at `enum_id_scope_prefix`, `variable_lvalue_scope`, `nonrange_lvalue_scope`,
+  `ps_type_identifier_scope` (both editions), `nettype_scope_prefix` and `split_callable_receiver_scope`. Eight sites
+  of a test file moved as intended (seven undeclared names to `scope`, the lvalue `p10::cnt` to `class_scope`); of the 17
+  test files read under both editions, 32 of 34 trees are byte-identical and the other two move only `undeclared::v` to
+  `scope`; a declared package's node is byte-identical wherever it was read.
+- ⛔ **Regression found 2026-12-23 by the pins pre-screen** (`g_final3`, 2,079 arms, 12:50). Two pins that must be
+  refused were accepted, 4 arms: `invalid_typedef_name_as_package_scope.sv` (`typedef int T; … T::VALUE`) and
+  `invalid_block_typedef_scope_chain.sv` (`T::P x;`). A bisect over the stacked candidates puts both at `g24n`.
+  - **Root cause.** `non_typedef_undeclared_scope` carried the typedef guard inline after `:=`, with `phase: branch`, on
+    a rule with one alternative. The engine drops such a guard without a word (`ENGINE-UNIVERSAL-SERVICES.202`,
+    reproduced on a grammar of ten lines). HEAD's `non_typedef_package_scope` had the guard on the first of two
+    alternatives, where it is applied.
+  - **Repair** (`g_final4`): the guard stands on the line above the rule with `phase: post`, the form the engine
+    applies. Both pins are refused at HEAD's positions, 45 and 674.
+- ⛔ **`std` found 2026-12-23** by grouping the pins' tree moves on `g_final4` (`classify_pins.py`, 238 arms, 34
+  groups): `std::randomize(a, b)` (`control_scope_randomize_no_constraint.sv`, both editions) read `std` as
+  `{kind: "scope"}`, where HEAD read `{kind: "package"}`. The file does not declare `std`; the standard does. IEEE
+  1800-2017 26.7: "The package name std followed by the package scope resolution operator :: can be used to
+  unambiguously access names in the built-in package" (`docs/systemverilog/2017/md/section-26-packages.md:697`).
+  - **Repair** (`g_final5`): a third arm in `declared_package_scope`, `&kw_std_55ec981f package_identifier
+    scope_resolution -> {kind: "package", name: $2}`. The arm needs the word `std`, so only a text holding it can
+    move. Of the 2,079 pin rows, the 15 whose file holds the word (8 files) were read again on `g_final5`: no verdict
+    moved; the two `std::randomize` arms moved, each to HEAD's tree exactly; the 13 others are byte-identical to
+    `g_final4`'s.
+  - The other 10 arms that move to `scope` (`pkg::`, `q::`, `p::`, `P::`) name nothing their file declares, as the
+    decision reads them.
+- ⛔ **The scope-prefix sweep read a drift, found 2026-12-23 21:30 by the release chain** (step
+  `fam_sv_preprocessor_zero_plausible_gap_proof_gate`, its stage `sv_preprocessor_syntax_closure_gate`, rc 2):
+  `DRIFT split_callable_receiver_scope:5227 … missing=[] extra=['package_scope']`. This leaf's repair spells the
+  canonical rule's package arm `non_typedef_scope_node`, which tags `package_scope` or `scope` by what the file
+  declares. The callable receiver keeps `non_typedef_package_scope`. The sweep
+  (`docs/tasks/artifacts/sv_corpus_grad/scope_prefix_rendering_drift/sweep_scope_prefix_renderings.py`,
+  `SV-CORPUS-GRAD.40`) knew one spelling per member, so the canonical set lost `package_scope` and the receiver's
+  read as extra.
+  - **Root cause: the instrument, not the grammar.** The two rules are the same language: the ordered choice of
+    `non_typedef_declared_package_scope | non_typedef_undeclared_scope` under the same `@branch_policy` and
+    `@profiles`. Only their templates differ, so no accept set diverges.
+  - **Repair.** `SPELLING_ALIASES = {"non_typedef_scope_node": "package_scope"}` as a second spelling, and a
+    control 0 that refuses the run when an alias rule's alternatives (templates stripped) or its directive lines
+    differ from the spelling it stands for. A grammar without the alias rule (`1.0.256`'s) uses none.
+  - **Measured 2026-12-23:** the release grammar reads `primary_hier_scope_prefix = {class_scope, local,
+    package_scope}`, `sites=4 drift=0 pinned=2 members=2 attribution_broken=0 attribution_rederived=yes`, rc 0.
+    HEAD's grammar reads the same, rc 0. The red control still reads `drift_reported=yes`. Two mutants of the release
+    grammar are refused with `CONTROL FAILED`, rc 2: one where `non_typedef_scope_node` gains a `class_scope`
+    alternative, one where it loses `@branch_policy: ordered`.
 ### `.25` — A list is given as a head and a tail, or in two shapes by what comes first (`todo`, opened 2026-12-18; planned: release `1.0.257`)
 
 - **Found 2026-12-18**, same reading. The order is kept in each case, but a consumer has to put the list back together:
@@ -1103,6 +1287,290 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
   the `this`/`super` handle kept as a field beside the name's segments. **Nexsim agreed the same day** (its commit `7d10edf8`,
   section "Classes, Scopes And Processes"): the page serves, versioned with the release (`1.0.257`) so that a renamed field is a
   change of the page it can diff; the handle stays a field. It folds `.23` to `.25` and `SV-0157` to `SV-0163` into its table.
+- ⛔ **A pin's arm claim named the removed kind, found 2026-12-23 19:23 by the release chain's `pins_first` step**
+  (`stimuli/sv/run_adjudication_repros.py` on the release probe `b8f7d58139a6`, parser `d639085a5a8b`): `checked=2079
+  … failures=2`. The two failures are one row, `control_mixed_string_parameter_port_list.sv` under `sv_2017` and
+  `sv_2023`. The verdict held (ACCEPT), but the claim `mixed_string>non_integer` names the kind this leaf removes.
+  - **Root cause.** A manifest arm claim is a chain of `kind` values read off the tree. `.25` writes the list as
+    `{kind: "declarations", items}`, so `mixed_string` is gone. The pins pre-screen (`prescreen_pins.py`, 2,079 jobs,
+    `verdict_moved=0 ast_moved=238`) compares verdicts and tree digests and never evaluates the arm column, so it
+    did not see the claim fail (`.32`).
+  - **Repair.** The claim reads `declarations>type>non_integer`, the same route on the new tree: the second type
+    assignment's default (`U = real`) sits in the list's `type` item. On the release probe's tree the new claim holds,
+    and two controls fail: the old claim, and `declarations>data_type_assignments>non_integer`, the wrong item.
+  - **Census.** Of the manifest's arm claims, this was the only one naming a kind the grammar no longer writes. The
+    grammar's `kind:` values went from HEAD to the candidate as `list_then_decls`, `mixed_string` and `type_only`
+    (removed) and `implicit_parameter` and `scope` (added). The whole check then passed: `checked=2079 armed=260 …
+    failures=0` (19:24), and again inside the chain (19:25:58, 65 s).
+
+### `.26` — One construct, three rules and two keys: the list of a bit select is `body` or `bits` by where it stands (`todo`, opened 2026-12-23; planned: release `1.0.258`)
+
+- **Found 2026-12-23**, checking `.21`'s candidate against the AST-shape contract's sample `hierarchical_index_is_a_tree`
+  (interpreter, `--interpret-entry-rule`, on the candidate grammar of `1.0.257`). The index of `a[i+1*2].b` and of `e[i+1*2]`
+  is now the same node, `{kind: "expression", body: <the tree>}`. The list that holds it is not:
+  - a select of a primary: `select.tail.bits.body[0]`. `bit_select := ( lbrack bit_select_expression rbrack )* -> {body:
+    $1::2}`, and `select_tail` names that node `bits`;
+  - the select of an element whose member follows: `select.bits[0]`. `hierarchical_bit_select` gives `{bits: $1::2}`;
+  - `constant_bit_select` gives `{bits: $1::2}` too.
+- **The standard writes one form.** IEEE 1800-2017 A.8.4: `bit_select ::= { [ expression ] }` and `constant_bit_select ::= {
+  [ constant_expression ] }`; A.9.3 writes `constant_bit_select` in `hierarchical_identifier`.
+- **Not in `1.0.257`.** The key of every select in the corpus would move.
+- **Decided with Nexsim, 2026-12-23:** every bit select is `{bits: [...]}`, and `select_tail` takes that list directly, so
+  `e[i+1]` reads `select.tail.bits[0]` with no `body` level. Nexsim's answer: no code of its reads either path today (no
+  parser is connected yet, `D-PARSER-INTEGRATION`), and it prefers one shape everywhere.
+
+### `.27` — The ports of a subroutine are a list, or an object holding the list, by the construct (`todo`, opened 2026-12-23; planned: release `1.0.258`)
+
+- **Found 2026-12-23**, writing the page "Where names are declared" (interpreter, `sv_2017`, the candidate grammar of
+  `1.0.257`; two files declaring each construct, `t.sv` and `t2.sv` under `rust/target/eng171/sv257/names/`):
+  - a list, with or without parentheses: a function or task declaration (in a package or a class), and the header of a
+    module, interface or program;
+  - `{items: [...]}` whenever there are parentheses: a `let` declaration, a class constructor, an `extern` prototype, a
+    sequence, a property and a covergroup. Without parentheses the optional gives `[]`, so `sequence s;` has `ports: []`
+    and `sequence s(a);` has `ports: {items: [a]}`: two shapes in one construct.
+  - So `function void f(int x);` gives `ports: [x]`, and its `extern` prototype `{items: [x]}`.
+- **Cause, read in the grammar.** The helpers `parenthesized_tf_port_list`, `parenthesized_let_port_list`,
+  `parenthesized_property_port_list`, `parenthesized_sequence_port_list`, `parenthesized_checker_port_list` and their
+  profile variants give `-> {items: $2}`. A rule that writes `lparen ( tf_port_list )? rparen` in its own body gives the
+  list itself. The helpers came with `1.0.256` (`96cbf3b4e`); `1.0.257` adds two more, for prototypes.
+- **Repair, decided** by the principle Nexsim gave for `.26`, one shape everywhere: each helper gives `-> $2`, so every
+  `ports` is a list, `[]` when the parentheses are empty or absent. To read before the edit: whether a construct needs to
+  tell `s()` from `s` (IEEE 1800-2017 A.2.10, `docs/systemverilog/2017/md/section-41-data-read-api.md:1369`: `sequence_declaration
+  ::= sequence sequence_identifier [ ( [ sequence_port_list ] ) ] ;`); if one does, it gets a field of its own beside the list.
+
+### `.28` — A block's declarations are `items`, `decls` or `declarations`, and a named generate block is `anonymous` (`todo`, opened 2026-12-23; planned: release `1.0.258`)
+
+- **Found 2026-12-23** with `.27` (`t.sv`, `t3.sv`, interpreter, `sv_2017`, the candidate of `1.0.257`). The
+  declarations at the head of a block, IEEE `{ block_item_declaration }`, come under three keys:
+  - `items`: a function or task, in a package or a class (`function_declaration.body.body.items`);
+  - `decls`: a class constructor (`constructor.body.decls`);
+  - `declarations`: a `begin`/`fork` block (`seq_block.body.declarations`, `par_block.body.declarations`), and a
+    sequence's local variables (`sequence.body.declarations`).
+- **A generate block's name** is in one of two fields, and the kind says `anonymous` for a named block:
+  - `begin : g … end` gives `{kind: "anonymous", label: "g", items, end_label}`;
+  - `g : begin … end` gives `{kind: "labeled", name: "g", label, items, end_label}`.
+  - IEEE 1800-2017 A.4.2 writes one production for both, `[ generate_block_identifier : ] begin [ :
+    generate_block_identifier ]` (`docs/systemverilog/2017/md/section-41-data-read-api.md:1903`), and 27.4 calls such a
+    block named: "Generate blocks in loop generate constructs can be named or unnamed"
+    (`section-27-generate-constructs.md:222`).
+- **Repair, decided** by Nexsim's principle of `.26` (one shape everywhere): one key for a block's declarations, and one
+  name field for a generate block, empty when it has none, with a kind that does not say `anonymous` of a named block.
+  The key's spelling is chosen with the edit; the page "Where names are declared" changes with it.
+
+### `.29` — `std::randomize(a, b)` in an expression reads as a call of a function named `randomize` in a package `std` (`todo`, opened 2026-12-23; planned: release `1.0.258`)
+
+- **Found 2026-12-23** reading the `std` arms of `.24` (`control_scope_randomize_no_constraint.sv`, `if
+  (std::randomize(a, b))`, interpreter, `sv_2017` and `sv_2023`, HEAD and the candidates alike). The tree is
+  `{name: {kind: "package_scope", name: "randomize", scope: {kind: "package", name: "std"}}, args, attributes}`: a call
+  of a subroutine, with nothing that says a randomize call.
+- **What the standard writes.** A.8.2: `subroutine_call ::= tf_call | system_tf_call | method_call | [ std :: ]
+  randomize_call`; 18.12 calls `std::randomize()` the scope randomize function. The grammar has that arm in
+  `subroutine_call` and in `scope_randomize_sv_only`.
+- **Likely cause, read in the grammar, not yet traced.** `subroutine_call` is `@branch_policy: priority_first`, with
+  `tf_call` ahead of the `randomize_call` arm; `std::randomize` is also a well-formed package-scoped `tf_call`. To
+  confirm with `--trace-rules` on the pin, and in the expression paths that list `scope_randomize_sv_only`, before the
+  edit.
+- **Done when** `std::randomize(…)`, with and without `with`, reads as the randomize call in a statement and in an
+  expression on both editions, and the pins read the same verdicts.
+
+### `.30` — Event variables in the shape contract (`todo`, opened 2026-12-23, Nexsim's request; after release `1.0.257`)
+
+- **Asked 2026-12-23 by Nexsim**, before it lowers event variables into its IR (IEEE 1800-2017 15.5.5: `ev2 = ev1`
+  merges two events, `ev = null` detaches one, and events compare). PGEN's contract stops at the tree, and no sample
+  of `rust/test_data/ast_shape_contract/systemverilog_v1.json` holds `event` or `null`.
+- **What the parser gives, measured** (interpreter, `sv_2017`; released `1.0.256` and the candidate of `1.0.257`
+  byte-identical on the file):
+  - `event ev1, ev2;`: a `data_declaration` whose `variable_decl` has `data_type: {kind: "data_type", body: {kind:
+    "event"}}`;
+  - `ev2 = ev1;`: the `blocking_assignment` of any variable; `ev1 = null;`: `value: {kind: "primary", body: {kind:
+    "null"}}`;
+  - `==`, `!=`, `===`, `!==`: `{kind: "binary", op: {kind: "equal" | "not_equal" | "case_equal" | "case_not_equal"}}`;
+  - `if (ev1)`: a `conditional` whose condition is the `primary` name;
+  - `->ev1`: `{kind: "event_trigger", body: {kind: "blocking", name, select}}`; `->>ev1`: `body: {kind:
+    "non_blocking", control, name, select}`.
+- **Nexsim's lowering**: its decision 0042 (2026-12-23, "an event is a variable that refers to a queue"): an
+  assignment to a variable declared `event` lowers to an event assignment with an optional value, none for `null`.
+  It reads the event-ness from the declaration, as the tree gives it; the samples pin exactly those nodes.
+- **Done when** the shape contract holds one sample per form Nexsim named (the declaration, `ev2 = ev1`, `= null`,
+  the four comparisons, `if (ev)`, `->` and `->>`), each with its JSON pointers, and the shape gate passes on them.
+
+### `.31` — One `delay_or_event_control`, two keys: `delay` in a blocking assignment, `control` in a non-blocking one (`todo`, opened 2026-12-23; planned: release `1.0.258`)
+
+- **Found 2026-12-23** answering Nexsim, which lowers the intra-assignment timing controls of IEEE 1800-2017 9.4.5
+  next. A.6.2 writes one nonterminal for both (`blocking_assignment ::= variable_lvalue = delay_or_event_control
+  expression | …`, `nonblocking_assignment ::= variable_lvalue <= [ delay_or_event_control ] expression`,
+  `section-41-data-read-api.md:2023` and `:2038`).
+- **What the parser gives, measured** (interpreter, `--interpret-parse-ast-json`, `sv_2017`; HEAD's grammar and the
+  candidate of `1.0.257` byte-identical on the file):
+  - `a = #5 b;`: `{kind: "blocking_assignment", body: {kind: "delay_assign", lvalue, delay: {kind: "delay", body: …},
+    value}}`;
+  - `a = @(posedge clk) b;`: the same node, `delay: {kind: "event", body: …}`;
+  - `a = repeat (3) @(posedge clk) b;`: the same node, `delay: {kind: "repeat", count, control}`;
+  - `q <= #1 d;`: `{kind: "nonblocking_assignment", body: {lvalue, control: {kind: "delay", body: …}, value}}`, and
+    `q <= d;` gives `control: []`.
+- **The defect**: one nonterminal comes under two keys, and the key `delay` holds an event control too. The
+  templates are `blocking_assignment_sv_2017` and `blocking_assignment_sv_2023` (`delay: $3`) against
+  `nonblocking_assignment` (`control: $3`).
+- **Repair, planned**: `control` in both, as the non-blocking form and the `repeat` arm already write it. A consumer
+  reads the key; a schema bump and a ledger row go with it. Agreed with Nexsim 2026-12-23: its IR lowers both forms
+  to one timed assignment, so the key's name changes nothing there (recorded in its `LRM-CH09-PROCESSES.16`).
+- **Done when** both templates write `control`, the shape contract pins the four forms above, and the pins and
+  corpus pre-screens move only these nodes.
+
+### `.32` — The pins pre-screen carries a row's arm claims and does not evaluate them (`todo`, opened 2026-12-23; before the pre-screens of `1.0.258`)
+
+- **Found 2026-12-23** when the release chain of `1.0.257` stopped on a pin's arm claim (`.25`, 19:23) that the
+  candidate's pre-screen had passed. `docs/tasks/artifacts/sv_corpus_grad/prescreen/prescreen_pins.py` copies the
+  `arm` column into its table, then compares only the verdict and the tree's digest. A candidate that keeps the
+  verdict and changes the route therefore passes the pre-screen and fails the chain's `pins_first`, an hour later.
+- **Repair, planned**: the pre-screen evaluates each row's arm claims on the candidate's tree, with the reader the
+  chain uses (`run_adjudication_repros._kind_chain_present`, one function for both). It also prints
+  `arm_failed=N` in its headline and one line per failing claim.
+- **Done when** a red control proves it: the pre-screen, run on this candidate with the old claim
+  `mixed_string>non_integer` planted back, reports that row `arm_failed`, and the repaired manifest gives
+  `arm_failed=0`.
+
+### `.33` — A class scope is written without its kind at ten rules where a package scope carries one (`todo`, opened 2026-12-24; planned: release `1.0.258`)
+
+- **Found 2026-12-24** by the `1.0.257` chain's AST sweeps. Every moved tree was classified by the place where it
+  differs from `1.0.256`'s, named by the nearest `kind` and the field path below it
+  (`rust/target/eng171/sv257/sweep_kinds/classify.py`, ignored). Every signature is a move of `.19` to `.25`. One of
+  them is `split_hierarchical receiver/scope/body kind package->None`, in one file of the corpus
+  (`stimuli/sv/subs/Surelog/tests/SplitFile/amiq_eth_ve_top.v`, 36 uses of `uvmc_base::x_ports.size()`;
+  `virtual class uvmc_base;` at its line 8759). The cap of 400 differences per file had hidden it at first; the run
+  without the cap found it.
+- **Reproduced** on both release probes (`class C; static int q[$]; endclass`, `class P #(type T = int); …`, then
+  `C::q.size()` and `P#(int)::q.size()`, `--parse-dump-ast` under `sv_2017`). The receiver's scope is:
+  - in `1.0.256`: `C` gives `{body: {kind: "package", name: C}}` and `P#(int)` gives `{body: {head: P, params, scope_chain}}`;
+  - in `1.0.257`: both give `{body: {head, params, scope_chain}}`.
+  The class reading is the one `.24` decided: a name the file declares as a class reads `class_scope`. The node does not
+  say so, though. A package there reads `{kind: "package", name}` and an undeclared name reads `{kind: "scope", name}`,
+  while a class gives its `class_type` with no `kind`. At `primary_hier_scope_prefix` the same arm is written
+  `class_scope -> {kind: "class_scope", body: $1}`.
+- **Root cause.** The rule `class_scope` writes `{body: $1}` and leaves the word to the site that uses it. Ten rules use
+  it as an arm that gives the node as it is: eight with no template (`constructor_scope`, `implicit_handle_or_class_scope`,
+  `scoped_type_scope_prefix`, `out_of_block_tf_scope`, `split_callable_receiver_scope`, `nettype_scope_prefix`,
+  `nonrange_lvalue_scope`, `ps_or_hierarchical_array_scope`) and two with `-> $1` (`ps_type_identifier_scope_sv_2017` and
+  `_sv_2023`). A scan of `grammars/systemverilog.ebnf` for `class_scope` arms whose template has no `kind: "class_scope"`
+  found them; five arms carry the word (`class_or_package_scope`, `enum_id_scope_prefix`, `primary_hier_scope_prefix`,
+  `instance_or_class_scope`, `variable_lvalue_scope`). A first scan, for arms without `->`, had counted eight. Through
+  `1.0.256` only a parameterized class reached those arms. `.24` puts the class arm first, so a declared class now reaches
+  them too.
+- **Repair, planned.** Each of the ten arms writes `{kind: "class_scope", body: $1}`, as `primary_hier_scope_prefix` does.
+  The `1.0.257` contract's table states the receiver's shape as it is, and the release note names this leaf.
+- **Done when** each of the ten rules, read on the candidate's tree, gives `kind: "class_scope"` for a declared class and
+  for a parameterized one, and the AST sweep of `1.0.258` moves only those nodes for this leaf.
+
+### `.34` — An instance of a module with its ports by place reads as an instance of a primitive (`todo`, opened 2026-12-29 from Nexsim; planned: release `1.0.258`)
+
+- **What.** `inverter u1 (y, a, b);` is `{kind: "udp_instantiation", body: {name: {body: "inverter"}, instances: [{name,
+  output, inputs}]}}`, also when the same file declares `module inverter(output y, input a, input b);`. Read
+  2026-12-29 on the `1.0.257` candidate's release probe (`302a0206…`), `sv_2017`. With named ports (`.y(y)`) the same
+  line is `module_instantiation`. The primitive's shape names the first terminal the output, which is a meaning a
+  module's ports do not have. Nexsim accepts the shape as a module instance today, so nothing is wrong in its designs.
+- **WHERE (to confirm with `--trace-rules` when the leaf starts).** `module_or_generate_item` lists `udp_instantiation`
+  before `module_instantiation`, and both derive this text to the same `;`. Annex A cannot tell them apart: whether
+  `inverter` names a module or a primitive is resolution. The grammar already settles the same tie between a checker
+  and a module in favour of the module, by order (the comment above `checker_instantiation`'s alternative).
+- **Planned repair.** A tie reads as a module instance. The primitive's reading stays where the text admits only a
+  primitive (an instance without a name, a drive strength, a delay without parentheses), and where the file declares
+  the name as a `primitive` before the use (the declared names of [Where Names Are
+  Declared](../systemverilog_parser_book/src/where-names-are-declared.md)). A primitive declared after its use, or in
+  another file, reads as a module instance, for the consumer to resolve, as a checker does.
+- **Owed with it.** The corpus count of trees that move (cell libraries instantiate primitives by place), the parse
+  cost (the order can move a first-byte dispatch), the book's changelog row, and Nexsim told the moved shape.
+- **Tier.** GRAMMAR; owes the re-derivation chain with the release.
+
+### `.35` — A name declared escaped is another name than its plain spelling, against 5.6.1 (`todo`, opened 2026-12-29 from Nexsim; planned: release `1.0.258`)
+
+- **What.** IEEE 1800-2017 5.6.1 (`docs/systemverilog/2017/txt/section-1024-…-shall-be-reported.txt`, line 25; 1800-2023
+  `docs/systemverilog/2023/md/section-5-lexical-conventions.md`, line 97; 1364-2005 3.7.1,
+  `docs/verilog/2005/txt/section-3-lexical-conventions.txt`, line 316): *"Neither the leading backslash character nor
+  the terminating white space is considered to be part of the identifier. Therefore, an escaped identifier \cpu3 is
+  treated the same as a nonescaped identifier cpu3."* Read 2026-12-29 on the `1.0.257` candidate's release probe
+  (`302a0206…`), `--parse-dump-ast … --preprocess`, under `sv_2017` and `sv_2023` alike:
+
+  | Declared as | Used as | Verdict |
+  |---|---|---|
+  | `typedef logic \word_t ;` | `word_t v;` | refused, `furthest_position=46` (the name after the type) |
+  | `typedef logic word_t ;` | `\word_t v;` | refused, `furthest_position=46` |
+  | `\word_t` | `\word_t` | accepted |
+  | `word_t` | `word_t` | accepted |
+
+  And a shape: `package \p ; typedef int t; endpackage` with `p::t v;` is accepted, but `p` reads `{kind: "scope",
+  name}`, not `package_scope`, so the package was not found by its name.
+- **WHERE (to confirm with `--trace-rules` when the leaf starts).** The facts of declared names key on the name's text:
+  `@emit_fact: { kind: type_name, name: $body, … }` and `has_fact` / `fact_attribute_equals` on `$body`. For an
+  escaped name `body` is the token `escaped_identifier := trivia /\\[!-~]+/` (`grammars/systemverilog.ebnf`, line 842,
+  wrapped by `identifier` at line 761), backslash included, so `\word_t` and `word_t` are two keys. The grammar holds
+  41 `@emit_fact` sites (`type_name` 10, `package_name`, `parameter_name`, `port_name` and others) and 54 fact
+  predicates; each that keys on a name has the same defect.
+- **Keep.** The tree's `body` keeps the name as written, backslash included and without the ending white space
+  (`{"body": "\\word_t"}`): Nexsim reads it so and asked that it stay.
+- **Planned repair, by the neutrality ladder.** A fact's key is the identifier without its backslash, at every site
+  that keys on a name, while the tree keeps the spelling. First what the grammar can already say (a key read from a
+  part of the token that leaves the backslash out); an engine service for a key that differs from the tree's text only
+  if that cannot be written, with the measured reason. Read with it: the corpus, every population whose trees name an
+  escaped identifier, and the standard's examples of 5.6.1.
+- **Tier.** GRAMMAR, or ENGINE if the ladder ends there; owes the re-derivation chain with the release.
+
+### `.36` — The receiver of a method call loses its select: `cs[1].name()` reads as `cs.name()` (`todo`, opened 2026-12-29 from Nexsim; planned: release `1.0.258`)
+
+- **What.** Read 2026-12-29 on the `1.0.257` candidate's release probe (`302a0206…`), `sv_2017`: in `x = cs[1].name();`,
+  `y = cs[1][2].next(2);` and `w = u.cs[1].name();` the call is `{kind: "split_hierarchical", receiver: {name: {body:
+  "cs"}, path: […], scope: []}, body}`, the same receiver as `q = cs.name();`. The selects are not elsewhere in the
+  tree either: in a file of these five statements the literal `1` occurs once, from `z = cs[1].next;`, whose `scope`
+  keeps `{name: cs, select: {bits: [1]}}`, and `2` once, the call's argument. The standard calls methods on elements
+  (1800-2017 7.12, the array manipulation methods; 6.19.5, the enumeration methods; 8.6, a class's methods through a
+  handle), so the element is part of the call. Nexsim refuses such calls until the index is in the tree.
+- **WHERE (to confirm with `--trace-rules` when the leaf starts).** `split_hierarchical_callable_receiver :=
+  split_callable_receiver_scope? callable_receiver_segment* non_keyword_identifier hierarchical_bit_select -> {scope:
+  $1, path: $2, name: $3}` (`grammars/systemverilog.ebnf`, line 5198): the template names no `$4`, the select of the
+  last name. The segments before it keep theirs (`callable_receiver_segment -> {name: $1, select: $2}`, line 10414),
+  so `u.cs[1]` keeps the select of `u` and loses that of `cs`.
+- **Planned repair.** `select: $4` in the template, the same field as a segment's, so each part of a path has its
+  selects; then a census of the templates that drop a position their sequence matches (the receiver rules of
+  `method_call_receiver_sv_2017` and `_sv_2023` first), the changelog's row, and Nexsim told the new field.
+- **Tier.** GRAMMAR; owes the re-derivation chain with the release.
+
+### `.37` — An empty place just before a named argument is refused: `f(1, , .c(3))` (`todo`, opened 2026-12-29 from Nexsim; planned: release `1.0.258`)
+
+- **What.** Read 2026-12-29 on the `1.0.257` candidate's release probe (`rust/target/rel257/bin/release/parseability_probe`,
+  `--parse systemverilog`), in `module t; function void f(int a = 1, b = 2, c = 3); endfunction initial CALL; endmodule`,
+  under `sv_2017` and `sv_2023` alike:
+
+  | Call | Verdict |
+  | --- | --- |
+  | `f(1, , .c(3))` | refused, `furthest_position=85` |
+  | `f(, .c(3))` | refused |
+  | `f(, , .c(3))` | refused |
+  | `f(1, , 3)` | accepted |
+  | `f(1, 2, .c(3))` | accepted |
+  | `f(1, .c(3))` | accepted |
+  | `f(.c(3))` | accepted |
+  | `f(1, .b(), .c(3))` | accepted |
+
+  The standard allows each of them. `list_of_arguments ::= [ expression ] { , [ expression ] } { , . identifier ( [
+  expression ] ) } | . identifier ( [ expression ] ) { , . identifier ( [ expression ] ) }` (1800-2017 Syntax 13-3,
+  `docs/systemverilog/2017/txt/section-13-tasks-and-functions-subroutines.txt`, line 591; 1800-2023 the same, its
+  Annex A text `docs/systemverilog/2023/txt/section-Annex_A-normative-formal-syntax.txt`, line 1864),
+  so any ordered place may be empty, the one before the named arguments too. 1800-2017 13.5.3: "Unspecified (or
+  empty) arguments can be used as placeholders for default arguments" (its example `read( , 5, );`), and 13.5.4 asks
+  only that the positional arguments come before the named ones. Nexsim reads Icarus Verilog 13.0 and Verilator 5.054
+  accepting all four of its forms. 1364-2005 has no named argument in a call, so `verilog_2005` is not concerned.
+- **WHERE (to confirm with `--trace-rules` when the leaf starts).** `list_of_arguments_mixed := list_of_arguments_mixed_head
+  comma named_argument ( comma named_argument )*`, and `list_of_arguments_mixed_head := expression | ( expression )? comma
+  list_of_arguments_mixed_head` (`grammars/systemverilog.ebnf`, lines 4836 and 4839). Every way through the head ends in
+  an `expression`, so the place before the first named argument cannot be empty. The ordered form
+  (`( expression )? ( comma ( expression )? )*`, line 4844) allows empty places, which is why `f(1, , 3)` passes.
+- **Planned repair, to read on the interpreter first.** A head whose places may all be empty, for instance `( ( expression )?
+  comma )+` before the first named argument. Its repetition stops at the named argument, because a `.` begins no
+  expression and no comma. The head's tree changes (today `{kind: "single" | "chain", …}`), so the release states the
+  new shape in the changelog's table, and Nexsim is told: it reads `mixed` today as a head that is a chain of `{expr,
+  rest}` ending in `single`, then `named` (its message of 2026-12-29), and adapts when the changelog names the new shape. Then a ledger row for the refusal, and a census of the other
+  lists where the standard writes `[ … ]` before a named tail: ports by order, parameters by order, `randomize` and
+  `let` arguments.
+- **Tier.** GRAMMAR; owes the re-derivation chain with the release.
 
 ## Decisions
 
@@ -1337,6 +1805,56 @@ idiom**: lift the inline alternation into a NAMED rule so the bare `$N` binds cl
       `rust/target/eng171/movers_read.md`; `ENGINE-UNIVERSAL-SERVICES.163`'s box holds the rest.
     - [x] **LOCKSTEP** — the contract's section of `1.0.256`, the book's changelog, schema versioning and JSON carrier, the
       ledger (`SV-0142` to `SV-0145`, `SV-0147` to `SV-0156`, `SV-0161` released), `CHANGES.md`, `docs/TASK_TREE.md`.
+
+- 2026-12-29 (`.19` to `.25`, release `1.0.257`, the emission chain `rust/target/rel257`, run 3 from 2026-12-25 00:29:04 to
+  2026-12-29 13:25:21; run 2 is void, its candidate refused a legal file, see `.19`): the final grammar `g_final8`
+  (raw-AST digest `179f4da457e0…`), with the engine of `ENGINE-UNIVERSAL-SERVICES.189`.
+  - **The repro bank**, before and after the re-key: `ADJUDICATION-REPROS: checked=2081 armed=260 listed=1015 … failures=0`
+    (2026-12-26 14:44 and 2026-12-29 10:13), with `.19`'s new pin.
+  - **The family's tests** on the final bytes: `test result: ok. 282 passed; 0 failed; 10 ignored` (2026-12-26 14:37, 374 s);
+    the library suite `1654 passed; 0 failed; 38 ignored` (2026-12-28 19:16, 4,258 s); `clippy_on_rust_change` ✅.
+  - **The raw verdicts:** `REKEY-MOVERS: IDENTICAL files=6 rows=48602`: no raw verdict moved under any profile.
+  - **The trees** (`ast_sweep_*`, the release probe of `1.0.256` against `1.0.257`'s): `sv_2017` 16,336 files, 2,931 trees
+    moved, verdicts 0; `sv_2023` 2,945 moved, verdicts 0; `verilog_2005` 2,943 files, 355 moved, verdicts 0. The three sweep
+    tables are byte-identical to run 2's, so the same files moved. Every minimal
+    place where a tree differs was named by its nearest kind and field path (81, 84 and 13 signatures). Each maps to one of
+    `.19` to `.25`, files per leaf under `sv_2017`: `.19` 517, `.20` 795, `.21` 217, `.22` 587, `.23` 74, `.24` 334, `.25`
+    1,421. A reading without the classifier's cap of 400 differences per file found one more signature, the class scope
+    of a receiver without its kind: that is `.33`, opened for `1.0.258`.
+  - **The adjudicator:** `match=6315 unexplained=0 explained=1419 deferred=8602`, twice; `PASS2: unchanged`. The `sv_2023`
+    census `rows=16336 … 2023_only_pass=26 2017_only_pass=0 population_breaches=0`.
+  - **The gates the grammar moved, re-pinned with their reason:** the syntax closure's lookahead branches 45 → 47 (`.19`'s
+    guard); the certificate union's universe 1654 → 1660 (`.19`, `.21`, `.24`, `.25`); the Verilog-2005 conformance
+    1296 / 420 / 862 / 14 (`built_in_method_call` gated to the IEEE 1800 profiles, `.22`).
+  - **The pipeline lanes** (preprocessed, then parsed): `sv_2017` `pass=12706 fail=3098 pp_fail=532`, `sv_2023`
+    `pass=12741 fail=3055 pp_fail=540`, `sv_2023_tolerant` `pass=12763 fail=3041 pp_fail=532`, each `timeout=0 crash=0`;
+    the movers of the pipeline (9 files, 56,826 rows) and of the tables (5 files, 42,448 rows) `REKEY-MOVERS: IDENTICAL`
+    against `1.0.256`'s record: no verdict moved under the pipeline either. The censuses `population_breaches=0`; the
+    verdict coverage under the pipeline `11588/2943/1805/1097/0`, unchanged. The identity carriers `OK` once the VHDL
+    corpus page was measured again (results and positions byte-identical). The final phase: the certificate table
+    spliced and restamped, `report_family_status: OK`, `grammar-certification: OK`, both books' gates and the mdBook docs
+    gate ✅.
+  - **Acceptance checklist (`TASK-ACCEPTANCE`)** for `.19` to `.25`, one grammar and one release.
+    - [x] **REPRODUCE / ISSUE** — each leaf's reading on release `1.0.256` (`parseability_probe --parse-dump-ast`): one empty
+      port for `f()`, a bare index as a method call, an index name as a constant primary, a user's call as a built-in array
+      method, `<invalid_sequence_access>` for the variables of `randomize … with`, a class named a package before `::`,
+      head-and-tail lists.
+    - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the templates returned the form of the grammar that read a text, not what
+      the standard writes: an item that matches empty text, alternatives that name a construct by the rule that won, a
+      scope rule that could not tell a package from a class, a template written on the first alternative of an inline
+      group. WHERE: each leaf names its rules; every new shape was read through the interpreter (`ast_pipeline
+      --interpret-parse` with `--interpret-parse-ast-json`) under `sv_2017`, `sv_2023` and `verilog_2005` on candidate
+      grammars before the build.
+    - [x] **FIX** — GRAMMAR (`grammars/systemverilog.ebnf`, `g_final7`) on the ENGINE of `ENGINE-UNIVERSAL-SERVICES.189`.
+    - [x] **ADDRESSED (verified)** — the rows of each leaf re-read on the release probe; the bank (`failures=0`); the tree
+      sweeps' moved places, every one a leaf's.
+    - [x] **NO REGRESSION** — the raw verdicts byte-identical (`REKEY-MOVERS: IDENTICAL`), no verdict moved in any sweep,
+      the adjudicator `unexplained=0` twice, the family's tests green, clippy on the generated parsers (`GENERATED-CLIPPY-
+      CORRECTNESS POLICY-ONLY PASS`); the pipeline's movers `IDENTICAL` on all 14 tables, `timeout=0 crash=0` in all three
+      lanes, `population_breaches=0`.
+    - [x] **LOCKSTEP** — the contract's section of `1.0.257`, the book's changelog, schema versioning, JSON carrier and
+      the page *Where Names Are Declared*, the ledger (`SV-0157` to `SV-0160`, `SV-0162` to `SV-0164` released),
+      `CHANGES.md`, `docs/TASK_TREE.md`.
 
 ## Commit Log
 

@@ -4845,6 +4845,29 @@ answer here; a silent routing is not.
 - **WHY + WHERE.** `rust/src/families/systemverilog/expander/tree.rs`, the arm for these names, and the same wording in `preprocessor.rs`: the older reader knew them as lines it does not consume.
 - **Repair.** The bare name as the detail, as for the other three. A consumer that reads `detail` sees the change, so it goes with the next service release and its contract note.
 
+## `.6k` the line end after an `` `include `` is dropped when the included file has none — a line of the outer file can vanish without a message — `todo`, opened 2026-12-29 from Nexsim (planned: the next service release, after SystemVerilog `1.0.257`)
+
+- **What.** Read 2026-12-29 on the `1.0.257` candidate's release probe (`302a0206…`), `--parse-dump-ast systemverilog
+  one.sv one.json --profile sv_2017 --preprocess --emit-preprocessed out`. `one.sv` holds three lines: `` `include "c.vh" ``,
+  `module a; endmodule`, `module b; endmodule`.
+  - `c.vh` holds `// a comment` and no line end: the expanded text is `// a commentmodule a; endmodule` and `module b;
+    endmodule`. The parse PASSES, and the tree holds module `b` only: `a` was read as part of the comment. **A silent
+    wrong result.**
+  - `c.vh` holds `module c; endmodule` and no line end: the expanded text is `module c; endmodulemodule a; endmodule`,
+    and the parse is refused.
+- **The standard.** 1800-2017 22.4 (`docs/systemverilog/2017/txt/section-22-compiler-directives.txt`), the same in 1800-2023
+  (`docs/systemverilog/2023/md/section-22-compiler-directives.md`, line 101) and 1364-2005 19.5
+  (`docs/verilog/2005/txt/section-19-compiler-directives.txt`, line 382): *"The result is as though the contents of the
+  included source file appear in place of the `include compiler directive."* The directive is replaced, not the line
+  end after it, so that line end stays.
+- **WHERE.** Not read yet: the include step of the family's preprocessing stage, which splices the file's contents over
+  the directive's line, line end included. The leaf starts with `--trace-rules` on the directive line and a read of the
+  splice, and a test that appends a line to every include fixture whose file has no final line end.
+- **Planned repair.** Keep the line end that follows the directive, whatever the included file ends with, and keep the
+  origin map (`origin_of_position`) right for the line that follows. Read with it: every population with an include,
+  whose expanded texts may move by a line end.
+- **Tier.** ENGINE (the family's preprocessing component); owes the svpp release chain.
+
 ## Verification log
 
 | Date | Leaf | Checks | Result |

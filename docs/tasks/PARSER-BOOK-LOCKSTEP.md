@@ -3,7 +3,7 @@
 ## Metadata
 
 - Tree ID: `PARSER-BOOK-LOCKSTEP`
-- Status: `done` (all four leaves, 2026-11-04)
+- Status: `active` (`.1` to `.4` done 2026-11-04; `.5` opened 2026-12-24)
 - Roadmap lane: documentation, every per-parser mdBook; a DIRECT DIRECTOR ORDER (2026-11-04)
 - Created: `2026-11-04`
 - Owner: repo-local workflow
@@ -216,9 +216,32 @@ left to discipline: the svpp book's own history shows a hand-written count rotti
 - [x] **LOCKSTEP** — the regex and vhdl pages and HTML, `DOCTRINE_ENFORCEMENT.md`, the registry row, the doctrine chapter,
   this tree, `docs/TASK_TREE.md`, `CHANGES.md`, `DEVELOPMENT_NOTES.md`, `MEMORY.md`.
 
+### `.5` — the template column of a JSON-carrier table, read against the grammar (`todo`, opened 2026-12-24)
+
+- **Found 2026-12-24** while writing the SystemVerilog book for `1.0.257` (`SV-AST-SHAPE-FIDELITY.19` to `.25`). Six rows
+  of `docs/systemverilog_parser_book/src/json-carrier.md` gave a template the grammar no longer writes, and no gate had
+  seen it. Four of them came from no change of this release:
+  - `udp_input_declaration`'s `identifiers` and `list_of_cross_items` said `{first, rest}` and `{first, second, rest}`, which
+    the grammar has not written since 2026-05-08 (`SV-Slice-58`);
+  - `modport_simple_ports_declaration` said `{direction, port}` (since 2026-07-23 `ports: [$2, $3::2*]`);
+  - `non_keyword_identifier` said `-> $2`, a bare string (since 2026-08-19 `{body: …}`).
+  A text check cannot see this: tier 1 derives the Grammar Reference pages, and tier 3 replays only JSON blocks.
+- **The census** (a scratch script, `rust/target/eng171/sv257/carrier_census.txt`, ignored): each row
+  `` | `rule` | `-> TEMPLATE` `` has its field names compared with the grammar's alternatives for that rule. It ran after
+  the two list rows above had been corrected by reading. Of 142 rows, 4 disagreed: `non_keyword_identifier` and
+  `modport_simple_ports_declaration`, stale; `seq_block` and `par_block`, which describe the twin their dispatcher passes
+  through, right. Ten rows name rules with no template (pass-through rules). The census reads field names only, so a
+  stale description beside the right fields (`udp_input_declaration`) is beyond it.
+- **Repair, planned.** The census becomes tier 4 of `scripts/check_parser_book_lockstep.sh` for every book with a
+  JSON-carrier page. A row's field names must be those of one of its rule's alternatives, or the row must say which
+  twin or alternative it describes. A row that names a rule the grammar has deleted must say so (`retired in`, as the
+  pages already write).
+- **Done when** a red control proves it: a row's field renamed back (`ports` → `port`) breaches tier 4, and the six
+  books' pages give 0 disagreements.
+
 ## Current Frontier
 
-None open. A follow-up worth its own leaf: the 49 elided example blocks are not machine-checkable; writing them in full, or as checkable fragments, would bring them under tier 3.
+`.5` (`todo`). Also a follow-up worth its own leaf: the 49 elided example blocks are not machine-checkable; writing them in full, or as checkable fragments, would bring them under tier 3.
 
 ## Decisions
 

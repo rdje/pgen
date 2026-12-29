@@ -141,6 +141,35 @@ Register row: **`A10`** in [`LANG-CAPABILITY-AUDIT.11`](../tasks/LANG-CAPABILITY
 Register row: **`A11`** in [`LANG-CAPABILITY-AUDIT.11`](../tasks/LANG-CAPABILITY-AUDIT.md); the candidates are columns of
 that tree's `.3c`.
 
+## ⭐ GRAMORPH WRITES THE NEW GRAMMARS; PGEN USES THEM (director, 2026-12-29)
+
+> *"I created GRAMORPH to offload EBNF creations to another project, that is exactly what GRAMORPH is doing, so that you
+> do not have to do it. You just use whatever EBNF it creates."*
+
+> *"So yes, take the C grammar. I will ask GRAMORPH later to create the C preprocessor grammar too at a later time."*
+
+- **This corrects the 2026-12-07 section above on who writes a new language's grammar.** PGEN does not author
+  `javascript.ebnf`, `c.ebnf` or the other candidates itself: GRAMORPH (a separate project of the director's, read-only
+  from here) writes them, and PGEN takes in what it creates. The bar and the names stand: a grammar to the letter of its
+  standard, named by its language's own name, with profiles by edition. PGEN's part is the engine: every capability a
+  grammar needs stays an engine service ([[project_ebnf_steers_the_engine_at_full_granularity]]), and PGEN reports to
+  GRAMORPH what its grammars find in the engine, as `ENGINE-UNIVERSAL-SERVICES.211` to `.215` record.
+- **C is taken in** (`LANG-CAPABILITY-AUDIT.12`). GRAMORPH finished C23 with the extensions of GNU C on 2026-12-28. Its
+  grammar of the C preprocessor is for the director to ask of GRAMORPH later; PGEN asks for none.
+- **JavaScript is GRAMORPH's next language** (its owner left the choice of its next languages to it on 2026-12-29,
+  except those PGEN works on). PGEN starts nothing on JavaScript, and neither project reads the other's drafts.
+- **The first reading of the north goal for JavaScript (GRAMORPH's report, 2026-12-29, not re-run here).** A
+  hand-written trial grammar of all of ECMAScript 2026, scripts and modules, 338 rules, runs on PGEN's interpreter at
+  `69e39420` and needs no new feature of PGEN. It agrees with the parser of oxc on 1,948 listed files, 8,608 real
+  files, 132,000 damaged copies and 550,000 random texts. GRAMORPH calls it a proof that PGEN can hold the language;
+  the grammar for PGEN comes later from its learner, with trees. The 2026-07-26 section below names this bar: a correct
+  JavaScript grammar is writable in PGEN's EBNF.
+- **The licence of GRAMORPH's grammars is still open on its side** (its leaf `M8.2.2`); GRAMORPH asked that they not be
+  published until it is settled. PGEN's licence is Apache-2.0 (`project_pgen_license_is_apache_2_0.md`), so no push
+  carries a GRAMORPH grammar before that licence is settled.
+
+Register row: **`A12`** in [`LANG-CAPABILITY-AUDIT.11`](../tasks/LANG-CAPABILITY-AUDIT.md); the intake is leaf `.12`.
+
 ## How to apply
 
 - **Reframes prioritization:** capability/primitive-strengthening is the through-line; the regex

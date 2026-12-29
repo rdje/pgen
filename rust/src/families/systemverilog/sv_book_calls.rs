@@ -54,7 +54,7 @@ fn the_minimal_module_example_reads_the_tree_it_shows() {
     // The AST-dump schema version this code was written for (the contract's
     // Schema Versioning table). It is not a field of AstDumpPayload: the
     // library publishes the one its parser writes, compared below.
-    const SV_AST_SCHEMA_VERSION: u32 = 35;
+    const SV_AST_SCHEMA_VERSION: u32 = 36;
 
     match outcome.status {
         ParseStatus::Success => {
@@ -97,7 +97,7 @@ fn the_schema_pin_pattern_reads_the_tree() {
     fn read(outcome: NamedGrammarAstDumpOutcome) -> Result<(), Box<dyn std::error::Error>> {
         // BOOK-SNIPPET-BEGIN schema-pin
         // The AST-dump schema version this walker was written for (from the contract):
-        const SV_AST_SCHEMA_VERSION: u32 = 35;
+        const SV_AST_SCHEMA_VERSION: u32 = 36;
 
         // The linked library publishes the schema its parser writes (embedding API
         // 2.4.0). A walker written for another schema must not run.

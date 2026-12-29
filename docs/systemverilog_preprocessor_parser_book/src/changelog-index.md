@@ -21,6 +21,13 @@ The main SystemVerilog parser's changelog index is long because its return-annot
 
 This book is **live** and tracks current main HEAD. The schema entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_SYSTEMVERILOG_PREPROCESSOR_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state. The newest release is the first entry below. A release that does not change the AST-dump schema shares its schema row with the release before it.
 
+### Maintenance of 2026-12-29 (release `1.0.30`, contract `1.0.30`, schema `15`: UNCHANGED) — the engine of SystemVerilog `1.0.257`
+
+`PGEN-SV-AST-SHAPE-FIDELITY-0019`, leaf `ENGINE-UNIVERSAL-SERVICES.189`: an inline group's first alternative no longer takes
+its rule's template. This parser's generated code changes (2,304 bytes longer), and nothing a consumer reads does. Over the
+SystemVerilog corpus (16,251 files, `sv_2017`) both builds accept the same 16,156 files with the same trees. On the eight
+largest files a parse retires −0.09 % to +0.36 % instructions. Nothing to do.
+
 ### Release 1.0.30 — nested conditionals in memory in line with the depth, and a deep text refused (schema `15`, kept)
 
 Landed 2026-12-18 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, leaves `ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.178`, `.179`).

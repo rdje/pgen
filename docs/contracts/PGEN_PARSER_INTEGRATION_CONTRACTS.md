@@ -65,6 +65,22 @@ does not claim the introducer as a token of its own. Such a change has no gramma
 per-family release to hang itself on, so it is recorded here once, per-family ledger rows link to it,
 and each family's own contract keeps its own version.
 
+### 2026-12-29 — an inline group's first alternative keeps its own tree (`ENGINE-UNIVERSAL-SERVICES.189`)
+
+One engine change, one emission chain (`PGEN-SV-AST-SHAPE-FIDELITY-0019`). In a rule written `( a | b ) …` with a template,
+the engine gave the group's first alternative the rule's own template, so the field holding the group got a whole object,
+with `<invalid_sequence_access>` where the template's places had no element. Now each alternative of the group gives its
+own default. Read on every family's corpus, `1.0.256`'s release probe against `1.0.257`'s:
+
+| Family | Release | Verdicts moved | Trees moved | What moved |
+|---|---|---|---|---|
+| `systemverilog` | `1.0.257` | 0 of 16,336 | 2,931 (`sv_2017`) | the changes of `SV-AST-SHAPE-FIDELITY.19` to `.25`, made on this engine; every moved place is one of them |
+| `vhdl` | `1.0.12` | 0 of 13,723 | 39 | `+v`'s `sign` (`VHDL-0014`); `exit`, rewritten in the grammar as two fields (`VHDL-0015`) |
+| `rtl_frontend` | `1.0.7` | 0 of 133 | 4 | the member of `import p::*;` (`RTL-FE-0003`) |
+| `systemverilog_preprocessor` | `1.0.30`, unchanged | 0 of 16,251 | 0 | nothing (its code changes, 2,304 bytes) |
+| `regex` | `1.1.122`, unchanged | 0 of 4,682 × 2 profiles | 0 | nothing (its code changes) |
+| `json`, `rtl_const_expr`, `ebnf` | unchanged | 0 | 0 | nothing (`json` and `rtl_const_expr` are byte-identical) |
+
 ### 2026-12-18 — memory in line with the depth, a deep text refused and never fatal, a comment in front of a token that begins like it (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.165`, `.174`, `.175`, `.178`, `.179`)
 
 Seven engine changes, one emission chain (`PGEN-SV-AST-SHAPE-FIDELITY-0017`), every family re-emitted and given a release number:

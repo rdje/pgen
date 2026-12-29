@@ -2707,7 +2707,7 @@ impl<'g, 'i> Interp<'g, 'i> {
     ) -> ParseResult<ParseContent<'i>> {
         match body {
             ASTNode::Or { alternatives } => {
-                self.parse_or(alternatives, rule_name, capture_raw, raw_out)
+                self.parse_or(alternatives, rule_name, capture_raw, raw_out, true)
             }
             _ => {
                 let raw = self.parse_node(body, rule_name, capture_raw, raw_out)?;
@@ -2725,7 +2725,7 @@ impl<'g, 'i> Interp<'g, 'i> {
                 {
                     *raw_out = Some(raw.clone());
                 }
-                let ann = self.resolve_branch_annotation(rule_name, 0, body);
+                let ann = self.resolve_branch_annotation(rule_name, 0, body, true);
                 Ok(match ann {
                     Some(a) => self.apply_return_annotation(&a, &raw, start_pos),
                     None => raw,
@@ -2746,7 +2746,7 @@ impl<'g, 'i> Interp<'g, 'i> {
     ) -> ParseResult<ParseContent<'i>> {
         match node {
             ASTNode::Or { alternatives } => {
-                self.parse_or(alternatives, rule_name, capture_raw, raw_out)
+                self.parse_or(alternatives, rule_name, capture_raw, raw_out, false)
             }
             ASTNode::Sequence { elements } => {
                 self.parse_sequence(elements, rule_name, capture_raw, raw_out)
@@ -2782,6 +2782,9 @@ impl<'g, 'i> Interp<'g, 'i> {
         rule_name: &str,
         capture_raw: bool,
         raw_out: &mut Option<ParseContent<'i>>,
+        // ENGINE-UNIVERSAL-SERVICES.189: true for the rule's own Or (from `parse_rule_body`); a
+        // nested Or (from `parse_node`) takes none of its rule's templates, as in the codegen.
+        top_level: bool,
     ) -> ParseResult<ParseContent<'i>> {
         if alternatives.len() == 1 {
             let branch_start = self.position;
@@ -2794,7 +2797,7 @@ impl<'g, 'i> Interp<'g, 'i> {
             if capture_raw {
                 *raw_out = Some(raw.clone());
             }
-            let ann = self.resolve_branch_annotation(rule_name, 0, &alternatives[0]);
+            let ann = self.resolve_branch_annotation(rule_name, 0, &alternatives[0], top_level);
             return Ok(match ann {
                 Some(a) => self.apply_return_annotation(&a, &raw, branch_start),
                 None => raw,
@@ -2836,7 +2839,7 @@ impl<'g, 'i> Interp<'g, 'i> {
                 let candidate_priority: i64 = priorities.get(idx).copied().unwrap_or(0);
                 // BRANCH-BROADCAST-FIX.3 — the branch transform runs BEFORE the position rollback
                 // ($text/MatchedText slices `input[start..position]`).
-                let ann = self.resolve_branch_annotation(rule_name, idx, alternative);
+                let ann = self.resolve_branch_annotation(rule_name, idx, alternative, top_level);
                 let transformed = match ann {
                     Some(a) => self.apply_return_annotation(&a, &raw, branch_start),
                     None => raw.clone(),
@@ -3515,12 +3518,14 @@ impl<'g, 'i> Interp<'g, 'i> {
         rule_name: &str,
         branch_idx: usize,
         branch_body: &ASTNode,
+        top_level: bool,
     ) -> Option<BranchAnnotation> {
         let explicit = self
             .annotations
             .and_then(|a| a.branch_return_annotations.get(rule_name))
             .and_then(|branches| branches.get(branch_idx).cloned())
-            .flatten();
+            .flatten()
+            .filter(|_| top_level);
         explicit.or_else(|| synthesize_default_passthrough(branch_body))
     }
 
@@ -4261,6 +4266,37 @@ mod tests {
             selections.is_empty(),
             "a reject yields no derivation log; got {selections:?}"
         );
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.189`: an inline group's alternative takes no template of its rule; the rule's own
+    /// template reads the group. Through `-0253` the group's alternative 0 applied the rule's template (`{k: $2}`) to the
+    /// group as well, so `ax` gave `{"k":{"k":"<invalid_sequence_access>"}}`, while alternative 1 had no template and `ay`
+    /// gave `{"k":"y"}`.
+    #[cfg(feature = "ebnf_dual_run")]
+    #[test]
+    fn eus189_an_inline_group_alternative_takes_no_template_of_its_rule() {
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/test_scratch/eus189_inline_group");
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        let grammar = dir.join("inline_group.ebnf");
+        std::fs::write(&grammar, "@entry: true\nitem := \"a\" (\"x\" | \"y\") -> {k: $2}\n").expect("write grammar");
+        fn typed_tree(mut node: &serde_json::Value) -> &serde_json::Value {
+            loop {
+                let content = &node["content"];
+                if let Some(json) = content.get("Json") {
+                    return json;
+                }
+                match content.get("Alternative") {
+                    Some(inner) => node = inner,
+                    None => return node,
+                }
+            }
+        }
+        for (input, want) in [("ax", r#"{"k":"x"}"#), ("ay", r#"{"k":"y"}"#)] {
+            let outcome = interpret_parse(&grammar, input, &InterpretOptions::default()).expect("interpret");
+            assert!(outcome.accepted, "{input}: {outcome:?}");
+            let tree = serde_json::to_string(typed_tree(outcome.ast_json.as_ref().expect("a tree"))).expect("serialize");
+            assert_eq!(tree, want, "{input}");
+        }
     }
 
     /// `ENGINE-UNIVERSAL-SERVICES.193`: a grammar the left-recursion rewrite refuses is refused with an error the caller

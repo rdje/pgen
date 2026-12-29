@@ -1,5 +1,46 @@
 # CHANGES.md
 
+## 2026-12-29 — PGEN-SV-AST-SHAPE-FIDELITY-0019 and PGEN-ANNOTATION-CONTRACT-0030 (SystemVerilog 1.0.257, VHDL 1.0.12, rtl_frontend 1.0.7 released: names, indices, calls and lists say what is written; an inline group's alternatives keep their own trees)
+
+- **SystemVerilog `1.0.257`, schema 35 → 36** (`SV-AST-SHAPE-FIDELITY.19` to `.25`, ledger `SV-0157` to `SV-0160`, `SV-0162` to
+  `SV-0164`): an empty port list has no port; a name as an index is an expression; a user's method call is `call_with_args` or
+  `method_bare`, the built-in node only for the names and the `with` clause the standard gives it; the variables of a
+  `randomize … with` and `extends b(default)` are read; a constant class property's initializer is its expression; a name before
+  `::` reads `package`, `class_scope` or `scope` by what the file declares; every list given as a head and a tail is one list.
+  A port without a name outside a prototype is refused (A.2.7 footnote 23). On the corpus no verdict moves; 2,931 trees move under
+  `sv_2017`, 2,945 under `sv_2023` and 355 under `verilog_2005`, each by one of these changes.
+- **VHDL `1.0.12` / contract `1.0.10`, schema 3 → 4** (ledger `VHDL-0014`, `VHDL-0015`): `+v` gives its sign as `-v` does, and `exit`
+  gives `{loop_label, condition}`. Over the VHDL corpus no verdict moves and 39 trees move, 30 by an `exit` and 9 by a sign.
+- **`rtl_frontend` `1.0.7`, schema 3 → 4** (ledger `RTL-FE-0003`): `import p::*;` gives its member, `[[], "*"]`.
+- **The engine** (`ENGINE-UNIVERSAL-SERVICES.189`): an inline group's first alternative no longer takes its rule's template. JSON,
+  regex, `rtl_const_expr` and EBNF move no verdict and no tree (the family sweep, `1.0.256`'s probe against `1.0.257`'s), nor
+  does the preprocessor (16,251 corpus files under `sv_2017`): their versions stay. A regex parse retires the same instructions (−0.018 % and −0.004 % on the oracle's two corpora, within the
+  count's 0.063 % repeat spread).
+- **The stimuli gate counts the closed-loop residual** (`ENGINE-UNIVERSAL-SERVICES.204`): the targets the loop aimed its replay at
+  and still cannot witness, not the replay's whole gap. A target the initial stage already witnessed is no longer a residual: the
+  ceremony's rerun reads 0 on both profiles.
+- **The parse-cost ratchet** (`SV-SPEED.6`): `1.0.257` costs +2.03 % rule entries and +1.20 % memo hits on the gate's 192 files,
+  −1.33 % committed, no verdict moved; accepted under `deferred_by_functionality_first` while `SV-SPEED.6` owns them. Counted on the
+  release probes, a parse retires +0.18 % more instructions on 80 corpus files (geometric mean).
+- **Corrections:** the `1.0.256` contract said every `lo`/`hi` became `left`/`right`; only a dimension's, a part-select's and a queue
+  slice's did, as `.13` wrote. Six rows of the SystemVerilog JSON-carrier page gave templates the grammar no longer writes (four
+  since May to August 2026). The VHDL book's schema column gave the schema versions as release numbers. The regex book's versioning summary named
+  release `1.1.33` as the newest, as it had since 2026-05-01. The return-annotation book's envelope table called a bare `->` and no `->` a
+  `$1` passthrough: a bare `->` is refused at load, and a body of several elements returns all its children (`ANNOTATION-CONTRACT.18`).
+- **Opened:** `SV-AST-SHAPE-FIDELITY.33` for `1.0.258` (a class scope is written without its kind at ten rules where a package scope
+  carries one); `PARSER-BOOK-LOCKSTEP.5` (the template column of a JSON-carrier table, read against the grammar); from Nexsim's
+  readings of the candidate, `.34` (a module instance with ports by place reads as a primitive's), `.35` (an escaped name is not
+  its plain spelling in the facts, 1800-2017 5.6.1), `.36` (a method call's receiver loses its select) and `.37` (an empty place
+  before a named argument is refused, 13.5.3); `SVPP-EXPANSION.6k` (the line end after an `` `include `` of a file without one is
+  dropped); `ENGINE-UNIVERSAL-SERVICES.205` to `.216`, from GRAMORPH's reports and this chain (`.216`: a positive look-ahead keeps
+  the facts it emitted); `REPO-HYGIENE.8` (advisories against the lock file), `.9` (a toolchain defect SEMULITH reports for subtract-only loops); `LANG-CAPABILITY-AUDIT.12` (GRAMORPH's C grammar,
+  taken in after this release: the director decided on 2026-12-29 that GRAMORPH writes the new grammars and PGEN uses them).
+  `ANNOTATION-CONTRACT.19` moves to after this release (its reading compiles each case's parser).
+- **Reopened:** `SV-AST-SHAPE-FIDELITY.10` (source positions): `-0017` marked it done, and no tree holds a position.
+- **The release ceremony** (`SV-CORPUS-GRAD.13c.2v.75`): the family status gate gets 21,600 s, three times its measured run,
+  because its 6,733 s on 2026-12-24 were 94 % of the default 7,200 s and a busy host stopped this chain there. It then passed in
+  12,296 s. `ENGINE-UNIVERSAL-SERVICES.214` removes the library recompile that makes it long.
+
 ## 2026-12-23 — PGEN-SV-AST-SHAPE-FIDELITY-0018 (leaves SV-AST-SHAPE-FIDELITY.19 to .25: the repairs of SystemVerilog 1.0.257, read on candidate grammars)
 
 - Documents only. Each of the seven repairs is written on a copy of the SystemVerilog grammar and read on the interpreter: a port of a function declaration needs its name and `()` has no port (`.19`); every index is an expression (`.20`, `.21`); a call of a user's method is a call (`.22`); a declared class before `::` is a class scope (`.24`); every head-and-tail list is one ordered list (`.25`).

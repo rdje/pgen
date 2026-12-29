@@ -3396,16 +3396,25 @@ pub fn rule_has_matched_text_transform(rule: &str, annotations: Option<&Annotati
 /// passthrough — on a single-element `Sequence` body the two differ (`$1`
 /// peels the element; passthrough keeps the one-element `Sequence` → the
 /// folded `Array`-of-one), so the distinction is byte-visible.
+///
+/// `ENGINE-UNIVERSAL-SERVICES.189`: `top_level` is false for an alternative of
+/// an `Or` nested inside the rule's body (an inline group). Such an alternative
+/// takes none of its rule's templates, only the synthesized default: the rule's
+/// template reads the group as one element. Through `-0253` the nested
+/// alternative at index N took the rule's template N as well, so
+/// `item := "a" ("x" | "y") -> {k: $2}` gave `{k: {k: <invalid>}}` on `ax`.
 pub fn resolved_branch_return_ast(
     rule: &str,
     branch_index: usize,
     branch_body: &ASTNode,
     annotations: Option<&Annotations>,
+    top_level: bool,
 ) -> Option<crate::ast_pipeline::unified_return_ast::UnifiedReturnAST> {
     let slot = annotations
         .and_then(|a| a.branch_return_annotations.get(rule))
         .and_then(|branches| branches.get(branch_index))
-        .and_then(|opt| opt.as_ref());
+        .and_then(|opt| opt.as_ref())
+        .filter(|_| top_level);
     match slot {
         // An annotation exists: its parsed AST, or (unparsed — the warning
         // path) the whole-content passthrough.
@@ -3435,44 +3444,45 @@ pub fn rule_branch_bodies(body: &ASTNode) -> Vec<&ASTNode> {
     }
 }
 
-/// EVERY context a rule's branch annotations apply in. The emitter applies
-/// `cascade_branch_transform(rule, idx, alt)` at EVERY `Or` site — nested ones
-/// included (the branch-broadcast semantics: a nested `Or`'s branch INDEX
-/// indexes the rule's branch-annotation list) — so a static audit or demand
-/// walk that only looks at the top-level branch bodies mis-resolves `$N`
-/// against the wrong shape (the ebnf `grammar_file` spread-context bug,
-/// session #150). Returns `(annotation_index, context_body)` pairs: the
-/// top-level body as branch 0 when the body is not an `Or`, plus every `Or`
-/// alternative anywhere in the tree.
-pub fn collect_annotation_contexts(body: &ASTNode) -> Vec<(usize, &ASTNode)> {
-    fn walk<'t>(node: &'t ASTNode, out: &mut Vec<(usize, &'t ASTNode)>) {
+/// EVERY context a rule's branches are built in: the emitter builds a value
+/// at EVERY `Or` site, nested ones included, so a static audit or demand walk
+/// that only looks at the top-level branch bodies misses the nested ones (the
+/// ebnf `grammar_file` spread-context bug, session #150). Returns
+/// `(annotation_index, context_body, top_level)` triples: the top-level body as
+/// branch 0 when the body is not an `Or`, the rule's own `Or` alternatives with
+/// `top_level` true, and every nested `Or` alternative with `top_level` false.
+/// `ENGINE-UNIVERSAL-SERVICES.189`: a nested alternative takes none of its
+/// rule's templates ([`resolved_branch_return_ast`]); through `-0253` the
+/// emitters applied the rule's template N to a nested alternative N too.
+pub fn collect_annotation_contexts(body: &ASTNode) -> Vec<(usize, &ASTNode, bool)> {
+    fn walk<'t>(node: &'t ASTNode, top_level: bool, out: &mut Vec<(usize, &'t ASTNode, bool)>) {
         match node {
             ASTNode::Or { alternatives } => {
                 for (idx, alternative) in alternatives.iter().enumerate() {
-                    out.push((idx, alternative));
-                    walk(alternative, out);
+                    out.push((idx, alternative, top_level));
+                    walk(alternative, false, out);
                 }
             }
             ASTNode::Sequence { elements } => {
                 for element in elements {
-                    walk(element, out);
+                    walk(element, false, out);
                 }
             }
             ASTNode::Quantified { element, .. } | ASTNode::Lookahead { element, .. } => {
-                walk(element, out);
+                walk(element, false, out);
             }
             ASTNode::Atom { value } => {
                 if let ASTValue::Node(inner) = value {
-                    walk(inner, out);
+                    walk(inner, false, out);
                 }
             }
         }
     }
     let mut out = Vec::new();
     if !matches!(body, ASTNode::Or { .. }) {
-        out.push((0, body));
+        out.push((0, body, true));
     }
-    walk(body, &mut out);
+    walk(body, true, &mut out);
     out
 }
 
@@ -3832,7 +3842,7 @@ pub fn compute_direct_value_build_plan(
                 .iter()
                 .enumerate()
                 .all(|(idx, branch_body)| {
-                    resolved_branch_return_ast(rule, idx, branch_body, annotations)
+                    resolved_branch_return_ast(rule, idx, branch_body, annotations, true)
                         .as_ref()
                         .map(return_ast_fold_class)
                         == Some(TransformFoldClass::ValuePure)
@@ -3853,11 +3863,12 @@ pub fn compute_direct_value_build_plan(
         if rule_has_matched_text_transform(rule, annotations) {
             reasons.push("rule-level matched-text @transform (span-transform tail)".to_string());
         }
-        // Audit EVERY context the annotations apply in — the top-level
-        // branches AND every nested `Or` site (the branch-broadcast
-        // semantics; session-#150 ebnf `grammar_file` fix).
-        for (idx, context_body) in collect_annotation_contexts(body) {
-            let resolved = resolved_branch_return_ast(rule, idx, context_body, annotations);
+        // Audit EVERY context a branch value is built in: the top-level
+        // branches AND every nested `Or` site (session-#150 ebnf
+        // `grammar_file` fix); a nested site resolves only the default
+        // (ENGINE-UNIVERSAL-SERVICES.189).
+        for (idx, context_body, top_level) in collect_annotation_contexts(body) {
+            let resolved = resolved_branch_return_ast(rule, idx, context_body, annotations, top_level);
             let mut branch_reasons: Vec<String> = Vec::new();
             branch_value_vocabulary_reasons(
                 resolved.as_ref(),
@@ -3904,11 +3915,11 @@ pub fn compute_direct_value_build_plan(
             }
             // Per-context (top-level + nested `Or` sites — the same contexts
             // the emitter applies annotations in).
-            for (idx, branch_body) in collect_annotation_contexts(body) {
+            for (idx, branch_body, top_level) in collect_annotation_contexts(body) {
                 if is_demoted {
                     break;
                 }
-                let resolved = resolved_branch_return_ast(rule, idx, branch_body, annotations);
+                let resolved = resolved_branch_return_ast(rule, idx, branch_body, annotations, top_level);
                 match resolved.as_ref().map(return_ast_fold_class) {
                     Some(TransformFoldClass::ValuePure) => {}
                     Some(TransformFoldClass::Transparent) => {
@@ -6928,15 +6939,15 @@ mod tests {
         assert!(plan.barrier.contains("entry"), "{plan:?}");
     }
 
-    /// RGX-0078.5.j.2 (session #150, the ebnf `grammar_file` fix) — branch
-    /// annotations apply at EVERY `Or` site (branch-broadcast), so the
-    /// vocabulary audit must check the NESTED contexts too: a spread that is
-    /// statically-Splice against the top-level Quantified body is UNDECIDABLE
-    /// against a nested rule-reference branch (the `$1`-peel reaches the
-    /// child's content, whose variant is a cross-rule class) — the rule is
-    /// demoted with a named reason.
+    /// RGX-0078.5.j.2 (session #150, the ebnf `grammar_file` fix) walked the
+    /// NESTED `Or` contexts because the emitters then gave a nested alternative
+    /// its rule's template too (branch-broadcast): `list`'s `[$1*]` against the
+    /// nested reference `a` was an undecidable spread, and `list` was demoted.
+    /// `ENGINE-UNIVERSAL-SERVICES.189` withdrew the broadcast: a nested
+    /// alternative takes only the default (`$1` on `a`), so the walk still
+    /// visits it, finds a transparent reference, and demotes nothing.
     #[test]
-    fn direct_value_plan_nested_or_context_demotes_undecidable_spread() {
+    fn direct_value_plan_nested_or_context_takes_no_rule_template() {
         use crate::ast_pipeline::unified_return_ast::UnifiedReturnAST as U;
         let mut tree = HashMap::new();
         // entry(-> {v:$1}) := list ; list := (a | b)+ -> [$1*] ; a := 'x' ; b := 'y'
@@ -6966,15 +6977,43 @@ mod tests {
         );
         let plan = compute_direct_value_build_plan(&tree, Some(&annotations), Some("entry"))
             .expect("plan computes");
-        let reasons = plan.demoted.get("list").expect("list is demoted");
         assert!(
-            reasons.iter().any(|r| r.contains("undecidable")),
-            "the nested-context demotion reason is named: {reasons:?}"
+            !plan.demoted.contains_key("list"),
+            "the nested alternatives take `$1`, not `list`'s `[$1*]`: {plan:?}"
         );
-        assert!(plan.node_locked.contains("list"), "{plan:?}");
-        assert!(
-            plan.node_locked.contains("a") && plan.node_locked.contains("b"),
-            "the demoted rule's references are node-locked: {plan:?}"
+    }
+
+    /// `ENGINE-UNIVERSAL-SERVICES.189` — the contexts carry `top_level`, and
+    /// the resolver gives a nested alternative only the default: the rule's
+    /// own alternatives are top-level, an inline group's are not, and the
+    /// rule's template N never reaches the group's alternative N.
+    #[test]
+    fn eus189_a_nested_alternative_resolves_only_the_default() {
+        use crate::ast_pipeline::unified_return_ast::UnifiedReturnAST as U;
+        // item := "a" ("x" | "y") -> {k: $2}
+        let group = or(vec![atom("quoted_string", "x"), atom("quoted_string", "y")]);
+        let body = ASTNode::Sequence {
+            elements: vec![atom("quoted_string", "a"), group],
+        };
+        let contexts = collect_annotation_contexts(&body);
+        let flags: Vec<(usize, bool)> = contexts.iter().map(|(i, _, top)| (*i, *top)).collect();
+        assert_eq!(flags, vec![(0, true), (0, false), (1, false)]);
+        let mut properties = std::collections::HashMap::new();
+        properties.insert("k".to_string(), Box::new(U::PositionalRef { index: 2 }));
+        let mut annotations = Annotations::default();
+        annotations
+            .branch_return_annotations
+            .insert("item".to_string(), vec![branch_of(U::Object { properties })]);
+        let (_, whole, _) = contexts[0];
+        assert!(matches!(
+            resolved_branch_return_ast("item", 0, whole, Some(&annotations), true),
+            Some(U::Object { .. })
+        ));
+        let (_, x, _) = contexts[1];
+        assert_eq!(
+            resolved_branch_return_ast("item", 0, x, Some(&annotations), false),
+            Some(U::PositionalRef { index: 1 }),
+            "the group's alternative 0 takes the default `$1`, never the rule's template 0"
         );
     }
 

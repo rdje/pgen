@@ -48,7 +48,7 @@ A lever that moves ANY verdict, tree, certificate, manifest or pin does not land
 - ID: `SV-SPEED`
   Status: `proposed` (sequenced: activates at the Nexsim release)
   Goal: the Goal above
-  Children: `SV-SPEED.1` … `SV-SPEED.5`
+  Children: `SV-SPEED.1` … `SV-SPEED.6`
 
 - ID: `SV-SPEED.1`
   Status: `pending`
@@ -137,12 +137,73 @@ A lever that moves ANY verdict, tree, certificate, manifest or pin does not land
   Verification: `pending`
   Commit: `pending`
 
+- ID: `SV-SPEED.6`
+  Status: `pending`
+  Goal: **THE PARSE-COST RISE OF RELEASE `1.0.257`, DEFERRED BY THE DIRECTOR'S RULING.** On the pinned sample of
+  `PARSE-COST-RATCHET` (192 files), measured 2026-12-24 by the emission chain on the release probe of SystemVerilog
+  `1.0.257` (`rust/target/rel257/step_parse_cost.log`), against the `1.0.256` baseline:
+  - `entries` 417,806,747 → 426,290,493 (+2.03 %);
+  - `memo_hits` 175,248,748 → 177,343,760 (+1.20 %);
+  - `committed` 6,904,353 → 6,812,582 (−1.33 %), a fall.
+
+  The release does not wait on the cost (`docs/decisions/feedback_correctness_before_speed.md`, 2026-12-15 and
+  2026-12-16): `accepted_rises.tsv` accepts the two rises under `deferred_by_functionality_first`
+  (`ENGINE-UNIVERSAL-SERVICES.182`). That invariant holds only while this leaf is open and records both numbers. This
+  leaf owns the cost.
+  - **The changes of the release** that the attribution separates: the engine's `ENGINE-UNIVERSAL-SERVICES.189` (an
+    inline group's alternatives no longer take the rule's template) and the grammar's `SV-AST-SHAPE-FIDELITY.19` to
+    `.25` (where names are declared, the scope prefixes, the hierarchical index, `built_in_method_call` under the
+    SystemVerilog profiles only).
+  - **The reading** (2026-12-24, the chain's rebaseline against the `1.0.256` baseline,
+    `rust/target/rel257/parse_cost_rebaseline.log`; the gate prints it again on every run):
+
+    | Metric | 12 rules new to the measurement | 6 rules retired | the other rules, up | the other rules, down |
+    | --- | --- | --- | --- | --- |
+    | `entries` | +10,427,869 | −366,587 | +4,669,543 | −6,247,079 |
+    | `memo_hits` | +4,965,610 | −732 | +2,010,260 | −4,880,126 |
+
+  - Of the `entries` rise on rules that were already there, all but +28,565 (2 rules) is inside the sub-graph that the
+    new rules reach; of the `memo_hits` rise, all but +15 (1 rule).
+  - **Run 3's increment** (2026-12-28, the chain's rebaseline on the release probe of grammar `g_final8` against run
+    2's baseline of `g_final7`, `rust/target/rel257/parse_cost_rebaseline.log`): `entries` 426,290,493 → 426,290,600
+    (+107) and `memo_hits` 177,343,760 → 177,343,824 (+64); `committed`, the left-recursion counts and `furthest` do not
+    move. 22 of the 192 files move, and no file's verdict does. The one grammar change between the runs is
+    `SV-CORPUS-GRAD.3.60`: `tf_port_item_sv_only` reads its type through `data_type_or_implicit_declared`, so that
+    `typedef int T; function int f(input T);` reads `T` as the port's name (a refusal run 2's pipeline lanes found).
+    The per-rule reading sums to both totals:
+
+    | Rule | `entries` | `memo_hits` |
+    | --- | --- | --- |
+    | `data_type_or_implicit` | −113 | 0 |
+    | `data_type_or_implicit_declared` | +113 | 0 |
+    | `hash` | +95 | 0 |
+    | `trivia` | +95 | +95 |
+    | `declaration_identifier` | +85 | 0 |
+    | `non_keyword_identifier` | +85 | +85 |
+    | `unresolved_type_identifier` | −114 | −109 |
+    | `wildcard_escape_lone_name_shape` | −113 | −1 |
+    | `type_identifier` | −10 | 0 |
+    | `imported_type_identifier`, `wildcard_escape_type_identifier` | −5 each | 0 |
+    | `checked_type_identifier`, `packed_dimension`, `scope_resolution` | −2 each | −2 each |
+
+    The 113 entries move from `data_type_or_implicit` to its `_declared` twin with their 99 commits. The rise is the
+    declared reading's own work (it tries a declarator name and a `#` after the type), less the unresolved-name work it
+    replaces. `accepted_rises.tsv` defers it with the release's other two rows.
+
+  Acceptance: as `.5`, on this release's leaves: the rise attributed by rule to each leaf, by building the release's
+  parser without it; then for each part a lever under `.4`, an invariant of the ratchet, or the price of the language
+  with the measurement that shows it.
+
+  Verification: `pending`
+  Commit: `pending`
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `SV-SPEED.1` | `pending` (the tree is sequenced) | the protocol every later number depends on; starts at the Nexsim release |
 | with `.3` | `SV-SPEED.5` | `pending` | owns the parse-cost rise of release `1.0.256`, deferred by the director's ruling; its attribution is `.3`'s method on one release |
+| with `.5` | `SV-SPEED.6` | `pending` | owns the parse-cost rise of release `1.0.257`, deferred by the same ruling; attributed with `.5`, by the same method |
 
 ## Decisions
 

@@ -379,11 +379,17 @@ phase_mirror() {
   # prints `fail` on a grammar's row and exits 0 with a ✅ line of its own. From release 1.0.10 to 1.0.18 this grammar's row
   # read fail (81 to 142 against a ceiling of 80) and nine runs of this step passed on that ✅. The line below is printed
   # only when every row passes.
-  local g verdict
+  local g verdict limit
   for g in $MIRROR_GATES; do
     verdict='✅'
     [ "$g" = ebnf_frontend_dual_run_diff ] && verdict='EBNF dual-run differential passed for all tracked grammars'
-    gate mirror "mirror_$g" "$g" "$verdict"
+    # SV-CORPUS-GRAD.13c.2v.75 (2026-12-29): the family status gate ran 6,733 s on 2026-12-24, 94 % of the 7,200 s every
+    # gate gets. On a busy host its guard killed it at the limit in its third of eleven sub-gates, still progressing. Much
+    # of its time is the library compiled again at each sub-gate (ENGINE-UNIVERSAL-SERVICES.214). It gets three times its
+    # measured run, 21,600 s, which still stops a hang, until that repair brings it back under the default.
+    limit=7200
+    [ "$g" = sv_parser_family_status_gate ] && limit=21600
+    gate mirror "mirror_$g" "$g" "$verdict" 12288 "$limit"
   done
   restore mirror restore_after_mirror
 }

@@ -714,8 +714,8 @@ expression_operand := unary_operator attribute_instance* primary
 # operand (`1 + (i = i - 1)`, `(i = i - 1) + 1`). It is a named SV-only operand (IEEE 1364-2005 A.8.3
 # `expression` has no assignment inside an expression, and the unprofiled alternative had accepted
 # `j = (i = i - 1);` under `verilog_2005`). Since 1.0.256 (`SV-AST-SHAPE-FIDELITY.11`) it is one
-# alternative of the left-recursive `expression`, so it stands wherever an operand does, and
-# `hierarchical_index_operand` (the `.3.31` index rule) reads it too.
+# alternative of the left-recursive `expression`, so it stands wherever an operand does, an index included
+# (since 1.0.257 every index is an `expression`).
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 paren_operator_assignment_operand := lparen operator_assignment rparen
                                    -> {kind: "paren_op_assign", body: $2}
@@ -1236,8 +1236,16 @@ output_variable_data_type_v2005 := &( kw_reg_e06b9586 | kw_integer_1178cafb | kw
 
 // array_identifier := identifier
 
+# SV-AST-SHAPE-FIDELITY.22 (release 1.0.257, ledger SV-0160): a built-in array method is said only by what the
+# built-in form alone has: one of the names `unique`, `and`, `or`, `xor` (IEEE 1800-2017 A.8.2 `array_method_name ::=
+# method_identifier | unique | and | or | xor`, section-41-data-read-api.md:2969), or a `with ( … )` clause. Any other
+# `name(args)` is a call (`call_with_args`, `method_bare`): `obj.get(1)` and `q.sum()` are written alike, and which
+# names a consumer treats as array methods is the declaration's to say. The rule of the four names keeps the standard's
+# name, `array_method_name`; its `method_identifier` alternative is the second arm below, which a `with` clause selects.
 array_manipulation_call := array_method_name attribute_instance* ( lparen list_of_arguments rparen )? ( array_method_with_sv_only lparen expression rparen )?
                         -> {method: $1, attributes: $2, args: $3::2, with_clause: $4::3}
+                         | method_identifier attribute_instance* ( lparen list_of_arguments rparen )? array_method_with_sv_only lparen expression rparen
+                        -> {method: {kind: "method_identifier", body: $1}, attributes: $2, args: $3::2, with_clause: $6}
 
 # SV-CORPUS-GRAD.13e.7 (SV-0070): an IEEE-1800-ONLY surface lifted into a profile-gated named
 # rule — the established `_sv_only` idiom (cf. `data_type_or_void_sv_only`,
@@ -1252,8 +1260,7 @@ array_manipulation_call := array_method_name attribute_instance* ( lparen list_o
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 array_method_with_sv_only := kw_with_8fcd25a3
 
-array_method_name := method_identifier      -> {kind: "method_identifier", body: $1}
-                   | kw_unique_58037c00     -> {kind: "unique"}
+array_method_name := kw_unique_58037c00     -> {kind: "unique"}
                    | kw_and_cffa50a3        -> {kind: "and"}
                    | kw_or_1758356d         -> {kind: "or"}
                    | kw_xor_f1922a23        -> {kind: "xor"}
@@ -1506,8 +1513,11 @@ bins_selection_or_option := attribute_instance* coverage_option -> {kind: "optio
 # matches the LRM rule `bit_select := { [ expression ] }` which in
 # IEEE 1800 §11.4.13 explicitly includes `$` for queues. Strictly
 # additive — no existing matches change. Parser-AGNOSTIC level 0.
-bit_select_expression := method_call -> {kind: "method",     body: $1}
-                       | kw_dollar   -> {kind: "dollar"}
+# SV-AST-SHAPE-FIDELITY.20 (release 1.0.257, ledger SV-0158): the `method_call` alternative (2026-03-18, for an
+# unparenthesized method call in an index) is gone. A bare name tied with `expression` and won by order, so `a[i]`
+# gave `{kind: "method"}`; `expression` reads every call and method chain as one of its primaries, so an index is
+# `$` or an `expression`, as A.8.4 writes it (`bit_select ::= { [ expression ] }`, section-41-data-read-api.md:3157).
+bit_select_expression := kw_dollar   -> {kind: "dollar"}
                        | expression  -> {kind: "expression", body: $1}
 
 bit_select := ( lbrack bit_select_expression rbrack )*
@@ -1579,7 +1589,7 @@ blocking_assignment_sv_2023 := variable_lvalue assign delay_or_event_control exp
 
 class_or_package_scope := implicit_class_handle dot -> {kind: "instance",      handle: $1}
                         | class_scope               -> {kind: "class_scope",   body: $1}
-                        | package_scope             -> {kind: "package_scope", body: $1}
+                        | package_scope_node        -> $1
 
 blocking_assignment := blocking_assignment_sv_2017 -> $1
                      | blocking_assignment_sv_2023 -> $1
@@ -1598,6 +1608,11 @@ boolean_abbrev_sv_2023 := consecutive_repetition       -> {kind: "consecutive", 
 boolean_abbrev := boolean_abbrev_sv_2017 -> $1
                 | boolean_abbrev_sv_2023 -> $1
 
+# SV-AST-SHAPE-FIDELITY.22 (release 1.0.257, ledger SV-0160): a built-in method exists in SystemVerilog only. IEEE
+# 1364-2005 A.8.2 has `function_call ::= hierarchical_function_identifier { attribute_instance } ( expression
+# { , expression } )` and no method call; `randomize` occurs nowhere in that standard, and Annex B reserves `and`,
+# `or` and `xor`. So under verilog_2005 `x.randomize()` is a hierarchical call of a user's function.
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 built_in_method_call := array_manipulation_call -> {kind: "array_manipulation", body: $1}
                       | randomize_call          -> {kind: "randomize",         body: $1}
 
@@ -1605,7 +1620,7 @@ case_expression := expression
                 -> $1
 
 case_generate_construct := kw_case_6406510c lparen constant_expression rparen case_generate_item case_generate_item* kw_endcase_a27a6786
-                        -> {expr: $3, items: {first: $5, rest: $6}}
+                        -> {expr: $3, items: [$5, $6*]}
 
 case_generate_item := constant_expression ( comma constant_expression )* colon generate_block
                           -> {kind: "expr_list", exprs: [$1, $2::2*], block: $4}
@@ -1651,14 +1666,17 @@ case_pattern_item := pattern ( logical_and3 expression )? colon statement_or_nul
 # the raw nine-element `Sequence` envelope. The new templates mirror the plain form's field set and add `kind`
 # ("matches" / "inside") — the plain form keeps its shipped shape byte-identically, so `kind` absent = plain. The
 # `inside` production admits only the `case` keyword (A.6.7: `[ unique_priority ] case ( case_expression ) inside`), so
-# its `keyword` is the literal `{kind: "case"}` node `case_keyword` would have produced. `items.first` / `items.rest`
-# hold case_pattern_item nodes on the `matches` form and case_inside_item nodes on the `inside` form.
+# its `keyword` is the literal `{kind: "case"}` node `case_keyword` would have produced. `items` holds case_pattern_item
+# nodes on the `matches` form and case_inside_item nodes on the `inside` form.
+# SV-AST-SHAPE-FIDELITY.25 (release 1.0.257): `items` is one ordered list on all three forms (through 1.0.256 a head
+# and a tail, `{first, rest}`), as is every other list of that shape (case-generate, randcase and rs_case items,
+# struct/union members, UDP table entries and non-ANSI UDP port declarations, randsequence productions and their items).
 case_statement := @sample: "case (a) default: ; endcase" ( unique_priority )? case_keyword lparen case_expression rparen case_item case_item* kw_endcase_a27a6786
-               -> {unique_priority: $1, keyword: $2, expr: $4, items: {first: $6, rest: $7}}
+               -> {unique_priority: $1, keyword: $2, expr: $4, items: [$6, $7*]}
                 | @sample: "case (a) matches default: ; endcase" ( unique_priority )? case_keyword lparen case_expression rparen kw_matches_9f3e9242 case_pattern_item case_pattern_item* kw_endcase_a27a6786
-               -> {kind: "matches", unique_priority: $1, keyword: $2, expr: $4, items: {first: $7, rest: $8}}
+               -> {kind: "matches", unique_priority: $1, keyword: $2, expr: $4, items: [$7, $8*]}
                 | @sample: "case (a) inside [0:1]: ; endcase" ( unique_priority )? kw_case_6406510c lparen case_expression rparen kw_inside_fcc53788 case_inside_item case_inside_item* kw_endcase_a27a6786
-               -> {kind: "inside", unique_priority: $1, keyword: {kind: "case"}, expr: $4, items: {first: $7, rest: $8}}
+               -> {kind: "inside", unique_priority: $1, keyword: {kind: "case"}, expr: $4, items: [$7, $8*]}
 
 # SV-0072 companion — cast host: `casting_type ' ( expression )` (IEEE 1800 A.8.4). Unreachable under verilog_2005 once `tick` is gated.
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -1940,9 +1958,9 @@ tolerated_extern_method_prototype := kw_extern_bf1ee311 method_qualifier* tolera
                                   -> {qualifiers: $2, prototype: $3}
 
 @profiles: ["sv_2023_tolerant"]
-tolerated_method_prototype_with_lifetime := @sample: "task automatic t()" kw_task_7fbb727d ( dynamic_override_specifiers )? lifetime task_identifier parenthesized_tf_port_list_3?
+tolerated_method_prototype_with_lifetime := @sample: "task automatic t()" kw_task_7fbb727d ( dynamic_override_specifiers )? lifetime task_identifier parenthesized_tf_port_list_prototype_3?
                                                  -> {kind: "task",     dynamic_override: $2, lifetime: $3, name: $4, ports: $5}
-                                          | @sample: "function automatic int f()" kw_function_c218e39e ( dynamic_override_specifiers )? lifetime data_type_or_void function_identifier parenthesized_tf_port_list_3?
+                                          | @sample: "function automatic int f()" kw_function_c218e39e ( dynamic_override_specifiers )? lifetime data_type_or_void function_identifier parenthesized_tf_port_list_prototype_3?
                                                  -> {kind: "function", dynamic_override: $2, lifetime: $3, return_type: $4, name: $5, ports: $6}
 
 # SV-PARSE-STRICT.5: `T::new` with a name of an import. `T::k` reads `T` as a package; before `new` a class alone can stand (8.8).
@@ -2282,7 +2300,7 @@ cmos_switchtype := kw_cmos_aabe63a7  -> {kind: "cmos"}
                  | kw_rcmos_ae4a7a0a -> {kind: "rcmos"}
 
 combinational_body := kw_table_c3ee137d combinational_entry combinational_entry* kw_endtable_0b3f3e00
-                   -> {entries: {first: $2, rest: $3}}
+                   -> {entries: [$2, $3*]}
 
 combinational_entry := level_input_list colon output_symbol semi
                     -> {inputs: $1, output: $3}
@@ -2452,44 +2470,16 @@ const_qualifier_sv_only := kw_const_b42f3f6f
 constant_bit_select := ( lbrack constant_expression rbrack )*
                     -> {bits: $1::2}
 
-# SV-CORPUS-GRAD.3.31 — the index of an ARRAY ELEMENT whose member or method is then selected
-# (`clist[i].m`, `arr[i].f()`). IEEE 1800-2017 A.9.3 spells hierarchical_identifier with a
-# constant_bit_select; this grammar already admits the variable indices every real design writes
-# there (`clist[b[0]+1].m`, `clist[f()].m`), and the ONLY expression operands it left out were
-# `inc_or_dec_expression` and `( operator_assignment )` (A.8.3) — so `clist[b[0]++].m <= 1;`
-# (verilator t_assign_automatic_bad.v l.58-60) rejected while every other index shape parsed.
-# These two rules mirror constant_expression / constant_expression_operand SHAPE FOR SHAPE
-# (`{kind: "binary"|"conditional", …}` grouped by Table 11-2 since 1.0.256, `{first, rest, ternary}`
-# through 1.0.255; `{kind: "unary"|"primary", …}`) and add the two operand kinds, so every input that
-# parsed before yields the tree constant_expression gives (measured, .3.31; SV-AST-SHAPE-FIDELITY.11). Referenced
-# ONLY from the hierarchical-name chains (hierarchical_identifier, hierarchical_tf_identifier, the
-# method-call receiver chains); bind_target_instance, constant_select and the typedef-through-
-# instance rules keep constant_bit_select — an INSTANCE array index is constant by 23.3.2.
-hierarchical_index_operand := unary_operator attribute_instance* constant_primary
-                                   -> {kind: "unary",           op: $1, attributes: $2, primary: $3}
-                            | inc_or_dec_expression
-                                   -> {kind: "inc_or_dec",      body: $1}
-                            | paren_operator_assignment_operand
-                                   -> $1
-                            | constant_primary
-                                   -> {kind: "primary",         body: $1}
-# SV-CORPUS-GRAD.3.59 (release 1.0.229): `$` as an index operand of a chain's select — IEEE 1800-2017
-# A.8.4 `primary ::= … | hierarchical_identifier select` with `bit_select ::= { [ expression ] }` and
-# `$` a primary (7.10.4: `q[$]`, `q[$-1]`); through 1.0.228 a queue element's method (`q[$-1].delete`)
-# rejected at the `$` because this operand rule carried only constant_primary. Ordered LAST: a `$`
-# is never a constant_primary, so every earlier alternative keeps its tree byte-identical.
-                            | kw_dollar
-                                   -> {kind: "dollar"}
-
-@operator_levels: expression
-hierarchical_index_expression := hierarchical_index_expression binary_operator attribute_instance* hierarchical_index_expression
-                                     -> {kind: "binary",      op: $2, attributes: $3, left: $1, right: $4}
-                               | hierarchical_index_expression question attribute_instance* hierarchical_index_expression colon hierarchical_index_expression
-                                     -> {kind: "conditional", predicate: [{kind: "expression", body: $1}], attributes: $3, then_expr: $4, else_expr: $6}
-                               | @probe_sample: "1" hierarchical_index_operand
-                                     -> $1
-
-hierarchical_bit_select := ( lbrack hierarchical_index_expression rbrack )*
+# SV-AST-SHAPE-FIDELITY.21 (release 1.0.257, ledger SV-0159) — the index of an ARRAY ELEMENT whose member or method
+# is then selected (`clist[i].m`, `arr[i].f()`, `q[$-1].delete()`). IEEE 1800-2017 A.8.4 writes `bit_select ::= {
+# [ expression ] }` (docs/systemverilog/2017/md/section-41-data-read-api.md:3157); through 1.0.256 this index had its
+# own rules (`hierarchical_index_expression` over `hierarchical_index_operand`, SV-CORPUS-GRAD.3.31 and .3.59) that
+# read a name as a `constant_primary`, so `i` in `a[i+1].b` was `ps_parameter` while `k` in `e[k+1]` was
+# `hierarchical`. It now reads the same `bit_select_expression` as every other index: one node for one text.
+# Referenced ONLY from the hierarchical-name chains (hierarchical_identifier, hierarchical_tf_identifier, the
+# method-call receiver chains); bind_target_instance, constant_select and the typedef-through-instance rules keep
+# constant_bit_select — an INSTANCE array index is constant by 23.3.2.
+hierarchical_bit_select := ( lbrack bit_select_expression rbrack )*
                         -> {bits: $1::2}
 
 
@@ -2618,8 +2608,8 @@ constant_select_v2005 := constant_select_tail -> {tail: $1}
 
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-enum_id_scope_prefix := non_typedef_package_scope -> {kind: "package_scope", body: $1}
-                      | class_scope               -> {kind: "class_scope",   body: $1}
+enum_id_scope_prefix := class_scope               -> {kind: "class_scope",   body: $1}
+                      | non_typedef_scope_node    -> $1
 
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 constant_primary_sv_2023 := primary_literal
@@ -2745,9 +2735,10 @@ tolerated_constraint_set_with_solve := @sample: "{ solve a before b; }" lbrace &
 constraint_identifier := non_keyword_identifier
 
 # SV-CORPUS-GRAD.3.42 — a scope prefix LIFTED out of an inline `( … | … )?` group. Spelled inline inside
-# a rule that carries return templates, the group's branch N is typed with the ENCLOSING rule's
-# template N whenever one exists (ENGINE-UNIVERSAL-SERVICES.96; interpreter and generated parser agree
-# byte for byte), so the shipped parser emitted the host's template wrapped around the prefix —
+# a rule that carries return templates, the group's branch N was typed with the ENCLOSING rule's
+# template N whenever one existed (ENGINE-UNIVERSAL-SERVICES.96, on both backends, until
+# ENGINE-UNIVERSAL-SERVICES.189 withdrew it in 1.0.257), so the shipped parser emitted the host's template wrapped
+# around the prefix —
 # measured 2026-09-06 on `solve this.x before this.y;` and `disable soft this.x;`: `scope` read
 # `{name: {kind: "dot"}, scope: {kind: "this"}, select: "<invalid_sequence_access>"}` (the 2023 twin adds
 # `call: "<invalid_sequence_access>"`) in an ACCEPTING file. IEEE 1800-2017 A.1.10
@@ -3170,7 +3161,7 @@ block_data_type := integer_vector_type ( signing )? packed_dimension_list
                 -> {kind: "integer_atom",          base: $1, signing: $2}
                  | non_integer_type
                  | @sample: "struct { int a; }" struct_union packed_with_signing? lbrace struct_union_member struct_union_member* rbrace packed_dimension*
-                -> {kind: "struct_union",         header: $1, packed_signing: $2, members: {first: $4, rest: $5}, dims: $7}
+                -> {kind: "struct_union",         header: $1, packed_signing: $2, members: [$4, $5*], dims: $7}
                  | @sample: "enum { A }" enum_keyword_sv_only ( enum_base_type )? lbrace enum_name_declaration ( comma enum_name_declaration )* rbrace packed_dimension*
                 -> {kind: "enum",                  base_type: $2, names: [$4, $5::2*], dims: $7}
                  | string_type_sv_only
@@ -3224,7 +3215,7 @@ data_type := @probe_sample: "int" integer_vector_type ( signing )? packed_dimens
            | non_integer_type
                   -> {kind: "non_integer",           base: $1}
            | @sample: "struct { int a; }" struct_union packed_with_signing? lbrace struct_union_member struct_union_member* rbrace packed_dimension*
-                  -> {kind: "struct_union",         header: $1, packed_signing: $2, members: {first: $4, rest: $5}, dims: $7}
+                  -> {kind: "struct_union",         header: $1, packed_signing: $2, members: [$4, $5*], dims: $7}
            | @sample: "enum { A }" enum_keyword_sv_only ( enum_base_type )? lbrace enum_name_declaration ( comma enum_name_declaration )* rbrace packed_dimension*
                   -> {kind: "enum",                  base_type: $2, names: [$4, $5::2*], dims: $7}
            | string_type_sv_only
@@ -3534,11 +3525,11 @@ dpi_function_proto := dpi_function_prototype
                    -> $1
 
 @profiles: ["sv_2017"]
-dpi_function_prototype_sv_2017 := kw_function_c218e39e dpi_function_result_type function_identifier parenthesized_tf_port_list?
+dpi_function_prototype_sv_2017 := kw_function_c218e39e dpi_function_result_type function_identifier parenthesized_tf_port_list_prototype?
                                 -> {dynamic_override: [], return_type: $2, name: $3, ports: $4}
 
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-dpi_function_prototype_sv_2023 := kw_function_c218e39e ( dynamic_override_specifiers )? dpi_function_result_type function_identifier parenthesized_tf_port_list_3?
+dpi_function_prototype_sv_2023 := kw_function_c218e39e ( dynamic_override_specifiers )? dpi_function_result_type function_identifier parenthesized_tf_port_list_prototype_3?
                                 -> {dynamic_override: $2, return_type: $3, name: $4, ports: $5}
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -4015,8 +4006,11 @@ for_step_assignment := operator_assignment   -> {kind: "operator_assignment", bo
                      | inc_or_dec_expression -> {kind: "inc_or_dec",          body: $1}
                      | function_subroutine_call -> {kind: "function_call",    body: $1}
 
+# SV-AST-SHAPE-FIDELITY.25 (release 1.0.257): the variables are one ordered list under their one data type, as
+# IEEE 1800-2017 A.6.8 writes it (`[ var ] data_type variable_identifier = expression { , variable_identifier =
+# expression }`, section-41-data-read-api.md:2342); through 1.0.256 the first was `name`/`value` and the rest `tail`.
 for_variable_declaration := ( var_qualifier_sv_only )? data_type variable_identifier assign expression further_for_variable*
-                         -> {var_keyword: $1, data_type: $2, name: $3, value: $5, tail: $6}
+                         -> {var_keyword: $1, data_type: $2, variables: [{name: $3, value: $5}, $6*]}
 
 // formal_identifier := declaration_identifier
 
@@ -4050,9 +4044,10 @@ full_path_description := lparen list_of_path_inputs ( polarity_operator )? full_
                       -> {inputs: $2, polarity: $3, outputs: $5}
 
 # SV-CORPUS-GRAD.3.42 — a scope prefix LIFTED out of an inline `( … | … )?` group. Spelled inline inside
-# a rule that carries return templates, the group's branch N is typed with the ENCLOSING rule's
-# template N whenever one exists (ENGINE-UNIVERSAL-SERVICES.96; interpreter and generated parser agree
-# byte for byte), so the shipped parser emitted the host's template wrapped around the prefix —
+# a rule that carries return templates, the group's branch N was typed with the ENCLOSING rule's
+# template N whenever one existed (ENGINE-UNIVERSAL-SERVICES.96, on both backends, until
+# ENGINE-UNIVERSAL-SERVICES.189 withdrew it in 1.0.257), so the shipped parser emitted the host's template wrapped
+# around the prefix —
 # measured 2026-09-06 on `function void I.h(); endfunction` / `task I.t(); endtask` (an out-of-block
 # interface method, IEEE 1800-2017 A.2.7 `[ interface_identifier . | class_scope ]`): six
 # `<invalid_sequence_access>` in an ACCEPTING file — alternatives 3 and 4 carry no template, so the
@@ -4167,11 +4162,11 @@ function_declaration := function_declaration_sv_2017 -> $1
 function_identifier := declaration_identifier
 
 @profiles: ["sv_2017"]
-function_prototype_sv_2017 := kw_function_c218e39e data_type_or_void function_identifier parenthesized_tf_port_list?
+function_prototype_sv_2017 := kw_function_c218e39e data_type_or_void function_identifier parenthesized_tf_port_list_prototype?
                            -> {dynamic_override: [], return_type: $2, name: $3, ports: $4}
 
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-function_prototype_sv_2023 := kw_function_c218e39e ( dynamic_override_specifiers )? data_type_or_void function_identifier parenthesized_tf_port_list_3?
+function_prototype_sv_2023 := kw_function_c218e39e ( dynamic_override_specifiers )? data_type_or_void function_identifier parenthesized_tf_port_list_prototype_3?
                            -> {dynamic_override: $2, return_type: $3, name: $4, ports: $5}
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -4692,10 +4687,24 @@ let_declaration := kw_let_0262f9bb declared_let_identifier parenthesized_let_por
 # (BRANCH-PREDICATE-LOCALITY.3): a positive gate on one alternative does not gate the rule.
 @branch_policy: ordered
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-non_typedef_package_scope := @probe_sample: "pkg::" @predicate: { name: lacks_fact_attribute_equals, args: [type_name, $body.name.body, declaration_family, typedef], phase: branch, view: shaped } package_scope
-                          -> {body: $1}
-                          | @predicate: { name: has_fact, args: [package_name, $body.name.body], phase: branch, view: shaped } package_scope
-                          -> {body: $1}
+non_typedef_package_scope := non_typedef_declared_package_scope
+                          | non_typedef_undeclared_scope
+
+# SV-AST-SHAPE-FIDELITY.24: a declared package is read whatever else the name is (the second arm through 1.0.256, for
+# a package that is also a typedef name); any other name is read only if it is not a typedef name.
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+non_typedef_declared_package_scope := declared_package_scope -> {body: $1}
+
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+@probe_sample: "pkg::"
+@predicate: { name: lacks_fact_attribute_equals, args: [type_name, $body.name.body, declaration_family, typedef], phase: post, view: shaped }
+non_typedef_undeclared_scope := undeclared_scope
+                             -> {body: $1}
+
+@branch_policy: ordered
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+non_typedef_scope_node := non_typedef_declared_package_scope -> {kind: "package_scope", body: $1}
+                        | non_typedef_undeclared_scope       -> {kind: "scope",         body: $1}
 
 let_expression := scoped_let_identifier parenthesized_let_list_of_arguments?
                           -> {kind: "scoped",     name: $1, args: $2}
@@ -5123,6 +5132,8 @@ callable_method_call_body := built_in_method_call
                                     -> {kind: "built_in",        body: $1}
                            | method_identifier attribute_instance* lparen list_of_arguments rparen
                                     -> {kind: "call_with_args",  name: $1, attributes: $2, args: $4}
+                           | method_identifier attribute_instance*
+                                    -> {kind: "method_bare",     name: $1, attributes: $2}
 
 # SV-EXH-PROOF.3.3.4.b.6.2.11b — allow indexed-element-method-call form
 # `arr[i].method()`. Pre-fix: the trailing `identifier` had no
@@ -5188,9 +5199,10 @@ split_hierarchical_callable_receiver := split_callable_receiver_scope? callable_
                                      -> {scope: $1, path: $2, name: $3}
 
 # SV-CORPUS-GRAD.3.42 — a scope prefix LIFTED out of an inline `( … | … )?` group. Spelled inline inside
-# a rule that carries return templates, the group's branch N is typed with the ENCLOSING rule's
-# template N whenever one exists (ENGINE-UNIVERSAL-SERVICES.96; interpreter and generated parser agree
-# byte for byte), so the shipped parser emitted the host's template wrapped around the prefix —
+# a rule that carries return templates, the group's branch N was typed with the ENCLOSING rule's
+# template N whenever one existed (ENGINE-UNIVERSAL-SERVICES.96, on both backends, until
+# ENGINE-UNIVERSAL-SERVICES.189 withdrew it in 1.0.257), so the shipped parser emitted the host's template wrapped
+# around the prefix —
 # branch 0 (the `class_qualifier` literal, SV-CORPUS-GRAD.13c.2m) would wear the host's
 # `{scope: $1, path: $2, name: $3}`; the `pkg::` and `C::` branches were never shadowed (a
 # single-template host shadows branch 0 only) and pass through unchanged — verible
@@ -5217,8 +5229,8 @@ split_hierarchical_callable_receiver := split_callable_receiver_scope? callable_
 # OpenTitan's spi / i2c agent sequences (`spi_host_seq.sv:25`, `spi_host_tpm_seq.sv:47,52`,
 # `spi_host_flash_seq.sv:59`, `i2c_base_seq.sv:181`), three DV packages behind them. The two receiver copies
 # stay shorter, as `.13c.2j` pinned.
-split_callable_receiver_scope := non_typedef_package_scope
-                               | class_scope
+split_callable_receiver_scope := class_scope
+                               | non_typedef_package_scope
                                | kw_local_939bb46a scope_resolution ( instance_or_class_scope )?
                                                                  -> {kind: "local_qualifier", scope: $3}
 
@@ -5249,9 +5261,10 @@ direct_callable_method_call := method_call_root dot callable_method_call_body
 # possessive `( identifier constant_bit_select dot )*` has already consumed the selects
 # (LANG-CAPABILITY-AUDIT.10.18).
 # SV-CORPUS-GRAD.3.42 — a scope prefix LIFTED out of an inline `( … | … )?` group. Spelled inline inside
-# a rule that carries return templates, the group's branch N is typed with the ENCLOSING rule's
-# template N whenever one exists (ENGINE-UNIVERSAL-SERVICES.96; interpreter and generated parser agree
-# byte for byte), so the shipped parser emitted the host's template wrapped around the prefix —
+# a rule that carries return templates, the group's branch N was typed with the ENCLOSING rule's
+# template N whenever one existed (ENGINE-UNIVERSAL-SERVICES.96, on both backends, until
+# ENGINE-UNIVERSAL-SERVICES.189 withdrew it in 1.0.257), so the shipped parser emitted the host's template wrapped
+# around the prefix —
 # alternative 2's `{kind: "hierarchical", qualifier: $1, name: $2}` would wrap a `pkg::` prefix as
 # `qualifier: {kind: "hierarchical", qualifier: …, name: "<invalid_sequence_access>"}` whenever that
 # alternative wins a final tree. On the corpus it never does: the liveness census read committed = 0 on
@@ -5856,7 +5869,7 @@ net_type := kw_supply0 -> {kind: "supply0"}
 # (ENGINE-UNIVERSAL-SERVICES.141): the parser's text is declared (.148).
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 @witness: "package p; nettype logic nt; endpackage module m; nettype p::nt nt2; endmodule"
-nettype_scope_prefix := non_typedef_package_scope | class_scope
+nettype_scope_prefix := class_scope | non_typedef_package_scope
 
 @profiles: ["sv_2017"]
 @sample: "nettype int nt;"
@@ -5905,8 +5918,9 @@ net_type_declaration := net_type_declaration_sv_2017
 # identifier also matches every typedef name. It is now the declared-nettype store gate (`checked_nettype_identifier`, a
 # `type_name` fact with `declaration_family: nettype`) or the wildcard-import escape — exactly how `net_declaration`
 # reads a net of a user-defined nettype (SV-PARSE-STRICT.2) and how SV-KEYWORD-PRIMARY-FIDELITY.3.1 (SV-0037) routed
-# the same ungated names in `net_port_type`. A named helper, not an inline `( a | b )`, because an inline alternation
-# inside an annotated rule is typed by the enclosing templates by index (ENGINE-UNIVERSAL-SERVICES.96). Passthrough:
+# the same ungated names in `net_port_type`. A named helper, not an inline `( a | b )`, because through 1.0.256 an inline
+# alternation inside an annotated rule was typed by the enclosing templates by index (ENGINE-UNIVERSAL-SERVICES.96,
+# withdrawn by ENGINE-UNIVERSAL-SERVICES.189). Passthrough:
 # both children return the identifier node `{body: "name"}`. Profile-agnostic, like its two children.
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 net_type_identifier := checked_nettype_identifier
@@ -6069,17 +6083,18 @@ nonrange_select := bit_select
                 -> {bits: $1}
 
 # SV-CORPUS-GRAD.3.42 — a scope prefix LIFTED out of an inline `( … | … )?` group. Spelled inline inside
-# a rule that carries return templates, the group's branch N is typed with the ENCLOSING rule's
-# template N whenever one exists (ENGINE-UNIVERSAL-SERVICES.96; interpreter and generated parser agree
-# byte for byte), so the shipped parser emitted the host's template wrapped around the prefix —
+# a rule that carries return templates, the group's branch N was typed with the ENCLOSING rule's
+# template N whenever one existed (ENGINE-UNIVERSAL-SERVICES.96, on both backends, until
+# ENGINE-UNIVERSAL-SERVICES.189 withdrew it in 1.0.257), so the shipped parser emitted the host's template wrapped
+# around the prefix —
 # measured 2026-09-06 on `this.arr = new[4];`: the lvalue's `scope` read
 # `{name: {kind: "dot"}, scope: {kind: "this"}, select: "<invalid_sequence_access>"}`. IEEE 1800-2017 A.8.5
 # `nonrange_variable_lvalue ::= [ implicit_class_handle . | package_scope ] hierarchical_variable_identifier
 # nonrange_select` (this grammar also admits `class_scope`, SV-EXH-PROOF lineage).
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 nonrange_lvalue_scope := implicit_class_handle dot -> $1
-                       | package_scope
                        | class_scope
+                       | package_scope
 
 nonrange_variable_lvalue := nonrange_lvalue_scope? hierarchical_variable_identifier nonrange_select
                          -> {scope: $1, name: $2, select: $3}
@@ -6285,9 +6300,37 @@ package_or_generate_item_declaration := package_or_generate_item_declaration_sv_
 package_scope_dollar_unit_sv_only := kw_sv_dollar_unit_1d99223f scope_resolution
                                   -> {kind: "dollar_unit", name: {body: "$unit"}}
 
+# SV-AST-SHAPE-FIDELITY.24 (release 1.0.257, ledger SV-0163; the reading agreed with Nexsim 2026-12-23). `NAME ::` says
+# only what the parser knows. IEEE 1800-2017 writes `class_scope ::= class_type ::` (A.8.4) and `package_scope ::=
+# package_identifier ::` (A.9.3) alike, and only the declaration decides which one a name is. A name this unit declares
+# as a package (`declared_package_identifier` records it) reads `{kind: "package", name}`, and so does `std`, the built-in
+# package (26.7: "The package name std followed by the package scope resolution operator :: can be used to unambiguously
+# access names in the built-in package"); `$unit` reads as before; any
+# other name reads `{kind: "scope", name}`: a package or a class from another file, or a built-in class such as
+# `process`, resolved by the consumer at elaboration. A name declared as a class reads `class_scope` wherever a scope is
+# read: each site lists its class arm first, so a tie goes to it. Through 1.0.256 every name read `package`.
+@witness: "package p; int v; endpackage module m; int a = p::v; endmodule"
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-package_scope := package_identifier scope_resolution             -> {kind: "package",     name: $1}
-               | package_scope_dollar_unit_sv_only
+declared_package_scope := @predicate: { name: has_fact, args: [package_name, $name.body], phase: branch, view: shaped } package_identifier scope_resolution
+                       -> {kind: "package", name: $1}
+                        | package_scope_dollar_unit_sv_only
+                        | &kw_std_55ec981f package_identifier scope_resolution
+                       -> {kind: "package", name: $2}
+
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+undeclared_scope := package_identifier scope_resolution -> {kind: "scope", name: $1}
+
+@branch_policy: ordered
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+package_scope := declared_package_scope
+               | undeclared_scope
+
+# The wrapper a site gives a scope written with `::`: `package_scope` for a declared package (as through 1.0.256),
+# `scope` for any other name.
+@branch_policy: ordered
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+package_scope_node := declared_package_scope -> {kind: "package_scope", body: $1}
+                    | undeclared_scope       -> {kind: "scope",         body: $1}
 
 # SV-CORPUS-GRAD.3.38 — footnote 20 (see dpi_import_close): `[]` is a packed dimension only inside a DPI
 # import declaration and only as the SOLE packed dimension — the range arm's `!unsized_dimension` refuses
@@ -6476,14 +6519,6 @@ parameter_port_declaration_sv_2023 := kw_parameter_b75381f0 list_of_param_assign
 parameter_port_declaration := parameter_port_declaration_sv_2017 -> $1
                             | parameter_port_declaration_sv_2023 -> $1
 
-@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-mixed_string_parameter_port_list := kw_type_d0a3e7f8 type_assignment ( !( comma kw_string_ecb25204 ) comma type_assignment )* comma kw_string_ecb25204 list_of_param_assignments ( comma parameter_port_declaration )*
-                                 -> {first_type: $2, type_tail: [$3::3*], string_list: $6, decl_tail: [$7::2*]}
-
-@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-mixed_parameter_port_list := kw_type_d0a3e7f8 list_of_type_assignments comma parameter_port_declaration ( comma parameter_port_declaration )*
-                          -> {types: $2, first_decl: $4, decl_tail: $5::2}
-
 # SV-CORPUS-GRAD.48 (release 1.0.252): IEEE 1364-2005 A.1.3 `module_parameter_port_list ::= # ( parameter_declaration
 # { , parameter_declaration } )` (docs/verilog/2005/txt/section-Annex_A-normative-formal-syntax-definition.txt:38) and
 # A.2.1.1 `parameter_declaration ::= parameter [ signed ] [ range ] list_of_param_assignments | parameter parameter_type
@@ -6501,17 +6536,18 @@ mixed_parameter_port_list := kw_type_d0a3e7f8 list_of_type_assignments comma par
 parameter_port_list := parameter_port_list_sv_only -> $1
                      | parameter_port_list_v2005   -> $1
 
+# SV-AST-SHAPE-FIDELITY.25 (release 1.0.257): a parameter port list is ONE ordered list, `{kind: "declarations",
+# items}`, whatever kind comes first. Through 1.0.256 a list that began with `type` had its own shapes (`mixed`,
+# `mixed_string`, `type_only`) and a list that began with bare assignments was `list_then_decls`, while `#(int N = 2,
+# type T = int)` was `declarations`. Each item is a parameter_port_declaration's own node (its `type` arm reads `type
+# T = int, U = bit` as one item), and a positional parameter value binds by that order. A list that begins with bare
+# assignments (`#(A = 1, int B = 2)`) gives `{kind: "implicit_parameter", items}` first: "The parameter keyword can be
+# omitted in a parameter port list" (IEEE 1800-2017 6.20.1, section-65536-216-bits.md:1003).
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-parameter_port_list_sv_only := hash lparen mixed_string_parameter_port_list rparen
-                                      -> {kind: "mixed_string",      body: $3}
-                             | hash lparen mixed_parameter_port_list rparen
-                                      -> {kind: "mixed",             body: $3}
-                             | hash lparen kw_type_d0a3e7f8 type_assignment ( comma kw_type_d0a3e7f8 type_assignment )* rparen
-                                      -> {kind: "type_only",         items: [$4, $5::3*]}
-                             | hash lparen parameter_port_declaration ( comma parameter_port_declaration )* rparen
+parameter_port_list_sv_only := hash lparen parameter_port_declaration ( comma parameter_port_declaration )* rparen
                                       -> {kind: "declarations",      items: [$3, $4::2*]}
                              | hash lparen list_of_param_assignments ( comma parameter_port_declaration )* rparen
-                                      -> {kind: "list_then_decls",   first_list: $3, decls: $4::2}
+                                      -> {kind: "declarations",      items: [{kind: "implicit_parameter", items: $3}, $4::2*]}
                              | hash lparen rparen
                                       -> {kind: "empty"}
 
@@ -6855,7 +6891,7 @@ scope_randomize_sv_only := ( kw_std_55ec981f scope_resolution )? randomize_call
 # (the lint's derived minimal fix, ANNOTATION-COMPOSITION.4); its hosts read an EMPTY optional there, as they did
 # on every legal 1364-2005 text before.
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-primary_hier_scope_prefix := non_typedef_package_scope    -> {kind: "package_scope",   body: $1}
+primary_hier_scope_prefix := class_scope                  -> {kind: "class_scope",     body: $1}
                            # SV-EXH-PROOF.3.3.4.b.6.2.37.3 — H2 follow-up: class-scoped
                            # member access (`Class::member`, `super_t::m_name`,
                            # `pkg::Class::staticMember`) as a primary expression. Per
@@ -6871,7 +6907,12 @@ primary_hier_scope_prefix := non_typedef_package_scope    -> {kind: "package_sco
                            # `fact_attribute_equals(type_name, $body, declaration_family, class)`
                            # predicate so this branch only fires for known class names —
                            # safe to add as a sibling to `non_typedef_package_scope`.
-                           | class_scope                  -> {kind: "class_scope",     body: $1}
+                           # SV-AST-SHAPE-FIDELITY.24 (release 1.0.257, ledger SV-0163): `class_scope` comes FIRST. A
+                           # declared class name matches both arms to the same end, and the tie went to the package
+                           # arm, so `p10::cnt` read as a package scope. `class_scope` admits only a name the parser
+                           # has recorded as a class; a declared package reads `package_scope`, any other name `scope`
+                           # (`package_scope_node`).
+                           | non_typedef_scope_node       -> $1
                            # SV-CORPUS-GRAD.3.37 — the `[ local :: ]` half of A.8.4's class_qualifier
                            # (docs/systemverilog/2017/md/section-41-data-read-api.md:3140, footnote 43): `x < local::x`
                            # inside `randomize() with { … }` (the LRM's own §18.7.1 example) had NO production and
@@ -7346,9 +7387,10 @@ ps_identifier := scope_free_identifier                       -> {kind: "unscoped
               | non_typedef_package_scope non_keyword_identifier        -> {kind: "scoped", scope: $1, name: $2}
 
 # SV-CORPUS-GRAD.3.42 — a scope prefix LIFTED out of an inline `( … | … )?` group. Spelled inline inside
-# a rule that carries return templates, the group's branch N is typed with the ENCLOSING rule's
-# template N whenever one exists (ENGINE-UNIVERSAL-SERVICES.96; interpreter and generated parser agree
-# byte for byte), so the shipped parser emitted the host's template wrapped around the prefix —
+# a rule that carries return templates, the group's branch N was typed with the ENCLOSING rule's
+# template N whenever one existed (ENGINE-UNIVERSAL-SERVICES.96, on both backends, until
+# ENGINE-UNIVERSAL-SERVICES.189 withdrew it in 1.0.257), so the shipped parser emitted the host's template wrapped
+# around the prefix —
 # measured 2026-09-06 on `foreach (this.arr[i])`: `scope` read `{name: {kind: "dot"}, scope: {kind: "this"}}`
 # (the host's `{scope: $1, name: $2}` around `this .`) — 11 corpus files spell that construct and one accepted
 # tree carried the corruption (verilator `t_cast_string.v`, `foreach (this.m_counters[i])` ×2). IEEE 1800-2017
@@ -7411,7 +7453,7 @@ ps_or_hierarchical_sequence_identifier := scoped_sequence_identifier        -> {
 scoped_or_hierarchical_tf_identifier := class_scope tf_identifier                  -> {kind: "class_scope", scope: $1, name: $2}
                                       # .b.6.2.2: same $-ref defect as non_typedef_package_scope — drill via the branch's `scope: $1` (= package_scope = {kind, name: <package_identifier> = {body: scalar}}). Branch-LOCAL since BRANCH-PREDICATE-LOCALITY.2 (single evaluation, this branch only).
                                       | @predicate: { name: lacks_fact_attribute_equals, args: [type_name, $scope.name.body, declaration_family, typedef], phase: branch, view: shaped }
-                                        package_scope tf_identifier                -> {kind: "package_scope", scope: $1, name: $2}
+                                        package_scoped_tf_identifier               -> $1
                                       # SV-CORPUS-GRAD.3.40 (ledger SV-0085): `local::` before a subroutine call in an
                                       # in-line constraint — `get_x() == local::get_x()` (verilator
                                       # t_randomize_method_with_scoping.v:70). IEEE 1800-2017 §18.7.1
@@ -7438,7 +7480,22 @@ scoped_or_hierarchical_tf_identifier := class_scope tf_identifier               
 known_unscoped_parameter_identifier := parameter_identifier
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-scoped_package_parameter_identifier := non_typedef_package_scope parameter_identifier -> {scope: $1, name: $2}
+scoped_package_parameter_identifier := non_typedef_declared_package_scope parameter_identifier -> {scope: $1, name: $2}
+
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+scoped_undeclared_parameter_identifier := non_typedef_undeclared_scope parameter_identifier -> {scope: $1, name: $2}
+
+# SV-AST-SHAPE-FIDELITY.24: `package_scope` for a declared package, `scope` for any other name.
+@branch_policy: ordered
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+scoped_parameter_identifier_node := scoped_package_parameter_identifier    -> {kind: "package_scope", body: $1}
+                                  | scoped_undeclared_parameter_identifier -> {kind: "scope",         body: $1}
+
+# SV-AST-SHAPE-FIDELITY.24: the call through a package or an undeclared name, one arm of the `priority_first` rule below.
+@branch_policy: ordered
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+package_scoped_tf_identifier := declared_package_scope tf_identifier -> {kind: "package_scope", scope: $1, name: $2}
+                              | undeclared_scope tf_identifier       -> {kind: "scope",         scope: $1, name: $2}
 
 # SV-CORPUS-GRAD.3.66 (release 1.0.234): IEEE 1364-2005 A.9.3 `parameter_identifier ::= identifier` and A.8.4 `constant_primary
 # ::= … | parameter_identifier [ [ constant_range_expression ] ]` (:911-920) know no scoped parameter reference, where IEEE
@@ -7451,22 +7508,23 @@ ps_parameter_identifier := ps_parameter_identifier_sv_only -> $1
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 ps_parameter_identifier_sv_only := class_scope parameter_identifier                                                                         -> {kind: "class_scope", scope: $1, name: $2}
-                        | scoped_package_parameter_identifier                                                                       -> {kind: "package_scope", body: $1}
+                        | scoped_parameter_identifier_node                                                                          -> $1
                         | known_unscoped_parameter_identifier                                                                       -> {kind: "unscoped", body: $1}
                         | generate_scope_segment* parameter_identifier            -> {kind: "generate_scoped", scope_chain: $1, name: $2}
 
 @profiles: ["verilog_2005"]
 ps_parameter_identifier_v2005 := class_scope parameter_identifier                                                                         -> {kind: "class_scope", scope: $1, name: $2}
-                        | scoped_package_parameter_identifier                                                                       -> {kind: "package_scope", body: $1}
+                        | scoped_parameter_identifier_node                                                                          -> $1
                         | known_unscoped_parameter_identifier                                                                       -> {kind: "unscoped", body: $1}
                         | parameter_identifier                                          -> {kind: "generate_scoped", scope_chain: [], name: $1}
 
 
 
 # SV-CORPUS-GRAD.3.42 — a scope prefix LIFTED out of an inline `( … | … )?` group. Spelled inline inside
-# a rule that carries return templates, the group's branch N is typed with the ENCLOSING rule's
-# template N whenever one exists (ENGINE-UNIVERSAL-SERVICES.96; interpreter and generated parser agree
-# byte for byte), so the shipped parser emitted the host's template wrapped around the prefix —
+# a rule that carries return templates, the group's branch N was typed with the ENCLOSING rule's
+# template N whenever one existed (ENGINE-UNIVERSAL-SERVICES.96, on both backends, until
+# ENGINE-UNIVERSAL-SERVICES.189 withdrew it in 1.0.257), so the shipped parser emitted the host's template wrapped
+# around the prefix —
 # branch 0 (`local ::`) would wear the host's `{scope: $1, name: $2}`. IEEE 1800-2017
 # A.9.3 `ps_type_identifier ::= [ local ::43 | package_scope | class_scope ] type_identifier`; the 2023
 # twin cites footnote 48. Until 1.0.244 branch 0 spelled the footnote SUPERSCRIPT as a literal token
@@ -7475,13 +7533,13 @@ ps_parameter_identifier_v2005 := class_scope parameter_identifier               
 # One helper per edition is kept although the two are now identical text, so the hosts' shapes stay as they are.
 @profiles: ["sv_2017"]
 ps_type_identifier_scope_sv_2017 := kw_local_939bb46a scope_resolution -> {kind: "local_qualifier"}
-                                  | non_typedef_package_scope         -> $1
                                   | class_scope                       -> $1
+                                  | non_typedef_package_scope         -> $1
 
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 ps_type_identifier_scope_sv_2023 := kw_local_939bb46a scope_resolution -> {kind: "local_qualifier"}
-                                  | non_typedef_package_scope         -> $1
                                   | class_scope                       -> $1
+                                  | non_typedef_package_scope         -> $1
 
 @profiles: ["sv_2017"]
 ps_type_identifier_sv_2017 := ps_type_identifier_scope_sv_2017? type_identifier
@@ -7541,7 +7599,7 @@ randcase_item := expression colon statement_or_null
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 randcase_statement := kw_randcase_89bbd045 randcase_item randcase_item* kw_endcase_a27a6786
-                   -> {items: {first: $2, rest: $3}}
+                   -> {items: [$2, $3*]}
 
 random_qualifier := kw_rand_52400560  -> {kind: "rand"}
                   | kw_randc_c870e2bc -> {kind: "randc"}
@@ -7551,11 +7609,11 @@ randomize_call := kw_randomize_e3b19624 attribute_instance* parenthesized_variab
 
 @profiles: ["sv_2017"]
 randsequence_statement_sv_2017 := kw_randsequence_8b92cf8f lparen ( production_identifier )? rparen production production* kw_endsequence_241830d7
-                               -> {start: $3, productions: {first: $5, rest: $6}}
+                               -> {start: $3, productions: [$5, $6*]}
 
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 randsequence_statement_sv_2023 := kw_randsequence_8b92cf8f lparen ( rs_production_identifier )? rparen rs_production rs_production* kw_endsequence_241830d7
-                               -> {start: $3, productions: {first: $5, rest: $6}}
+                               -> {start: $3, productions: [$5, $6*]}
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 randsequence_statement := randsequence_statement_sv_2017 -> $1
@@ -7593,7 +7651,7 @@ restrict_property_statement := kw_restrict_ee1e5b88 kw_property_269fe373 lparen 
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 rs_case := kw_case_6406510c lparen case_expression rparen rs_case_item rs_case_item* kw_endcase_a27a6786
-        -> {expr: $3, items: {first: $5, rest: $6}}
+        -> {expr: $3, items: [$5, $6*]}
 
 @profiles: ["sv_2017"]
 rs_case_item_sv_2017 := case_item_expression ( comma case_item_expression )* colon production_item semi
@@ -7689,15 +7747,15 @@ rs_production_item := rs_production_item_sv_2023
 
 @profiles: ["sv_2017"]
 rs_production_list_sv_2017 := rs_prod rs_prod*
-                                   -> {kind: "productions", items: {first: $1, rest: $2}}
+                                   -> {kind: "productions", items: [$1, $2*]}
                             | kw_rand_52400560 kw_join_c455b38e ( lparen expression rparen )? production_item production_item production_item*
-                                   -> {kind: "rand_join",   join_count: $3::2, items: {first: $4, second: $5, rest: $6}}
+                                   -> {kind: "rand_join",   join_count: $3::2, items: [$4, $5, $6*]}
 
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 rs_production_list_sv_2023 := rs_prod rs_prod*
-                                   -> {kind: "productions", items: {first: $1, rest: $2}}
+                                   -> {kind: "productions", items: [$1, $2*]}
                             | kw_rand_52400560 kw_join_c455b38e ( lparen expression rparen )? rs_production_item rs_production_item rs_production_item*
-                                   -> {kind: "rand_join",   join_count: $3::2, items: {first: $4, second: $5, rest: $6}}
+                                   -> {kind: "rand_join",   join_count: $3::2, items: [$4, $5, $6*]}
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
 rs_production_list := rs_production_list_sv_2017 -> $1
@@ -7960,7 +8018,7 @@ sequence_port_list := sequence_port_item ( comma sequence_port_item )*
                    -> [$1, $2::2*]
 
 sequential_body := ( udp_initial_statement )? kw_table_c3ee137d sequential_entry sequential_entry* kw_endtable_0b3f3e00
-                -> {initial: $1, entries: {first: $3, rest: $4}}
+                -> {initial: $1, entries: [$3, $4*]}
 
 sequential_entry := seq_input_list colon current_state colon next_state semi
                  -> {inputs: $1, current_state: $3, next_state: $5}
@@ -8427,11 +8485,11 @@ task_declaration := task_declaration_sv_2017 -> $1
 task_identifier := declaration_identifier
 
 @profiles: ["sv_2017"]
-task_prototype_sv_2017 := kw_task_7fbb727d task_identifier parenthesized_tf_port_list?
+task_prototype_sv_2017 := kw_task_7fbb727d task_identifier parenthesized_tf_port_list_prototype?
                        -> {dynamic_override: [], name: $2, ports: $3}
 
 @profiles: ["sv_2023", "sv_2023_tolerant"]
-task_prototype_sv_2023 := kw_task_7fbb727d ( dynamic_override_specifiers )? task_identifier parenthesized_tf_port_list_3?
+task_prototype_sv_2023 := kw_task_7fbb727d ( dynamic_override_specifiers )? task_identifier parenthesized_tf_port_list_prototype_3?
                        -> {dynamic_override: $2, name: $3, ports: $4}
 
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
@@ -8506,9 +8564,29 @@ tf_port_direction_sv_2023 := port_direction
 tf_port_direction := tf_port_direction_sv_2017 -> $1
                    | tf_port_direction_sv_2023 -> $1
 
+# SV-AST-SHAPE-FIDELITY.19 (release 1.0.257, ledger SV-0157): "In a tf_port_item, it shall be illegal to omit the
+# explicit port_identifier except within a function_prototype or task_prototype" (IEEE 1800-2017 footnote 23,
+# section-41-data-read-api.md:3527; IEEE 1800-2023 footnote 28). A declaration's item names its port. A prototype's
+# item may omit it (`extern function void f(int);`, a DPI import) and reads `tf_port_item_prototype_sv_only`, whose
+# leading guard refuses an empty item: through 1.0.256 every part was optional, so `()` gave one empty port. The
+# constructor prototype (`function new [ ( [ tf_port_list ] ) ] ;`) is not a function_prototype and names its ports.
+# The declaration's item reads its type through data_type_or_implicit_declared (SV-CORPUS-GRAD.3.60): a visible typedef
+# name that no declarator follows is the port's NAME under an implicit type, as `typedef int T; function int f(input T);`
+# reads (iverilog sv_type_identifier_task_function_argument_name.v:16; IEEE 1800-2017 3.13, the compilation-unit and the
+# function's names are different name spaces). With data_type_or_implicit the choice took `T` as the type and the name the
+# item now requires then failed at `)`, a refusal 1.0.257's pipeline lanes found (2026-12-24); through 1.0.256 the name was
+# optional and the item read `T` as a type with no name. The prototype's item keeps data_type_or_implicit.
 @profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
-tf_port_item_sv_only := attribute_instance* ( tf_port_direction )? ( kw_var_e5b4e786 )? data_type_or_implicit tf_port_name_2?
+tf_port_item_sv_only := attribute_instance* ( tf_port_direction )? ( kw_var_e5b4e786 )? data_type_or_implicit_declared tf_port_name_2
                      -> {attributes: $1, direction: $2, var_keyword: $3, data_type: $4, port_spec: $5}
+
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+tf_port_item_prototype_sv_only := !( rparen | comma ) attribute_instance* ( tf_port_direction )? ( kw_var_e5b4e786 )? data_type_or_implicit tf_port_name_2?
+                               -> {attributes: $2, direction: $3, var_keyword: $4, data_type: $5, port_spec: $6}
+
+@profiles: ["sv_2017", "sv_2023", "sv_2023_tolerant"]
+tf_port_list_prototype_sv_only := tf_port_item_prototype_sv_only ( comma tf_port_item_prototype_sv_only )*
+                               -> [$1, $2::2*]
 
 @profiles: ["verilog_2005"]
 tf_port_item_v2005 := attribute_instance* tf_port_direction ( var_qualifier_sv_only )? data_type_or_implicit tf_port_name?
@@ -8866,7 +8944,7 @@ udp_body := combinational_body -> {kind: "combinational", body: $1}
 
 @profiles: ["sv_2017", "verilog_2005"]
 udp_declaration_sv_2017 := udp_nonansi_declaration udp_port_declaration udp_port_declaration* udp_body kw_endprimitive_f53f53d4 ( colon udp_identifier )?
-                            -> {kind: "nonansi", header: $1, port_decls: {first: $2, rest: $3}, body: $4, end_label: $6::2}
+                            -> {kind: "nonansi", header: $1, port_decls: [$2, $3*], body: $4, end_label: $6::2}
                          | udp_ansi_declaration udp_body kw_endprimitive_f53f53d4 ( colon udp_identifier )?
                             -> {kind: "ansi", header: $1, body: $2, end_label: $4::2}
                          | extern_keyword_sv_only udp_nonansi_declaration
@@ -8878,7 +8956,7 @@ udp_declaration_sv_2017 := udp_nonansi_declaration udp_port_declaration udp_port
 
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 udp_declaration_sv_2023 := udp_nonansi_declaration udp_port_declaration udp_port_declaration* udp_body kw_endprimitive_f53f53d4 ( colon udp_identifier )?
-                            -> {kind: "nonansi", header: $1, port_decls: {first: $2, rest: $3}, body: $4, end_label: $6::2}
+                            -> {kind: "nonansi", header: $1, port_decls: [$2, $3*], body: $4, end_label: $6::2}
                          | udp_ansi_declaration udp_body kw_endprimitive_f53f53d4 ( colon udp_identifier )?
                             -> {kind: "ansi", header: $1, body: $2, end_label: $4::2}
                          | extern_keyword_sv_only udp_nonansi_declaration
@@ -9124,7 +9202,9 @@ variable_lvalue := ( variable_lvalue_scope )? hierarchical_variable_identifier s
                         -> {kind: "streaming_concatenation", body: $1}
 
 variable_lvalue_scope := implicit_class_handle dot   -> {kind: "instance",      handle: $1}
-                       | non_typedef_package_scope   -> {kind: "package_scope", body: $1}
+                       # SV-AST-SHAPE-FIDELITY.24: the class arm comes first, so a declared class wins the tie.
+                       | class_scope                 -> {kind: "class_scope",   body: $1}
+                       | non_typedef_scope_node      -> $1
                        # SV-EXH-PROOF.3.3.4.b.6.2.37.3 — parallel to the
                        # `primary_hier_scope_prefix` `class_scope` addition;
                        # enables `Class::staticVar = expr;` assignments
@@ -9132,7 +9212,6 @@ variable_lvalue_scope := implicit_class_handle dot   -> {kind: "instance",      
                        # Gated by `class_scope`'s `known_unscoped_class_scope_class_identifier`
                        # `fact_attribute_equals(type_name, $body, declaration_family, class)`
                        # predicate — fires only for known class names.
-                       | class_scope                 -> {kind: "class_scope",   body: $1}
 
 variable_port_header := !( kw_inout_c900aaa9 var_qualifier_sv_only ) !( ansi_inherits_inout_sv var_qualifier_sv_only ) ( ansi_port_direction_sv )? variable_port_type
                      -> {direction: $3, port_type: $4}
@@ -10198,6 +10277,10 @@ parenthesized_tf_port_list := lparen ( tf_port_list )? rparen
                            -> {items: $2}
 
 @profiles: ["sv_2017"]
+parenthesized_tf_port_list_prototype := lparen ( tf_port_list_prototype_sv_only )? rparen
+                                     -> {items: $2}
+
+@profiles: ["sv_2017"]
 super_new_call_sv_2017 := kw_super_8451ba8a dot kw_new_c2a6b03f ( lparen list_of_arguments rparen )? semi
                        -> {args: $4::2}
 
@@ -10255,6 +10338,10 @@ cover_point_label := ( data_type_or_implicit )? cover_point_identifier colon
 @profiles: ["sv_2023", "sv_2023_tolerant"]
 parenthesized_tf_port_list_3 := lparen ( tf_port_list )? rparen
                              -> {items: $2}
+
+@profiles: ["sv_2023", "sv_2023_tolerant"]
+parenthesized_tf_port_list_prototype_3 := lparen ( tf_port_list_prototype_sv_only )? rparen
+                                       -> {items: $2}
 
 @profiles: ["sv_2017"]
 covergroup_range_bounds := covergroup_expression colon covergroup_expression

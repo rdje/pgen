@@ -69,13 +69,32 @@ The label `Mostly Done` is the closure of the grammar against itself (`RTL-FE-CL
 
 - Its list is of March 2026. The director, 2026-12-16: its agent and Nexsim's can be asked directly once they and Reasonbraid are online again. To ask: what of the list still holds, and the tier-1 corpus that it leaves open.
 
+### `.5` — a token is its text in `rtl_frontend` (`todo`, after `.1`; found 2026-12-23)
+
+- **Found 2026-12-23**, reading the trees of `ENGINE-UNIVERSAL-SERVICES.189`'s repair through the interpreter
+  (`ast_pipeline --interpret-parse … --interpret-parse-ast-json`, `grammars/rtl_frontend.ebnf`). On
+  `module m; import p::*; import p::X; endmodule`:
+  - `package` is a list of 41 entries: 40 empty ones, then `[[], "p"]`. `non_keyword_identifier` is 40 negative lookaheads
+    (`!kw_always` … ) and `simple_identifier`, with no template, so its value is its raw sequence: an empty entry for
+    each lookahead, then the token as its layout and its text.
+  - `member` is `[[], "*"]` for the wildcard and the same 41 entries for `X`.
+  - The SystemVerilog parser gives the text, `"p"` (since `1.0.256`, "a token is its text").
+- **Not `.189`'s class.** The repair made the wildcard a token instead of `{member: "<invalid_sequence_access>", package:
+  "<invalid_sequence_access>"}` (ledger `RTL-FE-0003`); the raw shape is the family's own, in every rule that names an
+  identifier.
+- **Waits for `.1`.** If `rtl_frontend.ebnf` grows, its templates give each token its text, as SystemVerilog's do, in one
+  release with a schema step. If a synthesizable profile of the SystemVerilog grammar replaces it, this leaf closes with it.
+- **Consumer:** RTLSyn, which has no session on this host; the rtl_frontend book's `import_declaration` row records the shape.
+
 ## Current Frontier
 
 | Order | Leaf | Status | Why next |
 | --- | --- | --- | --- |
 | 1 | `RTL-FE-REQUIREMENTS.1` | `todo` | Decides what `.2` is written in; after `RTL-CE-REQUIREMENTS.1`. |
 | 2 | `.2`, `.3`, `.4` | `todo` | In that order. |
+| 3 | `.5` | `todo` | A token is its text; decided by `.1`'s outcome. |
 
 ## Log
 
 - `2026-12-16` (`PGEN-REGEX-PCRE2-0103`): opened with the measurement above. No parser byte.
+- `2026-12-23`: `.5` opened (a token is its text), found reading `ENGINE-UNIVERSAL-SERVICES.189`'s trees. Documents only.

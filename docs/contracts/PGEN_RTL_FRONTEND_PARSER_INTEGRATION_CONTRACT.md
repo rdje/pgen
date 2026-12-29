@@ -7,15 +7,18 @@ This is the document downstream projects (primarily RTLSyn) embedding the PGEN r
 
 ## Contract Identity
 - Contract version:
-  - `1.0.6`
+  - `1.0.7`
 - Parser release version:
-  - `1.0.6` (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.178` and `.179`, 2026-12-18: a nested text costs memory in line with its
+  - `1.0.7` (`ENGINE-UNIVERSAL-SERVICES.189`, 2026-12-29, ledger `RTL-FE-0003`: `import p::*;` gives its member, `[[], "*"]`;
+    an inline group's first alternative no longer takes its rule's template. AST-dump schema `3` → `4`)
+  - previously `1.0.6` (`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.178` and `.179`, 2026-12-18: a nested text costs memory in line with its
     depth; a text too deep for the parse stack is refused with the diagnostic, never ends the process; the first number after
     `ENGINE-UNIVERSAL-SERVICES.161`, 2026-12-17, the comments the grammar declares)
   - previously `1.0.5` (`RTL-FE-CLOSURE.10`, 2026-06-14)
 - Embedding API contract baseline:
   - tracked under `rust/docs/EMBEDDING_API_CONTRACT.md`
 - rtl_frontend AST-dump schema version:
+  - `4` (release `1.0.7`, ledger `RTL-FE-0003`: the member of `import p::*;` is `[[], "*"]`, where it held `<invalid_sequence_access>`)
   - `3` (unchanged at `1.0.5`: the `RTL-FE-CLOSURE.10` keyword word-boundary fix is **additive** — keyword-prefixed identifiers (`input_data`, `reg_file`) that were wrongly rejected now parse into the existing `identifier` shape and every `1.0.4`-accepted input is byte-identical — see "Release 1.0.5 / Contract 1.0.5 Highlights"; also unchanged at `1.0.4` for the additive `RTL-FE-CLOSURE.9` bare-ANSI-port acceptance fix — see "Release 1.0.4 / Contract 1.0.4 Highlights"; the schema `3` POST-SV-AUDIT Category-A AST-shape corrections + the `RTL-FE-0002` `event_control_list` inline-alternation fix, the `1.0.2`/schema `2` `RTL-FE-0001`, and the `1.0.1`/schema `1` history are retained below)
 - Annotation inventory:
   - `157` return annotations on `74` distinct rules (156 / 74 through `1.0.3`; the `1.0.4` `RTL-FE-CLOSURE.9` fix added the `port_group` no-type branch annotation; the `1.0.5` `RTL-FE-CLOSURE.10` keyword word-boundary fix kept the count at `157` / `74` — keyword rules carry no return annotation)
@@ -74,11 +77,12 @@ This is the document downstream projects (primarily RTLSyn) embedding the PGEN r
 
 The rtl_frontend parser carries two version axes:
 
-1. **Parser release version** (`1.0.6`). Tracks the parser library's release identity. Bumped on every functional change.
-2. **AST-dump schema version** (`3`). Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
+1. **Parser release version** (`1.0.7`). Tracks the parser library's release identity. Bumped on every functional change.
+2. **AST-dump schema version** (`4`). Tracks the AST output shape. Bumped only when the output shape changes in a way consumers may need to adapt to.
 
 | Schema version | First parser release | Notable changes |
 |---|---|---|
+| 4 | 1.0.7 | **`ENGINE-UNIVERSAL-SERVICES.189`, ledger `RTL-FE-0003`.** `import p::*;` gives `member: [[], "*"]`; through `1.0.6` `{member: "<invalid_sequence_access>", package: "<invalid_sequence_access>"}`. No field is renamed. |
 | 3 | 1.0.6 | **`ENGINE-UNIVERSAL-SERVICES.163`, `.164`, `.178`, `.179` (schema unchanged).** Memory in line with the depth; a text too deep for the parse stack refused with the diagnostic, never ending the process; the first number after the declared comments of `.161` (2026-12-17). |
 | 3 | 1.0.5 | **`RTL-FE-CLOSURE.10` keyword word-boundary fix (additive, accept-set expansion; schema unchanged).** Identifiers that merely *start with* a reserved-keyword spelling — `input_data`, `reg_file`, `format`, `orange`, `iffy` — were wrongly **rejected** as identifiers: keyword rules `kw_X := trivia "literal"` had no word boundary, so `non_keyword_identifier`'s `!kw_X` negative lookaheads failed on a keyword *prefix* (`!kw_input` failed on the `input` prefix of `input_data`). The handwritten baseline (intent oracle) lexes a whole identifier token then compares it to keywords by whole-token equality, so it always accepted these — a gen⟷parse duality gap. Fix: each keyword regex now embeds a `\b` word boundary (`kw_if := trivia /if\b/`, the proven `systemverilog_preprocessor` idiom), so a keyword matches only as a whole word; identifiers that share a keyword prefix are accepted, exact whole-word keywords are still rejected as identifiers, and longer-vs-shorter keyword matching (`always` vs `always_comb`, `int` vs `integer`) is now order-independent. **Additive — AST-dump schema stays `3`:** every `1.0.4`-accepted input produces a byte-identical dump (new identifiers reuse the existing `identifier` shape); only previously-rejected keyword-prefixed identifiers are newly accepted. Annotation inventory **unchanged at `157` / `74`** (keyword rules carry no return annotation). Known residual: regex `\b`'s `\w` excludes `$`, which `simple_identifier` allows, so the rare `keyword$…` identifier (e.g. `if$x`) is still rejected — a precise no-layout lexical boundary is future work. Curated generated-contract manifest gains 2 keyword-prefixed-identifier ACCEPT samples (130 samples / 98 accepts / 32 rejects). Not a bug-ledger row (rtl_frontend is `In Progress`, not a released parser). Engine untouched (parser-agnostic, grammar-level). Gate-locked. |
 | 3 | 1.0.4 | **`RTL-FE-CLOSURE.9` bare-ANSI-port acceptance fix (additive, accept-set expansion; schema unchanged).** Bare ANSI ports — `input R` / `output R` / `inout R` (direction + name, no data type, no packed range) — are now **accepted**; at `1.0.3` they were wrongly **rejected** because `port_group`'s greedy PEG `data_type?` (whose `named_data_type := identifier` alternative matches any bare identifier) absorbed the port *name*, leaving nothing for `port_item`. The handwritten baseline always accepted them, so this was a gen⟷parse duality gap. Fix: `port_group` now has **two branches** (mirroring the existing `parameter_declaration_head` `&( data_type identifier )` lookahead idiom): a typed branch `port_direction &( data_type packed_range? port_item ) data_type packed_range? port_item …` that only takes a leading `data_type` when a positive lookahead confirms a port name still follows it, and a no-type branch `port_direction packed_range? port_item …` for the bare form. Both branches emit the unchanged `{direction, data_type, packed_range, ports}` object; bare ports carry `data_type: []` (the same empty-array form ranged-only ports already produced). **Additive — AST-dump schema stays `3`:** every `1.0.3`-accepted input produces a byte-identical dump; only previously-rejected bare ports are newly accepted. Annotation inventory **156 → 157 / 74** (the new no-type branch carries its own `return_object` annotation). Curated generated-contract manifest gains 3 bare-ANSI-port ACCEPT samples. Not a bug-ledger row (rtl_frontend is `In Progress`, not a released parser). Engine untouched (parser-agnostic, grammar-level). Gate-locked. |
@@ -87,11 +91,20 @@ The rtl_frontend parser carries two version axes:
 | 1.0.0 | 1.0.1 | **RTL-FE-Slice-1..7** — initial 156-annotation baseline. Dispatch wrappers (design_item/package_item/module_item/generate_item), keyword leaves, expression dispatch + 10-rule binop_chain hierarchy, declarations + module structure, parameter/port rules, module instantiation/ports/statements/signals/datatypes mass batch. **NOTE:** the ten `binop_chain` levels' `rest` shape in this baseline was defective for multi-operand input (`RTL-FE-0001`, the inline-alternation-`$N` `"<invalid_sequence_access>"` malformation) — see schema `2` for the correction. |
 | 0.1.0 | 1.0.0 | Foundation baseline. Grammar (`grammars/rtl_frontend.ebnf`) un-annotated except for `rtl_frontend_file -> {type, items}` root. AST dump is the recursive-envelope shape across all rules. |
 
-## Known wrong trees in release 1.0.6 (planned for the next release)
+## Release 1.0.7 / Contract 1.0.7 Highlights — ENGINE-UNIVERSAL-SERVICES.189 (2026-12-29): `import p::*;` gives its member (ledger `RTL-FE-0003`); schema 3 → 4
 
-- `RTL-FE-0003`: `import p::*;` gives `member: {member: "<invalid_sequence_access>", package: "<invalid_sequence_access>"}`,
-  where `import p::x;` gives `x`. The cause is in the engine: an inline group's first alternative takes its rule's
-  template (`ENGINE-UNIVERSAL-SERVICES.189`, measured 2026-12-22 and 2026-12-23).
+Read on the release's compiled parser against `1.0.6`'s on the same text (2026-12-24).
+
+| Text | Through `1.0.6` | Since `1.0.7` |
+| --- | --- | --- |
+| `import p::*;` | `member: {member: "<invalid_sequence_access>", package: "<invalid_sequence_access>"}` | `member: [[], "*"]` |
+| `import p::x;` | `member` is the token list that ends `[[], "x"]`, as `package` ends `[[], "p"]` | unchanged |
+
+- **Cause.** The engine: an inline group's first alternative took its rule's template. The repair gives it its default.
+- **Schema 3 → 4.** A field that held `<invalid_sequence_access>` now holds its value, and this family steps the
+  schema for that: the `1.0.2` repair of `RTL-FE-0001` did (1 → 2), because the shape a consumer reads changed. No
+  field is renamed.
+- A token is the raw pair `[layout, text]` here, as everywhere in this family (`RTL-FE-REQUIREMENTS.5`, open).
 
 ## Release 1.0.6 / Contract 1.0.6 Highlights — ENGINE-UNIVERSAL-SERVICES.163, .164, .178 and .179 (2026-12-18): memory in line with the depth, and a deep text refused (schema stays 3)
 

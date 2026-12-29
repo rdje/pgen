@@ -25,6 +25,7 @@
 
 - [Top-Level Rules](rules-top-level.md)
 - [Grammar Reference — Every Rule, Derived from the EBNF](grammar-reference.md)
+- [Where Names Are Declared](where-names-are-declared.md)
 
 # Worked Examples
 

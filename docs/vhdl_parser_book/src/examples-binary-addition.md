@@ -182,7 +182,8 @@ optional is affected for `+`. `v := +v;` gives `sign: {type: "binop_chain",
 level: "additive", sign: [[], "+"], lhs: "<invalid_sequence_access>", rest:
 "<invalid_sequence_access>"}`: the group's first alternative takes the rule's own
 template. `v := -v;` gives `sign: [[], "-"]`, as written. The repair is the
-engine's (`ENGINE-UNIVERSAL-SERVICES.189`), in the next release.
+engine's (`ENGINE-UNIVERSAL-SERVICES.189`): since `1.0.12`, `v := +v;` gives
+`sign: [[], "+"]`.
 
 ## Walker code — the left-fold
 

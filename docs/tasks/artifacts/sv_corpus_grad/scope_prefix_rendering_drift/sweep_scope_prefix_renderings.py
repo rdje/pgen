@@ -155,7 +155,14 @@ VOCAB = {
     "class_scope": "class_scope",
     "local": "kw_local_939bb46a scope_resolution ( instance_or_class_scope )?",
 }
-SPELLING_TO_KEY = {v: k for k, v in VOCAB.items()}
+# A second spelling of one member, when the grammar has two rules of the same language that differ only in their
+# templates (SV-AST-SHAPE-FIDELITY.24, release 1.0.257: the canonical rule's package arm is `non_typedef_scope_node`,
+# which tags `package_scope` or `scope` by what the file declares; the callable receiver keeps
+# `non_typedef_package_scope`). An alias is a claim, and `alias_failures` refuses the run when the two rules'
+# alternatives, without their templates, or the directive lines above them differ: a language that moved apart
+# is drift, never a synonym.
+SPELLING_ALIASES = {"non_typedef_scope_node": "package_scope"}
+SPELLING_TO_KEY = {v: k for k, v in VOCAB.items()} | SPELLING_ALIASES
 
 # What a rendering of this production is allowed to be followed by. The third since SystemVerilog 1.0.256
 # (SV-AST-SHAPE-FIDELITY.14, 2026-12-18): the callable receiver's loop is a rule of its own there,
@@ -386,7 +393,7 @@ def empty_sites(text: str, bodies: dict[str, tuple[int, int]]) -> tuple[list[dic
         bare = [p for p in parts if p["norm"] == arm]
         grown = [p["norm"] for p in parts
                  if any(p["norm"] == f"{spelling} {arm}" or p["norm"].startswith(f"( {spelling}")
-                        for spelling in VOCAB.values())]
+                        for spelling in SPELLING_TO_KEY)]
         if not bare and not grown:
             failures.append(f"{owner} carries no `{arm}` arm — the EMPTY_SITES spec is stale")
             continue
@@ -441,6 +448,37 @@ def rewrite_variant(raw: str, text: str, renderings: list[dict], member: str,
     return out
 
 
+def directive_lines(text: str, rule: str) -> list[str]:
+    """The `@` lines at column 0 right above the rule's head (its profiles and branch policy)."""
+    m = re.search(rf"^{re.escape(rule)}\s*:=", text, re.MULTILINE)
+    lines = text[:m.start()].splitlines() if m else []
+    out = []
+    while lines and lines[-1].startswith("@"):
+        out.insert(0, " ".join(lines.pop().split()))
+    return out
+
+
+def alias_failures(text: str, bodies: dict[str, tuple[int, int]]) -> list[str]:
+    """Why an alias in `SPELLING_ALIASES` is not a second spelling of its member, if it is not."""
+    out = []
+    for alias, key in SPELLING_ALIASES.items():
+        target = VOCAB[key]
+        if alias not in bodies:
+            continue  # a grammar without the alias rule spells nothing with it (the 1.0.256 grammar)
+        if target not in bodies:
+            out.append(f"alias `{alias}` for `{key}`: `{target}` is not a rule of this grammar, so the alias "
+                       "cannot be shown to be the same language")
+            continue
+        a = [p["norm"] for p in alternatives(text, bodies[alias])]
+        b = [p["norm"] for p in alternatives(text, bodies[target])]
+        if a != b:
+            out.append(f"alias `{alias}` for `{key}`: its alternatives {a} are not `{target}`'s {b}")
+        da, db = directive_lines(text, alias), directive_lines(text, target)
+        if da != db:
+            out.append(f"alias `{alias}` for `{key}`: its directives {da} are not `{target}`'s {db}")
+    return out
+
+
 def run(grammar: Path, fast: bool) -> int:
     raw = grammar.read_text(encoding="utf-8")
     text = uncommented(raw)
@@ -448,6 +486,11 @@ def run(grammar: Path, fast: bool) -> int:
     bodies = rule_bodies(text)
     shown = grammar.relative_to(ROOT) if grammar.is_relative_to(ROOT) else grammar
     print(f"SCOPE-PREFIX-RENDERING-DRIFT: grammar={shown}")
+
+    # ---- control 0: every declared alias is the same language as the spelling it stands for --------
+    for msg in alias_failures(text, bodies):
+        print(f"CONTROL FAILED: {msg}", file=sys.stderr)
+        return 2
 
     # ---- control 1: the canonical rendering resolves and is non-trivial -------------------
     canonical, named_or_inline, excluded = sites(text, bodies)

@@ -338,9 +338,9 @@ mod stdlib_tests {
 /// This family's downstream contract identity (`SV-CORPUS-GRAD.13c.2v.39`): the Contract Identity block of
 /// `docs/contracts/PGEN_SYSTEMVERILOG_PARSER_INTEGRATION_CONTRACT.md`. A release moves the document and
 /// these three together; the test below and `SVPP-CONTRACT-REFERENCE` refuse a commit where they differ.
-pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.256";
-pub const PARSER_RELEASE_VERSION: &str = "1.0.256";
-pub const AST_DUMP_SCHEMA_VERSION: u32 = 35;
+pub const INTEGRATION_CONTRACT_VERSION: &str = "1.0.257";
+pub const PARSER_RELEASE_VERSION: &str = "1.0.257";
+pub const AST_DUMP_SCHEMA_VERSION: u32 = 36;
 
 /// What the embedding API publishes for this family (`parser_embedding_api_contract().family_contracts`).
 pub fn contract() -> Option<FamilyContract> {

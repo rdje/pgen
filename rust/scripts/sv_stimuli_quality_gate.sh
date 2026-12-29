@@ -169,8 +169,9 @@ enforce_threshold_le() {
 
 # ⭐ SV-EXH-PROOF.7.4.6.10 — THE CLOSED-LOOP RESIDUAL RATCHET.
 #
-# `closed_loop_replay_targets_total` is the closed-loop residual: the coverage targets the
-# replay stage still cannot witness. Until this leaf it was ECHOED into the summary and NEVER
+# `closed_loop_replay_targets_total` is the closed-loop residual: the coverage targets the loop
+# aimed the replay stage at that it still cannot witness (`ENGINE-UNIVERSAL-SERVICES.204`, below).
+# Until this leaf it was ECHOED into the summary and NEVER
 # COMPARED, so the gate PASSED at any residual — which is how it drifted 84 -> 127 over ~7
 # weeks with every gate green (`SV-EXH-PROOF.7.4.6.8` finding 2), and why the 44 targets
 # `.7.4.6.11` won were protected by nothing at all.
@@ -213,6 +214,61 @@ replay_target_ceiling_self_check() {
     done
     if (( failures > 0 )); then
         echo "error: the closed-loop residual ratchet does not discriminate (${failures} control(s) missed); refusing to run a gate whose ratchet is unproven" >&2
+        exit 2
+    fi
+}
+
+# ⭐ ENGINE-UNIVERSAL-SERVICES.204 — THE CLOSED LOOP'S RESIDUAL IS WHAT THE LOOP LEFT UNWITNESSED.
+#
+# The replay is steered (`--target-report-input`) at the INITIAL gap's targets only. A target the
+# initial stage witnessed by chance is not in that gap, so the replay is never aimed at it, and
+# the replay's own draws decide whether its gap lists it. Counted raw, the replay's gap made the
+# residual move with the initial stage's random stream: release `1.0.257`'s grammar moved that
+# stream, one of the eight initial `sv_2023` samples became a config declaration holding
+# `cell \foo use \foo ;`, and the two branches it witnessed (`config_rule_statement#4`,
+# `use_clause#1`) read `2 > pinned ceiling 0`, a regression no generator or grammar change made.
+# Over the 24 stored replay runs on disk the raw count and this one differ on 3, each only by
+# targets the initial stage witnessed.
+#
+# So the residual counts a replay-gap target only when the initial gap listed it too: a target the
+# loop aimed at and did not close. The raw replay debt is still read (the non-increasing check) and
+# still reported, as `closed_loop_replay_debt_total`, beside the residual.
+closed_loop_residual_count() {
+    local replay_gap_json="$1"
+    local initial_gap_json="$2"
+    jq -er --slurpfile initial "$initial_gap_json" \
+        '(($initial[0].targets // []) | map({key: .id, value: true}) | from_entries) as $aimed
+         | [(.targets // [])[] | select($aimed[.id] == true)] | length | numbers' "$replay_gap_json"
+}
+
+# Ground truth for the count, run on every gate start beside the ratchet's: a target the loop aimed
+# at counts, a target only the initial stage witnessed does not, and a gap without targets is 0.
+closed_loop_residual_count_self_check() {
+    local dir case_spec case_replay case_initial case_expected got side
+    local failures=0
+    dir="$(mktemp -d "$STATE_DIR/residual_count_self_check.XXXXXX")"
+    for case_spec in "a:a:1" "a:b:0" "a,b,c:a,c,d:2" "-:a:0" "a:-:0" "none:a:0"; do
+        IFS=':' read -r case_replay case_initial case_expected <<<"$case_spec"
+        for side in replay initial; do
+            local ids
+            if [[ "$side" == "replay" ]]; then ids="$case_replay"; else ids="$case_initial"; fi
+            if [[ "$ids" == "none" ]]; then
+                printf '{}\n' >"$dir/$side.json"
+            elif [[ "$ids" == "-" ]]; then
+                printf '{"targets": []}\n' >"$dir/$side.json"
+            else
+                jq -n --arg ids "$ids" '{targets: ($ids | split(",") | map({id: ("branch::r::root#" + .)}))}' >"$dir/$side.json"
+            fi
+        done
+        got="$(closed_loop_residual_count "$dir/replay.json" "$dir/initial.json")"
+        if [[ "$got" != "$case_expected" ]]; then
+            echo "error: closed-loop residual count control MISSED: replay=${case_replay} initial=${case_initial} expected=${case_expected} got=${got}" >&2
+            failures=$((failures + 1))
+        fi
+    done
+    rm -rf "$dir"
+    if (( failures > 0 )); then
+        echo "error: the closed-loop residual count does not discriminate (${failures} control(s) missed); refusing to run a gate whose residual is unproven" >&2
         exit 2
     fi
 }
@@ -1772,6 +1828,7 @@ fi
 # The ratchet's controls run before ANY expensive work, so a ratchet that has stopped
 # discriminating costs seconds to discover instead of a full gate run.
 replay_target_ceiling_self_check
+closed_loop_residual_count_self_check
 
 # ⭐ The pinned residual is only meaningful AT THE CONFIGURATION IT WAS MEASURED AT. Every input
 # in the string below feeds the two `ast_pipeline --generate-stimuli` invocations that produce
@@ -2130,6 +2187,7 @@ closed_loop_profile_skip_count=0
 closed_loop_initial_replay_determinism_pass_count=0
 closed_loop_initial_targets_total=0
 closed_loop_replay_targets_total=0
+closed_loop_replay_debt_total=0
 closed_loop_initial_preprocess_warnings_total=0
 closed_loop_initial_preprocess_errors_total=0
 closed_loop_replay_preprocess_warnings_total=0
@@ -2323,7 +2381,10 @@ for profile_idx in "${!run_profiles[@]}"; do
         require_nonempty_file "$closed_loop_replay_gap_json"
         require_nonempty_file "$closed_loop_replay_gap_text"
         replay_target_count="$(jq -er '(.targets // []) | length | numbers' "$closed_loop_replay_gap_json")"
-        closed_loop_replay_targets_total=$((closed_loop_replay_targets_total + replay_target_count))
+        closed_loop_replay_debt_total=$((closed_loop_replay_debt_total + replay_target_count))
+        # `.204`: the residual is the replay's gap read against the initial gap it was aimed at.
+        replay_residual_count="$(closed_loop_residual_count "$closed_loop_replay_gap_json" "$closed_loop_initial_gap_json")"
+        closed_loop_replay_targets_total=$((closed_loop_replay_targets_total + replay_residual_count))
         profile_closed_loop_replay_status="pass"
 
         # ⭐ THE RESIDUAL RATCHET fires HERE, where the per-profile count is already in hand and
@@ -2336,18 +2397,18 @@ for profile_idx in "${!run_profiles[@]}"; do
         profile_replay_target_verdict="skip"
         if [[ "$closed_loop_replay_target_ceiling_status" == "enforced" ]]; then
             profile_replay_target_ceiling="$(jq -r --arg profile "$lrm_profile" '((.closed_loop.replay_target_ceilings.profiles[$profile]) // null) | if type == "number" then tostring else "" end' "$CONTRACT_FILE")"
-            profile_replay_target_verdict="$(replay_target_ceiling_verdict "$replay_target_count" "$profile_replay_target_ceiling")"
+            profile_replay_target_verdict="$(replay_target_ceiling_verdict "$replay_residual_count" "$profile_replay_target_ceiling")"
             closed_loop_replay_target_ceiling_profiles_checked=$((closed_loop_replay_target_ceiling_profiles_checked + 1))
             case "$profile_replay_target_verdict" in
                 ok) ;;
                 unpinned)
-                    closed_loop_replay_target_ceiling_problems+=("profile '${lrm_profile}' has NO pinned closed-loop residual ceiling (measured ${replay_target_count}) -- pin it under closed_loop.replay_target_ceilings.profiles in ${CONTRACT_FILE}")
+                    closed_loop_replay_target_ceiling_problems+=("profile '${lrm_profile}' has NO pinned closed-loop residual ceiling (measured ${replay_residual_count}) -- pin it under closed_loop.replay_target_ceilings.profiles in ${CONTRACT_FILE}")
                     ;;
                 regressed)
-                    closed_loop_replay_target_ceiling_problems+=("profile '${lrm_profile}' closed-loop residual REGRESSED: ${replay_target_count} > pinned ceiling ${profile_replay_target_ceiling} -- coverage targets that were witnessed no longer are")
+                    closed_loop_replay_target_ceiling_problems+=("profile '${lrm_profile}' closed-loop residual REGRESSED: ${replay_residual_count} > pinned ceiling ${profile_replay_target_ceiling} -- coverage targets that were witnessed no longer are")
                     ;;
                 improved)
-                    closed_loop_replay_target_ceiling_problems+=("profile '${lrm_profile}' closed-loop residual IMPROVED to ${replay_target_count} (pinned ceiling ${profile_replay_target_ceiling}) -- lower the ceiling in ${CONTRACT_FILE} so the gain is banked")
+                    closed_loop_replay_target_ceiling_problems+=("profile '${lrm_profile}' closed-loop residual IMPROVED to ${replay_residual_count} (pinned ceiling ${profile_replay_target_ceiling}) -- lower the ceiling in ${CONTRACT_FILE} so the gain is banked")
                     ;;
                 *)
                     echo "error: replay-target ratchet produced an unknown verdict '${profile_replay_target_verdict}' for profile '${lrm_profile}'" >&2
@@ -2356,18 +2417,26 @@ for profile_idx in "${!run_profiles[@]}"; do
             esac
         fi
 
+        # `targets` is the residual (aimed at and not closed); `witnessed_by_initial_only` lists the
+        # replay-gap targets the initial stage witnessed (`.204`), so the raw debt stays readable.
         jq -n \
             --arg profile "$lrm_profile" \
-            --argjson count "$replay_target_count" \
+            --argjson count "$replay_residual_count" \
+            --argjson debt "$replay_target_count" \
             --arg ceiling "$profile_replay_target_ceiling" \
             --arg verdict "$profile_replay_target_verdict" \
             --slurpfile gap "$closed_loop_replay_gap_json" \
-            '{
+            --slurpfile initial "$closed_loop_initial_gap_json" \
+            '(($initial[0].targets // []) | map({key: .id, value: true}) | from_entries) as $aimed
+            | ($gap[0].targets // [] | map({id, reason, rule_name, node_path, branch_index, depends_on}) | sort_by(.id)) as $all
+            | {
                 profile: $profile,
                 residual_count: $count,
+                replay_debt_count: $debt,
                 pinned_ceiling: (if $ceiling == "" then null else ($ceiling | tonumber) end),
                 verdict: $verdict,
-                targets: ($gap[0].targets // [] | map({id, reason, rule_name, node_path, branch_index, depends_on}) | sort_by(.id))
+                targets: ($all | map(select($aimed[.id] == true))),
+                witnessed_by_initial_only: ($all | map(select($aimed[.id] != true)) | map(.id))
             }' >>"$closed_loop_replay_targets_manifest_jsonl"
 
         closed_loop_initial_preprocessed="$WORK_DIR/profile_${profile_key}_initial.preprocessed.sv"
@@ -2410,7 +2479,7 @@ for profile_idx in "${!run_profiles[@]}"; do
         closed_loop_initial_preprocess_errors_total=$((closed_loop_initial_preprocess_errors_total + initial_preprocess_errors))
         closed_loop_replay_preprocess_warnings_total=$((closed_loop_replay_preprocess_warnings_total + replay_preprocess_warnings))
         closed_loop_replay_preprocess_errors_total=$((closed_loop_replay_preprocess_errors_total + replay_preprocess_errors))
-        profile_closed_loop_note="initial_targets=${initial_target_count}; replay_targets=${replay_target_count}; initial_preprocess_errors=${initial_preprocess_errors}; replay_preprocess_errors=${replay_preprocess_errors}"
+        profile_closed_loop_note="initial_targets=${initial_target_count}; replay_targets=${replay_target_count}; replay_residual=${replay_residual_count}; initial_preprocess_errors=${initial_preprocess_errors}; replay_preprocess_errors=${replay_preprocess_errors}"
 
         if [[ "$require_non_increasing_target_debt" -eq 1 ]] && (( replay_target_count > initial_target_count )); then
             echo "error: closed-loop replay increased target debt for profile '${lrm_profile}' (${initial_target_count} -> ${replay_target_count})" >&2
@@ -3601,6 +3670,7 @@ jq -n \
     echo "closed_loop_initial_replay_determinism_passes: $closed_loop_initial_replay_determinism_pass_count/$profile_count"
     echo "closed_loop_initial_targets_total: $closed_loop_initial_targets_total"
     echo "closed_loop_replay_targets_total: $closed_loop_replay_targets_total"
+    echo "closed_loop_replay_debt_total: $closed_loop_replay_debt_total"
     echo "closed_loop_replay_target_ceiling_status: $closed_loop_replay_target_ceiling_status"
     echo "closed_loop_replay_target_ceiling_note: $closed_loop_replay_target_ceiling_note"
     echo "closed_loop_replay_target_ceiling_configuration: $closed_loop_replay_target_ceiling_configuration"

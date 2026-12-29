@@ -59,7 +59,7 @@
  "declared_annotation_inventory": {
   "pipeline_inventory_artifact": "generated/vhdl_return_annotations.json",
   "optional_grammar_json_crosscheck": "generated/vhdl.json",
-  "extracted_at": "2026-08-08",
+  "extracted_at": "2026-12-23",
   "annotations": [
    {
     "annotation_type": "return_object",
@@ -610,7 +610,7 @@
    {
     "annotation_type": "return_object",
     "branch_index": 0,
-    "normalized_text": "{condition_or_label: $2}",
+    "normalized_text": "{loop_label: $2, condition: $3}",
     "rule": "exit_statement"
    },
    {
@@ -792,6 +792,12 @@
     "branch_index": 5,
     "normalized_text": "{kind: \"xnor\"}",
     "rule": "logical_operator"
+   },
+   {
+    "annotation_type": "return_scalar",
+    "branch_index": 0,
+    "normalized_text": "$2",
+    "rule": "loop_label_ref"
    },
    {
     "annotation_type": "return_object",
@@ -1638,6 +1644,12 @@
     "branch_index": 1,
     "normalized_text": "{kind: \"value\", value: $1, after: $2}",
     "rule": "waveform_element"
+   },
+   {
+    "annotation_type": "return_scalar",
+    "branch_index": 0,
+    "normalized_text": "$2",
+    "rule": "when_clause"
    }
   ]
  }

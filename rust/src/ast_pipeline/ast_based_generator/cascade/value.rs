@@ -136,11 +136,13 @@ impl AstBasedGenerator {
             // is the sound answer either way.
             return DvBranchMode::Verbatim;
         }
+        // Called for the rule's own branches only (in-place modes are top-level).
         let resolved = census::resolved_branch_return_ast(
             rule_name,
             branch_index,
             branch_body,
             self.annotations.as_ref(),
+            true,
         );
         match resolved.as_ref().map(census::return_ast_fold_class) {
             Some(TransformFoldClass::ValuePure) => DvBranchMode::InPlaceValuePure,
@@ -181,7 +183,7 @@ impl AstBasedGenerator {
         let value_fn = format_ident!("cascade_build_value_{}", rule_name);
         let dispatch = match ast_node {
             ASTNode::Or { alternatives } => self.dv_or_value_expr(alternatives, rule_name, true)?,
-            _ => self.dv_branch_value_expr(rule_name, 0, ast_node)?,
+            _ => self.dv_branch_value_expr(rule_name, 0, ast_node, true)?,
         };
         let start_pos_bind = if self.dv_rule_uses_matched_text(rule_name, ast_node) {
             quote! { let start_pos = parser.deriv_pos; }
@@ -210,6 +212,7 @@ impl AstBasedGenerator {
                     idx,
                     branch_body,
                     self.annotations.as_ref(),
+                    true,
                 )
                 .as_ref()
                 .is_some_and(dv_ast_contains_matched_text)
@@ -227,7 +230,7 @@ impl AstBasedGenerator {
         top_level: bool,
     ) -> Result<TokenStream> {
         if alternatives.len() == 1 {
-            return self.dv_branch_value_expr(rule_name, 0, &alternatives[0]);
+            return self.dv_branch_value_expr(rule_name, 0, &alternatives[0], top_level);
         }
         let emit_first_set_guard = top_level && self.layout_sensitivity().terminals;
         let mut first_set_cache: std::collections::HashMap<
@@ -242,7 +245,7 @@ impl AstBasedGenerator {
         ) {
             let mut dispatch_arms = Vec::new();
             for (idx, alternative) in alternatives.iter().enumerate() {
-                let branch_value = self.dv_branch_value_expr(rule_name, idx, alternative)?;
+                let branch_value = self.dv_branch_value_expr(rule_name, idx, alternative, top_level)?;
                 let byte_patterns = &branch_byte_sets[idx];
                 dispatch_arms.push(quote! {
                     #(#byte_patterns)|* => { #branch_value }
@@ -261,7 +264,7 @@ impl AstBasedGenerator {
         }
         let mut winner_arms: Vec<TokenStream> = Vec::new();
         for (idx, alternative) in alternatives.iter().enumerate() {
-            let branch_value = self.dv_branch_value_expr(rule_name, idx, alternative)?;
+            let branch_value = self.dv_branch_value_expr(rule_name, idx, alternative, top_level)?;
             winner_arms.push(quote! {
                 #idx => { #branch_value }
             });
@@ -292,17 +295,22 @@ impl AstBasedGenerator {
     /// binding the transform-referenced ones as `PgenValue` locals, advancing
     /// the cursor through discard walkers for the rest — then evaluate the
     /// resolved transform in value space.
+    ///
+    /// `top_level` is false for a nested `Or`'s alternative, which takes no
+    /// template of its rule (`ENGINE-UNIVERSAL-SERVICES.189`).
     fn dv_branch_value_expr(
         &self,
         rule_name: &str,
         branch_index: usize,
         branch_body: &ASTNode,
+        top_level: bool,
     ) -> Result<TokenStream> {
         let resolved = census::resolved_branch_return_ast(
             rule_name,
             branch_index,
             branch_body,
             self.annotations.as_ref(),
+            top_level,
         );
         let shape = DvShape::of(branch_body);
         let (referenced, whole) = self.dv_referenced_elements(resolved.as_ref(), branch_body, &shape);
@@ -1212,6 +1220,7 @@ impl AstBasedGenerator {
                     branch_index,
                     branch_body,
                     self.annotations.as_ref(),
+                    true,
                 );
                 let Some(ast) = resolved else {
                     anyhow::bail!(

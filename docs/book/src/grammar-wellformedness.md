@@ -2562,11 +2562,11 @@ grammar, parser, generator or generated artifact; the cert numbers are read-only
 
 | Field | Contract key | Value |
 |---|---|---:|
-| canonical `total` | `expected_total` | 1654 |
+| canonical `total` | `expected_total` | 1660 |
 | canonical `proof` | `expected_proof` | 24 |
-| canonical `witness` | `expected_canonical_witness` | 1615 |
+| canonical `witness` | `expected_canonical_witness` | 1621 |
 | canonical `UNKNOWN` | `expected_canonical_unknown` | 15 |
-| union `witness` | `expected_union_witness` | 1630 |
+| union `witness` | `expected_union_witness` | 1636 |
 | union `UNKNOWN` | `expected_union_unknown` | 0 |
 | union residual rule set | `expected_union_residual_rules` | `[]` |
 | recognized `fully_certified` via the union | `fully_certified_via_union` — derived as `expected_union_unknown == 0` | true |
@@ -2596,8 +2596,8 @@ surface for any family yet. See [Quality and Closure Model](quality-and-closure-
 
 #### Reading the tuple
 
-Measured on release `1.0.256` (2026-12-18), seeds 0, 7 and 42 alike. Both accountings close
-arithmetically — canonical `24 + 1615 + 15 = 1654`, union `24 + 1630 + 0 = 1654` — and the two are
+Measured on release `1.0.257` (2026-12-23), seeds 0, 7 and 42 alike. Both accountings close
+arithmetically — canonical `24 + 1621 + 15 = 1660`, union `24 + 1636 + 0 = 1660` — and the two are
 related by exactly one number: the union credits **15** rules the canonical single-config accounting
 cannot, and the canonical `UNKNOWN` falls by the same **15**. Each of them is reached from an entry
 other than `systemverilog_file`, and is covered once that entry is declared, which is precisely what

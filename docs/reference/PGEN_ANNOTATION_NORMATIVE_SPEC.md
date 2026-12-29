@@ -177,8 +177,20 @@ leaf; a defect is not part of the contract. The values are written as JSON, a te
    - A group that is a whole alternative, and not the whole body, broadcasts as a whole-body group does:
      `r := "z" | ("a" | "b") -> "x"` gives `"z"`, `"x"` and `"x"` for `z`, `a` and `b` (measured on both backends,
      `p3c`).
-   - Defect: on `ab`, the template is also applied inside the group's first alternative. The result is
-     `{"f": "a", "g": {"f": "b", "g": "<invalid_sequence_access>"}}` (`ENGINE-UNIVERSAL-SERVICES.189`).
+   - The group's alternatives take none of the rule's templates: each gives its default, `$1` for one element, else
+     its sequence. `ab` gives `{"f": "a", "g": "b"}` (`p3a`). Until `ENGINE-UNIVERSAL-SERVICES.189` (2026-12-23) the
+     template was also applied inside the group's first alternative, giving `{"f": "a", "g": {"f": "b", "g":
+     "<invalid_sequence_access>"}}`.
+   - So is a group in the middle of a sequence, in a later alternative, or under a quantifier (cases `p189b` to
+     `p189d` of `point_cases.py`):
+     - `r := "a" ("x" | "y") "b" -> {k: $2, t: $3}` gives `{"k": "x", "t": "b"}` on `axb`;
+     - `r := "z" -> "zz" | "a" ("x" | "y") -> {k: $2}` gives `"zz"`, `{"k": "x"}` and `{"k": "y"}` on `z`, `ax`, `ay`;
+     - `l := "[" ("a" | "b")+ "]" -> {items: $2}` gives `{"items": ["a", "b"]}` on `[ab]`.
+   - An operator chain with an inline operator group, `e := num (("+" | "-") num)* -> {first: $1, rest: $2}`, gives
+     `{"first": "1", "rest": [["+", "2"], ["-", "3"]]}` on `1+2-3` (`p189a`).
+   - Each value of this item, `p3a` and `p189a` to `p189e`, was measured on both backends on 2026-12-23, after the
+     repair: the interpreter and the generated parser give the same value on every input
+     (`docs/tasks/artifacts/annotation_contract/both_backends.py`: `inputs=288 unexpected_differences=0`).
 4. **`*` on a repetition** (point 4). A spread `$N*` over a quantified group gives one value per iteration, and an
    iteration of several elements keeps all of them, separators included.
    - On `l := num ("," num)*` and `1,2,3`, `-> [$1, $2*]` gives pairs: `["1", [",", "2"], [",", "3"]]`.

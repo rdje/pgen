@@ -22,7 +22,8 @@ table of node shapes and a worked example. Every shape here is exactly what the 
 | `$N**` | `{ "type": "flat_spread", "base": <expr> }` |
 | `$N.field` | `{ "type": "property_access", "base": <expr>, "property": "field" }` |
 | `$N[i]` | `{ "type": "array_access", "base": <expr>, "index": <expr> }` |
-| `->` / *(empty)* | passthrough (equivalent to `$1`) |
+| `->` with nothing after it | refused when the grammar loads: "no return template follows `->`" |
+| *(no `->` at all)* | no annotation node: the rule returns its default, `$1` for a body of one element, else all of its children in order (the specification's item 1, `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md`) |
 
 Notes:
 

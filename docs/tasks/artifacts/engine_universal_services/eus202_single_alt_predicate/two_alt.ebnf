@@ -1,0 +1,17 @@
+# ENGINE-UNIVERSAL-SERVICES.202: a typedef name is refused before `::`; any other name is read as a scope.
+# `t x;` declares the typedef name x; `u x::v;` uses it before `::`, which the guard should refuse.
+@entry: true
+file := item+ -> {items: $1}
+item := decl | use
+decl := "t " tname ";" -> {decl: $2}
+@emit_fact: { kind: type_name, name: $body, declaration_family: typedef }
+tname := name -> {body: $1}
+use := "u " guarded_scope name ";" -> {scope: $2, member: $3}
+name := /[a-z]+/
+raw_scope := name "::" -> {kind: "scope", name: $1}
+# The guard written after `:=`, phase branch, on the first of two alternatives; the second never matches.
+@branch_policy: ordered
+guarded_scope := @predicate: { name: lacks_fact_attribute_equals, args: [type_name, $body.name, declaration_family, typedef], phase: branch, view: shaped } raw_scope
+              -> {body: $1}
+              | @predicate: { name: has_fact, args: [never_a_kind, $body.name], phase: branch, view: shaped } raw_scope
+              -> {body: $1}

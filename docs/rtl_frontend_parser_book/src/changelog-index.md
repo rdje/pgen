@@ -21,6 +21,21 @@ The SystemVerilog parser's changelog index is long because its return-annotation
 
 This book is **live** and tracks current main HEAD. The six entries below mirror the "Schema Versioning" table in `docs/contracts/PGEN_RTL_FRONTEND_PARSER_INTEGRATION_CONTRACT.md`; the contract is authoritative for the live state.
 
+### 1.0.7 / Contract 1.0.7 — ENGINE-UNIVERSAL-SERVICES.189 (`PGEN-SV-AST-SHAPE-FIDELITY-0019`, 2026-12-29), ledger `RTL-FE-0003`: `import p::*;` gives its member, **schema 3 → 4**
+
+Read on the release's compiled parser against `1.0.6`'s on the same text (2026-12-24).
+
+| Text | Through `1.0.6` | Since `1.0.7` |
+| --- | --- | --- |
+| `import p::*;` | `member: {member: "<invalid_sequence_access>", package: "<invalid_sequence_access>"}` | `member: [[], "*"]` |
+| `import p::x;` | `member` is the token list that ends `[[], "x"]`, as `package` ends `[[], "p"]` | unchanged |
+
+- **Cause.** The engine: an inline group's first alternative took its rule's template. The repair gives it its default.
+- **Schema 3 → 4.** A field that held `<invalid_sequence_access>` now holds its value, and this family steps the
+  schema for that: the `1.0.2` repair of `RTL-FE-0001` did (1 → 2), because the shape a consumer reads changed. No
+  field is renamed.
+- A token is the raw pair `[layout, text]` here, as everywhere in this family (`RTL-FE-REQUIREMENTS.5`, open).
+
 ### 1.0.6 / Contract 1.0.6 — ENGINE-UNIVERSAL-SERVICES.163, .164, .178 and .179 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18): memory in line with the depth, a deep text refused (schema stays 3)
 
 A nested expression costs memory in line with its depth: 400 nested parentheses in an `assign` take 9.9 MB, 200.9 MB before.
@@ -107,7 +122,7 @@ The pre-typing baseline.
 
 ## Bug ledger status
 
-`docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md` is the canonical per-bug tracker. As of this writing it carries two accepted rtl_frontend rows: **`RTL-FE-0001`** (the `binop_chain.rest` `<invalid_sequence_access>` defect, status `Released`, fixed in parser release `1.0.2` / schema `2` — see the `1.0.2 / Contract 1.0.2` entry above) and **`RTL-FE-0002`** (the `event_control_list` inline-alternation-`$N` `<invalid_sequence_access>` defect, status `Released`, fixed in parser release `1.0.3` / schema `3` — see the `1.0.3 / Contract 1.0.3` entry above). The 15 POST-SV-AUDIT Category-A list-shape corrections that landed in the same `1.0.3` release are a clean shape improvement and are deliberately **not** bug-ledger rows (tracked via `docs/POST_SV_AUDIT_LEDGER.md` and the contract's "AST-Shape Corrections — 1.0.3" section). When a further downstream rtl_frontend bug is accepted, it gets its own ledger row recording the reproducer bundle, root cause, fix proof, and the parser release it was fixed in; this index will then point at the relevant contract Highlights section for any accompanying shape change. Reports follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`.
+`docs/contracts/PGEN_RELEASED_PARSER_BUG_LEDGER.md` is the canonical per-bug tracker. As of this writing it carries three accepted rtl_frontend rows (the third, **`RTL-FE-0003`**, the member of `import p::*;`, status `Released`, fixed in parser release `1.0.7` / schema `4`; see the `1.0.7 / Contract 1.0.7` entry above): **`RTL-FE-0001`** (the `binop_chain.rest` `<invalid_sequence_access>` defect, status `Released`, fixed in parser release `1.0.2` / schema `2` — see the `1.0.2 / Contract 1.0.2` entry above) and **`RTL-FE-0002`** (the `event_control_list` inline-alternation-`$N` `<invalid_sequence_access>` defect, status `Released`, fixed in parser release `1.0.3` / schema `3` — see the `1.0.3 / Contract 1.0.3` entry above). The 15 POST-SV-AUDIT Category-A list-shape corrections that landed in the same `1.0.3` release are a clean shape improvement and are deliberately **not** bug-ledger rows (tracked via `docs/POST_SV_AUDIT_LEDGER.md` and the contract's "AST-Shape Corrections — 1.0.3" section). When a further downstream rtl_frontend bug is accepted, it gets its own ledger row recording the reproducer bundle, root cause, fix proof, and the parser release it was fixed in; this index will then point at the relevant contract Highlights section for any accompanying shape change. Reports follow `docs/contracts/PGEN_PARSER_ISSUE_REPORTING_PROTOCOL.md`.
 
 ## How to follow per-slice changes
 

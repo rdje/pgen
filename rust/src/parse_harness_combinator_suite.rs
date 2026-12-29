@@ -355,6 +355,16 @@ pub const COMBINATOR_CASES: &[CombinatorCase] = &[
         requested_profile: None,
         note: "priority_first picks the higher-@priority alt (2) → accepts \"ab\" (reorders vs source)",
     },
+    // ENGINE-UNIVERSAL-SERVICES.189: an inline group's alternative takes no template of its rule, on both backends.
+    CombinatorCase {
+        name: "choice_inline_group_takes_no_rule_template",
+        combinator: Combinator::ChoiceLongestMatchDefault,
+        grammar_body: "@entry: true\nitem := \"a\" (\"x\" | \"y\") -> {k: $2}\n",
+        inputs: &[("ax", true), ("ay", true), ("a", false), ("axy", false)],
+        entry_rule: None,
+        requested_profile: None,
+        note: "the group's alternative 0 must not apply the rule's template: both backends give {k: \"x\"} on \"ax\"",
+    },
     // ── The associativity tie-break (GENERATED-LINT-CORRECTNESS.2) ──────────────────────────────────
     // All three share ONE shape: both alts consume exactly "xy", so end AND priority TIE and the
     // associativity tie-break is the only thing that can pick a winner. The alts build DIFFERENT ASTs

@@ -3759,6 +3759,66 @@ run refused my claim that nothing runs the probe driver, written without its cen
 - [x] **LOCKSTEP** — the script's own comment at `SCRATCH_ROOT`, this leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
 - [x] **NEUTRALITY TIER** — N/A: a measurement tool of the SystemVerilog family's gate; no engine byte, no grammar byte.
 
+### `REPO-HYGIENE.8` `todo` (opened 2026-12-29 from RGX's report; after SystemVerilog `1.0.257`'s commit) — the lock file holds versions under published advisories, and no gate reads advisories
+
+- **What (RGX, 2026-12-29).** RGX compared `rust/Cargo.lock` at `69e39420` with the RustSec database of 2026-12-28.
+  Seven advisories hold for it:
+  - `serde_json` 1.0.143: RUSTSEC-2026-0649, -0650 and -0659, patched in 1.0.157.
+  - `anyhow` 1.0.99: RUSTSEC-2026-0190, patched in 1.0.103.
+  - `rand` 0.8.5: RUSTSEC-2026-0097, patched in 0.8.6.
+  - `rustix` 1.1.2: RUSTSEC-2026-0486, patched in 1.1.6.
+  - `chrono` 0.4.41: RUSTSEC-2026-0543, marked unmaintained.
+  
+  The one to read first is -0650. A crafted JSON text of a few hundred kB passes the depth limit and overflows the stack
+  where it is read as a `serde_json::Value`, so it matters wherever PGEN reads JSON that it did not write. RGX did not
+  test it against PGEN's code.
+- **Verified here, 2026-12-29.** The five versions are the lock file's, unchanged since HEAD. The local advisory
+  database (cargo-deny 0.20.2; its copy is of 2026-09-08) holds two of the seven. RUSTSEC-2026-0097 (`rand`): unsound
+  with a custom logger that uses `rand::rng()`. RUSTSEC-2026-0190 (`anyhow`): `Error::downcast_mut()` is unsound,
+  patched in 1.0.103 and later. The other five IDs are newer than that copy, so they are RGX's reading until the
+  database is refreshed.
+- **Why not at once.** `Cargo.*` is in the release ceremony's source stamp, so a lock edit beside the running chain of
+  `1.0.257` voids it. A lock edit also moves the identity of the instruments that key stored readings, which means the
+  reproducibility rebaseline runs before the doctrines.
+- **Owed.**
+  1. Refresh the advisory database, then run `cargo deny check advisories` on every lock file the repository tracks
+     (the five of `.4`).
+  2. Update to the patched versions. **A reading from RGX, 2026-12-29 (not run here):** PGEN at `69e39420`, built in
+     RGX's workspace with `serde_json` 1.0.157, `anyhow` 1.0.105, `rand` 0.8.8, `quote` 1.0.47 and `libc` 0.2.192
+     (its lock file moved `indexmap` and `semver` too), passed RGX's corpus and suite: 2,357 tests, the PCRE2 numbers
+     unchanged. It is a sign that the update builds and keeps the regex family's verdicts; PGEN's own gates still decide.
+  3. ~~Run -0650's kind of input where PGEN reads JSON a caller supplies.~~ **Not needed (2026-12-29).** RGX read the
+     source after its first note: -0650 and -0649 are about the special key of `RawValue`, which serde_json 1.0.143 acts
+     on only under its feature `raw_value`. Read here the same day: `cargo tree --offline --locked -e features -i
+     serde_json --all-features` in `rust/` gives `default`, `std` and `unbounded_depth`, and no tracked manifest names
+     `raw_value`. Re-read this if a manifest turns it on.
+  4. Add a gate that reads advisories, in the hook or CI, so that the next one does not wait for a peer's report.
+  5. Replace `chrono`, or record why it stays.
+- **Tier.** TOOLING. It rides the chain of `1.0.258`.
+
+### `REPO-HYGIENE.9` `todo` (opened 2026-12-29 from SEMULITH's report; after SystemVerilog `1.0.257`'s commit) — the toolchain may compile a subtract-only loop into wrong code
+
+- **Reported 2026-12-29 by SEMULITH, not yet reproduced here.** Rust `1.95.0` and `1.98.0` (LLVM 22) on this Mac
+  (`aarch64-apple-darwin`) compile a loop that only subtracts into its sum, such as `bytes.iter().fold(0u8, |s, b|
+  s.wrapping_sub(*b))`, into code that gives a wrong value for most inputs of four elements or more at opt-level 1, for
+  `u8`, `u32` and `u64`, and for `s.wrapping_sub(table[b])`. At opt-level 3 the result is wrong as soon as the loop is not
+  vectorised (`-C no-vectorize-loops -C no-vectorize-slp`). It reads right at opt-level 0 and `s`, with `1.90.0` (LLVM 20)
+  and `1.99.1` (LLVM 23.1.1), and on `x86_64-apple-darwin` with `1.95.0`. Its reading of the cause: the unroller keeps four
+  partial sums and joins them with `sub` instead of `add`; `-C llvm-args=-unroll-add-parallel-reductions=false` makes it
+  right. Its reproducers are in its own repository (read-only for this project; copy before use).
+- **What concerns PGEN (read here 2026-12-29, sources only, no build).** The toolchain is `rustc 1.95.0 (59807616e
+  2026-04-14)`. `[profile.release]` is `lto = "fat"`, `codegen-units = 1` and the default opt-level 3; the debug profile
+  is opt-level 0, which the report reads right; the build scripts are opt-level 2. In `rust/src`, the `saturating_sub` and
+  `wrapping_sub` calls that a search finds are depth counters that also add in another branch, not subtract-only
+  reductions. The release build also holds the dependencies and the generated parsers, which a source search does not
+  cover.
+- **Plan.** Build the release library and probes once with `RUSTFLAGS="--emit=llvm-ir"` into their own target directory
+  (a heavy compile, announced to the peers) and search every `.ll` file for `bin\.rdx[0-9]* = sub`, SEMULITH's test. On a
+  hit, read the function it belongs to, reproduce a wrong value with a test on that path, then choose: the flag above in
+  the release profile, or a toolchain where the defect is fixed (a toolchain change owes the reproducibility rebaseline
+  and a release chain). With no hit, record the search and its count here, and repeat it at each toolchain change.
+- **Tier.** TOOLING.
+
 ## Acceptance Criteria (tree)
 - Each leaf removes only artifacts proven unreferenced by CI, scripts, hooks,
   workspace config, and live docs; the real build + gates are verified

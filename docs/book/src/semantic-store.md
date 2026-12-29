@@ -526,6 +526,24 @@ The `phase:` modifier tells the engine *when* to check:
   answer **chooses the node** the rule returns, for a text whose meaning depends
   on a definition that may come later (see below).
 
+> ⛔ **A guard on a rule with one alternative: write it above the rule, with `phase: post`.**
+> Measured 2026-12-23 (`ENGINE-UNIVERSAL-SERVICES.202`, open): on a rule without a choice (no top-level `|`), the
+> engine drops a predicate written after `:=`, whatever its phase, and a predicate with `phase: branch`, wherever it is
+> written. Nothing reports it, and the rule matches as if it had no guard. On the grammar of ten lines in
+> `docs/tasks/artifacts/engine_universal_services/eus202_single_alt_predicate/`, with the guard "this name is not a
+> typedef", `t x;u x::v;` must be refused:
+>
+> | The guard is written | `t x;u x::v;` |
+> | --- | --- |
+> | `guarded_scope := @predicate: {…, phase: branch, …} raw_scope` | accepted: dropped |
+> | `guarded_scope := @predicate: {…, phase: post, …} raw_scope` | accepted: dropped |
+> | `@predicate: {…, phase: branch, …}` on the line above `guarded_scope := raw_scope` | accepted: dropped |
+> | `@predicate: {…, phase: post, …}` on the line above `guarded_scope := raw_scope` | refused at byte 6 |
+>
+> A `phase: branch` predicate written at the start of one alternative of a real choice gates that alternative, as
+> described above. No tracked grammar has a dropped guard (the bundle's `census.py` reads all eighteen). Until the leaf
+> lands, run that census on a grammar you write.
+
 #### `phase: final` — whole-input / forward-reference checks
 
 `pre`, `branch`, and `post` all fire at the reference's *own* parse position, so

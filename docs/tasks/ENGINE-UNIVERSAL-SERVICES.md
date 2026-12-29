@@ -22454,7 +22454,7 @@ cross) and a new blocking doctrine.
 - **FIX (priced, not built).** Key edge B's tool prerequisite on the GENERATOR'S SOURCE rather than its binary (the codegen sources — `rust/src/ast_pipeline/ast_based_generator.rs` and the annotation backends — or a content digest of them, the shape `.32` already chose for the grammar edge: *"content-addressed freshness must key on the GRAMMAR"*), or, cheaper and exact, make the regenerate step content-addressed on its OUTPUT: emit to a temporary path and replace the tracked-shape parser only when the bytes differ, so a byte-identical re-emission never moves the mtime and nothing downstream rebuilds. RED control: after `focus_systemverilog` + `cargo build`, a second `focus_systemverilog` must be a no-op (`--dry-run` rc 0) — today it is rc 3. ACCEPTANCE: two consecutive gate runs with no source change rebuild nothing; the union + v2005 gates together drop from ≈62 min to ≈38 min on this host.
 - **ADDRESSED / NO REGRESSION** — pending. PARKED behind the SV lane lock (director 2026-08-21): it slows the release ceremony, it does not change what any gate measures — every certificate, lane and pin of `-0367` is keyed on binaries the probe sha proved identical across the rebuild.
 
-### ⛔ `.96` — `todo` (owned by `.189` since 2026-12-23: the same defect, measured on all ten grammars there; this leaf closes with it. Was: ROUTED + PARKED — codegen/interpreter typing tier; opened 2026-09-04 by `SV-CORPUS-GRAD.3.41`, `PGEN-SV-CORPUS-GRAD-0368`) — **AN INLINE ALTERNATION INSIDE A QUANTIFIER, INSIDE AN ANNOTATED MULTI-ALTERNATIVE RULE, IS TYPED WITH THE ENCLOSING RULE'S PER-ALTERNATIVE TEMPLATES: `s := t -> {kind:"tagged", body:$1} | o ( op o | q )* -> {kind:"chain", first:$1, rest:$2}` on `a+b!` yields `rest: [{kind:"tagged", body:"+"}, {kind:"chain", first:{kind:"q"}, rest:"<invalid_sequence_access>"}]` — the inner group's branch 0 wears template 0 (`tagged`) and its branch 1 wears template 1 (`chain`), while the lifted spelling `o step*` / `step := op o | q` yields the correct `rest: [["+", "b"], {kind:"q"}]`.**
+### ✅ `.96` — `done` 2026-12-29 with `.189` (`PGEN-SV-AST-SHAPE-FIDELITY-0019`; owned by `.189` since 2026-12-23: the same defect, measured on all ten grammars there; its acceptance checklist is `.189`'s. Was: ROUTED + PARKED — codegen/interpreter typing tier; opened 2026-09-04 by `SV-CORPUS-GRAD.3.41`, `PGEN-SV-CORPUS-GRAD-0368`) — **AN INLINE ALTERNATION INSIDE A QUANTIFIER, INSIDE AN ANNOTATED MULTI-ALTERNATIVE RULE, IS TYPED WITH THE ENCLOSING RULE'S PER-ALTERNATIVE TEMPLATES: `s := t -> {kind:"tagged", body:$1} | o ( op o | q )* -> {kind:"chain", first:$1, rest:$2}` on `a+b!` yields `rest: [{kind:"tagged", body:"+"}, {kind:"chain", first:{kind:"q"}, rest:"<invalid_sequence_access>"}]` — the inner group's branch 0 wears template 0 (`tagged`) and its branch 1 wears template 1 (`chain`), while the lifted spelling `o step*` / `step := op o | q` yields the correct `rest: [["+", "b"], {kind:"q"}]`.**
 
 - **REPRODUCE / ISSUE (measured 2026-09-04, interpreter `--interpret-parse … --interpret-parse-ast-json`, `ast_pipeline` at `2d4ac32c6812ac54…`).** Tracked reproducer `docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/` — `inline_alt.ebnf` (the defect), `lifted.ebnf` (the workaround), `in.txt` = `a+b!`. Both grammars ACCEPT; the typed ASTs differ exactly as quoted above (`INTERPRET-PARSE: … accepted=true` on both; the `inline_alt` tree carries `<invalid_sequence_access>` in `rest[1].rest`). First seen on the shipped SV grammar: `expression_base`'s chain spelled `expression_operand ( binary_operator attribute_instance* expression_operand | inside_operator )*` typed the first binary step of `always_comb y = b & c | d ^ e;` as `{kind: "tagged_union", body: {kind: "bitwise_and"}}` — `expression_base`'s alternative-0 template applied to the group's branch 0 — on an `inside`-free control whose tree had to stay byte-identical (`rust/target/s341/g_inline_alt.ebnf`, interpreter AST JSON HEAD vs candidate, `first diff at …/rest/0`).
 - **ROOT CAUSE (WHY + WHERE) — NOT YET LOCATED; the tell is exact.** The inner group's alternatives are numbered 0/1 and receive the outer rule's templates 0/1 by INDEX, so the typing pass resolves *"which annotation template applies to Alternative branch N"* against the nearest annotated RULE rather than the alternation node that produced N. `<invalid_sequence_access>` is the existing corruption class (`SV-AST-SHAPE-FIDELITY.2.4`, TOOLBOX §1.2 entry-relative dumps) on the `rest: $2` of a template whose `$2` does not exist for the single-element branch. The EBNF frontend refuses an inline `->` inside a group (`EBNF-FRONTEND-SILENT-TRUNCATION.4`, *"the lift workaround"*), which is the same lift this defect needs — so the frontend already knows an inline group cannot carry its own template; what it does not refuse is a group that silently BORROWS one. Owner to locate: the return-annotation realization for `Alternative` nodes nested under `Quantified` inside an annotated rule (interpreter `parse_harness_interpreter.rs` AND the codegen emission — the two are held byte-identical by the differential gate, so both sides are expected to carry it; the codegen side is UNMEASURED here).
@@ -23784,6 +23784,426 @@ cross) and a new blocking doctrine.
 - **Tier.** ENGINE.
 - **Landed 2026-12-17 (`PGEN-REGEX-PCRE2-0103`).** The interpreter answers the generator's two native names and refuses every other undefined one; the checklist of this emission change stands under `.154` (`PGEN-REGEX-PCRE2-0103`).
 
+### ⛔ `.216` — `todo` (ENGINE, both backends; opened 2026-12-29 from GRAMORPH's report `facts-of-a-lookahead`) — what a positive look-ahead emits stays in the semantic store after it has held
+
+- **What.** `file := &group group limit`, where `group := "(" counted ")"` emits one fact of a kind `group` and `limit`
+  asks `fact_count_at_least` of the digit it reads. On `()2` the parse is accepted, though one pair of brackets stands
+  there: the look-ahead's fact and `group`'s both count. `!(!group) group limit` refuses `()2`, as it should. Reproduced
+  here 2026-12-29: GRAMORPH's `reproduce.sh` on `rust/target/rel257_try2/bin/debug/ast_pipeline` (the `1.0.257`
+  candidate's interpreter, of 2026-12-24) prints `positive.ebnf takes ()2: yes` and exits 1; the other three answers
+  are as wanted. Its files are in GRAMORPH's checkout under `upstream-bug-reports/pgen/facts-of-a-lookahead/`
+  (read-only here; copy them in with the leaf).
+- **Why it is a defect, not a reading.** `docs/decisions/feedback_try_parse_must_snapshot_semantic_state.md`: every
+  speculation boundary, *"branch alternatives, optional groups, quantifier iterations, lookahead"*, *"must be
+  transactional in ALL parser state, not just position"*. A look-ahead that has held puts the position back and keeps
+  what it emitted, so the store says the text was read twice. The book's semantic-store chapter, section 9, speaks only
+  of an attempt that fails.
+- **WHERE (GRAMORPH's reading of the source, to confirm with `--trace-rules` when the leaf starts).** `parse_lookahead`
+  (`rust/src/parse_harness_interpreter.rs`) puts back the position and the log of choices; `generate_lookahead_logic`
+  (`rust/src/ast_pipeline/ast_based_generator.rs`) the position and the coverage. Neither touches the store. No
+  generated parser was built for the report.
+- **Planned repair.** A checkpoint of the semantic state before the look-ahead's body, rolled back after it whether it
+  held or not, in both backends; then a census of the shipped grammars for a positive look-ahead whose part reaches an
+  `@emit_fact` (their trees or verdicts can move), and section 9 of the chapter says it. With `.205`; owes the
+  re-derivation chain.
+
+### ⛔ `.215` — `todo` (ENGINE tier, the interpreter and the code generator; opened 2026-12-28 from GRAMORPH's report) — a `$name` in `@emit_fact` or `@predicate` is not found in a node that `-> $N` passed on
+
+- **Reported 2026-12-28** by GRAMORPH (its report `name-of-a-passed-on-node`, a grammar of 15 lines and a driver,
+  found at the published `69e3942`). A rule `declarator := … | "(" declarator ")" -> $2` passes on the inner node; the
+  fact `@emit_fact: { kind: declared, name: $name, … }` on `declared := declarator -> $1` then finds no `name` for
+  `(a);`, while it finds it for `a;`, `[a];` and `[(a)];`. The template `$2.name` finds the name in the same node, so
+  only the lookup of facts and predicates differs.
+- **Reproduced 2026-12-28** with the driver on the interpreter of `182d40a3b`'s sources
+  (`rust/target/rel257_try2/bin/debug/ast_pipeline`): the four controls hold, and `(a);` gives
+  `INTERPRET-PARSE: … accepted=false furthest_position=1 error="… Semantic runtime could not resolve fact name for
+  directive in current parse result"`.
+- **Read:** `resolve_named_semantic_reference` (`rust/src/parse_harness_interpreter.rs:2155`) walks the shaped object
+  only when the content itself is `ParseContent::Shaped`. `-> $2` gives `ParseContent::Alternative(node)` around the
+  node's `Shaped` content, so the lookup falls through to the raw named-descendant walk, which looks for a rule called
+  `name`. The generated twin (`rust/src/ast_pipeline/ast_based_generator.rs:9210`) has the same test.
+  `peel_alternative` (`parse_harness_interpreter.rs:3847`) already takes such wrappers off.
+- **The repair:** both lookups peel `Alternative` wrappers before the `Shaped` test, and keep the raw walk where no
+  object is inside. Before it lands, a census of the shipped grammars counts the rules whose facts or predicates name a
+  `$path` through a passed-on node: a verdict that moves there is read row by row. The generated half is an emission
+  change, so it owes the re-derivation chain; it goes in the engine batch with `.205`.
+- **Tier.** ENGINE, both backends; a test pins GRAMORPH's four texts plus `(a);` on each. After SystemVerilog `1.0.257`.
+
+### ⛔ `.214` — `todo` (tooling tier, `rust/Makefile` and the Verilog 2005 conformance gate; opened 2026-12-28 by release run 3) — every run of the gate regenerates the SystemVerilog parser, so cargo recompiles the whole library
+
+- **Found 2026-12-28** in SystemVerilog `1.0.257`'s release run 3. `fam_verilog_2005_conformance_gate` hit the memory
+  guard's 7,200 s limit twice on a busy host: 7,207 s at 11:49, in its last seed, and 7,268 s at 17:45, in its second.
+  No check failed; the corpus matrix passed both times (369 checks, 0 mismatches). In run 2, on a quieter host, the
+  same step took 3,485 s.
+- **Read:** the gate (`rust/scripts/verilog_2005_conformance_gate.sh:221`) first runs `make focus_systemverilog`. Its
+  rule `$(SYSTEMVERILOG_PARSER): $(SYSTEMVERILOG_JSON) $(RUST_AST_PIPELINE)` (`rust/Makefile`) regenerates the parser
+  when the debug `ast_pipeline` binary is newer. The gate then builds that binary (`:223`), so the binary is always
+  newer than the parser it just wrote, and the next run regenerates again. Measured: the parser written at 15:50:01 with
+  unchanged bytes (`b610fb70068d`, the pin), `rust/target/debug/ast_pipeline` at 15:55:05. The release library's
+  dep-info lists `generated/systemverilog_parser.rs`, so each regeneration recompiles the library, debug and release:
+  a 13 GB footprint, and 70 min under swapping that day.
+- **The repair, to decide with a measurement:** the generator writes its output only when the bytes differ, keeping the
+  mtime (for every family, not only SystemVerilog), or the rule depends on the generator's sources rather than its
+  binary. Either way the gate's step then costs its seeds, not a recompile. A `rust/Makefile` edit owes the
+  reproducibility rebaseline.
+- **Tier.** Tooling; no parser byte moves. After SystemVerilog `1.0.257`'s commit.
+
+### ⛔ `.213` — `todo` (ENGINE tier, the semantic runtime; opened 2026-12-28 from GRAMORPH's observation) — `resolve_path` scans every fact for each scope it walks
+
+- **Observed by GRAMORPH 2026-12-28** while trying a C grammar on `69e394208`. A preprocessed C file declares thousands
+  of names and asks about nearly every identifier. It is an observation, not yet a report.
+- **Read at `182d40a3b`:** `resolve_path` (`semantic_runtime.rs:4525`) walks the active scope chain outward, and at each
+  scope `find_fact_position_by_name_in_scope` (`:4562`) runs `self.facts.iter().position(…)` over every fact of the store.
+  A question costs the open scopes times the facts. `has_fact` already answers from `FactIndex` (`:3821`, by kind and name,
+  open scopes only for a kind declared `visibility: lexical`), but `has_fact` cannot read an attribute, and it does not
+  give the innermost declaration, so it cannot answer a question about shadowing. `resolve_path` can.
+- **The repair, to measure first:** answer the per-scope lookup from an index keyed by scope and name, keeping the first
+  match in insertion order, so every answer stays byte-identical. Measure on a file with thousands of names (GRAMORPH's
+  C trial) before and after.
+- **Tier.** ENGINE, the shared runtime: both backends, no generated byte moves. After SystemVerilog `1.0.257`'s commit.
+- **GRAMORPH's numbers, 2026-12-28** (its C23 grammar, at PGEN `69e3942`, interpreter on an M4 Pro; repeated by
+  `scripts/run c-scale` in its repository, not yet here): the time grows with the square of the number of
+  declarations, on both backends. 8,000 typedef names, each used once, in 273 KiB: 6.6 s, against 2.5 s when the uses
+  are a plain word. 16,000 names: 23 s against 7 s. The repair's measurement repeats this pair on both backends.
+
+### ⛔ `.212` — `todo` (ENGINE tier + specification; opened 2026-12-28 from GRAMORPH's observation) — a composed predicate with no answer lets its branch pass, and the specification does not say so
+
+- **Observed by GRAMORPH 2026-12-28** on `69e394208`: `@predicate_def: { name: names_a_type, args: [n], body:
+  "resolve_path($n, '.', 'names').attribute('names') == 'type'" }` lets its rule pass when the path does not resolve.
+  Written as `resolve_path(…) && resolve_path(…).attribute(…) == 'type'`, it refuses as intended.
+- **Read at `182d40a3b` (not run here):** `eval_predicate_value` (`semantic_runtime.rs:6209`) gives no value for an
+  attribute of an unresolved path, so the comparison and the whole body give no answer (`eval_predicate_expr`, `:6131`;
+  "indeterminate", `:6099`). The generated parser's `None => {}` arms (`ast_based_generator.rs:3471`, `:3582`, `:5775`)
+  read no answer as no signal, and the branch is not blocked. A test pins that on purpose for SystemVerilog's
+  `receiver_is_array` with an unknown receiver (`semantic_runtime.rs:12094`). The interpreter's arm is not read yet.
+- **The gap:** `PGEN_ANNOTATION_NORMATIVE_SPEC.md` says nothing about it under `@predicate` (point 11). For another
+  construct it says the opposite: "a question that has no answer" gives `if_not` (line 418). A grammar's author cannot
+  learn the rule except by trying, and a typedef test written the short way accepts every unknown name.
+- **To decide, after measuring:** count the guards of the tracked grammars that ever meet no answer, on both backends.
+  Then choose between stating the rule as it is, with a `--lint-grammar` warning on a comparison whose operand can have
+  no answer, and making no answer block the branch, which would move SystemVerilog's `receiver_is_array` and must be
+  read in its corpus first. Either way the specification and the book state the rule with this example.
+- **Tier.** ENGINE and specification. After SystemVerilog `1.0.257`'s commit.
+- **A grammar pays for it, 2026-12-28:** GRAMORPH's C23 grammar writes `is_declared` as `resolve_path(...) &&
+  resolve_path(...).attribute('kind') == $kind`; its first half is there only because an attribute of an unresolved
+  path has no answer and lets the branch pass.
+
+### ⛔ `.211` — `todo` (ENGINE tier, the interpreter; opened 2026-12-28 from GRAMORPH's report) — with `@default_profile`, each lookahead of each input recomputes the whole grammar's profile table
+
+- **Reported by GRAMORPH 2026-12-28** (its report `profile-analysis-per-input`, at its pin `69e394208`). Verdicts and trees
+  are right; only the interpreter's time is wrong. A generated parser asks nothing like this while it reads.
+- **Read at `182d40a3b`:** `negative_lookahead_is_vacuous_here` (`parse_harness_interpreter.rs:2531`) memoizes its answer
+  per lookahead body and profile. On each miss, `compute_negative_lookahead_vacuity` rebuilds the profile context
+  (`extract_profile_context`, `compile_default_profile`), sorts every rule name, and calls
+  `profiles_making_node_unsatisfiable` (`grammar_wellformedness.rs:2113`). That function runs the `compute_sat_by_profile`
+  fixpoint over every rule and profile. The memo lives in the interpreter of one input, so the table is rebuilt once per
+  distinct lookahead body, for every input. A `@default_profile` alone makes the declared set non-empty, so the early
+  return (`declared.is_empty()`) never fires, even where no rule carries `@profiles`.
+- **Reproduced 2026-12-28** with GRAMORPH's `reproduce.sh` on the debug `ast_pipeline` of `182d40a3b`'s sources: a
+  grammar of N rules `!"b" "a"` read on N letters takes 0.41 s, 2.59 s and 9.28 s for N = 100, 200 and 400 with
+  `@default_profile`, against 0.00 s, 0.00 s and 0.04 s without it (exit 1). The cost grows faster than the grammar.
+- **The repair, decided:** compute the per-profile table once for a grammar and keep it for every lookahead and input; the
+  answers stay byte-identical by construction. Not the early return "no rule has `@profiles`": it would also answer
+  "not vacuous" for a body that no profile can satisfy for a reason of its own. Whether that case is reachable is not
+  read, so it is no repair. Proof: the reproducer exits 0, and every interpreter suite gives the same verdicts and trees.
+- **Tier.** ENGINE, interpreter only; no generated byte moves, so no chain is owed. It lands with `.205` after SystemVerilog
+  `1.0.257`'s commit, and GRAMORPH gets the full SHA so it can run its script before it moves its pin.
+
+### ⛔ `.210` — `todo` (ENGINE tier, profile directives; opened 2026-12-24 from GRAMORPH's question) — an alias spelling may not hold a dot, so `"lua-5.4"` is refused
+
+- **Reported by GRAMORPH 2026-12-24** at its pin `69e394208`: `@profile_alias: { "lua-5.4": lua_5_4 }` is refused by
+  `--lint-grammar` (rc 1) and by `--interpret-parse`: "alias 'lua-5.4' is not an identifier-shaped spelling (ASCII
+  alphanumerics, '_', '-')". `"lua5.4"` is refused too; `"lua-5-4"` is taken.
+- **Read at `182d40a3b`:** `is_identifier_shaped_profile_name` (`semantic_runtime.rs:1636`) is one character class
+  for `@default_profile`, the profile names and the alias spellings. A profile name is a name of the grammar; an alias
+  is only a spelling a caller may request (`set_grammar_profile`, `--profile`), and a version spelling with a dot
+  (`lua-5.4`, `python-3.15`) is what an alias is for. Refusing it restates a missing character as a limit.
+- **The repair, decided:** alias spellings also take `.`; profile names and `@default_profile` keep their class. The
+  specification (`PGEN_ANNOTATION_NORMATIVE_SPEC.md`, `@profile_alias`) states each class exactly, with the test of
+  both directions. `rust/src` only, no generated byte moves for the tracked grammars (none has a dot); it lands with
+  `.205`, after SystemVerilog `1.0.257`'s commit.
+
+### ⛔ `.209` — `todo` (documentation tier, the platform book; opened 2026-12-24 from GRAMORPH's question) — no page says what a grammar must pass before PGEN takes it in
+
+- **Found 2026-12-24.** GRAMORPH has six annotated grammars (JSON, TOML 1.1, Lua 5.4, Scheme data, Go 1.27, Python
+  3.15) and asked which checks beyond `--lint-grammar` a grammar must pass before PGEN takes it in. No page of
+  `docs/book/src/` says it (searched for "new grammar", "adding a grammar"). The checks a shipped grammar holds today are
+  spread over the certification page (every rule witnessed or proven), the dual-run of the two backends, the generated
+  reproducibility baseline and the families' contracts.
+- **The repair:** one page of the platform book that lists them in order, with the command for each that a grammar's
+  author can run on their own side. Taking any of the six grammars in is the director's decision (their licence is not
+  yet settled), so the page describes the checks and takes in nothing.
+
+### ⛔ `.208` — `todo` (ENGINE tier, the semantic store's predicates; opened 2026-12-24 from GRAMORPH's question) — a grammar cannot ask "is this name not yet defined in this scope"
+
+- **Asked by GRAMORPH 2026-12-24:** for a name defined twice (a TOML key or table, a Lua label), should a grammar use
+  `@emit_fact` with `lacks_fact` in one scope, and is that safe when an alternative that emitted a fact is abandoned?
+- **Read here 2026-12-24 on the interpreter** (`rust/target/rel257_try2/bin/debug/ast_pipeline G --interpret-parse F`,
+  grammars in `rust/target/eng171/eus206/dup/`):
+  1. `has_fact_in_current_scope` asks the innermost open scope, and has no complement. A `@predicate_def` cannot negate
+     it: `body: "!has_fact_in_current_scope(key, $k)"` refuses the grammar at load, "V-QDEF-3 violation —
+     `has_fact_in_current_scope` is not a built-in predicate primitive (composable primitives: has_fact,
+     fact_attribute_equals, latest_fact_attribute_equals, fact_count_at_least, resolve_path,
+     name_stands_at_another_number, next_number_bears_another_name)". `lacks_fact` on a kind declared
+     `visibility: lexical` asks every open scope, so an inner scope would see the names of the scopes around it.
+  2. With `lacks_fact` (args `[defined, $1]`, `phase: post`) on `key := /[a-z]+/ -> $1`, every text was refused at
+     byte 4 (`accepted=false furthest_position=4`, five texts, the valid ones included), with or without the
+     template, with or without the scopes, under `visibility: lexical` and `store` alike. Without the predicate the
+     grammar accepts them (`accepted=true furthest_position=12`). Read through a rule instead (`key := word -> $1`,
+     `word := /[a-z]+/`), the same predicate works: `[a] x=1 y=2` accepted, `[a] x=1 x=2` refused at 8, sibling
+     tables `[a] x=1 [b] x=2` accepted, `x={y=1;y=2;}` refused at 11 (`dup10.ebnf`). So a predicate argument `$1` on a
+     rule whose element is a regular-expression token makes the gate refuse. Root cause not yet read; both backends.
+     GRAMORPH found a second shape the same day: an `@emit_fact` and a post `lacks_fact` on the same rule, where the
+     rule sees the fact it has just emitted and refuses every text; with the question on an inner rule it works.
+  3. `@emit_fact` with a positional name on a rule that returns an object is refused (`name: $1` gives
+     `accepted=false furthest_position=6`; `name: $key` does not): `.201`.
+- **The repair, to decide after item 2:** a complement of `has_fact_in_current_scope`, paired as `in_scope_kind` /
+  `not_in_scope_kind` are, so that "defined twice in this scope" needs no negation wrapper. On rollback the book
+  states that a rolled-back region takes its facts with it (`semantic-store.md`, §2); it is read again on the
+  duplicate-name grammar on both backends before the leaf closes.
+
+### ⛔ `.207` — `todo` (ENGINE tier, return templates; opened 2026-12-24 from GRAMORPH's report `lone-optional`) — an optional part alone in its alternative gives its value inside one list more than the same part beside another
+
+- **Found by GRAMORPH 2026-12-24** at its pin `69e394208` (its repository,
+  `upstream-bug-reports/pgen/lone-optional/`: `lone-optional.ebnf`, `README.md`, `reproduce.sh`), on both backends.
+- **Reproduced here 2026-12-24** on the interpreter (`rust/target/rel257_try2/bin/debug/ast_pipeline G --interpret-parse
+  F --interpret-parse-ast-json`, a debug build of `182d40a3b`'s sources; grammar copied to `rust/target/eng171/eus206/lone/`).
+  With `list := one ("," one)* -> [$1, $2::2*]` and `one := /[a-z]/ -> {letter: $1}`, on `a,b|a,b|a|a`
+  (`accepted=true furthest_position=10`):
+
+  | Rule | `value` |
+  | --- | --- |
+  | `a := list? -> {value: $1}` | `[[{"letter": "a"}, {"letter": "b"}]]` |
+  | `b := "" list? -> {value: $2}` | `[{"letter": "a"}, {"letter": "b"}]` |
+  | `c := one? -> {value: $1}` | `[{"letter": "a"}]` |
+  | `d := "" one? -> {value: $2}` | `{"letter": "a"}` |
+
+  On `|||` (each optional missing) all four give `[]`.
+- **Against the specification:** point 4 of `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` gives an optional that
+  matched its value and one that did not `[]` (case `p15s`: `"spread": "true"` beside other parts). It makes no
+  exception for a part alone in its alternative. So `a` and `c` are wrong: a part that matches the empty text (`""`)
+  changes the tree. Root cause not yet read: the next step is the template resolution of a body of one element, on
+  both backends.
+- **Reach, a rough count** (rules split with a regular expression, not read through the EBNF frontend): two templates of
+  the ten grammars have the form, both in `grammars/systemverilog.ebnf`: `packed_dimension_list_v2005 := (
+  packed_dimension )? -> $1` and `port`'s `( port_expression )? -> {kind: "expression", expr: $1}`. A repair moves
+  their trees, so it is a SystemVerilog shape change with a schema step, read on the corpus. It lands with `1.0.258`.
+  The count is redone through the frontend before the repair.
+- GRAMORPH is not blocked: its checks refuse a rule of this form.
+
+### ⛔ `.206` — `todo` (ENGINE tier, the semantic store; opened 2026-12-24 from GRAMORPH's report `reopened-scope`) — a scope opened again from the same content gets a new epoch, so the second alternative reads everything inside again, and the time doubles per level
+
+- **Found by GRAMORPH 2026-12-24** at its pin `69e394208` (its repository,
+  `upstream-bug-reports/pgen/reopened-scope/`: `README.md`, three grammars and `reproduce.sh`). Both backends give the
+  right verdicts; only the time is wrong.
+- **Reproduced here 2026-12-24** with the three grammars copied to `rust/target/eng171/eus206/`. The interpreter
+  (`rust/target/rel257_try2/bin/debug/ast_pipeline G --interpret-parse F`, a debug build of `182d40a3b`'s sources)
+  read `n` opening brackets, `a`, `n` closing brackets and a line end; every reading `accepted=true`:
+
+  | Grammar | 4 | 8 | 10 | 12 | 13 | 14 |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | `one-opener` (two alternatives of `value` begin alike, one alternative of `term` opens the scope) | 0.15 s | 0.05 s | 0.05 s | 0.06 s | 0.05 s | 0.06 s |
+  | `two-openers-no-question` (two alternatives of `term` open it, no rule asks for it) | 0.08 s | 0.08 s | 0.05 s | 0.06 s | 0.06 s | 0.05 s |
+  | `two-openers` (two alternatives open it, `line_in_bracket` asks `in_scope_kind`) | 0.07 s | 0.08 s | 0.27 s | 1.57 s | 3.99 s | 8.50 s |
+
+  From 10 to 14 brackets `two-openers` grows about 2.2 times per bracket. GRAMORPH measured the generated parser
+  (debug) doubling the same way, 0.25 s at 12 brackets and 4.14 s at 16.
+- **Root cause, read at `182d40a3b`.** The memo replays a result that read the store (a predicate) only while the
+  store's write epoch is the one it was stamped with (`memoized_call`, `parse_harness_interpreter.rs:1486`).
+  `open_scope` gives the store an epoch never handed out before (`semantic_runtime.rs:5467`, `fresh_write_epoch`
+  `:4223`). A rollback restores the checkpoint's epoch (`:5095`, `.111`), so the second alternative of `term` starts
+  from epoch E0 again. But its own `open` opens the same scope from the same content and gets a new epoch E2, where the
+  first alternative's opening had E1. So every result stamped inside the first opening (the inner `value`, which asked
+  the predicate through `gap`) is stale inside the second and is read again: twice per level, `2^n` in all.
+  `one-opener` opens the scope in one alternative only. In `two-openers-no-question` nothing reads the store, so no
+  result carries a stamp. The generated parsers link this runtime (`generated/systemverilog_parser.rs` holds no
+  `open_scope`), so both backends share the cause.
+- **The repair, to decide on a measured design:** a mutation's epoch becomes a function of the epoch before it and of
+  the mutation itself, kept in a table, so that the same mutation applied to the same content gets the same epoch.
+  This keeps `.111`'s meaning, one epoch for one content: the content before is the same (same epoch), and the
+  mutation is the same and deterministic, so the content after is the same. The six sites that take a fresh epoch are
+  `apply_delta` (`:4828`), `apply_delta_elsewhere` (`:4890`), `open_scope` (`:5467`), `close_scope` (`:5540`),
+  `emit_fact` (`:5555`) and `push_fact_record` (`:5611`). Each one's key must name its whole mutation (the scope's
+  kind and name; the fact; the delta), or two different contents would share an epoch. A unit test pins that case.
+- **Owed before it closes:** the three grammars as a test on both backends (time linear in `n`, verdicts unchanged);
+  every family's corpus lanes with no verdict moved; the speed of every parser read before and after. How often
+  SystemVerilog meets the pattern is not measured.
+- **Cost:** `rust/src` only, and no generated parser's bytes move. It does change how every grammar with scopes runs,
+  so it lands with a measured release, SystemVerilog `1.0.258`, with `.203`. GRAMORPH is not blocked: its grammars let
+  one alternative open each bracket.
+
+### ⛔ `.205` — `todo` (ENGINE tier, the interpreter; opened 2026-12-24 from GRAMORPH's request) — a caller can raise the interpreter's depth ceiling, and the parse stack grows with it
+
+- **Asked by GRAMORPH 2026-12-24**, measured at its pin `69e394208` with its grammar of whole Python files, calling
+  `interpret_parse_gen_ast` on a thread of 256 MiB. CPython accepts 200 brackets inside each other and 149 nested
+  formatted strings. At 200 levels of `a(b=…)`, `(a, …)`, `(lambda: …)` and `(a if b else …)`, the interpreter returns
+  `Resource` (no verdict); it reads 150 levels of each. At 150 levels of `f'{…}'` it returns `Resource`; it reads 90.
+  Python's ten or so precedence levels make each bracket cost ten or more rule entries, so the fixed 2000 entries
+  (`INTERPRETER_DEPTH_LIMIT`, `parse_harness_interpreter.rs:88`) end the reading first. Nothing of GRAMORPH's is blocked. With return annotations its Python grammar reaches the ceiling at 132
+  nested brackets on the interpreter, where the grammar without them read 220 (GRAMORPH, 2026-12-24).
+- **Read at `182d40a3b`, not yet run here.** The ceiling is set once, `max_depth: INTERPRETER_DEPTH_LIMIT` (`:622`).
+  The stack is sized for it, `INTERPRETER_STACK_BYTES` = 128 MiB (`:402`: 35,707 KiB measured for 2000 entries of
+  `nested` on a debug build, times three and a half). `:87`'s comment already says that a later setting keeps 2000 as its
+  default. `InterpretOptions` (`:166`) has no depth field, and `interpret_parse_gen_ast` (`:309`) takes its arguments
+  in order, so a new argument would break every caller.
+- **The repair, decided:**
+  1. A depth field in `InterpretOptions` (`None` = 2000), and an `interpret_parse_gen_ast` form that takes the same
+     limits while the current signature stays as it is.
+  2. The dedicated parse stack scales with the ceiling: `INTERPRETER_STACK_BYTES × ceiling / 2000`, never below
+     128 MiB. A ceiling of 0 is refused as a setup error, with its value.
+  3. The CLI's `--interpret-parse` gains the same setting.
+  4. Tests: a text one entry under a raised ceiling is read and one over returns `Resource` with that limit; the
+     default path stays byte-identical (the `.177` and `.187` tests unchanged).
+  5. `parse-harness.md` (the "not configurable" sentence, `:301`) and the rustdoc follow.
+- **Cost:** the interpreter only, so no generated parser moves and no emission chain is owed. It lands after
+  SystemVerilog `1.0.257`'s commit (no `rust/src` edit while that chain runs), before `.203`.
+- **Also reported, to measure here:** on both backends, alternatives that begin alike (`x := a "?" a | a`) cost no
+  extra time however deep the text nests. But two alternatives that each open the same scope double the time at each
+  level, when the inside asks for that scope. GRAMORPH offered small grammars for both; asked for 2026-12-24. They are
+  read on both backends here before this leaf closes, and a doubling becomes its own leaf.
+
+### ✅ `.204` — `done` 2026-12-24 (gate tier, the SystemVerilog stimuli gate; opened 2026-12-24 by the SystemVerilog `1.0.257` ceremony) — the closed-loop residual counted what the replay missed, not what the loop left unwitnessed
+
+- **Found 2026-12-24, 12:44.** The ceremony's `mirror_sv_stimuli_quality_gate` stopped after 4,100 s:
+  `profile '2023' closed-loop residual REGRESSED: 2 > pinned ceiling 0`. The two targets were
+  `branch::config_rule_statement::root#4` (`cell_clause use_clause semi`) and `branch::use_clause::root#1`, both with
+  `reason=never_selected`. `sv_2017` read 0.
+- **Reproduced.** `docs/tasks/artifacts/sv_exh_proof/run_closed_loop_replay_stage.sh 2023` on the gate's own inputs and
+  binary (13:16, 1,654 s, 160 MB) gave residual 2, and the gap report and stimuli were byte-identical (`cmp`) to the
+  gate's.
+- **Not the generator, and not the grammar on that path.**
+  - The release changes none of the rules from `systemverilog_file` to `config_rule_statement`, `cell_clause`,
+    `use_clause` or the identifiers under them (`git diff` of `grammars/systemverilog.ebnf`).
+  - Generating straight from `config_rule_statement` and from `use_clause` under `sv_2023`
+    (`--generate-stimuli --entry-rule …`, 40 samples each) produced all five alternatives and both alternatives, with no
+    failure.
+- **Root cause, read from the gate's files.**
+  - The replay is steered by `--target-report-input` at the initial gap's targets only. The initial gap holds every
+    reachable target the eight initial samples missed: 3,311 = (1,737 − 27) branches + (1,653 − 52) rules.
+  - Under `sv_2023` one of the eight initial samples is a config declaration, `config WsY; … ;cell\foo use\foo ;
+    endconfig`. Its coverage file reads `config_rule_statement::root` selected `[0, 1, 0, 0, 1]` and `use_clause::root`
+    `[0, 1]`, so both branches were witnessed and neither is in the initial gap.
+  - The replay was therefore never aimed at them, and its own draws decided. It picked `config_rule_statement` 13 times
+    (`[3, 3, 5, 2, 0]`) and `use_clause` twice (`[2, 0]`), and never the two branches. The odds of missing alternative #4
+    in 13 uniform draws are (4/5)^13 ≈ 5.5 %.
+  - The gate counted the replay's whole gap as the residual (`sv_stimuli_quality_gate.sh`, `replay_target_count`). A
+    target the loop did witness thus read as a regression, and the reading moved with the initial stage's random stream.
+    Between the `1.0.256` run of 2026-12-21 (`rust/target/eng171/cl256/h2023.log`) and today's, both the grammar and the
+    binary changed. That run's replay resolved 1,567 of 3,303 targets in its 5,000 attempts, today's 1,286 of 3,311.
+- **The class beyond today's run.** The candidate count was run over every stored replay run on disk that has its
+  initial gap beside it (24 runs). It differs from the raw count on 3 runs, each only by targets the initial stage
+  witnessed:
+  - today's `sv_2023`: 2 → 0 (the two branches above);
+  - `stimuli_cross_family_platform_gate`'s `sv_2017`: 2 → 0 (`rule::parseable_source_item`, `rule::semi`);
+  - `sv_failure_context_contract_gate`'s `sv_2017`: 63 → 62 (`branch::timeunits_declaration::root#1`).
+
+  Every run at the pinned configuration from the CI mirror (`sota_exit_gate`) reads 0 → 0.
+- **Repair (gate tier, `rust/scripts/sv_stimuli_quality_gate.sh`).**
+  - `closed_loop_residual_count` counts a replay-gap target only when the initial gap listed it too: a target the loop
+    aimed at and did not close. The ratchet's verdict, its messages, `closed_loop_replay_targets_total` and the
+    manifest's `residual_count` and `targets` read that count.
+  - The raw replay debt is kept. It still feeds the non-increasing check, the summary reports it as
+    `closed_loop_replay_debt_total`, and each manifest profile carries it as `replay_debt_count` with
+    `witnessed_by_initial_only`.
+  - A self-check runs at every gate start, beside the ratchet's (`closed_loop_residual_count_self_check`), on six
+    fixture pairs. It refuses with exit 2 on a miss.
+  - The pins stay `2017: 0`, `2023: 0`, and no ceiling is raised. The count drops only targets the initial stage
+    witnessed.
+- **Why not the generator.** Re-aiming the replay at every reachable target would spend its 5,000 attempts on targets
+  the loop already holds. Subtracting the initial coverage inside the generator's gap report is the same count, moved
+  into `rust/src`, at the cost of the whole re-derivation chain.
+- **Why not VHDL too.** `vhdl_stimuli_quality_gate.sh` reports the same raw `closed_loop_replay_targets`, but no ratchet
+  reads it. Its non-increasing check compares the raw replay debt with the initial debt, a different question, and it
+  keeps that meaning.
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — the replay stage alone reproduced the gate's residual 2, with gap and stimuli
+    byte-identical to the gate's.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: the residual counted the replay's whole gap, while the replay is aimed only at
+    the initial gap, so a target the initial stage witnessed read as residual whenever the replay's own draws missed
+    it. WHERE: `sv_stimuli_quality_gate.sh`, the `replay_target_count` that fed the verdict. Instruments: the gap reports'
+    `targets` and the coverage files' `branch_groups` `selected_counts` (initial and replay, both profiles); the
+    generator straight from each rule (`--generate-stimuli --entry-rule`); and the interpreter, which confirms that the
+    initial sample takes both branches: `--interpret-parse` of the `sv_2023` sample `config WsY; … ;cell\foo use\foo ;
+    endconfig` on the release's debug interpreter gives `INTERPRET-PARSE: … profile='sv_2023' input_bytes=67
+    accepted=true furthest_position=66`, and its tree holds `rules: [{kind: "cell_use", clause, body: {library, name,
+    config}}]`: branch #4 of `config_rule_statement` and branch #1 of `use_clause` (read 2026-12-24, after the fix).
+  - [x] **FIX** — the count above. The self-check passes on the fixtures, and a mutant that counts raw is refused (3 of
+    6 controls missed, exit 2). On the stored runs it reads 0, 0, 0 and 62, as the census above.
+  - [x] **ADDRESSED (verified)** — the ceremony reran `mirror_sv_stimuli_quality_gate` (13:22:59 to 14:30, 4,029 s):
+    `✅ SystemVerilog stimuli closed-loop quality gate passed`, `closed_loop_replay_targets_total: 0`,
+    `closed_loop_replay_target_ceiling_status: enforced`, profiles checked 2/2. `sv_2023` reads residual 0 with
+    `replay_debt_count` 2, and its `witnessed_by_initial_only` names the two branches.
+  - [x] **NO REGRESSION** — the generation did not move: the rerun's `sv_2023` replay gap report (JSON and text), coverage
+    and stimuli are byte-identical (`cmp`) to the stopped run's (`rust/target/eng171/sv257/stimres/rep2023a`).
+    `sv_2017` reads residual 0 and debt 0, as before. Shadow parser rejections 0, acceptance 100.00 %,
+    `parse_full_pass_ratio_percent: 100`. The self-check missed no control. Every other gate that drives this script
+    reads only the summary's `closed_loop_replay_targets_total` and only to report it (`sota_exit_gate.sh:1551`,
+    `stimuli_cross_family_platform_gate.sh:200`).
+  - [x] **LOCKSTEP** — the gate, `docs/book/src/stimuli-and-quality.md` (*What the residual counts*, the manifest's two
+    new fields, the definition at the top of the ratchet section), this leaf, `docs/TASK_TREE.md`, the release's
+    `CHANGES.md` lines.
+
+### ⛔ `.203` — `todo` (ENGINE tier; opened 2026-12-24 from GRAMORPH's report `reserved-rule-names`) — a rule named `count` or `names` gives a generated parser that does not compile
+
+- **Found by GRAMORPH 2026-12-24**, measured at its pin `69e394208` (its repository,
+  `upstream-bug-reports/pgen/reserved-rule-names/`: three grammars and `reproduce.sh`). A grammar with a rule `names` or
+  `count` generates a Rust parser that stops at `rustc` with E0592. The generator exits 0 without a message, and the
+  interpreter takes the grammar, so the two backends disagree about a valid grammar.
+- **Read at `182d40a3b`, not yet run here.** `generate_rule_constants` (`ast_based_generator.rs:1480`) names each
+  rule's id `RULE_<key>`, the key being `rule_constant_key` (`grammar_wellformedness.rs:858`, the name uppercased). The
+  same impl emits `RULE_COUNT` (`:1537`) and `RULE_NAMES` (`:1541`). A rule `count` gives a second `RULE_COUNT`, and a
+  rule `names` a second `RULE_NAMES`. `.91`'s arm groups rules by the key among themselves, so it cannot see a clash
+  with the generator's own names.
+- **The repair, decided:** the generator's own constants leave the `RULE_` space (for example `RULES_COUNT` and
+  `RULES_NAMES`, whose fifth character is not `_`), so every rule name stays legal. Refusing `count` and `names` would
+  restate the defect as a limit of the grammar language. With it:
+  1. a census of every other name the generator derives from a rule (the `parse_<rule>` methods and the like) against
+     the fixed names of the same scope, by the same reasoning;
+  2. a test that generates and compiles a grammar with rules `count` and `names`, and the interpreter on the same text,
+     so that the two backends are compared on it;
+  3. `.91`'s generator assertion extended to the fixed names, so a clash that remains fails at generation with the
+     rule's name.
+- **A second shape, reported by GRAMORPH 2026-12-24** (the same folder's `README.md`): the generator refuses a rule
+  `match_statement` beside a rule `statement`, because the cascade emits `cascade_match_<rule>` for `statement`, which
+  is the name of `match_statement`'s own function. `build_` and `build_value_` are checked the same way. Here the
+  generator refuses with a clear message naming the rule, but the interpreter takes the grammar, and `match_statement` is
+  a likely name. The census of item 1 covers these prefixes (`cascade_match_{}`, `cascade_build_{}`, `build_{}`): every
+  derived name leaves the space of rule names, so that a refused name becomes legal too.
+- **Cost:** it moves the bytes of every generated parser, so it lands with the next emission chain (SystemVerilog
+  `1.0.258`), not on its own. GRAMORPH has renamed its rule and waits on nothing.
+
+### ⛔ `.202` — `todo` (ENGINE tier; opened 2026-12-23 from the pins pre-screen of SystemVerilog `1.0.257`'s candidate) — a guard on a rule with one alternative is dropped without a word
+
+- **Found 2026-12-23.** The candidate's `.24` (`SV-AST-SHAPE-FIDELITY.24`) wrote the typedef guard of
+  `non_typedef_undeclared_scope` inline after `:=` with `phase: branch`, on a rule with one alternative. Two pins that
+  must be refused were accepted: `invalid_typedef_name_as_package_scope.sv` (`typedef int T; … T::VALUE`) and
+  `invalid_block_typedef_scope_chain.sv` (`T::P x;`), on `sv_2017` and `sv_2023`. HEAD refuses them at bytes 45 and 674.
+- **Reproduced on a grammar of ten lines**
+  (`docs/tasks/artifacts/engine_universal_services/eus202_single_alt_predicate/`, `run.sh`; the interpreter,
+  `ast_pipeline` `5241b5d58075`). The guard is `lacks_fact_attribute_equals(type_name, …, declaration_family, typedef)`.
+  A guard that works refuses `t x;u x::v;` at byte 6 and accepts `t x;u y::v;`.
+  - Dropped: written after `:=` with `phase: branch`; after `:=` with `phase: post`; on the line above the rule with
+    `phase: branch`. Each accepts both texts.
+  - Kept: on the line above the rule with `phase: post`; after `:=` with `phase: branch` on the first of two
+    alternatives (the second never matches). Each refuses the first text at 6 and accepts the second.
+  - On the SystemVerilog candidate: a second alternative that never matches (`gx1`) gives both pins back HEAD's
+    refusal at 45 and 674; the inline `phase: post` form (`gx2`) does not.
+- **Not yet measured:** the generated parser. The interpreter is held equal to it by the suites, but no suite has a
+  rule of this shape.
+- **What the standard of the annotations says.** `docs/reference/PGEN_ANNOTATION_NORMATIVE_SPEC.md` (branch-phase
+  scope, `BRANCH-PREDICATE-LOCALITY.2`): a rule-level `phase: branch` predicate gates every alternative of the rule's
+  choice; an inline one at the start of an alternative gates that alternative. A rule without a choice is not named, and
+  nothing reports that the guard is not applied.
+- **Census** (`census.py` in the bundle, a text scan checked on the five forms above and on the candidates): 0 rules
+  in the 18 tracked grammars carry a dropped form. No released parser holds a dropped guard. The candidate's rule was
+  the only one, and the candidate now writes it above the rule with `phase: post` (`g_final4`).
+- **To do.**
+  1. Read the generated parser on the five forms (`docs/tasks/artifacts/annotation_contract/both_backends.py`).
+  2. Decide: the engine applies such a guard to the rule's one alternative, which is what the author wrote, or the
+     annotation validator refuses it with a code that names the rule. Either way, never silent.
+  3. A test per form in the combinator or semantic suite, so that the two backends are compared on it.
+- **Schedule:** after SystemVerilog `1.0.257`'s release commits; no tracked grammar waits on it.
+
 ### ⛔ `.201` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 11) — a positional `@emit_fact` reference on a rule that returns an object does not resolve, so every text is refused
 
 - **Measured 2026-12-22 on both backends** (`docs/tasks/artifacts/annotation_contract/both_backends.py`, on the debug `ast_pipeline` `64513ede80ad` (the `-0236` tree); the
@@ -24345,7 +24765,7 @@ cross) and a new blocking doctrine.
   - [x] **LOCKSTEP** — the change, its tests, the annotation specification's *Typed Annotation Validator Contract*, this
     leaf, `docs/TASK_TREE.md`, `CHANGES.md`, `MEMORY.md`.
 
-### ⛔ `.189` — `todo` (ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 3) — an inline group's alternative takes its rule's branch template of the same index
+### ✅ `.189` — `done` 2026-12-29 (`PGEN-SV-AST-SHAPE-FIDELITY-0019`, released with SystemVerilog `1.0.257`, VHDL `1.0.12` and `rtl_frontend` `1.0.7`; ENGINE tier; opened 2026-12-22 from `ANNOTATION-CONTRACT` point 3) — an inline group's alternative takes its rule's branch template of the same index
 
 - **Found** 2026-12-22 while answering GRAMORPH's point 3 (`docs/tasks/ANNOTATION-CONTRACT.md`). The grammar is
   `x := "a" ("b" | "c") -> {f: $1, g: $2}`.
@@ -24445,13 +24865,41 @@ cross) and a new blocking doctrine.
       "<invalid_sequence_access>"}}`. The nested Or's alternative 0 applies the rule's template, and the rule applies
       it again. With a constant template the second application is invisible: `r := ("a" | "b") -> "x"` gives `"x"`.
       This is the census's 31 places under a constant or `$text` template.
-  - **The repair, prepared (not applied; no tracked source changes beside the mirror).** The edits below are written
-    as an anchored script under `rust/target/` (ignored); a dry run finds each of its ten anchors exactly once.
-    - Codegen, `generate_or_logic`: the three lookups of `branch_return_annotations[rule][idx]` gain
-      `.filter(|_| top_level)`.
-    - Interpreter: `parse_or` gains `top_level` (true from `parse_rule_body`, false from `parse_node`), and
-      `resolve_branch_annotation` takes it.
-    - The `-> $1` default for a single-element alternative is kept on both.
+  - **The repair, applied 2026-12-23** (written by four anchored scripts under `rust/target/`; every anchor found once).
+    - **Five lookups, not two.** The rule's template table `branch_return_annotations[rule][idx]` is read at every Or the
+      backends build, and each place now knows whether its Or is the rule's own:
+      - the interpreter's `parse_or` and `resolve_branch_annotation` (`rust/src/parse_harness_interpreter.rs`), with
+        `top_level` true from `parse_rule_body` and false from `parse_node`;
+      - the codegen's protocol emitter, `generate_or_logic`'s three lookups (`rust/src/ast_pipeline/ast_based_generator.rs`);
+      - the cascade emitter's `cascade_branch_transform` and its one-branch path in `mtb_build_or_logic`
+        (`ast_based_generator/cascade.rs`);
+      - the direct-value emitter's `dv_branch_value_expr`, called from `dv_or_value_expr` with that Or's `top_level`
+        (`ast_based_generator/cascade/value.rs`);
+      - the census that plans the last two, `resolved_branch_return_ast` and `collect_annotation_contexts`
+        (`rust/src/ast_pipeline/fusibility_census.rs`). The census must resolve each branch exactly as the emitters do, or
+        the plan and the emitted code drift apart; it now carries the same flag.
+    - **How the third was found.** The first build repaired the first two only. The interpreter's new test passed, and the
+      combinator suite's new case `choice_inline_group_takes_no_rule_template` failed: the generated parser still gave
+      `{"k":{"k":"<invalid_sequence_access>"}}` on `ax`. Its source showed the template in the derivation-tape arm of the
+      group's winner, which the cascade and direct-value emitters write, through the census's resolver.
+    - **A test that held the old rule.** The census test `direct_value_plan_nested_or_context_demotes_undecidable_spread`
+      (session #150) asserted that `list := (a | b)+ -> [$1*]` is demoted because `a`'s context takes `list`'s `[$1*]`.
+      That is the broadcast this leaf withdraws. It is now `direct_value_plan_nested_or_context_takes_no_rule_template` and
+      asserts that nothing is demoted. A new test, `eus189_a_nested_alternative_resolves_only_the_default`, pins the flags
+      and the resolver directly.
+    - **Comments that stated the old rule:** the census's audit comment, `grammars/ebnf.ebnf`'s note on `file_item`, and
+      eight notes of `grammars/systemverilog.ebnf` (in the release's candidate), now in the past tense.
+    - The `-> $1` default for a single-element alternative is kept on every backend.
+    - **Focused checks, 2026-12-23 08:34** (debug build of the repaired tree): the unit tests of the census, the cascade,
+      this leaf and the combinator coverage, 54 passed; the combinator suite, 2 passed, its new case clean on both
+      backends; the pin parser of the case holds one `invalid_sequence_access`, the rule's own fallback.
+  - **What the repair does not do.** It stops the template landing inside the group; the rule's own template still
+    reads the group as one value. VHDL's `exit_statement := kw_exit (kw_when expression | identifier (kw_when
+    expression)?)? semi -> {condition_or_label: $2}` therefore gives `exit when v > 0;` the keyword and the condition as
+    one list, `[[[], "when"], <the condition>]`, and `exit l;` `[[[], "l"], []]` (interpreter, 2026-12-23). The tree is
+    no longer corrupt and is still not the one a consumer wants, so `VHDL-0015` is repaired in the grammar, in the same
+    release: `{loop_label, condition}`, with `loop_label_ref := !kw_when identifier` (VHDL's `identifier` excludes no
+    keyword, so an unguarded `identifier?` took `when` as the label and the parse stopped right after it).
 - **This leaf owns `.96`.** `.96` (opened 2026-09-04) is the same defect. It was parked behind the SystemVerilog lane lock,
   which the director lifted on 2026-12-16. `.189` was opened without that search; `.96` closes with this leaf.
   `SV-AST-SHAPE-FIDELITY.23` planned to lift its two groups into named rules. The engine repair makes that edit
@@ -24463,14 +24911,39 @@ cross) and a new blocking doctrine.
 - **To do, in order.**
   1. ✅ The census of `systemverilog`, 2026-12-23 (above): 1,523 MB peak by `/usr/bin/time -l`, 89 s; the guard read
      1,337 MB and 92 s.
-  2. Locate the codegen's lookup and repair both backends together, since the interpreter mirrors the codegen. Pin the
-     repair on both with a combinator case.
-  3. If a shipped parser's tree moves, the repair is a release of that parser: an emission change owes the
+  2. ✅ Locate the codegen's lookup and repair both backends together, since the interpreter mirrors the codegen. Pin the
+     repair on both with a combinator case. Applied 2026-12-23 (above); five lookups, not two.
+  3. ✅ If a shipped parser's tree moves, the repair is a release of that parser: an emission change owes the
      re-derivation chain. Trees move in SystemVerilog, VHDL and rtl_frontend. The emitted parsers of `ebnf`,
      `systemverilog_preprocessor` and `regex` also have places, with no tree moved on the texts read; the chain's sweeps
      say whether one moves. SystemVerilog's release is `1.0.257`, with `SV-AST-SHAPE-FIDELITY.19` to `.25`: one chain.
+     **Read 2026-12-24**, `1.0.256`'s release probe against `1.0.257`'s
+     (`docs/tasks/artifacts/engine_universal_services/family_tree_sweep/`): VHDL 13,723 texts, verdicts 0, trees 39 (30
+     `exit`, 9 `sign`); `rtl_frontend` 133, verdicts 0, trees 4 (the member of `import p::*;`); the preprocessor 16,251
+     corpus files under `sv_2017`, regex 4,682 texts under `pcre2` and `relaxed`, JSON, `rtl_const_expr` and `ebnf`:
+     verdicts 0, trees 0. So VHDL and `rtl_frontend` are released (`1.0.12`, `1.0.7`, schema 3 → 4 each), and the
+     preprocessor and regex keep their versions with a maintenance note (their code changes; nothing a consumer reads).
 - **Neutrality.** The repair is in the engine only, with no grammar identifier.
 - **Owed to GRAMORPH** with the answer to point 3.
+- **Acceptance checklist (`TASK-ACCEPTANCE`):**
+  - [x] **REPRODUCE / ISSUE** — on the released parsers: VHDL `1.0.11` `v := +v;` gives `sign` a whole `binop_chain` object
+    holding `<invalid_sequence_access>`; `rtl_frontend` `1.0.6` `import p::*;` gives `{member: "<invalid_sequence_access>",
+    package: "<invalid_sequence_access>"}`; SystemVerilog `1.0.256` loses the variables of `randomize … with`; and the
+    two-rule grammar above through the interpreter.
+  - [x] **ROOT CAUSE (WHY + WHERE)** — WHY: an inline group's alternative looked up its rule's branch template by its own
+    index, so the group's alternative `#k` took the rule's template `#k`. WHERE: the rule's template table, read at every Or both
+    backends build: the interpreter's `parse_or` and `resolve_branch_annotation`, the protocol emitter's
+    `generate_or_logic`, the cascade and direct-value emitters, and the census that plans them (all named above). Read with
+    `ast_pipeline --interpret-parse` on the two-rule grammar, and with the census over the ten shipped grammars.
+  - [x] **FIX** — ENGINE tier, both backends, no grammar identifier: an inline group's alternative takes only its default.
+  - [x] **ADDRESSED (verified)** — `choice_inline_group_takes_no_rule_template` on both backends, and
+    `eus189_a_nested_alternative_resolves_only_the_default`; the released readings above give `[[], "+"]`, the member
+    `[[], "*"]` and the variables of `randomize`.
+  - [x] **NO REGRESSION** — the family sweep above (no verdict moved in any family, and no tree but the drafted ones);
+    the SystemVerilog chain (`SV-AST-SHAPE-FIDELITY.md`, the entry of `1.0.257`: raw verdicts byte-identical, the
+    adjudicator `unexplained=0`); clippy on the generated parsers (`GENERATED-CLIPPY-CORRECTNESS POLICY-ONLY PASS`).
+  - [x] **LOCKSTEP** — the contracts of SystemVerilog, VHDL, `rtl_frontend`, the preprocessor and the cross-family index;
+    their books; the ledger (`VHDL-0014`, `VHDL-0015`, `RTL-FE-0003` released); `CHANGES.md`; `docs/TASK_TREE.md`; `.96`.
 
 ### ⛔ `.188` — `todo` (ENGINE tier, contract; opened 2026-12-22 from `.177`) — the embedding API says a text was too deep with `E_PARSE_FAILURE`
 

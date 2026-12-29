@@ -16,6 +16,22 @@ two-alternative rule; `lifted.ebnf` lifts the group into the rule `step`. Same l
 verdict, different trees — and only the lifted one is right. Found by `SV-CORPUS-GRAD.3.41`
 (2026-09-04) while spelling `inside { … }` as a chain element of `expression_base`.
 
+## ⛔ Repaired by `ENGINE-UNIVERSAL-SERVICES.189` (2026-12-23): the outputs marked DEFECT below are history
+
+The trees below were read before the repair. On the repaired interpreter (the debug `ast_pipeline` of the `.189` tree,
+2026-12-23), every inline form gives its lifted form's tree, compared value for value:
+
+| Synthetic, input | Before (`ast_pipeline` of SystemVerilog `1.0.256`'s chain) | After `.189` |
+| --- | --- | --- |
+| `inline_alt.ebnf`, `a+b!` | `rest: [{"body": "+", "kind": "tagged"}, {"first": {"kind": "q"}, "kind": "chain", "rest": "<invalid_sequence_access>"}]` | `rest: [["+", "b"], {"kind": "q"}]`, the tree of `lifted.ebnf` |
+| `optional_alt.ebnf`, `C::m` | `scope: {"kind": "call", "name": "<invalid_sequence_access>", "scope": "C::"}` | `scope: "C::"` |
+| `optional_alt.ebnf`, `A.m` | `scope: {"body": "A", "kind": "tagged"}` | `scope: ["A", "."]`, the tree of `optional_alt_single_lifted.ebnf` |
+| `optional_alt_single.ebnf`, `A.m` | `scope: {"kind": "call", "name": ".", "scope": "A"}` | `scope: ["A", "."]`, the tree of its lifted form |
+| `unannot_alt.ebnf`, `A.m` | `element_0` is `{"body": "A", "kind": "tagged"}` | no `tagged` template in the envelope |
+
+So the lift these pages give as the fix is no longer needed for the template's sake; `TOOLBOX.md` §1.5d says what the
+census's sites mean since the repair.
+
 ## The OPTIONAL form reproduces too (`optional_alt.ebnf`, input `C::m` / `A.m`)
 
 ```bash

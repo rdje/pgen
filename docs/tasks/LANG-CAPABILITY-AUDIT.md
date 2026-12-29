@@ -4059,6 +4059,7 @@ priced `schedule:` lane addresses.
 | A9 | steering-surface GRANULARITY (gates every other axis) | `ANNOTATION-PLACEMENT`, `INLINE-ACTIONS`, `LEXICAL-ANNOTATIONS` | ✅ owned |
 | A10 | **Verilog-AMS / analog-mixed-signal as a TARGET LANGUAGE** (director 2026-08-28, new horizon goal) | `ENGINE-UNIVERSAL-SERVICES.64` — measurement + disposition only | ⏸️ **PARKED BY DESIGN, and the parking is the director's own**: *"a new long term goal, not now… following the first official release of the SV parser to NEXSIM"*. Behind the SV lane lock. ⭐ Not unowned — the leaf holds the measured starting point (**0** AMS tokens in `grammars/systemverilog.ebnf`, **0** gates/scripts naming one) so the row is a fact, not an aspiration. ⚠️ Standard (Verilog-AMS 2.4 / 1800-with-AMS / VHDL-AMS 1076.1) and whether Nexsim parses analog SOURCE at all are OPEN director/Nexsim scope calls |
 | A11 | **new target grammars named 2026-12-07** (director): `javascript.ebnf`, a reference that holds to the letter of ECMA-262, and candidates beside it (C, C++, Java, Julia, Dart, Rust, Lua; Go, Python, Ada, SystemRDL and other register formats, regex flavours as profiles) | no grammar leaf, by the director's sequencing; the candidates are columns of `.3c` | ⏸️ **PARKED BY THE DIRECTOR**: *"javascript.ebnf should be started after the existing parsers have been released."* None is chosen or ordered. What JavaScript forces is already in this register: P2-5 (parameterized productions), P2-7 (lexer modes) and A8 (adjacency, the standard's `[no LineTerminator here]`); cover grammars, contextual keywords and Unicode identifier classes are measured ✅ in `.3` (rows 9, 8 and 13). `PGEN-LANG-CAPABILITY-AUDIT-0030` |
+| A12 | **GRAMORPH writes the new grammars and PGEN uses them** (director 2026-12-29): *"You just use whatever EBNF it creates."* C is taken in; GRAMORPH writes JavaScript next, and the C preprocessor when the director asks it | `.12` (the C intake) | ⏳ `todo`, after SystemVerilog `1.0.257`; no push carries a GRAMORPH grammar before its licence is settled (its leaf `M8.2.2`) |
 
 **B. Priced roadmap rows** (`.4`) — the six with no owning leaf are the core of this leaf:
 
@@ -4183,3 +4184,32 @@ not mistake "no tree" for "forgotten"):
   capture, all three arms, **exit 0, 0 divergences**, 226 producer→consumer reads checked.
 - `docs/tasks/artifacts/lang_capability_audit/metagrammar_quote_probes.txt` — `.10.5`
   capture, **exit 0, 0 divergences**.
+
+### `.12` — take in GRAMORPH's grammar of C (`todo`, opened 2026-12-29 by the director's decision)
+
+- **The decision (director, 2026-12-29, verbatim):** *"I created GRAMORPH to offload EBNF creations to another project,
+  that is exactly what GRAMORPH is doing, so that you do not have to do it. You just use whatever EBNF it creates. So
+  yes, take the C grammar. I will ask GRAMORPH later to create the C preprocessor grammar too at a later time."* The
+  horizon card records it (`project_horizon_universal_parser.md`, 2026-12-29), register row `A12`.
+- **The file, as GRAMORPH gave it on 2026-12-28:** `.gramorph/grammars/c.ebnf` in its checkout (read-only from here),
+  52,404 bytes, 316 rules, SHA-256 `8aa3087f1347c85ac96644bf1f5ba26629d2d6f2b96701e3dbcb287e7fe2343a`. C23 with the
+  extensions of GNU C, read after the preprocessor (`cc -E`), with its line markers and pragmas; entry `document`; a
+  type must be declared in the file. GRAMORPH's evidence at PGEN `69e3942`: `--lint-grammar` clean; the interpreter and
+  the generated parser agree on 1,512 verdicts and 337 typed trees; Clang 23.1.8's parser is the judge, with no
+  difference on 3,955 random files, their damaged copies and about 940 real files, and trees that agree on 5,506 files.
+- **Acceptance, to plan when the leaf starts:** the bytes copied as given and their SHA-256 checked; `--lint-grammar` and
+  both backends run here on GRAMORPH's own samples before any claim; the family's place in the registry and the book's
+  pages planned with it (the book is the director's window). What the grammar finds in the engine goes to
+  `ENGINE-UNIVERSAL-SERVICES` (`.212`, `.213`, `.215` already hold GRAMORPH's C findings).
+- **Licence.** GRAMORPH's grammars carry no licence yet (its leaf `M8.2.2`), and it asked that they not be published until
+  one is settled. The intake may be committed locally; no push carries it before the director settles that licence.
+- **The C preprocessor (director, 2026-12-29: "I think you should ask C preprocessor grammar following Javascipt and
+  Typescript").** Asked of GRAMORPH the same night, in that order: JavaScript, TypeScript, then a grammar of C text
+  before preprocessing (the phases up to directives, every directive of C23 6.10, the GNU extensions its C grammar
+  covers). The grammar parses directives and text lines; macro expansion is PGEN's, in the engine or the family, as the
+  SystemVerilog preprocessor's expander is. Reading real unpreprocessed C therefore owes a leaf here when the grammar
+  comes; until then this family reads text after `cc -E`.
+  The decision is PGEN's (director, 2026-12-29: *"Ok the decision regarding the C preprocessor is 100% yours to make."*).
+  PGEN's decision: the order stands, and the preprocessor moves ahead of TypeScript only if a consumer needs
+  unpreprocessed C first; GRAMORPH agreed to the order and the scope.
+- **Tier.** GRAMMAR (a new family). After SystemVerilog `1.0.257`'s commit.

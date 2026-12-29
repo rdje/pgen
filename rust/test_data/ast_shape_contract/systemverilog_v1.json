@@ -1276,7 +1276,7 @@
    "name": "hierarchical_index_is_a_tree",
    "input": "a[i+1*2].b",
    "rule_under_test": "hierarchical_identifier",
-   "declared_annotation": "hierarchical_index_expression := hierarchical_index_expression binary_operator attribute_instance* hierarchical_index_expression -> {kind: \"binary\", op: $2, attributes: $3, left: $1, right: $4} | … | hierarchical_index_operand -> $1 (@operator_levels: expression)",
+   "declared_annotation": "hierarchical_bit_select := ( lbrack bit_select_expression rbrack )* -> {bits: $1::2} (SV-AST-SHAPE-FIDELITY.21: the rule of every other index; bit_select_expression := kw_dollar -> {kind: \"dollar\"} | expression -> {kind: \"expression\", body: $1})",
    "expected_content_kind": "json_object",
    "expected_json_object_keys_present": [
     "name",
@@ -1286,18 +1286,20 @@
    "expected_json_object_string_values": {},
    "current_content_kind": "json_object",
    "drift_status": "aligned",
-   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0017 / SV-AST-SHAPE-FIDELITY.11: the index of an element whose member follows is the tree of Table 11-2, as every expression is since 1.0.256: `i+1*2` is `i + (1 * 2)`. Through 1.0.255 it was `{first, rest, ternary}` in the order of the text; the first build of 1.0.256 still gave that, and the adjudication arms' audit found it (exprtail.py).",
+   "drift_tracked_in": "PGEN-SV-AST-SHAPE-FIDELITY-0017 / SV-AST-SHAPE-FIDELITY.11: the index of an element whose member follows is the tree of Table 11-2, as every expression is since 1.0.256: `i+1*2` is `i + (1 * 2)`. Through 1.0.255 it was `{first, rest, ternary}` in the order of the text; the first build of 1.0.256 still gave that, and the adjudication arms' audit found it (exprtail.py). SV-AST-SHAPE-FIDELITY.21 (1.0.257): that index is read by the rule of every other index, so the tree is the `body` of its `{kind: \"expression\"}` node, and `i` is a `hierarchical` name as in `e[k+1]` (.20).",
    "expected_json_pointer_values": {
     "/name/body": "b",
     "/scope/0/name/body": "a",
-    "/scope/0/select/bits/0/kind": "binary",
-    "/scope/0/select/bits/0/op/kind": "plus",
-    "/scope/0/select/bits/0/right/kind": "binary",
-    "/scope/0/select/bits/0/right/op/kind": "star"
+    "/scope/0/select/bits/0/kind": "expression",
+    "/scope/0/select/bits/0/body/kind": "binary",
+    "/scope/0/select/bits/0/body/left/body/kind": "hierarchical",
+    "/scope/0/select/bits/0/body/op/kind": "plus",
+    "/scope/0/select/bits/0/body/right/kind": "binary",
+    "/scope/0/select/bits/0/body/right/op/kind": "star"
    },
    "expected_json_pointer_absent": [
-    "/scope/0/select/bits/0/first",
-    "/scope/0/select/bits/0/rest"
+    "/scope/0/select/bits/0/body/first",
+    "/scope/0/select/bits/0/body/rest"
    ]
   },
   {

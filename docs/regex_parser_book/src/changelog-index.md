@@ -22,9 +22,9 @@ When investigating "what changed and why," start with the contract document, dro
 
 This book is **live** and tracks current main HEAD. Versioning summary:
 
-- The most recent **published** parser-release section in the contract is **1.1.33 / Contract 1.1.35** (slice 2 of the typed-shape campaign).
-- Slices 3 and 4 (typed `counted_quantifier_body` + `null` literal, then typed `counted_quantifier`) are landed on main but the consolidated contract identity bump for them lands together with the next quantifier-subtree slice that closes the outer `quantifier` rule.
-- Until then, the contract document still shows `1.1.33 / 1.1.35` while this book describes the post-slice-3+4 shape that's actually emitted by main HEAD.
+- The most recent release is the first entry below; the contract's *Contract Identity* section holds its number (`1.1.122`, contract `1.1.125`, AST-dump schema `1`).
+- A maintenance entry changes no version: the parser's code changed, and the entry says what a consumer reads of it.
+- (Corrected 2026-12-24: these lines named release `1.1.33` as the newest, as they had since 2026-05-01.)
 
 Below are the shape-change highlights of recent slices, with pointers to the contract sections (where applicable).
 
@@ -65,6 +65,13 @@ references stay legal.
 ### From 1.1.117 to 1.1.121 in one step
 
 {{#include ../../contracts/PGEN_REGEX_PARSER_INTEGRATION_CONTRACT.md:from-1-1-117}}
+
+### Maintenance of 2026-12-29 (release `1.1.122`, contract `1.1.125`, schema `1`: UNCHANGED) — the engine of SystemVerilog `1.0.257`
+
+`PGEN-SV-AST-SHAPE-FIDELITY-0019`, leaf `ENGINE-UNIVERSAL-SERVICES.189`: an inline group's first alternative no longer takes
+its rule's template. This parser's code changes (4,967 bytes shorter), and nothing a consumer reads does: 4,682 texts under
+`pcre2` and `relaxed` give the same verdicts, and every accepted one the same tree. A parse retires the same instructions: −0.018 % and −0.004 % on the
+oracle's two corpora, within the count's repeat spread of 0.063 %. Nothing to do.
 
 ### 1.1.122 / Contract 1.1.125 — REGEX-0189 (`PGEN-SV-AST-SHAPE-FIDELITY-0017`, 2026-12-18): the AST-dump entries say what the verdict entries say, and memory in line with the depth
 

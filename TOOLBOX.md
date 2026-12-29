@@ -148,7 +148,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
 | "What AST did it produce? Is the shape right?" | [1.2 `--parse-dump-ast-pretty`](#12---parse-dump-ast-pretty) |
 | **"Parse an input against an ARBITRARY / synthetic grammar (not registered)?"** | **[1.5b `--interpret-parse`](#15b---interpret-parse--the-interpreter-as-a-cli-one-command-no-codegen-no-compile) — START HERE, it is one command** · [1.3 the `scratch` slot](#13-the-scratch-slot--drive-the-toolbox-on-an-arbitrary-grammar) (full CLI toolbox incl. `--trace-rules`; authoritative by construction) · [1.4 compile-and-run](#14-the-compile-and-run-harness--parse-an-arbitrary-grammar-with-no-registry-edit--no-pgen-rebuild) (Rust API, authoritative by construction) · [1.5 the interpreter](#15-the-grammar-ast-interpreter--parse-an-arbitrary-grammar-in-process-with-no-codegen--no-compile) (Rust API) |
 | **"I edited the SV grammar — which pin or corpus row will MOVE, and is my shape-neutral claim measured?"** | [1.5c the grammar-candidate pre-screen](#15c-the-grammar-candidate-pre-screen--will-this-grammar-edit-move-a-pin-or-a-corpus-row-before-generating) — every pin × profile and a seeded corpus list under the interpreter, HEAD vs candidate, before a byte is generated; ⛔ seed the list with the known rows first |
-| **"Does this grammar carry an inline `( a \| b )` group that its rule's return templates can TYPE BY BRANCH INDEX?"** — the `ENGINE-UNIVERSAL-SERVICES.96` shape; ⛔ a textual eyeball found 3 sites where the census finds 16 | [1.5d the inline-alternation census](#15d-the-inline-alternation-census--does-a-rules-return-template-reach-into-an-inline-group) |
+| **"Does this grammar carry an inline `( a \| b )` group that its rule's return templates can TYPE BY BRANCH INDEX?"** — the `ENGINE-UNIVERSAL-SERVICES.96` shape, through `1.0.256`; since `.189` the census names the groups whose alternatives give their raw sequence; ⛔ a textual eyeball found 3 sites where the census finds 16 | [1.5d the inline-alternation census](#15d-the-inline-alternation-census--does-a-rules-return-template-reach-into-an-inline-group) |
 | **"Did ANY accepted tree move between two parser builds — and which corpus files make rule R commit?"** — the measured form of a shape-neutral claim | [1.5e the AST identity sweep + liveness census](#15e-the-ast-identity-sweep-and-the-liveness-census--did-any-accepted-tree-move-and-which-files-make-a-rule-commit) |
 | **"What does the corpus actually WRITE at this AST slot — every DPI result type, every port direction, every X?"** — a corpus census of one typed field, read by the parser | [1.5f the AST-field census](#15f-the-ast-field-census--what-does-the-corpus-actually-write-at-one-typed-ast-slot) — `ast_field_census.py --probe <release probe> --profile P --files <list> --kind K --field a.b.c`; `AST-FIELD-CENSUS:` one row per node, rejected files counted and regex-scanned as tagged fallback rows; a domain classifier (first: `dpi_result_census/classify.py`) buckets the rows and names every `unclassified` one |
 | **"How often does each UNTYPED alternative of a rule actually fire in the corpus — and which accepting files will move when I type it?"** — the raw-envelope reading of a `PARTIAL` rule, movers named before a byte is generated | [1.5h the raw-envelope census](#15h-the-raw-envelope-census--what-does-the-corpus-write-at-every-alternative-of-a-partial-rule) — ⛔ a zero can mean SHADOWED rather than absent: the nettype alias form read 0 raw rows because the data-type alternative won every tie (Protocol D decides) |
@@ -649,9 +649,9 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
 - **WHAT:** `python3 docs/tasks/artifacts/sv_corpus_grad/inline_alt_census/inline_alt_census.py <grammar.ebnf>` —
   for every rule carrying at least one return template, every inline alternation `( a | b … )` sitting inside a
   group (bare, `?`, `*`, `+`) of one of its alternatives, with the branch indices that a template of the rule
-  would TYPE (`shadowed=[…]`). The `ENGINE-UNIVERSAL-SERVICES.96` shape: the group's branch N wears the enclosing
-  rule's template N wherever one exists, so the shipped tree carries the host's template wrapped around the
-  branch — `<invalid_sequence_access>` when that template names a `$n` the branch lacks. `--self-test` replays
+  would TYPE (`shadowed=[…]`). The `ENGINE-UNIVERSAL-SERVICES.96` shape, through SystemVerilog `1.0.256`: the group's
+  branch N wore the enclosing rule's template N wherever one existed, so the shipped tree carried the host's template
+  wrapped around the branch — `<invalid_sequence_access>` when that template named a `$n` the branch lacked. `--self-test` replays
   the seven tracked synthetics (`docs/tasks/artifacts/engine_universal_services/es96_inline_alt_template/`) and
   exits 7 when one does not fire.
 - **WHEN:** before spelling `( … | … )` inside any rule that has a `->`; after editing one; and before believing
@@ -660,13 +660,21 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   a ONE-template host shadows branch 0 (`foreach (this.arr[i])` emitted `scope: {name: {kind: "dot"}, scope:
   {kind: "this"}}`) and an UNANNOTATED alternative keeps the corrupted element in its raw envelope
   (`function void I.h();` emitted six `<invalid_sequence_access>` in an ACCEPTING file).
+- ⛔ **SINCE `ENGINE-UNIVERSAL-SERVICES.189` (2026-12-23) no site takes a template.** Both backends give an inline group's
+  alternative none of its rule's templates, only the default: `-> $1` for a single element, else its raw sequence. A site
+  the census names is now a place to check that the raw sequence is the value the rule's `$n` wants. Measured on VHDL:
+  `exit_statement := kw_exit (kw_when expression | identifier (kw_when expression)?)? semi -> {condition_or_label: $2}`
+  gave `exit when v > 0;` the keyword and the condition as one list, `[[[], "when"], <the condition>]`, once the template
+  no longer landed inside the group; the rule now has its own fields (`{loop_label, condition}`, VHDL `1.0.12`).
 - **OUTPUT:** `INLINE-ALT-CENSUS: grammar=… annotated_rules_with_inline_alternation_sites=N exposed(…)=E` and one
   line per site (`EXPOSED` / `EXPOSED(raw-envelope)` / `unreferenced` / `no_template_at_branch_index`).
 - ⚠️ **HONEST BOUND:** text-level triage on the `.ebnf`. It names the sites a template CAN type; whether a shadowed
-  branch ever WINS a final tree is Protocol D (`--trace-rules` + `🏁`) and §1.5e's liveness census. The fix at
-  every site is the same one line: lift the group into a named, unannotated rule (`.3.41`'s
+  branch ever WINS a final tree is Protocol D (`--trace-rules` + `🏁`) and §1.5e's liveness census. Through `1.0.256` the
+  fix at every site was the same one line: lift the group into a named, unannotated rule (`.3.41`'s
   `expression_chain_step`) — byte-identical on every non-shadowed branch, correct on the shadowed one (measured
-  on the synthetics AND the shipped grammar). ⛔ **Unless every branch of the group is dead by tie or
+  on the synthetics AND the shipped grammar). Since `.189` no lift is needed for the template's sake; an alternative
+  that must give something other than its raw sequence becomes a named rule with its own template (an inline `->`
+  inside a group is refused at load). ⛔ **Unless every branch of the group is dead by tie or
   store-gated** — then the helper cannot be WITNESSED deterministically (`.3.42`: `btf_method_scope` was witnessed
   at seeds 0 and 7 through a union entry's diverse pass and not at 42), and the answer is the closure
   discipline's: delete the dead forms and spell the live one (`hierarchical_btf_identifier`'s third alternative is
@@ -2094,7 +2102,7 @@ generated_parsers` for certificate-coverage (it verifies witnesses through the r
   `cascade_match_casting_type_lr_suffix` and friends — tick nothing. And a counter counts **events**:
   a rise in the cost PER event is invisible to it on any graph. That limit is a property of the
   metric, so unlike a measured bound it cannot go stale.
-  **Live LR-family share `2.844`** (corpus-entry share %) — the LR-elimination family's share of all
+  **Live LR-family share `2.761`** (corpus-entry share %) — the LR-elimination family's share of all
   corpus rule entries. ⭐ **GATED, not quoted** since `.21` acceptance (f): `PARSE-COST-RATCHET`'s
   every-run tier re-hashes the four inputs it is a function of (grammar, generated parser,
   classifier, corpus) against

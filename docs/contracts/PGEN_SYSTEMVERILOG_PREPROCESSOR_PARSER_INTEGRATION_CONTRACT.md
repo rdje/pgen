@@ -30,6 +30,17 @@ Define the current downstream integration contract for PGEN's `systemverilog_pre
 - Per-family ast-shape-contract manifest:
   - `rust/test_data/ast_shape_contract/systemverilog_preprocessor_v1.json`
 
+## Maintenance Update — the engine of SystemVerilog `1.0.257` changes this parser's code, and nothing a consumer reads (`PGEN-SV-AST-SHAPE-FIDELITY-0019`; release/contract/schema versions UNCHANGED)
+
+- **What changed.** `ENGINE-UNIVERSAL-SERVICES.189`: an inline group's first alternative no longer takes its rule's
+  template. The generated parser of this family is 2,304 bytes longer.
+- **What a consumer reads does not change.** Over the SystemVerilog corpus (16,251 files, `sv_2017`), `1.0.30` before and
+  after the change accept the same 16,156 files and give the same tree for each (measured on the two release
+  probes).
+- **Instructions per parse**, on the corpus's eight largest files (0.67 to 1.9 MB): −0.09 % to +0.36 %. The small files
+  are not read: their counts are mostly the process's start, and they parted by up to ±4.5 % between the probes.
+- **For a consumer:** nothing to do.
+
 ## Maintenance Update — an AST dump of a deep input no longer ends the host process (`PGEN-ENGINE-UNIVERSAL-SERVICES-0222`; embedding API `2.4.1`; release/contract/schema versions UNCHANGED)
 
 - **What was wrong (ledger `SVPP-0076`).** A parse runs on a thread of its own and refuses what is too deep for it. Its AST dump did not:

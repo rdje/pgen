@@ -116,6 +116,12 @@ CASES = [
      "prog", ["typedef int my_t; my_t x;", "my_t x;", "typedef int my_t; your_t x;"]),
     # point 3: a group that is a whole alternative (not the whole body) broadcasts its annotation
     ("p3c_whole_alternative_group", 'r := "z" | ("a" | "b") -> "x"\n', "r", ["z", "a", "b"]),
+    # ENGINE-UNIVERSAL-SERVICES.189: an inline group's alternative takes no template of its rule, only the default
+    ("p189a_op_chain_inline_operator", 'e := num (("+" | "-") num)* -> {first: $1, rest: $2}\nnum := /[0-9]+/\n', "e", ["1+2-3", "1"]),
+    ("p189b_group_mid_sequence", 'r := "a" ("x" | "y") "b" -> {k: $2, t: $3}\n', "r", ["axb", "ayb"]),
+    ("p189c_group_in_second_alternative", 'r := "z" -> "zz" | "a" ("x" | "y") -> {k: $2}\n', "r", ["z", "ax", "ay"]),
+    ("p189d_group_under_quantifier", 'l := "[" ("a" | "b")+ "]" -> {items: $2}\n', "l", ["[ab]", "[ba]"]),
+    ("p189e_named_rule_template", 'r := "a" pick -> {x: $2}\npick := "b" -> "B" | "c" -> "C"\n', "r", ["ab", "ac"]),
     # point 11: the scope directives take kind; name is refused at load
     ("p11s_open_scope_kind", '@open_scope: { kind: module }\nr := "module" /[a-z]+/ ";"\n', "r", ["module m;"]),
     ("p11t_open_scope_name", '@open_scope: { name: module }\nr := "module" /[a-z]+/ ";"\n', "r", ["module m;"]),

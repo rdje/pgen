@@ -47,8 +47,8 @@ Measured at seed 0, `--count 40`, against the generated parsers in the tree.
 | `rtl_frontend` | ✅ **yes** | 169 rules · 168 witness · 1 proof · 0 unknown | every rule proven or witnessed |
 | `semantic_annotation` | ⛔ **no** | 126 rules · 94 witness · 0 proof · 32 unknown | **32 rule(s) UNKNOWN** — no generated sample reaches them and no proof covers them |
 | `systemverilog_preprocessor` | ✅ **yes** | 276 rules · 258 witness · 18 proof · 0 unknown | every rule proven or witnessed |
-| `vhdl` | ✅ **yes** | 225 rules · 225 witness · 0 proof · 0 unknown | every rule proven or witnessed |
-| `systemverilog` | ⚠️ **unverified** | 1654 rules · 1630 witness · 24 proof · 0 unknown (canonical unknown 15) | from the tracked union contract, **not re-measured here** (~2 min/seed × 3 seeds × 4 configs). Proof freshness vs the parser in the tree: **fresh** |
+| `vhdl` | ✅ **yes** | 227 rules · 227 witness · 0 proof · 0 unknown | every rule proven or witnessed |
+| `systemverilog` | ⚠️ **unverified** | 1660 rules · 1636 witness · 24 proof · 0 unknown (canonical unknown 15) | from the tracked union contract, **not re-measured here** (~2 min/seed × 3 seeds × 4 configs). Proof freshness vs the parser in the tree: **fresh** |
 
 **6 of 9 shipped grammars are certified** — every rule proven or witnessed, UNKNOWN=0.
 

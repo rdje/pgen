@@ -27,9 +27,9 @@
 grammar_file := file_item*
     -> {type: "grammar_file", elements: [$1*]}
 
-# A rule of its own, not a group inside `grammar_file`: the engine gives the template of a rule to the first alternative
-# of a group inside it as well (ENGINE-UNIVERSAL-SERVICES.96), and every include directive read as a second
-# `grammar_file` node until 2026-12-16.
+# A rule of its own, not a group inside `grammar_file`: until ENGINE-UNIVERSAL-SERVICES.189 the engine gave the template
+# of a rule to the first alternative of a group inside it as well (ENGINE-UNIVERSAL-SERVICES.96), and every include
+# directive read as a second `grammar_file` node until 2026-12-16.
 file_item := (include_directive | grammar_rule | comment | whitespace)
     -> $1
 
