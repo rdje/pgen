@@ -6624,6 +6624,14 @@ non-bootstrap grammar with a semantic annotation would refuse the same way. This
   verification tracked in a separate task. This leaf is that task.
 - **Activates** when the agreed feature set is implemented, or before a push (the cadence of 400 unpushed or the director's
   explicit order, `docs/decisions/feedback_push_pacing.md`), whichever comes first.
+- **⛔ OWED AT `1.0.258`: the push of SystemVerilog `1.0.257` ran no mirror (director, 2026-12-29).** The director ordered
+  the push because Nexsim and GRAMORPH wait for its fixes, and when I set out the choice (the push after the fresh-clone
+  doctrine replay alone, or after mirror run 25, about 6 hours), answered: *"So push now following you doctrines'
+  check"*, after: *"You will run the full local CI for 1.0.258, ok ?"*. The push carries the 20 commits after `69e394208` (this record's commit the tip),
+  `rust/src`, `grammars` and `scripts` among them, and the release's own chain (`SV-CORPUS-GRAD.13c.2v.75`, run 3,
+  2026-12-25 to 12-29) passed; what no run read on them is the mirror's own part: the cold clone of a tracked-only
+  export, the surface audits and the no-feature tests. So mirror run 25 is owed before the push of `1.0.258`, on that
+  release's commit, and a red of the hosted workflows on this push is read and owned here.
 - **Run 24 GREEN (2026-12-22 10:02:48).** Launched 2026-12-22 04:42:42 on `a7fc393cd` under the memory guard with a budget
   of 13,312 MB, run 23's (`make -C rust SHELL=/bin/bash ci_workflow_local_gate`). `MIRROR-RC=0`, `prepare` and all 13
   replayed workflow commands `ok`, and "Local GitHub workflow parity gate passed". The guard: `completed exit=0
